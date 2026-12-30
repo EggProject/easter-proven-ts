@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // These tests hold that the number, text or boolean that a function of an
@@ -513,5 +514,20 @@ func TestLengthsOfTextsThatCanBeMissing(test *testing.T) {
 			project := packageOfPrices(one.types, "export function lengthOf(text) { "+one.body+" }\n", usedLength)
 			expectMessages(test, analyzePackages(test, project), one.want...)
 		})
+	}
+}
+
+// TestFailedSolverIsReportedForPackages holds that a wrong package does not pass because the
+// solver gave no answer.
+func TestFailedSolverIsReportedForPackages(test *testing.T) {
+	test.Parallel()
+
+	project := packageOfPrices(declaredClamp, "export function priceOf(amount) { return Number(amount); }\n", usedClamp)
+	solver := &smt.Solver{Path: filepath.Join(test.TempDir(), "missing"), Rlimit: settings.ResourceLimit}
+	messages, _ := runWithSolver(test, writeProject(test, project), nil, solver)
+
+	if text := strings.Join(messages, lineEnd); !strings.Contains(text, runningModule+inFirstLine) ||
+		!strings.Contains(text, "the solver failed") {
+		test.Errorf("want the failure of the solver in %s, got %q", runningModule, messages)
 	}
 }

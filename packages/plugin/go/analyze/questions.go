@@ -139,22 +139,24 @@ func (asked *question) witnesses(unknown []opaqueValue) []smt.Term {
 // confirmed reports whether the counterexample of a question is real, and gives
 // its model: always when the question depends on no value the prover does not
 // analyse, and otherwise when every such value has a witness and z3 finds a
-// counterexample that satisfies all of them.
-func (prover *prover) confirmed(asked *question, unknown []opaqueValue, model []smt.Value) (bool, []smt.Value) {
+// counterexample that satisfies all of them. The error says that z3 gave no answer.
+func (prover *prover) confirmed(
+	asked *question, unknown []opaqueValue, model []smt.Value,
+) (bool, []smt.Value, error) {
 	if len(unknown) == settings.EmptyLength {
-		return true, model
+		return true, model, nil
 	}
 
 	witnesses := asked.witnesses(unknown)
 	if len(witnesses) < len(unknown) {
-		return false, nil
+		return false, nil, nil
 	}
 
 	witnessed := *asked
 	witnessed.path = slices.Concat(witnesses, asked.path)
 	result, solveError := prover.check(&witnessed, asked.known)
 
-	return solveError == nil && result.Status == smt.Disproved, result.Model
+	return solveError == nil && result.Status == smt.Disproved, result.Model, solveError
 }
 
 // hypothesesAt are the hypotheses at some positions after the replacements.

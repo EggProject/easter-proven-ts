@@ -84,6 +84,8 @@ type packageEvaluator struct {
 	stored map[string][]*shimast.Symbol
 	// returns are the values that the function gives, in the order of the code.
 	returns []packageReturn
+	// failures are the values for which the solver gave no answer at all.
+	failures []*decidedReturn
 	// doubts has an unknown boolean behind the first form that can throw, never end or leave
 	// in a way that is not followed. The code behind it can be out of reach, so nothing
 	// is disproved there. What is proven there holds in every run that gets there. A second
@@ -98,6 +100,7 @@ type packageEvaluator struct {
 func newPackageEvaluator(packaged *Analyzer, code *shimast.Node, function *packageFunction) *packageEvaluator {
 	evaluator := &packageEvaluator{
 		analyzer: packaged, function: code, nested: map[string]bool{}, numbers: nil, returns: nil, doubts: nil,
+		failures: nil,
 		repeated: notRepeated, stored: map[string][]*shimast.Symbol{},
 		prover: packaged.newProver(
 			sourceFileOf(code), cmp.Or(function.member, function.name)+" of the package "+function.packageName, code,

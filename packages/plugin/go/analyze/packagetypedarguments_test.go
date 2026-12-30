@@ -162,6 +162,14 @@ func TestWrongConclusionOfTypeScriptGivesNoCondition(test *testing.T) {
 		"an empty text in front of another value": `
 			export function total(price: number | string, prices: number[]): PositiveNumber {
 			return (price ?? prices[0]!) ? 1 : magnitude(price); }`,
+		"a value that is asserted to be true": `
+			export function total(price: number | boolean, isOn: boolean): PositiveNumber {
+			if (price === (isOn as true) || price === false) { return 1; } return magnitude(price); }`,
+		"a value that is asserted to be a number": `
+			export function total(price: number | boolean, other: number): PositiveNumber {
+			if (price !== 1) { return 1; } return price === (other as 1) ? 1 : magnitude(price); }`,
+		"a first value that is asserted to be true": `export function total(isOn: boolean): PositiveNumber {
+			const price: number | boolean = isOn as true; return price === true ? 1 : magnitude(price); }`,
 		"a case with the type of a value": `export function total(value: unknown, price?: number): PositiveNumber {
 			switch (typeof price?.valueOf()) { case typeof value: return magnitude(price); default: return 1; } }`,
 	} {
@@ -286,6 +294,8 @@ func TestTestedArgumentGivesTheCondition(test *testing.T) {
 			return price?.valueOf() === text!.length ? magnitude(price) : 1; }`,
 		"a loose test for undefined and null": `export function total(price?: number): PositiveNumber {
 			return price == null ? 1 : magnitude(price); }`,
+		"both booleans": `export function total(price: number | boolean): PositiveNumber {
+			return price === true || price === false ? 1 : magnitude(price); }`,
 		"a switch with a default": `export function total(price?: number): PositiveNumber {
 			switch (price) { case undefined: return 1; default: return magnitude(price); } }`,
 		"a switch over the type": `export function total(price: number | string): PositiveNumber {

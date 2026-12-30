@@ -56,6 +56,14 @@ func (analyzer *Analyzer) provePackageFunction(packaged *Analyzer, function *pac
 	}
 
 	evaluators, undecided := analyzer.proveRunningFiles(packaged, function, others.replaced)
+
+	// Another run can get an answer, so a failure is never taken for one that stays undecided.
+	for _, evaluator := range evaluators {
+		for _, failed := range evaluator.failures {
+			packaged.reportSolverFailure(evaluator.prover, failed.obligation, failed.failure)
+		}
+	}
+
 	analyzer.diagnostics = append(analyzer.diagnostics, packaged.diagnostics...)
 
 	switch {
@@ -447,19 +455,32 @@ func (evaluator *packageEvaluator) prove(declared *shape) (packageDoubt, bool) {
 			return packageDoubt{location: "", reason: ""}, true
 		}
 
-		if decided.status == smt.Unknown && undecided.reason == "" {
-			undecided = packageDoubt{
-				location: evaluator.analyzer.location(evaluator.prover.file, returned.node), reason: decided.reason,
-			}
-		}
+		undecided = undecided.or(evaluator.doubtOf(decided, returned))
 	}
 
 	return undecided, false
 }
 
+// doubtOf is the reason why a value is undecided, or none. It keeps a failure of the solver.
+func (evaluator *packageEvaluator) doubtOf(decided *decidedReturn, returned *packageReturn) packageDoubt {
+	if decided.failure != nil {
+		evaluator.failures = append(evaluator.failures, decided)
+	}
+
+	if decided.status != smt.Unknown {
+		return packageDoubt{location: "", reason: ""}
+	}
+
+	return packageDoubt{
+		location: evaluator.analyzer.location(evaluator.prover.file, returned.node), reason: decided.reason,
+	}
+}
+
 // decidedReturn is what the solver says about one value: proved, disproved with a
 // counterexample that can happen, or unknown with the reason.
 type decidedReturn struct {
+	// failure is why the solver gave no answer at all.
+	failure    error
 	obligation *obligation
 	reason     string
 	model      []smt.Value
@@ -494,8 +515,10 @@ func (evaluator *packageEvaluator) goalsOf(
 // the goal in a message.
 func (evaluator *packageEvaluator) decideGoal(
 	goal smt.Term, known map[string]bool, condition string, returned *packageReturn,
-) decidedReturn {
-	decided := decidedReturn{status: smt.Proved, reason: "", obligation: nil, model: nil, isRefuted: false}
+) *decidedReturn {
+	decided := &decidedReturn{
+		status: smt.Proved, reason: "", failure: nil, obligation: nil, model: nil, isRefuted: false,
+	}
 
 	if returned.value.isUnknown() {
 		// No solver can prove a value of which nothing is known, nor show one that breaks it.
@@ -522,14 +545,16 @@ func (evaluator *packageEvaluator) decideGoal(
 
 	switch {
 	case solveError != nil:
-		decided.status, decided.reason = smt.Unknown, "the solver failed: "+solveError.Error()
+		decided.status, decided.reason, decided.failure = smt.Unknown, "the solver failed", solveError
 	case result.Status == smt.Unknown:
 		decided.status, decided.reason = smt.Unknown, "z3 answered unknown: "+result.Reason
 	case result.Status == smt.Disproved:
 		unknown := prover.unknownValues(asked)
 		decided.status, decided.isRefuted = smt.Disproved, true
 
-		isConfirmed, model := prover.confirmed(asked, unknown, result.Model)
+		isConfirmed, model, confirmError := prover.confirmed(asked, unknown, result.Model)
+		decided.failure = confirmError
+
 		if decided.model = model; !isConfirmed {
 			decided.status = smt.Unknown
 			decided.reason = valuesNotAnalysed +
@@ -690,7 +715,7 @@ func (evaluator *packageEvaluator) breaksEachWithoutNumbers(contracts []*Contrac
 		others = append(others, smt.Not(smt.Equal(number, smt.Number(math.NaN()))))
 	}
 
-	return !evaluator.every(oneOf(contracts, others), conditionsOfLibrary, func(decided decidedReturn) bool {
+	return !evaluator.every(oneOf(contracts, others), conditionsOfLibrary, func(decided *decidedReturn) bool {
 		return !decided.isRefuted
 	})
 }
@@ -699,7 +724,7 @@ func (evaluator *packageEvaluator) breaksEachWithoutNumbers(contracts []*Contrac
 // conditions. Without this proof none of them alone gets a question, because each is harder
 // to prove. Most functions end with one such question.
 func (evaluator *packageEvaluator) keepsOne(contracts []*Contract) bool {
-	return evaluator.every(oneOf(contracts, nil), conditionsOfLibrary, decidedReturn.isProved)
+	return evaluator.every(oneOf(contracts, nil), conditionsOfLibrary, (*decidedReturn).isProved)
 }
 
 // conditionsOfLibrary names several conditions at once in a question.
@@ -720,7 +745,7 @@ func oneOf(contracts []*Contract, except []smt.Term) func(given packageValue) sm
 
 // every asks for a goal about each value of the function until the answer to one does not hold.
 func (evaluator *packageEvaluator) every(
-	goalOf func(given packageValue) smt.Term, condition string, holds func(decided decidedReturn) bool,
+	goalOf func(given packageValue) smt.Term, condition string, holds func(decided *decidedReturn) bool,
 ) bool {
 	asked := evaluator.goalsOf(goalOf)
 
@@ -733,7 +758,7 @@ func (evaluator *packageEvaluator) every(
 	return true
 }
 
-func (decided decidedReturn) isProved() bool { return decided.status == smt.Proved }
+func (decided *decidedReturn) isProved() bool { return decided.status == smt.Proved }
 
 func shapeOfContract(contract *Contract) *shape {
 	declared := newShape(shapeScalar, contract.Name)
@@ -744,5 +769,5 @@ func shapeOfContract(contract *Contract) *shape {
 
 // provesAll reports whether every value of the function keeps a condition.
 func (evaluator *packageEvaluator) provesAll(contract *Contract) bool {
-	return evaluator.every(shapeOfContract(contract).goal, contract.Name, decidedReturn.isProved)
+	return evaluator.every(shapeOfContract(contract).goal, contract.Name, (*decidedReturn).isProved)
 }

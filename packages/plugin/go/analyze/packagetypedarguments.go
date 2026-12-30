@@ -399,9 +399,25 @@ func (values *typedValues) startsExactly(declaration *shimast.Node) bool {
 	return values.hasItsType(declaration.Initializer())
 }
 
-// hasItsType reports whether an expression has only values of the type that TypeScript says.
+// hasItsType reports whether an expression has only values of the type that TypeScript says. Of a
+// type with a single value, such as true or 5, only the literal is certainly that value.
 func (values *typedValues) hasItsType(node *shimast.Node) bool {
-	return values.kindsOf(node).within(values.analyzer.kindsOfType(values.analyzer.checker.GetTypeAtLocation(node)))
+	return isUnassertedLiteral(node) || values.kindsOf(node).within(
+		values.analyzer.certainKindsOfType(values.analyzer.checker.GetTypeAtLocation(node)))
+}
+
+// isUnassertedLiteral reports whether an expression is a number, a text or a boolean itself. Its
+// type can be another one behind an assertion.
+func isUnassertedLiteral(node *shimast.Node) bool {
+	switch node.Kind {
+	case shimast.KindPrefixUnaryExpression:
+		return node.AsPrefixUnaryExpression().Operand.Kind == shimast.KindNumericLiteral
+	case shimast.KindNumericLiteral, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral,
+		shimast.KindTrueKeyword, shimast.KindFalseKeyword:
+		return true
+	default:
+		return false
+	}
 }
 
 // comparesExactly reports whether TypeScript draws the right conclusion from an operator with a
