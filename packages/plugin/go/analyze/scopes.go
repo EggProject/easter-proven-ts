@@ -69,8 +69,13 @@ func (analyzer *Analyzer) assignedNames(node *shimast.Node) map[string]bool {
 // addAssignedNames adds the names of the variables a node assigns, also through
 // a pattern such as [first] = values, and through a second declaration.
 func addAssignedNames(names map[string]bool, node *shimast.Node) {
+	forEachAssignedName(node, func(name *shimast.Node) { names[name.Text()] = true })
+}
+
+// forEachAssignedName visits the names that addAssignedNames adds.
+func forEachAssignedName(node *shimast.Node, visit func(name *shimast.Node)) {
 	if isRedeclaration(node) {
-		names[node.Name().Text()] = true
+		visit(node.Name())
 	}
 
 	assigned := assignedExpression(node)
@@ -80,7 +85,7 @@ func addAssignedNames(names map[string]bool, node *shimast.Node) {
 
 	forEachTarget(assigned, func(target *shimast.Node) {
 		if target.Kind == shimast.KindIdentifier {
-			names[target.Text()] = true
+			visit(target)
 		}
 	})
 }
@@ -166,6 +171,9 @@ type scopeNames struct {
 	// keepsParts reports whether nested code only reads from the object a name
 	// stands for.
 	keepsParts func(identifier *shimast.Node) bool
+	// isOwn reports whether an identifier names a variable that nested code declares
+	// itself: it is another one than the variable of the scope with the same name.
+	isOwn func(identifier, nested *shimast.Node) bool
 }
 
 // scanScope finds, by name, the bindings that nested functions assign
@@ -174,11 +182,13 @@ type scopeNames struct {
 // (map, filter, flatMap, every, some, find, includes) with one callback of at
 // most one parameter. An array or object literal stored in such a binding
 // could be changed or aliased, so its known contents are not kept. Matching
-// by name only makes both sets larger, never smaller.
+// by name only makes both sets larger, never smaller. A name that nested code
+// declares itself is left out.
 func (analyzer *Analyzer) scanScope(scope []*shimast.Node) scopeNames {
 	names := scopeNames{
 		volatile: map[string]bool{}, unstable: map[string]bool{}, escaping: map[string]bool{},
 		inlined: analyzer.isInlinedForEachCallback, keepsParts: analyzer.keepsParts,
+		isOwn: analyzer.isDeclaredInside,
 	}
 
 	for _, node := range scope {
@@ -269,28 +279,51 @@ func (names scopeNames) scanOwn(node *shimast.Node) {
 // function or a class static block.
 func (names scopeNames) scan(node *shimast.Node) {
 	if shimast.IsFunctionLike(node) && !names.inlined(node) || node.Kind == shimast.KindClassStaticBlockDeclaration {
-		names.scanNested(node)
+		names.scanNested(node, node)
 	} else {
 		names.scanOwn(node)
 	}
 }
 
 // scanNested scans code in a nested function or class static block: the
-// bindings it assigns are volatile.
-func (names scopeNames) scanNested(node *shimast.Node) {
-	addAssignedNames(names.volatile, node)
-	names.recordArrayUse(node)
+// bindings it assigns are volatile. What the block declares itself is no binding of the
+// scope.
+func (names scopeNames) scanNested(node, nested *shimast.Node) {
+	forEachAssignedName(node, func(name *shimast.Node) {
+		if !names.isOwn(name, nested) {
+			names.volatile[name.Text()] = true
+		}
+	})
 
-	if node.Kind == shimast.KindIdentifier &&
-		(!isArrayRead(node) || !isDeclarationName(node) && !names.keepsParts(node)) {
-		names.escaping[node.Text()] = true
+	if node.Kind == shimast.KindIdentifier && !names.isOwn(node, nested) {
+		names.recordCapture(node)
 	}
 
 	node.ForEachChild(func(child *shimast.Node) bool {
-		names.scanNested(child)
+		names.scanNested(child, nested)
 
 		return false
 	})
+}
+
+// recordCapture records a mention of a binding of the scope in nested code.
+func (names scopeNames) recordCapture(mention *shimast.Node) {
+	names.recordArrayUse(mention)
+
+	if !isArrayRead(mention) || !isDeclarationName(mention) && !names.keepsParts(mention) {
+		names.escaping[mention.Text()] = true
+	}
+}
+
+// isDeclaredInside reports whether an identifier names a variable whose declarations all stand
+// in a function or a block. The name of the function itself belongs to the code around it.
+func (analyzer *Analyzer) isDeclaredInside(identifier, part *shimast.Node) bool {
+	symbol := analyzer.namedSymbol(identifier)
+
+	return symbol != nil && len(symbol.Declarations()) > settings.EmptyLength &&
+		all(symbol.Declarations(), func(declaration *shimast.Node) bool {
+			return declaration != part && isInside(declaration, part)
+		})
 }
 
 // recordArrayUse records an identifier mentioned anywhere other than an

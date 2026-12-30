@@ -449,7 +449,8 @@ func (prover *prover) elementAccess(node *shimast.Node) value {
 
 	index := skipOuter(access.ArgumentExpression)
 
-	if access.QuestionDotToken == nil && object.object != nil && index.Kind == shimast.KindStringLiteral {
+	if access.QuestionDotToken == nil && object.object != nil && (index.Kind == shimast.KindStringLiteral ||
+		index.Kind == shimast.KindNoSubstitutionTemplateLiteral) {
 		return prover.readField(object.object, nameText(index), node)
 	}
 

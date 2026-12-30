@@ -10,6 +10,9 @@ import (
 // violationPlace are the parameters of a helper that name a value and its place.
 const violationPlace = "name: string, location: string"
 
+// heldParameter is the value that a helper checks.
+const heldParameter = "(held: any, "
+
 // readingParameters are the first parameters of the helpers that read the elements of a
 // value.
 const readingParameters = "(held: any, read: (held: any) => any, "
@@ -28,8 +31,7 @@ func (edits *fileEdits) isMissing() string {
 // guardHelpersSource generates the helpers of the checks that keep a loop from being
 // endless.
 func (edits *fileEdits) guardHelpersSource() string {
-	if !edits.asksSizes() && !edits.checksLimits && !edits.checksTypes && !edits.checksPlaces &&
-		!edits.countsWalks {
+	if !edits.stopsLoops() {
 		return ""
 	}
 
@@ -42,6 +44,7 @@ func (edits *fileEdits) guardHelpersSource() string {
 		isNeeded bool
 	}{
 		{edits.typedSource, edits.checksTypes},
+		{edits.listedSource, edits.checksLists},
 		{edits.sizeSource, edits.asksSizes()},
 		{edits.mappedSource, edits.checksMapped},
 		{edits.comparedSource, edits.checksComparisons},
@@ -57,6 +60,12 @@ func (edits *fileEdits) guardHelpersSource() string {
 	}
 
 	return source.String()
+}
+
+// stopsLoops reports whether a check can stop a loop.
+func (edits *fileEdits) stopsLoops() bool {
+	return edits.asksSizes() || edits.checksTypes || edits.checksLists || edits.checksLimits || edits.checksPlaces ||
+		edits.countsWalks
 }
 
 // asksSizes reports whether a check asks for the size of a value.
@@ -98,8 +107,16 @@ func (edits *fileEdits) typedSource() string {
 		edits.prefix + grewHelper + "(name, location, \"the value is not what its type says\"); } "
 }
 
+// listedSource is the helper that checks that a value is a list or a text.
+func (edits *fileEdits) listedSource() string {
+	return functionKeyword + edits.prefix + listedHelper + heldParameter + violationPlace + resultStart +
+		"return typeof held === \"string\" || " + edits.prefix + isArrayHelper + "(held) || " +
+		edits.isMissing() + " ? held : " +
+		edits.prefix + grewHelper + "(name, location, \"the value is not what its type says\"); } "
+}
+
 func (edits *fileEdits) sizeSource() string {
-	return functionKeyword + edits.prefix + sizeHelper + "(held: any, " + violationPlace + "): number { " +
+	return functionKeyword + edits.prefix + sizeHelper + heldParameter + violationPlace + "): number { " +
 		"const isView = " + edits.prefix + isViewHelper + "(held); const size: unknown = " +
 		"isView ? held.buffer.maxByteLength ?? held.byteLength : " + edits.prefix + isArrayHelper +
 		"(held) || held.size === " + edits.missing() + " ? held.length : held.size; " +
@@ -114,7 +131,7 @@ func (edits *fileEdits) mappedSource() string {
 }
 
 func (edits *fileEdits) comparedSource() string {
-	return functionKeyword + edits.prefix + comparedHelper + "(held: any, " + violationPlace + resultStart +
+	return functionKeyword + edits.prefix + comparedHelper + heldParameter + violationPlace + resultStart +
 		"return " + edits.isMissing() + " ? held : { get size(): any { return held.size; }, " +
 		"has: (value: any): any => held.has(value), " +
 		"keys: (): any => " + edits.prefix + stepsHelper +

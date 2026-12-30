@@ -66,6 +66,8 @@ const (
 	isText
 	// isView is a typed array, whose number of elements has a limit.
 	isView
+	// isList is a list or a text, whose length is one of the language.
+	isList
 )
 
 // limitGuard is how a limit that a loop reads has to stay.

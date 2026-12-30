@@ -26,6 +26,7 @@ const (
 	callbackHelper = "_callback"
 	limitHelper    = "_limit"
 	typedHelper    = "_typed"
+	listedHelper   = "_listed"
 	elementsHelper = "_elements"
 	countedHelper  = "_counted"
 	targetHelper   = "_target"
@@ -124,7 +125,10 @@ func (analyzer *Analyzer) guardValue(edits *fileEdits, node *shimast.Node) {
 		edits.wrapCall(node, comparedHelper, analyzer.guardedName(edits, node))
 	}
 
-	if guard, isGuarded := guards.types[node]; isGuarded {
+	if guard, isGuarded := guards.types[node]; isGuarded && guard == isList {
+		edits.checksLists = true
+		edits.wrapCall(node, listedHelper, analyzer.guardedName(edits, node))
+	} else if isGuarded {
 		edits.checksTypes = true
 		edits.wrapCall(node, typedHelper,
 			strconv.FormatBool(guard == isText)+argumentSeparator+analyzer.guardedName(edits, node))

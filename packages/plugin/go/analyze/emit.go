@@ -56,7 +56,7 @@ type fileEdits struct {
 	// checksResolved is set when a function returns a Promise whose resolved
 	// value is checked, which needs the checkResolved helper.
 	checksResolved bool
-	// checksSizes, checksSteps, checksCallbacks, checksLimits and checksTypes are set
+	// checksSizes, checksSteps, checksCallbacks, checksLimits, checksTypes and checksLists are set
 	// for the checks that keep a loop from being endless, each of which needs helpers of
 	// its own.
 	checksSizes     bool
@@ -64,6 +64,7 @@ type fileEdits struct {
 	checksCallbacks bool
 	checksLimits    bool
 	checksTypes     bool
+	checksLists     bool
 	// checksPlaces is set for a loop whose rounds a written number limits. The others are
 	// set for the checks of the iterators that a spread, a pattern or a method of the
 	// library reads.
@@ -97,6 +98,7 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 		checksCallbacks:   false,
 		checksLimits:      false,
 		checksTypes:       false,
+		checksLists:       false,
 		checksPlaces:      false,
 		copiesSteps:       false,
 		checksTargets:     false,
@@ -465,7 +467,7 @@ func (edits *fileEdits) render() string {
 // captureLibrary keeps the functions of the library that the helpers call, in front of the
 // first statement: a global that is replaced later cannot weaken a check.
 func (edits *fileEdits) captureLibrary() {
-	if edits.checksArrays || edits.asksSizes() {
+	if edits.checksArrays || edits.checksLists || edits.asksSizes() {
 		edits.capture(isArrayHelper, edits.global(arrayTypeName)+".isArray")
 	}
 

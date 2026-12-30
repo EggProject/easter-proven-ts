@@ -26,7 +26,22 @@ func (analyzer *Analyzer) isCertainList(expression *shimast.Node) bool {
 		analyzer: analyzer, fields: map[*shimast.Symbol]bool{}, parameters: map[*shimast.Symbol]bool{},
 	}
 
-	return analyzer.hasLengthOfList(expression) && (search.isCertain(expression) || analyzer.checksView(expression))
+	return analyzer.hasLengthOfList(expression) && (search.isCertain(expression) ||
+		analyzer.checksView(expression) || analyzer.checksHeldList(expression))
+}
+
+// checksHeldList makes the emitted code check that an expression is a list or a text, and reports
+// whether the place that it comes from has a type that is checked: a field, an element or a result.
+// The check at the entry of a function sees such a place once, and other code can write it later.
+// Without a value, reading the length throws, and nothing behind it runs.
+func (analyzer *Analyzer) checksHeldList(expression *shimast.Node) bool {
+	if !analyzer.trustOf(expression).checked || analyzer.fixedKind(expression) != noGuard {
+		return false
+	}
+
+	analyzer.guardType(expression, isList)
+
+	return true
 }
 
 // checksView makes the emitted code check that an expression is a typed array, and reports whether
@@ -64,10 +79,10 @@ func (search *originSearch) isCertainRead(expression *shimast.Node) bool {
 		return search.analyzer.isPlainList(expression)
 	case shimast.KindCallExpression:
 		return search.isCertainCall(expression) || search.analyzer.readsGroup(expression)
-	case shimast.KindConditionalExpression:
-		branches := expression.AsConditionalExpression()
+	case shimast.KindConditionalExpression, shimast.KindBinaryExpression:
+		choices := choicesOf(expression)
 
-		return search.isCertain(branches.WhenTrue) && search.isCertain(branches.WhenFalse)
+		return len(choices) > settings.EmptyLength && all(choices, search.isCertain)
 	case shimast.KindPropertyAccessExpression:
 		return search.isCertainField(expression) || search.analyzer.readsNewValue(expression)
 	case shimast.KindIdentifier:

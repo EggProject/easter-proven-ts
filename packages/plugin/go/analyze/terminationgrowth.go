@@ -1564,8 +1564,18 @@ func (found *growth) keepsSize(expression *shimast.Node) bool {
 	}
 
 	expression = skipOuter(expression)
-	if found.analyzer.isPrimitive(expression) {
+
+	if choices := choicesOf(expression); len(choices) > settings.EmptyLength {
+		return found.keepsCondition(expression) && all(choices, found.keepsSize)
+	}
+
+	switch {
+	case found.analyzer.isPrimitive(expression):
 		return found.keepsValue(expression)
+	case expression.Kind == shimast.KindArrayLiteralExpression:
+		// Every round makes the same number of elements.
+		return !slices.ContainsFunc(expression.AsArrayLiteralExpression().Elements.Nodes, isSpread)
+	default:
 	}
 
 	return found.analyzer.replacedOperationOf(expression, lengthName) == "" && found.keepsValue(expression) &&
@@ -1575,14 +1585,15 @@ func (found *growth) keepsSize(expression *shimast.Node) bool {
 // keepsValue reports whether an expression gives the same value in every round.
 func (found *growth) keepsValue(expression *shimast.Node) bool {
 	switch expression.Kind {
-	case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
+	case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral, shimast.KindNumericLiteral,
+		shimast.KindTrueKeyword, shimast.KindFalseKeyword, shimast.KindNullKeyword:
 		return true
 	case shimast.KindIdentifier:
 		return found.isFixed(found.analyzer.variableOf(expression))
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		return found.keepsPath(expression)
 	default:
-		return false
+		return found.keepsResult(expression)
 	}
 }
 
@@ -1789,6 +1800,5 @@ func (found *growth) movesElementsOf(list *shimast.Node) bool {
 func (found *growth) keepsIndex(access *shimast.Node) bool {
 	index := skipOuter(access.AsElementAccessExpression().ArgumentExpression)
 
-	return index.Kind == shimast.KindNumericLiteral || index.Kind == shimast.KindStringLiteral ||
-		found.analyzer.isPrimitive(index) && found.isFixed(found.analyzer.variableOf(index))
+	return found.analyzer.isPrimitive(index) && found.keepsValue(index)
 }

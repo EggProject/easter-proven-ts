@@ -1223,3 +1223,95 @@ export function run(): number {
   }
   return count;
 }
+
+=== values captured counter
+want: [CP200]
+export function run(): number {
+  let index: number = 0;
+  const back: () => void = (): void => { const inner: () => number = (): number => { let index: number = 0; index += 1; return index; }; index = inner() - 1; };
+  while (index < 10) { index += 1; back(); }
+  return index;
+}
+
+=== values captured list
+want: [CP200]
+export function run(): number {
+  const values: number[] = [1];
+  const grow: () => void = (): void => { const other: () => void = (): void => { const values: number[] = []; values.push(1); }; other(); values.push(1); };
+  let count: number = 0;
+  for (let index: number = 0; index < values.length; index += 1) { grow(); count = 1; }
+  return count;
+}
+
+=== values choice moves
+want: [CP200]
+export function run(first: number[]): void {
+  let up: boolean = false;
+  const second: number[] = [1, 2];
+  for (let index: number = 0; index < (up ? first : second).length; index += 1) { up = !up; (up ? second : first).push(1); }
+}
+
+=== values converted index
+want: [CP200]
+export function run(rows: number[][]): void {
+  const key: { valueOf(): number } = { valueOf(): number { rows[1]!.push(1); return 0; } };
+  for (let index: number = 0; index < rows[(key as unknown as number) + 1]!.length; index += 1) { const seen: number = index; }
+}
+
+=== values fallback grows
+want: [CP200]
+export function run(names: readonly number[] | undefined, other: number[]): void {
+  for (let index: number = 0; index < (names ?? other).length; index += 1) { other.push(index); }
+}
+
+=== values row index moves
+want: [CP200]
+export function run(): number {
+  const rows: number[][] = [];
+  for (let fill: number = 0; fill < 5; fill += 1) { rows.push([1, 2, 3, 4, 5, 6, 7]); }
+  let row: number = 0;
+  let count: number = 0;
+  for (let index: number = 0; index < rows[(row + 1) % 5]!.length; index += 1) { row = (row + 1) % 5; index -= 1; count = 1; }
+  return count;
+}
+
+=== lengths assertion
+want: [CP200]
+export function run(given: { readonly length: number }): number {
+  const groups: Record<string, readonly number[]> = { a: given as readonly number[] };
+  const lines: readonly number[] = groups["a"] ?? [];
+  let last: number = 0;
+  for (let index: number = 0; index < lines.length; index += 1) { last = index; }
+  return last;
+}
+
+=== lengths field of class
+want: [CP200]
+export class Rising implements ArrayLike<number> {
+  readonly [index: number]: number;
+  #size: number = 1;
+  get length(): number { this.#size += 1; return this.#size; }
+}
+export function run(rows: { readonly items: ArrayLike<number> }): void {
+  for (let index: number = 0; index < rows.items.length; index += 1) { const seen: number = index; }
+}
+
+=== lengths map grows
+want: [CP200]
+export function run(groups: Map<string, number[]>, key: string): number {
+  const lines: readonly number[] = groups.get(key) ?? [];
+  let last: number = 0;
+  for (let index: number = 0; index < lines.length; index += 1) { last = index; groups.get("a")?.push(1); }
+  return last;
+}
+
+=== lengths subclass in map
+want: [CP200]
+class Rising extends Array<number> { public grow(): boolean { this.push(1); return true; } }
+export function run(): void {
+  const lists: Map<string, Rising> = new Map([["a", new Rising()]]);
+  const list: Rising | undefined = lists.get("a");
+  if (list === undefined) { return; }
+  list.push(1);
+  for (let index: number = 0; index < list.length; index += 1) { list.grow(); }
+}
