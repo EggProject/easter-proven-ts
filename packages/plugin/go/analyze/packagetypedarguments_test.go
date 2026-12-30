@@ -66,6 +66,58 @@ func TestArgumentWithoutItsTypeGivesNoCondition(test *testing.T) {
 	}
 }
 
+// TestTypeWithoutProofGivesNoCondition has arguments that TypeScript gives the type number
+// although another kind of value can stand there.
+func TestTypeWithoutProofGivesNoCondition(test *testing.T) {
+	test.Parallel()
+
+	for name, function := range map[string]string{
+		"a text of the type any": `export function total(): PositiveNumber {
+			const price: any = "a"; return magnitude(price); }`,
+		"an asserted text": `export function total(): PositiveNumber {
+			return magnitude("a" as unknown as number); }`,
+		"a comparison of the type any": `export function total(price: number): PositiveNumber {
+			const isLarge: any = price > 1; return magnitude(isLarge); }`,
+		"a text that a function writes": `export function total(): PositiveNumber {
+			let price: number | string = 1; const change = (): void => { price = "a"; };
+			if (typeof price === "string") { return 1; } change(); return magnitude(price); }`,
+		"a text that is added": `export function total(): PositiveNumber {
+			let price: any = 1; price += "a"; return magnitude(price); }`,
+		"a first value with a wrong type": `export function total(): PositiveNumber {
+			const price: number | string = "a" as unknown as number; return magnitude(price); }`,
+		"a comparison with a wrong type": `
+			export function total(price: number | string, known: any): PositiveNumber {
+			const sent = known as number; return price === sent ? magnitude(price) : 1; }`,
+		"two variables that are compared with each other": `
+			export function total(price: number | string, rate: number | string): PositiveNumber {
+			const sent = "a" as unknown as number; if (rate !== sent || price !== rate) { return 1; }
+			return magnitude(price); }`,
+		"a class that answers instanceof": `class Text {
+				public static [Symbol.hasInstance](value: unknown): boolean { return value === 1; }
+			}
+			export function total(price: number | Text): PositiveNumber {
+			return price instanceof Text ? 1 : magnitude(price); }`,
+		"an assertion function": `function check(isKnown: boolean): asserts isKnown {}
+			export function total(price: number | undefined): PositiveNumber {
+			check(price !== undefined); return magnitude(price); }`,
+		"a constant for an assertion function": `function check(isKnown: boolean): asserts isKnown {}
+			export function total(price: number | undefined): PositiveNumber {
+			const isKnown = price !== undefined; check(isKnown); return magnitude(price); }`,
+		"the length of a missing text": `export function total(text: string | undefined): PositiveNumber {
+			return magnitude(text?.length!); }`,
+		"a method of a missing text": `export function total(text: string | undefined): PositiveNumber {
+			return magnitude(text?.indexOf("a")!); }`,
+		"a method of a value of another type": `export function total(): PositiveNumber {
+			return magnitude(("a" as unknown as number).valueOf()); }`,
+		"a length that is no number": `export function total(list: any): PositiveNumber {
+			return magnitude((list as string).length); }`,
+		"a minus of a value of the type any": `export function total(price: any): PositiveNumber {
+			return magnitude(~price); }`,
+	} {
+		expectNoCondition(test, name, function)
+	}
+}
+
 // TestCalculationWithAnyGivesNoCondition has calculations that give a bigint for bigints.
 func TestCalculationWithAnyGivesNoCondition(test *testing.T) {
 	test.Parallel()
@@ -127,6 +179,30 @@ func TestArgumentWithItsTypeGivesTheCondition(test *testing.T) {
 			return magnitude(parseFloat(String(price).trim().toUpperCase())); }`,
 		"a result of an own function": `function doubled(price: number): number { return price * 2; }
 			export function total(price: number): PositiveNumber { return magnitude(doubled(price)); }`,
+		"an unsigned shift of any": `export function total(price: any): PositiveNumber {
+			return magnitude(price >>> 0); }`,
+		"a converted element": `export function total(prices: Record<string, string>): PositiveNumber {
+			return magnitude(+prices["a"]!); }`,
+		"the length of a text": `export function total(text: string): PositiveNumber {
+			return magnitude(text.length); }`,
+		"a constant of the library": `export function total(): PositiveNumber {
+			return magnitude(Math.PI) + magnitude(Number.MAX_SAFE_INTEGER) + magnitude(Infinity); }`,
+		"a number of a union": `export function total(price: number | string): PositiveNumber {
+			return typeof price === "string" ? 1 : magnitude(price); }`,
+		"two tested variables that are compared": `
+			export function total(price: number | string, rate: number | string): PositiveNumber {
+			if (typeof price === "string" || typeof rate === "string") { return 1; }
+			return price === rate ? magnitude(price) : magnitude(rate); }`,
+		"a tested value of any type": `export function total(text: string): PositiveNumber {
+			const read: unknown = JSON.parse(text); return typeof read === "number" ? magnitude(read) : 1; }`,
+		"a tested optional parameter": `export function total(price?: number): PositiveNumber {
+			if (price === undefined) { return 1; } return magnitude(price); }`,
+		"a replaced optional parameter": `export function total(price?: number): PositiveNumber {
+			return magnitude(price ?? 1); }`,
+		"a member of an enum": `enum Rate { Low = 1, High = 2 }
+			export function total(): PositiveNumber { return magnitude(Rate.High); }`,
+		"an assertion of the same type": `export function total(price: number): PositiveNumber {
+			return magnitude((price as number)!); }`,
 		"a counter of a loop": `export function total(count: number): PositiveNumber {
 			for (let index = 0; index < count; index++) { return magnitude(index); } return 1; }`,
 	} {
@@ -185,6 +261,7 @@ func TestComparisonGivesTheCondition(test *testing.T) {
 
 	for _, comparison := range []string{
 		"price > 1", "price < 1", "price >= 1", "price <= 1", "price === 1", "price != 1", "!price",
+		`"a" in price`, "price instanceof Date",
 	} {
 		project := packageOfPrices(
 			"export declare function magnitude(isLarge: boolean): number;\n",

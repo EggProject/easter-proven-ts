@@ -4,25 +4,31 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // The code of a package is proven for arguments of the declared types, and TypeScript gives a
 // type also to a value that has another one: prices["a"] of a Record<string, number> and
-// the name in const [first] = prices can be undefined, and an assertion gives every type. So
-// a condition that only the code of the package shows counts for the forms listed here.
+// the name in const [first] = prices can be undefined, an assertion gives every type, and any
+// goes everywhere. So a condition that only the code of the package shows counts for an
+// argument whose kinds of values are worked out here from the places that give it its value.
 
-// typedValues follows an argument to the places that give it its value.
+// typedValues follows an argument to those places.
 type typedValues struct {
 	analyzer *Analyzer
-	// open are the variables that were followed: one that gets its own value gets no new one.
-	open map[*shimast.Symbol]bool
-	// refuted are the variables that can have another type, whatever is open.
-	refuted map[*shimast.Symbol]bool
-	// order are the open variables in the order in which they were met.
-	order []*shimast.Symbol
+	// answers has for an open question what the types say. It is taken back when a place of the
+	// code shows that they are wrong.
+	answers map[kindsQuestion]valueKinds
+	// order are the questions whose answer can be taken back, in the order in which they were met.
+	order []kindsQuestion
+}
+
+// kindsQuestion asks for the kinds of all values of a variable, or for those that a test in
+// front of its name can rule out.
+type kindsQuestion struct {
+	symbol     *shimast.Symbol
+	isExcluded bool
 }
 
 // takesDeclaredTypes reports whether every argument of a call has the type that the function
@@ -47,118 +53,112 @@ func (analyzer *Analyzer) hasDeclaredType(parameter, argument *shimast.Node) boo
 		return true
 	}
 
-	if inner, _ := optionalInner(analyzer.shapeOf(parameter.Type())); inner.kind != shapeScalar {
+	declared := analyzer.shapeOf(parameter.Type())
+	if inner, _ := optionalInner(declared); inner.kind != shapeScalar {
 		return true
 	}
 
-	values := typedValues{
-		analyzer: analyzer, open: map[*shimast.Symbol]bool{}, refuted: map[*shimast.Symbol]bool{}, order: nil,
-	}
+	values := typedValues{analyzer: analyzer, answers: map[kindsQuestion]valueKinds{}, order: nil}
 
-	return values.isTyped(argument)
+	return values.kindsOf(argument).within(checkedKinds(declared) | optionalKinds(parameter))
 }
 
-// isTyped reports whether an expression always has a value of the type that TypeScript
-// gives it.
-func (values *typedValues) isTyped(node *shimast.Node) bool {
-	if values.analyzer.getsAssertedType(node) {
-		return false
+func optionalKinds(parameter *shimast.Node) valueKinds {
+	if parameter.QuestionToken() != nil {
+		return undefinedValues
 	}
 
+	return noValues
+}
+
+// kindsOf are the kinds of values of an expression. An assertion around it changes none.
+func (values *typedValues) kindsOf(node *shimast.Node) valueKinds {
 	node = skipOuter(node)
 
 	switch node.Kind {
-	case shimast.KindNumericLiteral, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral,
-		shimast.KindTemplateExpression, shimast.KindTrueKeyword, shimast.KindFalseKeyword,
+	case shimast.KindNumericLiteral:
+		return numberValues
+	case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral, shimast.KindTemplateExpression,
 		shimast.KindTypeOfExpression:
-		return true
-	case shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression:
-		return values.isTypedByOperand(node)
+		return textValues
+	case shimast.KindTrueKeyword, shimast.KindFalseKeyword:
+		return booleanValues
+	case shimast.KindIdentifier:
+		return values.kindsOfName(node)
+	case shimast.KindCallExpression:
+		return values.kindsOfCall(node) | chainKinds(node)
+	case shimast.KindPropertyAccessExpression:
+		return values.kindsOfMember(node) | chainKinds(node)
+	default:
+		return values.kindsOfOperation(node)
+	}
+}
+
+// chainKinds has undefined for an access or a call behind ?., which stops there.
+func chainKinds(node *shimast.Node) valueKinds {
+	if node.Flags&shimast.NodeFlagsOptionalChain != noFlags {
+		return undefinedValues
+	}
+
+	return noValues
+}
+
+func (values *typedValues) kindsOfOperation(node *shimast.Node) valueKinds {
+	switch node.Kind {
+	case shimast.KindPrefixUnaryExpression:
+		expression := node.AsPrefixUnaryExpression()
+
+		return values.kindsOfPrefix(expression.Operator, expression.Operand)
+	case shimast.KindPostfixUnaryExpression:
+		return values.kindsOfPrefix(shimast.KindMinusToken, node.AsPostfixUnaryExpression().Operand)
 	case shimast.KindConditionalExpression:
 		conditional := node.AsConditionalExpression()
 
-		return values.isTyped(conditional.WhenTrue) && values.isTyped(conditional.WhenFalse)
+		return values.kindsOf(conditional.WhenTrue) | values.kindsOf(conditional.WhenFalse)
 	case shimast.KindBinaryExpression:
-		return values.isTypedResult(node.AsBinaryExpression())
-	case shimast.KindCallExpression:
-		return values.givesDeclaredType(node)
-	case shimast.KindIdentifier:
-		return values.isTypedVariable(node)
+		expression := node.AsBinaryExpression()
+
+		left, right := values.kindsOf(expression.Left), values.kindsOf(expression.Right)
+
+		return combinedKinds(expression.OperatorToken.Kind, left, right)
 	default:
-		return false
+		return anyValues
 	}
 }
 
-// getsAssertedType reports whether an assertion, value as Type or value!, gives an expression a
-// type that its value may not have.
-func (analyzer *Analyzer) getsAssertedType(node *shimast.Node) bool {
-	return outerAssertion(node) != nil || mayBeUndefined(analyzer.checker.GetTypeAtLocation(skipOuter(node))) &&
-		!mayBeUndefined(analyzer.checker.GetTypeAtLocation(node))
-}
-
-// isJoinedText reports whether + has a text on one side: it gives a text or throws.
-func (values *typedValues) isJoinedText(expression *shimast.BinaryExpression) bool {
-	return expression.OperatorToken.Kind == shimast.KindPlusToken &&
-		slices.ContainsFunc([]*shimast.Node{expression.Left, expression.Right}, func(side *shimast.Node) bool {
-			return values.analyzer.checker.GetTypeAtLocation(side).Flags()&shimchecker.TypeFlagsStringLike != noFlags &&
-				values.isTyped(side)
-		})
-}
-
-// isTypedByOperand reports it for an operator with one operand, which gives a bigint for a
-// bigint, except for !.
-func (values *typedValues) isTypedByOperand(node *shimast.Node) bool {
-	if node.Kind == shimast.KindPostfixUnaryExpression {
-		return values.isTyped(node.AsPostfixUnaryExpression().Operand)
-	}
-
-	expression := node.AsPrefixUnaryExpression()
-
-	return expression.Operator == shimast.KindExclamationToken || values.isTyped(expression.Operand)
-}
-
-// isTypedResult reports it for an operator. TypeScript also gives the type number to a
-// calculation with values of the type any, which gives a bigint for two of them. One with a
-// bigint and another value throws, so one side with its type is enough.
-func (values *typedValues) isTypedResult(expression *shimast.BinaryExpression) bool {
-	switch expression.OperatorToken.Kind {
-	case shimast.KindPlusToken, shimast.KindBarBarToken, shimast.KindAmpersandAmpersandToken,
-		shimast.KindQuestionQuestionToken:
-		return values.isTyped(expression.Left) && values.isTyped(expression.Right) || values.isJoinedText(expression)
-	case shimast.KindCommaToken:
-		return values.isTyped(expression.Right)
-	case shimast.KindMinusToken, shimast.KindAsteriskToken, shimast.KindSlashToken, shimast.KindPercentToken,
-		shimast.KindAsteriskAsteriskToken, shimast.KindAmpersandToken, shimast.KindBarToken, shimast.KindCaretToken,
-		shimast.KindLessThanLessThanToken, shimast.KindGreaterThanGreaterThanToken:
-		return values.isTyped(expression.Left) || values.isTyped(expression.Right)
-	case shimast.KindLessThanToken, shimast.KindGreaterThanToken, shimast.KindLessThanEqualsToken,
-		shimast.KindGreaterThanEqualsToken:
-		return true
+// kindsOfPrefix are the kinds of an operator with one value. Only + refuses a bigint.
+func (values *typedValues) kindsOfPrefix(operator shimast.Kind, operand *shimast.Node) valueKinds {
+	switch operator {
+	case shimast.KindExclamationToken:
+		return booleanValues
+	case shimast.KindPlusToken:
+		return numberValues
 	default:
-		return isComparison(expression.OperatorToken.Kind)
+		return numberValues | values.kindsOf(operand)&otherValues
 	}
 }
 
-// givesDeclaredType reports whether a call runs a function that checks its own result at run
-// time, or one of the library whose declared result is always the real one. The library does
-// not say so of every function: JSON.stringify(undefined) gives undefined, and toJSON of a
-// date that is none gives null, and both are declared as string.
-func (values *typedValues) givesDeclaredType(call *shimast.Node) bool {
+// kindsOfCall are the kinds that a function lets through which checks its own result at run
+// time, or the declared one of a function of the library whose declared result is always the
+// real one. The library does not say so of every function: JSON.stringify(undefined) gives
+// undefined, and toJSON of a date that is none gives null, and both are declared as string.
+func (values *typedValues) kindsOfCall(call *shimast.Node) valueKinds {
 	if values.analyzer.checksName(call) {
-		return true
+		return checkedKinds(values.analyzer.shapeOf(values.analyzer.functionValue(call.Expression()).Type()))
 	}
 
 	signature := values.analyzer.checker.GetResolvedSignature(call)
 	if signature == nil || signature.Declaration() == nil || signature.Declaration().Type() == nil ||
-		!isStandardLibraryFile(sourceFileOf(signature.Declaration())) {
-		return false
+		!isStandardLibraryFile(sourceFileOf(signature.Declaration())) ||
+		!values.isExactFunction(skipOuter(call.Expression())) {
+		return anyValues
 	}
 
 	switch signature.Declaration().Type().Kind {
 	case shimast.KindNumberKeyword, shimast.KindStringKeyword, shimast.KindBooleanKeyword:
-		return values.isExactFunction(skipOuter(call.Expression()))
+		return values.analyzer.kindsOfType(values.analyzer.checker.GetTypeAtLocation(signature.Declaration().Type()))
 	default:
-		return false
+		return anyValues
 	}
 }
 
@@ -167,11 +167,20 @@ func (values *typedValues) givesDeclaredType(call *shimast.Node) bool {
 func (values *typedValues) isExactFunction(callee *shimast.Node) bool {
 	if callee.Kind == shimast.KindPropertyAccessExpression {
 		return values.isLibraryNameOf(callee.Expression(), mathObject, numberObject, stringObject, dateObject) ||
-			values.isTyped(callee.Expression())
+			values.holdsOneKind(callee.Expression())
 	}
 
 	return values.isLibraryNameOf(callee, numberObject, stringObject, booleanTypeName,
 		"parseInt", "parseFloat", "isNaN", "isFinite")
+}
+
+// holdsOneKind reports whether an object of an access is a number, a text or a boolean, and the
+// one that TypeScript takes the member from. An access to undefined throws or ends a chain.
+func (values *typedValues) holdsOneKind(object *shimast.Node) bool {
+	kinds := values.kindsOf(object) &^ undefinedValues
+	typed := values.analyzer.kindsOfType(values.analyzer.checker.GetTypeAtLocation(object)) &^ undefinedValues
+
+	return kinds == typed && slices.Contains([]valueKinds{numberValues, textValues, booleanValues}, kinds)
 }
 
 func (values *typedValues) isLibraryNameOf(node *shimast.Node, names ...string) bool {
@@ -179,92 +188,201 @@ func (values *typedValues) isLibraryNameOf(node *shimast.Node, names ...string) 
 		values.analyzer.isLibraryName(node)
 }
 
-// isTypedVariable reports whether every value of a variable has its type.
-func (values *typedValues) isTypedVariable(name *shimast.Node) bool {
-	symbol := values.analyzer.valueSymbol(name)
-	if symbol == nil || len(symbol.Declarations()) != singleDeclaration {
-		return name.Text() == undefinedText && (symbol == nil || len(symbol.Declarations()) == settings.EmptyLength)
+// kindsOfMember are the kinds of the length of a text, of a member of an enum, and of a constant
+// such as Math.PI.
+func (values *typedValues) kindsOfMember(access *shimast.Node) valueKinds {
+	isConstantOfLibrary := values.isLibraryNameOf(access.Expression(), mathObject, numberObject) &&
+		inStandardLibrary(values.analyzer.valueSymbol(access.Name()))
+	isLengthOfText := access.Name().Text() == lengthName &&
+		values.kindsOf(access.Expression()).within(textValues|undefinedValues)
+
+	if isLengthOfText || isConstantOfLibrary || values.analyzer.isMemberOfEnum(access) {
+		return values.analyzer.kindsOfType(values.analyzer.checker.GetTypeAtLocation(access)) &^ undefinedValues
 	}
 
-	if values.open[symbol] || values.refuted[symbol] {
-		return !values.refuted[symbol]
+	return anyValues
+}
+
+// kindsOfName are the kinds of a variable where it is named.
+func (values *typedValues) kindsOfName(name *shimast.Node) valueKinds {
+	symbol := values.analyzer.valueSymbol(name)
+
+	switch {
+	case values.isLibraryNameOf(name, "NaN", "Infinity"):
+		return numberValues
+	case symbol != nil && len(symbol.Declarations()) == singleDeclaration:
+		return values.kindsOfVariable(symbol, name) &^ values.excludedKinds(symbol, name)
+	case name.Text() == undefinedText && (symbol == nil || len(symbol.Declarations()) == settings.EmptyLength):
+		return undefinedValues
+	default:
+		return anyValues
+	}
+}
+
+// kindsOfVariable are the kinds of all values of a variable: those of its type, when every
+// place that gives it a value keeps to them.
+func (values *typedValues) kindsOfVariable(symbol *shimast.Symbol, name *shimast.Node) valueKinds {
+	declared := values.analyzer.kindsOfType(values.analyzer.checker.GetTypeOfSymbol(symbol))
+
+	return values.answered(kindsQuestion{symbol: symbol, isExcluded: false}, declared, anyValues, func() bool {
+		return values.keepsKinds(symbol, name, declared)
+	})
+}
+
+// answered is the assumed answer of a question when it holds, and otherwise the wrong one. A
+// question that comes up again before it is settled gets the assumed answer: two variables can
+// get each other, or be compared with each other. So the answers to all questions that were met
+// since then are taken back with it.
+func (values *typedValues) answered(
+	question kindsQuestion, assumed, otherwise valueKinds, holds func() bool,
+) valueKinds {
+	if known, found := values.answers[question]; found {
+		return known
 	}
 
 	before := len(values.order)
-	values.open[symbol], values.order = true, append(values.order, symbol)
+	values.answers[question], values.order = assumed, append(values.order, question)
 
-	if values.getsTypedValues(symbol, name) {
-		return true
+	if holds() {
+		return assumed
 	}
 
-	values.refuted[symbol] = true
-	values.forget(before)
-
-	return false
-}
-
-// forget takes back the answers about the variables that were met since the first ones,
-// because they can rest on one that is refuted now.
-func (values *typedValues) forget(first int) {
-	for _, later := range values.order[first:] {
-		delete(values.open, later)
+	for _, later := range values.order[before:] {
+		delete(values.answers, later)
 	}
 
-	values.order = values.order[:first]
+	values.answers[question], values.order = otherwise, values.order[:before]
+
+	return otherwise
 }
 
-// getsTypedValues is isTypedVariable for a variable that was not followed yet.
-func (values *typedValues) getsTypedValues(symbol *shimast.Symbol, name *shimast.Node) bool {
+// keepsKinds reports whether a variable gets only values of some kinds.
+func (values *typedValues) keepsKinds(symbol *shimast.Symbol, name *shimast.Node, allowed valueKinds) bool {
 	declaration := symbol.Declarations()[settings.FirstElement]
 
-	return values.startsTyped(declaration) && !isAssignedElsewhere(declaration) &&
+	return values.firstKinds(declaration).within(allowed) && !isAssignedElsewhere(declaration) &&
 		all(values.analyzer.mentionsOf(symbol, name), func(mention *shimast.Node) bool {
-			return !values.analyzer.isGivenToPredicate(mention) &&
-				(!isWritten(mention) || values.keepsType(symbol, mention))
+			return !isWritten(mention) || values.writtenKinds(mention, allowed).within(allowed)
 		})
 }
 
-// startsTyped reports whether the first value of a variable has its type. The function checks
-// its parameters when it starts. A var is undefined for a function that runs before its line.
-func (values *typedValues) startsTyped(declaration *shimast.Node) bool {
-	switch declaration.Kind {
-	case shimast.KindParameter:
-		return values.isTypedParameter(declaration)
+// firstKinds are the kinds of the first value of a variable. The function checks its parameters
+// when it starts. A var is undefined for a function that runs before its line.
+func (values *typedValues) firstKinds(declaration *shimast.Node) valueKinds {
+	switch {
+	case declaration.Kind == shimast.KindParameter:
+		return values.parameterKinds(declaration)
+	case declaration.Kind == shimast.KindVariableDeclaration && declaration.Initializer() != nil &&
+		declaration.Parent.Flags&shimast.NodeFlagsBlockScoped != noFlags:
+		return values.kindsOf(declaration.Initializer())
+	default:
+		return anyValues
+	}
+}
+
+func (values *typedValues) parameterKinds(declaration *shimast.Node) valueKinds {
+	if isRestParameter(declaration) || declaration.Type() == nil || declaration.Parent.Body() == nil {
+		return anyValues
+	}
+
+	kinds := checkedKinds(values.analyzer.shapeOf(declaration.Type())) | optionalKinds(declaration)
+	if declaration.Initializer() != nil {
+		kinds |= values.kindsOf(declaration.Initializer())
+	}
+
+	return kinds
+}
+
+// writtenKinds are the kinds of the value that a place writes into a variable of some kinds.
+func (values *typedValues) writtenKinds(mention *shimast.Node, before valueKinds) valueKinds {
+	parent := outerParent(mention).parent
+
+	switch written, isAssigned := writtenValue(mention); {
+	case written != nil && parent.Kind == shimast.KindBinaryExpression:
+		return combinedKinds(parent.AsBinaryExpression().OperatorToken.Kind, before, values.kindsOf(written))
+	case !isAssigned && (parent.Kind == shimast.KindPrefixUnaryExpression ||
+		parent.Kind == shimast.KindPostfixUnaryExpression):
+		return numberValues | before&otherValues
+	default:
+		return anyValues
+	}
+}
+
+// excludedKinds are the kinds that a test in front of a name rules out: TypeScript leaves them
+// out of the type there. It believes in the test also when a function changes the variable in
+// between, when a type predicate lies, and when the variable is compared with a value that has
+// another type than TypeScript says, so none is ruled out then.
+func (values *typedValues) excludedKinds(symbol *shimast.Symbol, name *shimast.Node) valueKinds {
+	excluded := values.analyzer.kindsOfType(values.analyzer.checker.GetTypeOfSymbol(symbol)) &^
+		values.analyzer.kindsOfType(values.analyzer.checker.GetTypeAtLocation(name))
+
+	if excluded == noValues {
+		return noValues
+	}
+
+	return excluded & values.answered(kindsQuestion{symbol: symbol, isExcluded: true}, anyValues, noValues,
+		func() bool { return all(values.analyzer.mentionsOf(symbol, name), values.isTestedExactly) })
+}
+
+// isTestedExactly reports whether no wrong exclusion can come from a mention of a variable. The
+// type of its first value is such a test too.
+func (values *typedValues) isTestedExactly(mention *shimast.Node) bool {
+	placed := outerParent(mention)
+	isExact := true
+
+	switch placed.parent.Kind {
+	case shimast.KindSwitchStatement:
+		isExact = false
+	case shimast.KindBinaryExpression:
+		isExact = values.comparesExactly(placed)
 	case shimast.KindVariableDeclaration:
-		return declaration.Parent.Flags&shimast.NodeFlagsBlockScoped != noFlags &&
-			declaration.Initializer() != nil && values.isTyped(declaration.Initializer())
+		isExact = placed.parent.Initializer() != nil && values.hasItsType(placed.parent.Initializer())
 	default:
-		return false
 	}
+
+	return isExact && !isWritten(mention) && !values.analyzer.decidesByFunction(mention)
 }
 
-func (values *typedValues) isTypedParameter(declaration *shimast.Node) bool {
-	if isRestParameter(declaration) || declaration.Type() == nil || declaration.Parent.Body() == nil ||
-		declaration.Initializer() != nil && !values.isTyped(declaration.Initializer()) {
-		return false
-	}
-
-	inner, _ := optionalInner(values.analyzer.shapeOf(declaration.Type()))
-
-	return inner.kind == shapeScalar
+// hasItsType reports whether an expression has only values of the type that TypeScript says.
+func (values *typedValues) hasItsType(node *shimast.Node) bool {
+	return values.kindsOf(node).within(values.analyzer.kindsOfType(values.analyzer.checker.GetTypeAtLocation(node)))
 }
 
-// keepsType reports whether a place that writes a variable gives it a value of its type. After
-// a test for undefined TypeScript believes in the value also when a function that runs in
-// between writes undefined, so the variable may not have that type.
-func (values *typedValues) keepsType(symbol *shimast.Symbol, mention *shimast.Node) bool {
-	if mayBeUndefined(values.analyzer.checker.GetTypeOfSymbol(symbol)) {
+// comparesExactly reports whether the other side of a comparison has the type that TypeScript
+// says. A class can answer instanceof itself.
+func (values *typedValues) comparesExactly(placed placement) bool {
+	expression := placed.parent.AsBinaryExpression()
+
+	switch operator := expression.OperatorToken.Kind; {
+	case operator == shimast.KindInstanceOfKeyword || operator == shimast.KindInKeyword:
 		return false
-	}
-
-	if written, isAssigned := writtenValue(mention); isAssigned {
-		return written != nil && values.isTyped(written)
-	}
-
-	switch outerParent(mention).parent.Kind {
-	case shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression:
+	case !isComparison(operator):
 		return true
-	default:
-		return false
 	}
+
+	other := expression.Left
+	if other == placed.child {
+		other = expression.Right
+	}
+
+	return values.hasItsType(other)
+}
+
+// decidesByFunction reports whether a mention stands in an argument of a function that can have
+// a type predicate, such as asserts isKnown, or in a constant that can keep the answer for one.
+func (analyzer *Analyzer) decidesByFunction(mention *shimast.Node) bool {
+	for child, parent := mention, mention.Parent; parent != nil; child, parent = parent, parent.Parent {
+		switch {
+		case shimast.IsFunctionLike(parent) || isStatement(parent):
+			return false
+		case parent.Kind == shimast.KindPropertyDeclaration, analyzer.isGivenToPredicate(child):
+			return true
+		case parent.Kind == shimast.KindVariableDeclaration:
+			kinds := analyzer.kindsOfType(analyzer.checker.GetTypeAtLocation(parent.Name()))
+
+			return parent.Initializer() == child && kinds&booleanValues != noValues
+		}
+	}
+
+	return false
 }
