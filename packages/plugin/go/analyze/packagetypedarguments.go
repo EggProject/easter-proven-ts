@@ -27,8 +27,9 @@ type typedValues struct {
 // kindsQuestion asks for the kinds of all values of a variable, or for those that a test in
 // front of its name can rule out.
 type kindsQuestion struct {
-	symbol     *shimast.Symbol
-	isExcluded bool
+	symbol *shimast.Symbol
+	// tested is the file of the tests, or nil for the kinds of all values.
+	tested *shimast.SourceFile
 }
 
 // takesDeclaredTypes reports whether every argument of a call has the type that the function
@@ -182,6 +183,10 @@ func (values *typedValues) isExactFunction(call, callee *shimast.Node) bool {
 // A method that searches a text gives what a method of its argument gives, when it has one.
 func (values *typedValues) isExactMethod(call *shimast.Node, method string) bool {
 	if _, searches := searchMethods()[method]; searches {
+		if len(call.Arguments()) == settings.EmptyLength {
+			return false
+		}
+
 		pattern := skipOuter(call.Arguments()[settings.FirstArgument])
 
 		return pattern.Kind == shimast.KindRegularExpressionLiteral ||
@@ -219,11 +224,14 @@ func (values *typedValues) kindsOfMember(access *shimast.Node) valueKinds {
 		return values.kindsOfName(access.Name())
 	}
 
-	if isLengthOfText || isConstantOfLibrary {
+	switch {
+	case isLengthOfText:
+		return numberValues
+	case isConstantOfLibrary:
 		return values.analyzer.kindsOfType(values.analyzer.checker.GetTypeAtLocation(access)) &^ undefinedValues
+	default:
+		return anyValues
 	}
-
-	return anyValues
 }
 
 // kindsOfName are the kinds of a variable where it is named.
@@ -247,7 +255,7 @@ func (values *typedValues) kindsOfName(name *shimast.Node) valueKinds {
 func (values *typedValues) kindsOfVariable(symbol *shimast.Symbol, name *shimast.Node) valueKinds {
 	declared := values.analyzer.kindsOfType(values.analyzer.checker.GetTypeOfSymbol(symbol))
 
-	return values.answered(kindsQuestion{symbol: symbol, isExcluded: false}, declared, anyValues, func() bool {
+	return values.answered(kindsQuestion{symbol: symbol, tested: nil}, declared, anyValues, func() bool {
 		return values.keepsKinds(symbol, name, declared)
 	})
 }
@@ -353,9 +361,9 @@ func (values *typedValues) excludedKinds(symbol *shimast.Symbol, name *shimast.N
 		return noValues
 	}
 
-	return excluded & values.answered(kindsQuestion{symbol: symbol, isExcluded: true}, anyValues, noValues,
+	return excluded & values.answered(kindsQuestion{symbol: symbol, tested: sourceFileOf(name)}, anyValues, noValues,
 		func() bool {
-			return !values.analyzer.endsByType(symbol.Declarations()[settings.FirstElement]) &&
+			return !values.analyzer.endsByType(symbol.Declarations()[settings.FirstElement], name) &&
 				all(values.analyzer.mentionsOf(symbol, name), values.isTestedExactly)
 		})
 }

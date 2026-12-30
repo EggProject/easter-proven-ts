@@ -12,14 +12,15 @@ import (
 // a switch without default whose cases name every value of a type. What it narrows there is as
 // certain as that type.
 
-// endsByType reports whether such a statement stands in the function around a declaration, or in
-// its file when no function is around it.
-func (analyzer *Analyzer) endsByType(declaration *shimast.Node) bool {
-	file := sourceFileOf(declaration)
+// endsByType reports whether such a statement stands where a name can be tested: in the function
+// around its declaration, or in the whole file of the name when no function is around it or when
+// the name is imported.
+func (analyzer *Analyzer) endsByType(declaration, name *shimast.Node) bool {
+	file := sourceFileOf(name)
 	around := enclosingFunction(declaration)
 
 	return slices.ContainsFunc(analyzer.believedEndsIn(file), func(end *shimast.Node) bool {
-		return around == nil || isInside(end, around)
+		return around == nil || sourceFileOf(declaration) != file || isInside(end, around)
 	})
 }
 

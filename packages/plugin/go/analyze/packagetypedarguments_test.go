@@ -63,6 +63,8 @@ func TestArgumentWithoutItsTypeGivesNoCondition(test *testing.T) {
 			return early; }`,
 		"the length of a list": `export function total(prices: number[]): PositiveNumber {
 			return magnitude(prices.length); }`,
+		"a method without its argument": `export function total(text: string): PositiveNumber {
+			return magnitude(text.search()); }`,
 		"a method that calls one of its argument": `export function total(text: string, part: any): PositiveNumber {
 			return magnitude(text.search(part)); }`,
 		"a result of a method": `export function total(prices: number[]): PositiveNumber {
@@ -408,4 +410,31 @@ func TestComparisonGivesTheCondition(test *testing.T) {
 		)
 		expectMessages(test, analyzePackages(test, project))
 	}
+}
+
+// TestLengthOfATextIsANumber holds that a type around a text does not give its length another kind.
+func TestLengthOfATextIsANumber(test *testing.T) {
+	test.Parallel()
+
+	expectMessages(test, analyzePackages(test, packageOfPrices(
+		"export declare function mark(text: string): number;\n",
+		"export function mark(text) { return typeof text === \"string\" ? 1 : -1; }\n",
+		`import { mark } from "pricing";
+		export function total(text: string): PositiveNumber {
+			return mark((text as unknown as { length: string }).length); }`,
+	)), notProvenReturn)
+}
+
+// TestImportedConstantBehindATypeThatEndsTheCode holds that such code is also looked for in the
+// file that imports the constant.
+func TestImportedConstantBehindATypeThatEndsTheCode(test *testing.T) {
+	test.Parallel()
+
+	project := packageOfPrices(declaredMagnitude, magnitudeCode, usedMagnitude+`import { price } from "./rate";
+		declare function fail(): never;
+		export function total(): PositiveNumber {
+			if (price === undefined) { fail(); } return magnitude(price); }`)
+	project.files["src/rate.ts"] = "const isSet = Date.now() > 1;\n" +
+		"export const price: number | undefined = isSet ? Math.round(2) : undefined;\n"
+	expectMessages(test, analyzePackages(test, project), notProvenReturn)
 }
