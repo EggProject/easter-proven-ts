@@ -1,0 +1,3 @@
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function fill(stack: Tree[], node: Tree): void { for (const child of node.children) { stack.push(child); } }
+export function run(): number { const stack: Tree[] = [{ value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }]; let count = 0; while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { break; } count++; stack.push(...node.children); } fill(stack, { value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }); return count + stack.length; }

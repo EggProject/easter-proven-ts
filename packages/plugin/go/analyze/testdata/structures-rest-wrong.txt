@@ -62,6 +62,206 @@ function walk(tree: Tree): number { let sum = tree.value; for (const child of tr
 function deepest(list: Tree[], level: number): Tree[] { if (level <= 0 || !Number.isSafeInteger(level)) { return list; } const next = deepest(list, level - 1); return next; }
 export function run(): number { const tree: Tree = { value: 1, children: [{ value: 2, children: [] }] }; const same = deepest(tree.children, 2); same.push(tree); return walk(tree); }
 
+=== built-async-other
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+export function make(): Tree { return { value: 1, children: [] }; }
+export function grow(tree: Tree): void { tree.children.push({ value: 2, children: [] }); }
+export async function sum(tree: Tree): Promise<number> { let sum = 0; let node: Tree | undefined = tree; while (node !== undefined) { sum += node.value; const at: Tree = node; await Promise.resolve().then((): void => { at.next = { value: 2, children: [] }; }); node = node.next; } return sum; }
+
+=== built-in-callback-of-walk
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree, seen: (one: Tree) => void): number { let sum = tree.value; seen(tree); for (const child of tree.children.slice()) { sum += walk(child, seen); } return sum; }
+export function run(): number { return walk({ value: 1, children: [] }, (one: Tree): void => { one.children.push({ value: 2, children: [] }); }); }
+
+=== built-in-generator-reader
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function* walk(tree: Tree): Generator<Tree> { yield tree; for (const child of tree.children) { yield* walk(child); } }
+export function run(): number { let sum = 0; for (const one of walk({ value: 1, children: [] })) { sum += one.value; one.children.push({ value: 2, children: [] }); } return sum; }
+
+=== built-in-getter
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+class Node2 { children: Node2[] = []; get value(): number { this.children.push(new Node2()); return 1; } }
+function walk(tree: Node2): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { return walk(new Node2()); }
+
+=== built-in-helper-of-walk
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function grow(tree: Tree): void { tree.children.push({ value: 2, children: [] }); }
+function walk(tree: Tree): number { let sum = tree.value; grow(tree); for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { return walk({ value: 1, children: [] }); }
+
+=== built-in-loop-helper
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function grow(tree: Tree): void { tree.children.push({ value: 2, children: [] }); }
+export function run(): number { let sum = 0; const open: Tree[] = [{ value: 1, children: [] }]; while (open.length > 0) { const node = open.pop(); if (node === undefined) { break; } sum += node.value; grow(node); open.push(...node.children); } return sum; }
+
+=== built-in-loop-next
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+export function run(): number { let sum = 0; let node: Tree | undefined = { value: 1, children: [] }; while (node !== undefined) { sum += node.value; node.next = { value: 2, children: [] }; node = node.next; } return sum; }
+
+=== built-in-loop-stack
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+export function run(): number { let sum = 0; const open: Tree[] = [{ value: 1, children: [] }]; while (open.length > 0) { const node = open.pop(); if (node === undefined) { break; } sum += node.value; node.children.push({ value: 2, children: [] }); open.push(...node.children); } return sum; }
+
+=== built-literal-getter
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; tree.children.push({ value: 2, get children(): Tree[] { return [tree]; } }); return walk(tree); }
+
+=== built-literal-holds-old-list
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; const children = tree.children; tree.children.push({ value: 2, children }); return walk(tree); }
+
+=== built-literal-holds-old
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; tree.children.push({ value: 2, children: [{ value: 3, children: [tree] }] }); return walk(tree); }
+
+=== built-literal-kept
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; let kept: Tree = tree; tree.children.push(kept = { value: 2, children: [] }); kept.children.push(tree); return walk(tree); }
+
+=== built-literal-spreads-list
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; tree.children.push({ value: 2, children: [...[tree]] }); return walk(tree); }
+
+=== built-literal-spreads-old
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; tree.children.push({ ...tree, value: 2 }); return walk(tree); }
+
+=== built-literal-then-list
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; tree.children.push({ value: 2, children: [] }); const inner = tree.children[0]; if (inner !== undefined) { inner.children[0] = tree; } return walk(tree); }
+
+=== built-literal-then-old
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; tree.children.push({ value: 2, children: [] }); tree.children[0]?.children.push(tree); return walk(tree); }
+
+=== built-map-alias-self
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; const byName = new Map<string, Tree[]>(); byName.set("a", tree.children); const same = byName; same.get("a")?.push(tree); return walk(tree); }
+
+=== built-map-copy-self
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; const byName = new Map<string, Tree[]>(); byName.set("a", tree.children); const same = new Map(byName); same.get("a")?.push(tree); return walk(tree); }
+
+=== built-map-foreach-self
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; const byName = new Map<string, Tree[]>(); byName.set("a", tree.children); byName.forEach((list: Tree[]): void => { list.push(tree); }); return walk(tree); }
+
+=== built-map-get-self
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; const byName = new Map<string, Tree[]>(); byName.set("a", tree.children); byName.get("a")?.push(tree); return walk(tree); }
+
+=== built-map-given-self
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; const byName = new Map<string, Tree[]>(); byName.set("a", tree.children); const put = (all: Map<string, Tree[]>): void => { all.get("a")?.push(tree); }; put(byName); return walk(tree); }
+
+=== built-map-in-place-values
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; for (const list of new Map([["a", tree.children]]).values()) { list.push(tree); } return walk(tree); }
+
+=== built-map-key-self
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; const names = new Map([[tree.children, "a"]]); for (const list of names.keys()) { list.push(tree); } return walk(tree); }
+
+=== built-map-loop-self
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; const byName = new Map<string, Tree[]>(); byName.set("a", tree.children); for (const [name, list] of byName) { if (name !== "") { list.push(tree); } } return walk(tree); }
+
+=== built-map-values-self
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; const byName = new Map<string, Tree[]>(); byName.set("a", tree.children); for (const list of byName.values()) { list.push(tree); } return walk(tree); }
+
+=== built-next-literal-of-self
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function chain(tree: Tree): number { let sum = 0; let node: Tree | undefined = tree; while (node !== undefined) { sum += node.value; node = node.next; } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; tree.next = { value: 2, children: [], next: tree }; return chain(tree); }
+
+=== built-next-self
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function chain(tree: Tree): number { let sum = 0; let node: Tree | undefined = tree; while (node !== undefined) { sum += node.value; node = node.next; } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; tree.next = tree; return chain(tree); }
+
+=== built-next-short
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function chain(tree: Tree): number { let sum = 0; let node: Tree | undefined = tree; while (node !== undefined) { sum += node.value; node = node.next; } return sum; }
+export function run(): number { const next: Tree = { value: 1, children: [] }; next.next = { value: 2, children: [], next }; return chain(next); }
+
+=== built-outside-callback-loop
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+export function make(): Tree { return { value: 1, children: [] }; }
+export function grow(tree: Tree): void { tree.children.push({ value: 2, children: [] }); }
+export function sum(tree: Tree, seen: (one: Tree) => void): number { let sum = 0; const open: Tree[] = [tree]; while (open.length > 0) { const node = open.pop(); if (node === undefined) { break; } sum += node.value; seen(node); open.push(...node.children); } return sum; }
+
+=== built-outside-callback-next
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+export function make(): Tree { return { value: 1, children: [] }; }
+export function grow(tree: Tree): void { tree.children.push({ value: 2, children: [] }); }
+export function lengthen(tree: Tree): void { tree.next = { value: 2, children: [] }; }
+export function sum(tree: Tree, seen: (one: Tree) => void): number { let sum = 0; let node: Tree | undefined = tree; while (node !== undefined) { sum += node.value; seen(node); node = node.next; } return sum; }
+
+=== built-outside-callback-recursion
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+export function make(): Tree { return { value: 1, children: [] }; }
+export function grow(tree: Tree): void { tree.children.push({ value: 2, children: [] }); }
+export function sum(tree: Tree, seen: (one: Tree) => void): number { seen(tree); let total = tree.value; for (const child of tree.children.slice()) { total += sum(child, seen); } return total; }
+
+=== built-parent-pointer-both
+interface Tree { readonly value: number; readonly children: Tree[]; readonly up?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } if (tree.up !== undefined) { sum += walk(tree.up); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; tree.children.push({ value: 2, children: [], up: tree }); return walk(tree); }
+
+=== built-parent-pointer-values
+interface Tree { readonly value: number; readonly children: Tree[]; readonly up?: Tree }
+function walk(tree: Tree): number { let sum = 1; for (const part of Object.values(tree)) { if (Array.isArray(part)) { for (const child of part as Tree[]) { sum += walk(child); } } else if (typeof part === "object") { sum += walk(part as Tree); } } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; tree.children.push({ value: 2, children: [], up: tree }); return walk(tree); }
+
+=== built-parent-pointer-walked
+interface Tree { readonly value: number; readonly children: Tree[]; readonly up?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { if (child.up !== undefined) { sum += walk(child.up); } } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; tree.children.push({ value: 2, children: [], up: tree }); return walk(tree); }
+
+=== built-parent-through-field
+interface Tree { readonly value: number; readonly children: Tree[]; readonly up?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of (tree.up ?? tree).children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; tree.children.push({ value: 2, children: [], up: tree }); return walk(tree); }
+
+=== built-push-literal-of-self
+interface Tree { readonly value: number; readonly children: Tree[] }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; tree.children.push({ value: 2, children: [tree] }); return walk(tree); }
+
+=== built-push-on-walk
+interface Tree { readonly value: number; readonly children: Tree[] }
+function walk(tree: Tree): number { let sum = 0; tree.children.push({ value: 2, children: [] }); for (const child of [...tree.children]) { sum += walk(child); } return sum; }
+export function run(): number { return walk({ value: 1, children: [] }); }
+
+=== built-push-self
+interface Tree { readonly value: number; readonly children: Tree[] }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; tree.children.push(tree); return walk(tree); }
+
+=== built-two-held
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const one: Tree = { value: 1, children: [] }; const two: Tree = { value: 1, children: [] }; one.children.push(two); two.children.push(one); return walk(one); }
+
 === clear-borrowed
 export function reach(graph: ReadonlyMap<string, readonly string[]>, start: string): number { const seen = new Set<string>(); const open: string[] = [start]; while (open.length > 0) { const id = open.pop(); if (id === undefined || seen.has(id)) { continue; } seen.add(id); Set.prototype.clear.call(seen); open.push(...(graph.get(id) ?? [])); } return seen.size; }
 export function run(): number { return reach(new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]]), "a"); }
@@ -166,6 +366,201 @@ export function run(): number { return reach(new Map<string, string[]>(), "a"); 
 interface Item { readonly name: string; edges: Item[] }
 export function walk(start: Item): number { const open: Item[] = [start]; const seen = new Set<Item>(); let sum = 0; while (open.length > 0) { const item = open.pop(); if (item === undefined || seen.has(item)) { continue; } seen.add(item); sum += 1; item.edges.push({ name: "x", edges: [] }); open.push(...item.edges); } return sum; }
 export function run(): number { return walk({ name: "a", edges: [] }); }
+
+=== held-behind-filled-by-foreach
+interface Tree { readonly value: number; children: Tree[] }
+const held: Tree[][] = [];
+function walk(tree: Tree): number { let sum = 1; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const kids: Tree[] = []; const root: Tree = { value: 1, children: kids }; held.push(kids); held.forEach((back: Tree[]): void => { back.push(root); }); return walk(root); }
+
+=== held-behind-filled-by-loop
+interface Tree { readonly value: number; children: Tree[] }
+const held: Tree[][] = [];
+function walk(tree: Tree): number { let sum = 1; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const kids: Tree[] = []; const root: Tree = { value: 1, children: kids }; held.push(kids); for (const back of held) { back.push(root); } return walk(root); }
+
+=== held-behind-filled-by-outer
+interface Tree { readonly value: number; children: Tree[] }
+const held: Tree[][] = [];
+function walk(tree: Tree): number { let sum = 1; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const kids: Tree[] = []; const root: Tree = { value: 1, children: kids }; held.push(kids); const back = held[0]; if (back !== undefined) { back.push(root); } return walk(root); }
+
+=== held-behind-filled-by-pop
+interface Tree { readonly value: number; children: Tree[] }
+const held: Tree[][] = [];
+function walk(tree: Tree): number { let sum = 1; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const kids: Tree[] = []; const root: Tree = { value: 1, children: kids }; held.push(kids); held.pop()?.push(root); return walk(root); }
+
+=== held-behind-outer-given
+interface Tree { readonly value: number; children: Tree[] }
+const held: Tree[][] = [];
+function fill(all: Tree[][], root: Tree): void { for (const back of all) { back.push(root); } }
+function walk(tree: Tree): number { let sum = 1; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const kids: Tree[] = []; const root: Tree = { value: 1, children: kids }; held.push(kids); fill(held, root); return walk(root); }
+
+=== held-behind-outer-of-outer
+interface Tree { readonly value: number; children: Tree[] }
+const held: Tree[][] = []; const far: Tree[][][] = [];
+function walk(tree: Tree): number { let sum = 1; for (const child of tree.children.slice()) { sum += walk(child); } return sum; }
+export function run(): number { const kids: Tree[] = []; const root: Tree = { value: 1, children: kids }; held.push(kids); far.push(held); for (const some of far) { for (const back of some) { back.push(root); } } return walk(root); }
+
+=== held-behind-self
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+const held: Tree[][] = [];
+function f(tree: Tree): number { const stack: Tree[] = [tree]; while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(node); } held.push(stack); return held.length; }
+export function run(): number { return f({ value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }); }
+
+=== held-null-for-null
+interface Item { readonly value: number; readonly kids: readonly Item[] }
+function f(item: Item): number { let n = 0; const stack: (Item | null)[] = [item, null]; while (stack.length > 0) { const one = stack.pop(); if (one === undefined) { break; } n++; stack.push(null); } return n; }
+export function run(): number { return f({ value: 1, kids: [{ value: 2, kids: [] }] }); }
+
+=== held-props-assigned
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function walk({ tree, first }: { readonly tree: Tree; readonly first: Tree }): number { tree = first; let sum = tree.value; for (const child of tree.children) { sum += walk({ tree: child, first }); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }; return walk({ tree, first: tree }); }
+
+=== held-props-computed
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+const key = "tree";
+function walk({ tree }: { readonly tree: Tree }): number { let sum = tree.value; for (const child of tree.children) { sum += walk({ tree: child, [key]: tree }); } return sum; }
+export function run(): number { return walk({ tree: { value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] } }); }
+
+=== held-props-cycle
+interface Tree { readonly value: number; children: Tree[] }
+function walk({ tree }: { readonly tree: Tree }): number { let sum = tree.value; for (const child of tree.children) { sum += walk({ tree: child }); } return sum; }
+export function run(): number { const root: Tree = { value: 1, children: [] }; root.children.push(root); return walk({ tree: root }); }
+
+=== held-props-default
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+const again: Tree = { value: 1, children: [{ value: 2, children: [] }] };
+function walk({ tree = again }: { readonly tree?: Tree }): number { let sum = tree.value; for (const child of tree.children) { sum += walk({ tree: child.children[9] }); } return sum; }
+export function run(): number { return walk({ tree: { value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] } }); }
+
+=== held-props-getter
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function walk({ tree }: { readonly tree: Tree }): number { let sum = tree.value; for (const child of tree.children) { sum += walk({ get tree(): Tree { return tree; } }) + child.value; } return sum; }
+export function run(): number { return walk({ tree: { value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] } }); }
+
+=== held-props-handed-on
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+interface Props { readonly tree: Tree }
+function part({ tree }: Props): number { return all({ trees: [tree] }) + tree.value; }
+function all({ trees }: { readonly trees: readonly Tree[] }): number { let sum = 0; for (const tree of trees) { sum += part({ tree }); } return sum; }
+export function run(): number { return part({ tree: { value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] } }); }
+
+=== held-props-self-named
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function walk({ tree }: { readonly tree: Tree }): number { let sum = tree.value; for (const child of tree.children) { sum += walk({ tree: tree }) + child.value; } return sum; }
+export function run(): number { return walk({ tree: { value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] } }); }
+
+=== held-props-self
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function walk({ tree }: { readonly tree: Tree }): number { let sum = tree.value; for (const child of tree.children) { sum += walk({ tree }) + child.value; } return sum; }
+export function run(): number { return walk({ tree: { value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] } }); }
+
+=== held-props-spread-last
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function walk({ tree }: { readonly tree: Tree }): number { let sum = tree.value; for (const child of tree.children) { sum += walk({ tree: child, ...{ tree, name: 1 } }); } return sum; }
+export function run(): number { return walk({ tree: { value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] } }); }
+
+=== held-props-swapped
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function walk({ left, right }: { readonly left: Tree; readonly right: Tree }): number { let sum = left.value; for (const child of right.children) { sum += child.value + walk({ left: right, right: left }); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }; return walk({ left: tree, right: tree }); }
+
+=== held-props-twice-last-wins
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function walk({ tree }: { readonly tree: Tree }): number { let sum = tree.value; for (const child of tree.children) { sum += walk({ tree: child, ...{ tree } }); } return sum; }
+export function run(): number { return walk({ tree: { value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] } }); }
+
+=== held-undefined-always
+interface Item { readonly value: number; readonly kids: readonly Item[] }
+function f(item: Item): number { let n = 0; const stack: (Item | undefined)[] = [item]; while (stack.length > 0) { const one = stack.pop(); n++; if (one !== undefined) { stack.push(...one.kids); } stack.push(undefined); } return n; }
+export function run(): number { return f({ value: 1, kids: [{ value: 2, kids: [] }] }); }
+
+=== held-undefined-for-undefined
+interface Item { readonly value: number; readonly kids: readonly Item[] }
+function f(item: Item): number { let n = 0; const stack: (Item | undefined)[] = [item, undefined]; while (stack.length > 0) { const one = stack.pop(); if (one === undefined) { stack.push(undefined, undefined); continue; } n++; stack.push(...one.kids); } return n; }
+export function run(): number { return f({ value: 1, kids: [{ value: 2, kids: [] }] }); }
+
+=== held-undefined-optional
+interface Item { readonly value: number; readonly kids: readonly Item[] }
+function f(item: Item): number { let n = 0; const stack: (Item | undefined)[] = [item]; while (stack.length > 0) { const one = stack.pop(); n++; stack.push(...(one?.kids ?? []), undefined); } return n; }
+export function run(): number { return f({ value: 1, kids: [{ value: 2, kids: [] }] }); }
+
+=== held-variable-becomes-part
+interface Tree { readonly value: number; children: Tree[] }
+function drain(stack: Tree[]): number { while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(...node.children); } return 1; }
+export function run(): number { const list: Tree[] = []; const root: Tree = { value: 1, children: [] }; root.children = list; list.push(root, root); return drain(list); }
+
+=== held-variable-cycle-alias
+interface Tree { readonly value: number; children: Tree[] }
+function drain(stack: Tree[]): number { while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(...node.children); } return 1; }
+export function run(): number { const loop: Tree = { value: 1, children: [] }; loop.children.push(loop); const list: Tree[] = [loop]; const same = list; return drain(same); }
+
+=== held-variable-cycle-copied
+interface Tree { readonly value: number; children: Tree[] }
+function drain(stack: Tree[]): number { while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(...node.children); } return 1; }
+export function run(): number { const loop: Tree = { value: 1, children: [] }; loop.children.push(loop); const list: Tree[] = [...[loop]]; return drain(list); }
+
+=== held-variable-cycle-first
+interface Tree { readonly value: number; children: Tree[] }
+function drain(stack: Tree[]): number { while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(...node.children); } return 1; }
+export function run(): number { const loop: Tree = { value: 1, children: [] }; loop.children.push(loop); const list: Tree[] = [loop]; return drain(list); }
+
+=== held-variable-cycle-handed
+interface Tree { readonly value: number; children: Tree[] }
+function drain(stack: Tree[]): number { while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(...node.children); } return 1; }
+function through(list: Tree[]): number { return drain(list); }
+export function run(): number { const loop: Tree = { value: 1, children: [] }; loop.children.push(loop); const list: Tree[] = [loop]; return through(list); }
+
+=== held-variable-cycle-in-helper
+interface Tree { readonly value: number; children: Tree[] }
+function drain(stack: Tree[]): number { while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(...node.children); } return 1; }
+function put(list: Tree[], tree: Tree): void { tree.children.push(tree); list.push(tree); }
+export function run(): number { const list: Tree[] = []; put(list, { value: 1, children: [] }); return drain(list); }
+
+=== held-variable-cycle-later
+interface Tree { readonly value: number; children: Tree[] }
+function drain(stack: Tree[]): number { while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(...node.children); } return 1; }
+export function run(): number { const first: Tree = { value: 1, children: [] }; const list: Tree[] = [first]; first.children.push(first); return drain(list); }
+
+=== held-variable-cycle-put
+interface Tree { readonly value: number; children: Tree[] }
+function drain(stack: Tree[]): number { while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(...node.children); } return 1; }
+export function run(): number { const loop: Tree = { value: 1, children: [] }; loop.children.push(loop); const list: Tree[] = []; list.push(loop); return drain(list); }
+
+=== held-variable-given-part
+interface Tree { readonly value: number; children: Tree[] }
+function drain(stack: Tree[]): number { while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(...node.children); } return 1; }
+export function run(): number { const root: Tree = { value: 1, children: [] }; const list = root.children; list.push(root, root); return drain(list); }
+
+=== held-variable-grown-by-callback
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function drain(stack: Tree[], seen: () => void): number { let count = 0; while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return count; } count++; seen(); stack.push(...node.children); } return count; }
+export function run(): number { const list: Tree[] = [{ value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }]; return drain(list, (): void => { list.push({ value: 1, children: [] }); }); }
+
+=== held-variable-holder
+interface Tree { readonly value: number; children: Tree[] }
+function make(kids: Tree[]): Tree { return { value: 1, children: kids }; }
+function drain(stack: Tree[]): number { while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(...node.children); } return 1; }
+export function run(): number { const list: Tree[] = []; const root = make(list); list.push(root, root); return drain(list); }
+
+=== held-variable-in-literal-short
+interface Tree { readonly value: number; children: Tree[] }
+function drain(stack: Tree[]): number { while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(...node.children); } return 1; }
+export function run(): number { const children: Tree[] = []; const root: Tree = { value: 1, children }; children.push(root, root); return drain(children); }
+
+=== held-variable-is-part
+interface Tree { readonly value: number; children: Tree[] }
+function drain(stack: Tree[]): number { while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(...node.children); } return 1; }
+export function run(): number { const list: Tree[] = []; const root: Tree = { value: 1, children: list }; list.push(root, root); return drain(list); }
+
+=== held-variable-self
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function drain(stack: Tree[]): number { while (stack.length > 0) { const node = stack.pop(); if (node === undefined) { return 1; } stack.push(node); } return 1; }
+export function run(): number { const list: Tree[] = [{ value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }, { value: 4, children: [] }] }]; return drain(list); }
 
 === identifiers-in-field-of-function
 interface Item { id: number; readonly edges: readonly Item[] }

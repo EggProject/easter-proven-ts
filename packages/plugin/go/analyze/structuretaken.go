@@ -445,18 +445,34 @@ func (search *stepSearch) addParts(growth, loop *shimast.Node, walked *loopWalk)
 		return false
 	}
 
-	for _, argument := range valuesGiven(growth) {
-		path := search.ofSources(search.found.handedOfList([]*shimast.Node{argument}))
-		if path == nil || !path.isLower || path.times == settings.EmptyLength ||
-			!search.found.isGivenOnce(growth, loop, path) {
-			return false
-		}
+	return !slices.ContainsFunc(valuesGiven(growth), func(argument *shimast.Node) bool {
+		sources := search.found.handedOfList([]*shimast.Node{argument})
 
-		walked.names = withNames(walked.names, path.names...)
-		walked.taken.paths = append(walked.taken.paths, path)
+		return (!sources.givesNothing() || !search.isAboveNothing(growth, loop, walked)) &&
+			!search.addPart(search.ofSources(sources), growth, loop, walked)
+	})
+}
+
+// addPart is addParts for the path to one argument.
+func (search *stepSearch) addPart(path *structuralPath, growth, loop *shimast.Node, walked *loopWalk) bool {
+	if path == nil || !path.isLower || path.times == settings.EmptyLength ||
+		!search.found.isGivenOnce(growth, loop, path) {
+		return false
 	}
 
+	walked.names = withNames(walked.names, path.names...)
+	walked.taken.paths = append(walked.taken.paths, path)
+
 	return true
+}
+
+// isAboveNothing reports whether the element of a round is an object where a round puts undefined or null
+// into the list. The round of such an element puts nothing there, and it does not count as one.
+func (search *stepSearch) isAboveNothing(growth, loop *shimast.Node, walked *loopWalk) bool {
+	root := walked.taken.variable
+
+	return !search.mayBeList(root) && search.found.isObjectAt(search.namingRoot(root, growth, growth)) &&
+		search.found.isGivenOnce(growth, loop, whatItHeld(growth))
 }
 
 // isGivenOnce reports whether every run of a place in one round of a loop gives another

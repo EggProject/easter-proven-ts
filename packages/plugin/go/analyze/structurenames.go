@@ -169,21 +169,33 @@ func usesAmong(places []*shimast.Node) []*shimast.Node {
 // list follows the values that a list gets after it was made. It may get them only until
 // something else holds it: then it is as if the list was made with them.
 func (search *valueSearch) list(symbol *shimast.Symbol, declaration *shimast.Node) {
+	if shared := search.found.heldByVariables(symbol); shared != nil {
+		search.givenByAll(shared.growths)
+
+		return
+	}
+
 	uses := search.usesOf(symbol, declaration)
 
-	if stopped := search.found.changesList(symbol, uses.others, false, search.names); stopped != nil {
+	if stopped := search.found.closesCycle(symbol, uses.others, search.names); stopped != nil {
 		search.fail(stopped.node, stopped.reason)
 
 		return
 	}
 
 	for _, growth := range uses.growth {
-		if !uses.isBeforeOthers(growth) {
+		if !search.found.putsOnlyNew(growth, search.names) && !uses.isBeforeOthers(growth) {
 			search.fail(growth, changedAfterUse)
 
 			return
 		}
+	}
 
+	search.givenByAll(uses.growth)
+}
+
+func (search *valueSearch) givenByAll(growths []*shimast.Node) {
+	for _, growth := range growths {
 		search.givenBy(growth)
 	}
 }

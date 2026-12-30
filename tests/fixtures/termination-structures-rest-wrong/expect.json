@@ -52,6 +52,98 @@
       },
       {
         "code": "CP200",
+        "file": "src/built-in-callback-of-walk.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/built-in-helper-of-walk.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/built-in-loop-next.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/built-in-loop-stack.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/built-literal-holds-old-list.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/built-literal-holds-old.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/built-literal-then-old.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/built-map-get-self.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/built-map-get-self.ts",
+        "line": 3,
+        "contains": [
+          "tree is used after it was moved into parameter argument 1 of byName.get(\"a\")?.push at src/built-map-get-self.ts:3, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/built-map-key-self.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/built-map-loop-self.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/built-next-literal-of-self.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in chain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/built-outside-callback-loop.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the while loop in sum."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/built-outside-callback-loop.ts",
+        "line": 4,
+        "contains": ["End not proven for the spread of node.children in sum."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/built-parent-pointer-walked.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
         "file": "src/clear-in-function.ts",
         "line": 2,
         "contains": ["Contract not proven for end of the while loop in reach."]
@@ -151,6 +243,224 @@
         "file": "src/graph-grows-map.ts",
         "line": 1,
         "contains": ["End not proven for the spread of (graph.get(id) ?? []) in reach."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-behind-filled-by-loop.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/held-behind-filled-by-loop.ts",
+        "line": 4,
+        "contains": [
+          "root is used after it was moved into held at src/held-behind-filled-by-loop.ts:4."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/held-behind-filled-by-loop.ts",
+        "line": 4,
+        "contains": [
+          "root is used after it was moved into back at src/held-behind-filled-by-loop.ts:4."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-behind-filled-by-outer.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/held-behind-filled-by-outer.ts",
+        "line": 4,
+        "contains": [
+          "root is used after it was moved into held at src/held-behind-filled-by-outer.ts:4."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/held-behind-filled-by-outer.ts",
+        "line": 4,
+        "contains": [
+          "root is used after it was moved into back at src/held-behind-filled-by-outer.ts:4."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-behind-self.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-null-for-null.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-props-assigned.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-props-assigned.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-props-computed.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-props-computed.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "TS1117",
+        "file": "src/held-props-computed.ts",
+        "line": 3,
+        "contains": ["An object literal cannot have multiple properties with the same name."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-props-cycle.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-props-cycle.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-props-getter.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-props-handed-on.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion part -> all -> part."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-props-self.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-props-spread-last.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-props-spread-last.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "TS2783",
+        "file": "src/held-props-spread-last.ts",
+        "line": 2,
+        "contains": ["'tree' is specified more than once, so this usage will be overwritten."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-props-swapped.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-undefined-always.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-undefined-always.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of one.kids in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-undefined-for-undefined.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-undefined-for-undefined.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of one.kids in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-variable-cycle-first.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in drain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-variable-cycle-first.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of node.children in drain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-variable-cycle-put.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in drain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-variable-cycle-put.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of node.children in drain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-variable-in-literal-short.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in drain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-variable-in-literal-short.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of node.children in drain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-variable-is-part.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in drain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-variable-is-part.ts",
+        "line": 2,
+        "contains": ["End not proven for the spread of node.children in drain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/held-variable-self.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in drain."]
       },
       {
         "code": "CP200",
@@ -334,31 +644,13 @@
         "code": "CP200",
         "file": "src/list-push-foreach.ts",
         "line": 2,
-        "contains": ["End not proven for the for...of over kids in walk."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/list-push-foreach.ts",
-        "line": 2,
         "contains": ["End not proven for the recursion walk -> walk."]
       },
       {
         "code": "CP200",
         "file": "src/list-push-index-walk.ts",
         "line": 2,
-        "contains": ["Contract not proven for end of the for loop in walk."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/list-push-index-walk.ts",
-        "line": 2,
         "contains": ["End not proven for the recursion walk -> walk."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/list-push-loop.ts",
-        "line": 2,
-        "contains": ["End not proven for the for...of over kids in walk."]
       },
       {
         "code": "CP200",
@@ -371,12 +663,6 @@
         "file": "src/list-push-map-walk.ts",
         "line": 2,
         "contains": ["End not proven for the recursion walk -> (anonymous function) -> walk."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/list-push-optional.ts",
-        "line": 2,
-        "contains": ["End not proven for the for...of over kids in walk."]
       },
       {
         "code": "CP200",
@@ -582,12 +868,6 @@
         "code": "CP200",
         "file": "src/list-unshift-loop.ts",
         "line": 2,
-        "contains": ["End not proven for the for...of over kids in walk."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/list-unshift-loop.ts",
-        "line": 2,
         "contains": ["End not proven for the recursion walk -> walk."]
       },
       {
@@ -613,12 +893,6 @@
         "file": "src/list-write-map.ts",
         "line": 2,
         "contains": ["End not proven for the recursion walk -> (anonymous function) -> walk."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/list-written-index.ts",
-        "line": 2,
-        "contains": ["End not proven for the for...of over kids in walk."]
       },
       {
         "code": "CP200",

@@ -278,7 +278,7 @@ func (search *valueSearch) field(place, object *shimast.Node, name string) {
 	}
 
 	names := withNames(search.names, name)
-	if changed := search.found.unchangedNames(names); changed != nil {
+	if changed := search.found.unchangedFor(names, neverRuns); changed != nil {
 		search.fail(place, "gives a value from a field that can change: "+search.found.describe(changed))
 
 		return

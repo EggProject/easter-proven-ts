@@ -17,13 +17,19 @@ type listSearch struct {
 	// returned are the places in returns that were followed: a function can give back what it gets from
 	// itself.
 	returned map[*shimast.Node]bool
-	stopped  *obstacle
+	// keepers are the variables of the lists that hold such a list as an element.
+	keepers map[*shimast.Symbol]bool
+	stopped *obstacle
 	// names are the fields that can hold such a list.
 	names   []string
 	waiting []*shimast.Node
+	// grown are the places that only put new objects into the lists, when takesNew says that these do not
+	// stop the search.
+	grown []*newPart
 	// staysInPlace says that nothing else may get the list, whatever it does with it. An element
 	// that is a list does not count.
 	staysInPlace bool
+	takesNew     bool
 	// keepsSize says that the lists may not get a number or a text either: it closes no
 	// cycle, but the list gets longer.
 	keepsSize bool
@@ -32,8 +38,9 @@ type listSearch struct {
 func (found *structures) newListSearch(keepsSize bool, names ...string) *listSearch {
 	return &listSearch{
 		found: found, names: names, waiting: nil, symbols: map[*shimast.Symbol]bool{}, stopped: nil,
-		returned:  map[*shimast.Node]bool{},
-		keepsSize: keepsSize, staysInPlace: false,
+		returned: map[*shimast.Node]bool{},
+		keepers:  map[*shimast.Symbol]bool{}, keepsSize: keepsSize, staysInPlace: false,
+		grown: nil, takesNew: false,
 	}
 }
 
@@ -50,6 +57,24 @@ func (found *structures) changesList(
 	}
 
 	return search.run()
+}
+
+// closesCycle is changesList for a list that may get new objects at any time.
+func (found *structures) closesCycle(
+	known *shimast.Symbol, places []*shimast.Node, names []string,
+) *obstacle {
+	search := found.newListSearch(false, slices.Clone(names)...)
+	search.symbols[known], search.takesNew = true, true
+
+	for _, place := range places {
+		search.use(place)
+	}
+
+	if stopped := search.run(); stopped != nil {
+		return stopped
+	}
+
+	return firstClosing(search.grown, search.names)
 }
 
 // onlyLooksAt reports whether a use of a list reads the list in place, and gives it to nothing
@@ -377,7 +402,7 @@ func (search *listSearch) member(list, access *shimast.Node) {
 // method judges the call of a method of a list.
 func (search *listSearch) method(list, call *shimast.Node, name string) {
 	switch {
-	case search.changedBy(call, name):
+	case search.changedBy(call, name) && !search.getsNew(call, name):
 		search.stop(call, changesPartList)
 	case slices.Contains([]string{sortMethod, reverseMethod, copyWithinMethod, fillMethod}, name):
 		// These give the list itself.
@@ -389,6 +414,20 @@ func (search *listSearch) method(list, call *shimast.Node, name string) {
 
 		search.inner(list, func() { search.innerBy(call, name) })
 	}
+}
+
+// getsNew notes a method that puts only new objects into a list, when the search takes them.
+func (search *listSearch) getsNew(call *shimast.Node, name string) bool {
+	if !search.takesNew || !slices.Contains([]string{pushMethod, unshiftMethod, spliceMethod}, name) {
+		return false
+	}
+
+	part := search.found.newPartOf(call)
+	if part != nil {
+		search.grown = append(search.grown, part)
+	}
+
+	return part != nil
 }
 
 // changedBy reports whether a method puts something into a list, or gives the list itself to code
@@ -540,6 +579,18 @@ func (search *listSearch) argument(list, call *shimast.Node) {
 	if handed := search.found.handedIn(call); handed != nil && !handed.isList && search.isHandedOn(list, handed) {
 		// Object.freeze(list) gives the list itself.
 		search.use(call)
+
+		return
+	}
+
+	if outer := search.found.keptIn(list, call); outer != nil {
+		search.keeper(call, outer)
+
+		return
+	}
+
+	if holder := search.found.mapWith(call); holder != nil {
+		search.intoMap(holder)
 
 		return
 	}

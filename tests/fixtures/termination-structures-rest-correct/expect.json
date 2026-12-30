@@ -23,6 +23,56 @@
       "returns": 4
     },
     {
+      "module": "built-grown-behind-walk.js",
+      "expression": "module.run()",
+      "returns": 7
+    },
+    {
+      "module": "built-grown-deep.js",
+      "expression": "module.run()",
+      "returns": 6
+    },
+    {
+      "module": "built-grown-stack.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "built-list-first.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "built-map-get-literal.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "built-map-only-asked.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "built-next-written.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "built-parent-pointer.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "built-push-literal-loop.js",
+      "expression": "module.run()",
+      "returns": 7
+    },
+    {
+      "module": "built-push-literal.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
       "module": "class-graph.js",
       "expression": "module.run()",
       "returns": 2
@@ -46,6 +96,81 @@
       "module": "g3-graph-stack.js",
       "expression": "module.run()",
       "returns": 2
+    },
+    {
+      "module": "held-behind-local.js",
+      "expression": "module.run()",
+      "returns": 0
+    },
+    {
+      "module": "held-behind.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "held-null-beside.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "held-props-depth.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "held-props-handed-on.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "held-props-renamed.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "held-props-two.js",
+      "expression": "module.run()",
+      "returns": 5
+    },
+    {
+      "module": "held-props.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "held-undefined-beside.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "held-variable-alias.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "held-variable-filled.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "held-variable-in-helper.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "held-variable-twice.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "held-variable-two-functions.js",
+      "expression": "module.run()",
+      "returns": 6
+    },
+    {
+      "module": "held-variable.js",
+      "expression": "module.run()",
+      "returns": 1
     },
     {
       "module": "identifiers-record.js",

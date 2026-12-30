@@ -16,6 +16,8 @@ import (
 type partIndex struct {
 	reads  map[string][]*shimast.Node
 	writes map[string][]*shimast.Node
+	// renewed are the writes that give a field a new object which holds nothing older.
+	renewed map[string][]*newPart
 	// general is the first place that can write any field of any object.
 	general *obstacle
 	// lists are values that can be an array which is a part, although no name shows it.
@@ -47,7 +49,8 @@ func (found *structures) partsIndex() *partIndex {
 
 	found.index = &partIndex{
 		reads: map[string][]*shimast.Node{}, writes: map[string][]*shimast.Node{}, lists: nil, general: nil,
-		grown: nil, growths: nil, numbered: nil, handed: nil, givenOutside: nil,
+		renewed: map[string][]*newPart{},
+		grown:   nil, growths: nil, numbered: nil, handed: nil, givenOutside: nil,
 	}
 
 	for _, file := range found.analyzer.program.SourceFiles() {
@@ -472,7 +475,11 @@ func (found *structures) noteWrite(access *shimast.Node, name string) {
 		found.index.grown = append(found.index.grown, access.Expression())
 	}
 
-	if !found.buildsObject(access) && !found.writesPrimitive(access) {
+	switch {
+	case found.buildsObject(access) || found.writesPrimitive(access):
+	case !isNumberName(name) && found.newPartBy(access) != nil:
+		found.index.renewed[name] = append(found.index.renewed[name], found.newPartBy(access))
+	default:
 		found.index.writes[name] = append(found.index.writes[name], access)
 	}
 }
@@ -733,6 +740,20 @@ func (found *structures) unchangedNames(names []string) *obstacle {
 	return found.unchangedParts(names, false)
 }
 
+// renewals are the writes that only give new objects to fields with some names.
+func (index *partIndex) renewals(names []string) []*newPart {
+	if slices.Contains(names, everyField) {
+		names = slices.Sorted(maps.Keys(index.renewed))
+	}
+
+	var renewals []*newPart
+	for _, name := range names {
+		renewals = append(renewals, index.renewed[name]...)
+	}
+
+	return renewals
+}
+
 // namesRead are the names of a walk, and for every field all names that the program reads.
 func (index *partIndex) namesRead(names []string) []string {
 	if !slices.Contains(names, everyField) {
@@ -766,6 +787,16 @@ func (index *partIndex) writeOf(name string) *shimast.Node {
 // unchangedParts is unchangedNames, for keepsSize also with the places that put a number
 // or a text into a list which is a part.
 func (found *structures) unchangedParts(names []string, keepsSize bool) *obstacle {
+	changes := found.changesOf(names, keepsSize)
+	if changes.missing == nil && len(changes.grown) > settings.EmptyLength {
+		return changes.grown[settings.FirstElement].place
+	}
+
+	return changes.missing
+}
+
+// changesOf are the places that can change the parts with some names.
+func (found *structures) changesOf(names []string, keepsSize bool) *partChanges {
 	key := strconv.FormatBool(keepsSize) + keyOf(names)
 	if known, isKnown := found.unchanged[key]; isKnown {
 		return known
@@ -773,12 +804,13 @@ func (found *structures) unchangedParts(names []string, keepsSize bool) *obstacl
 
 	index := found.partsIndex()
 	if index.general != nil {
-		found.unchanged[key] = index.general
+		found.unchanged[key] = &partChanges{missing: index.general, grown: nil}
 
-		return index.general
+		return found.unchanged[key]
 	}
 
 	search := found.newListSearch(keepsSize)
+	search.takesNew = !keepsSize
 	search.follow(index.lists...)
 
 	for _, name := range names {
@@ -791,7 +823,12 @@ func (found *structures) unchangedParts(names []string, keepsSize bool) *obstacl
 		search.addName(name)
 	}
 
-	found.unchanged[key] = search.run()
+	changes := &partChanges{missing: search.run(), grown: append(index.renewals(names), search.grown...)}
+	if changes.missing == nil {
+		changes.missing = firstClosing(changes.grown, slices.Concat(names, search.names))
+	}
+
+	found.unchanged[key] = changes
 
 	return found.unchanged[key]
 }

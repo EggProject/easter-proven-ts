@@ -29,11 +29,13 @@ type structures struct {
 	// codeParts remembers what a node runs (partOfCode).
 	codeParts map[*shimast.Node]*codePart
 	// unchanged remembers for a set of names which place can change a part.
-	unchanged map[string]*obstacle
+	unchanged map[string]*partChanges
 	// edges are the edges of the call graph that a proof has to look at.
 	edges *runIndex
 	// cycles remembers which values were found to have no cycle.
 	cycles map[cycleQuestion]*obstacle
+	// shared remembers the variables that alone hold a list.
+	shared map[*shimast.Symbol]*variableList
 	// filled remembers what the variables with a list get after their declaration.
 	filled map[*shimast.Symbol]*listContents
 	// loops are the loops that get a check in front of them, with the value to check.
@@ -71,10 +73,10 @@ type obstacle struct {
 func newStructures(analyzer *Analyzer) *structures {
 	found := &structures{
 		analyzer: analyzer, index: nil, stores: nil, openSites: nil,
-		codeParts: map[*shimast.Node]*codePart{}, unchanged: map[string]*obstacle{},
+		codeParts: map[*shimast.Node]*codePart{}, unchanged: map[string]*partChanges{},
 		edges:  nil,
 		cycles: map[cycleQuestion]*obstacle{}, filled: map[*shimast.Symbol]*listContents{},
-		asked: nil, known: map[string]*structureObligation{},
+		shared: map[*shimast.Symbol]*variableList{}, asked: nil, known: map[string]*structureObligation{},
 		settled: settings.EmptyLength, proven: nil, loops: map[*shimast.Node]loopStructure{},
 		givenInCall: nil, runners: nil,
 	}
