@@ -17,6 +17,8 @@ const firstEpoch = 0
 // destructuring assignment writes every target of its pattern. Any of them can
 // change a value other references see, so it starts a new epoch.
 func (prover *prover) assignMember(assigned *shimast.Node, stored value) {
+	written := prover.writtenLengthOf(assigned)
+
 	switch assigned.Kind {
 	case shimast.KindPropertyAccessExpression:
 		prover.assignProperty(assigned, stored)
@@ -30,6 +32,7 @@ func (prover *prover) assignMember(assigned *shimast.Node, stored value) {
 	}
 
 	prover.nextOwnEpoch()
+	prover.noteWrittenLength(assigned, written, stored)
 }
 
 // assignProperty stores a value in object.name.

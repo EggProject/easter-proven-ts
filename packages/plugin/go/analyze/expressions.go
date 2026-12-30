@@ -456,6 +456,8 @@ func (prover *prover) elementAccess(node *shimast.Node) value {
 
 	indexValue := prover.value(access.ArgumentExpression)
 	if access.QuestionDotToken != nil || object.array == nil {
+		prover.noteLetter(node, object, indexValue)
+
 		return prover.opaqueOf(node, nodeText(prover.file, node)+" (index not proven in bounds)")
 	}
 

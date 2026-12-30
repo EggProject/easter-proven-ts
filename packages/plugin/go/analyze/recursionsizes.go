@@ -23,9 +23,15 @@ const (
 	trimEndMethod   = "trimEnd"
 	// lastIndexOfMethod gives a place in a text, as indexOf does.
 	lastIndexOfMethod = "lastIndexOf"
+	// charAtMethod gives a part with at most one letter, and atMethod undefined where nothing is.
+	charAtMethod = "charAt"
+	atMethod     = "at"
 	// startsWithMethod and endsWithMethod ask, as includesMethod does, whether a text has another one.
 	startsWithMethod = "startsWith"
 	endsWithMethod   = "endsWith"
+	// elementsBeforeInserted is the number of the arguments of splice in front of those that it
+	// puts into the list.
+	elementsBeforeInserted = 2
 	// partLengthLabel ends the text of a hypothesis about the length of a part.
 	partLengthLabel = "(...): the length of a part"
 )
@@ -40,8 +46,8 @@ type notedSizes struct {
 	resultLengths map[*shimast.Node]smt.Term
 	// taken says for a call that takes an element out of a list when it gives undefined, and
 	// takenNames the same for the names that got such an element (absenceOf).
-	taken      map[*shimast.Node]smt.Term
-	takenNames map[*shimast.Symbol]smt.Term
+	taken      map[*shimast.Node]absence
+	takenNames map[*shimast.Symbol]absence
 	// spreadSizes are the sizes of the lists that calls spread, and boundValues the values that
 	// bind gets.
 	spreadSizes map[*shimast.Node]sizedValue
@@ -50,11 +56,17 @@ type notedSizes struct {
 	aboutTexts map[int]bool
 }
 
+// absence says when something is undefined. It is asked only where the code asks, because the
+// length of a text costs the questions about every loop around it.
+type absence func() smt.Term
+
+func isAbsentWhen(absent smt.Term) absence { return func() smt.Term { return absent } }
+
 func newNotedSizes() *notedSizes {
 	return &notedSizes{
 		partLengths: map[*shimast.Symbol]smt.Term{}, resultLengths: map[*shimast.Node]smt.Term{},
-		taken:      map[*shimast.Node]smt.Term{},
-		takenNames: map[*shimast.Symbol]smt.Term{}, spreadSizes: map[*shimast.Node]sizedValue{},
+		taken:      map[*shimast.Node]absence{},
+		takenNames: map[*shimast.Symbol]absence{}, spreadSizes: map[*shimast.Node]sizedValue{},
 		boundValues: map[*shimast.Node]value{}, aboutTexts: map[int]bool{},
 	}
 }
@@ -65,8 +77,10 @@ type partSource struct {
 	callee    *shimast.Node
 	list      *arrayHandle
 	arguments []value
-	method    string
-	size      partSize
+	// written are the expressions of the arguments.
+	written []*shimast.Node
+	method  string
+	size    partSize
 	// holdsNull says that an element of the list can be null, which is no value either.
 	holdsNull bool
 	isList    bool
@@ -105,15 +119,18 @@ func (prover *prover) isRecursive() bool {
 func (prover *prover) partSourceOf(node, callee *shimast.Node, receiver value, arguments []value) *partSource {
 	isRecursive := prover.isRecursive()
 	if !isRecursive && !hasLoop(prover.scope) ||
-		!prover.runsLibraryMethod(node, callee) || receiver.mayBeAbsent() && !receiver.isScalar() {
+		!prover.runsLibraryMethod(node, callee) ||
+		// Where the call ran, there was a list.
+		receiver.mayBeAbsent() && !receiver.isScalar() && callee.Flags&shimast.NodeFlagsOptionalChain != noFlags {
 		return nil
 	}
 
 	method, _ := prover.analyzer.accessedName(callee)
 	source := &partSource{
-		callee: callee, list: receiver.array, arguments: arguments, method: method, holdsNull: true,
-		isList: !receiver.isScalar(),
-		size:   partSize{term: receiver.term},
+		callee: callee, list: receiver.array, arguments: arguments, written: node.Arguments(), method: method,
+		holdsNull: true,
+		isList:    !receiver.isScalar(),
+		size:      partSize{term: receiver.term},
 	}
 
 	if receiver.isScalar() {
@@ -150,7 +167,7 @@ func (prover *prover) textSource(source *partSource) *partSource {
 	if source.size.term.Sort != smt.String || !slices.Contains(
 		[]string{
 			substringMethod, trimStartMethod, trimEndMethod, indexOfMethod, lastIndexOfMethod,
-			startsWithMethod, endsWithMethod, includesMethod,
+			startsWithMethod, endsWithMethod, includesMethod, charAtMethod, atMethod,
 		}, source.method,
 	) {
 		return nil
@@ -172,9 +189,12 @@ func (prover *prover) listSource(source *partSource, receiver value) *partSource
 	list := source.callee.Expression()
 
 	length, isKnown := prover.lengthOfList(list, receiver)
-	if !isKnown || !slices.Contains(append(listsOfParts(), popMethod, shiftMethod, indexOfMethod), source.method) ||
+	if !isKnown || !slices.Contains(append(
+		listsOfParts(), popMethod, shiftMethod, spliceMethod, indexOfMethod, atMethod,
+	), source.method) ||
 		// A list of which only the first length is known does not show how long it is after the call.
-		source.takesElement() && source.list == nil ||
+		source.changesList() && source.list == nil ||
+		source.method == spliceMethod && len(source.arguments) > elementsBeforeInserted ||
 		prover.analyzer.replacedOperationOf(list) != "" {
 		return nil
 	}
@@ -266,7 +286,7 @@ func (prover *prover) noteElement(symbol *shimast.Symbol, access *shimast.Node) 
 		[]smt.Term{smt.Or(absent, smt.Compare(settings.GreaterThan, length, smt.Number(float64(position))))},
 		nodeText(prover.file, access)+": the list has this element",
 	)
-	prover.noted.takenNames[symbol] = absent
+	prover.noted.takenNames[symbol] = isAbsentWhen(absent)
 }
 
 // notePattern compares the list that a pattern takes apart with what the names of the
@@ -329,39 +349,47 @@ func (prover *prover) noteTaken(symbol *shimast.Symbol, name *shimast.Node, abse
 	if current.isKnown() {
 		prover.state.set(symbol, current.withAbsent(absent))
 	} else {
-		prover.noted.takenNames[symbol] = absent
+		prover.noted.takenNames[symbol] = isAbsentWhen(absent)
 	}
 }
 
 // absenceOf says when a name is undefined whose value is not known, because it was taken out
 // of a list that can have no element left.
 func (prover *prover) absenceOf(node *shimast.Node) (smt.Term, bool) {
+	if absent, isTaken := prover.noted.taken[skipOuter(node)]; isTaken {
+		return absent(), true
+	}
+
 	symbol := prover.analyzer.variableOf(skipOuter(node))
 	if symbol == nil {
 		return smt.BooleanLiteral(false), false
 	}
 
 	absent, isTaken := prover.noted.takenNames[symbol]
+	if !isTaken {
+		return smt.BooleanLiteral(false), false
+	}
 
-	return absent, isTaken
+	return absent(), true
 }
 
-// comparedWithUndefined evaluates the comparison with undefined of a known value, or of a name
-// whose value is not known (absenceOf).
+// comparedWithUndefined evaluates the comparison with undefined of a known value, or of an
+// expression of which only is known when it is undefined (absenceOf).
 func (prover *prover) comparedWithUndefined(node *shimast.Node, left, right value) (smt.Term, bool) {
 	expression := node.AsBinaryExpression()
-	if comparison, found := undefinedComparison(expression.OperatorToken.Kind, left, right); found {
-		return comparison, true
-	}
 
 	name := expression.Left
 	if isUndefined(left) {
 		name, left, right = expression.Right, right, left
 	}
 
+	if !isUndefined(right) || left.isKnown() && left.mayBeAbsent() {
+		return undefinedComparison(expression.OperatorToken.Kind, left, right)
+	}
+
 	absent, isTaken := prover.absenceOf(name)
-	if !isTaken || left.isKnown() {
-		return absent, false
+	if !isTaken {
+		return undefinedComparison(expression.OperatorToken.Kind, left, right)
 	}
 
 	known := scalarValue(smt.BooleanLiteral(true))
@@ -487,8 +515,10 @@ func (prover *prover) comparePart(source *partSource, result value) value {
 	}
 
 	switch {
-	case source.takesElement():
+	case source.changesList():
 		prover.compareTaken(source)
+	case source.method == atMethod:
+		prover.noteRead(source.callee.Parent, source.size)
 	case source.method == indexOfMethod || source.method == lastIndexOfMethod:
 		prover.noteFound(source, result)
 	case source.asksForText():
@@ -539,12 +569,12 @@ func (prover *prover) compareTaken(source *partSource) {
 		return
 	}
 
-	facts := source.lengthOfPart(length, smt.BooleanLiteral(true))
+	facts := source.lengthOfPart(length, source.leavesOut())
 
 	// Only an element that was there and was taken out is a value.
-	if !source.holdsNull {
+	if source.takesElement() && !source.holdsNull {
 		absent := prover.freshVariable(smt.Boolean)
-		prover.noted.taken[source.callee.Parent] = absent
+		prover.noted.taken[source.callee.Parent] = isAbsentWhen(absent)
 		facts = smt.And(facts, smt.Or(absent, partSize{term: length}.isShorterThan(source.size)))
 	}
 
@@ -578,9 +608,9 @@ func (prover *prover) noteSlice(call *textCallee, bounds []smt.Term, result valu
 
 	label := nodeText(prover.file, call.node)
 	_ = prover.comparePart(&partSource{
-		callee: call.node, list: nil, arguments: arguments, method: sliceMethod, holdsNull: true,
-		isList: false,
-		size:   partSize{term: prover.lengthOfText(call.text, label)},
+		callee: call.node, list: nil, arguments: arguments, written: call.node.Arguments(), method: sliceMethod,
+		holdsNull: true, isList: false,
+		size: partSize{term: prover.lengthOfText(call.text, label)},
 	}, result)
 }
 
@@ -663,7 +693,12 @@ func (source *partSource) foundBehindStart(place smt.Term) []smt.Term {
 	)}
 }
 
-// takesElement reports whether the method takes an element out of the list itself.
+// changesList reports whether the method takes elements out of the list itself.
+func (source *partSource) changesList() bool {
+	return source.takesElement() || source.method == spliceMethod
+}
+
+// takesElement reports whether the method takes one element out of the list itself, and gives it.
 func (source *partSource) takesElement() bool {
 	return source.method == popMethod || source.method == shiftMethod
 }
@@ -689,16 +724,39 @@ func (source *partSource) leavesOut() smt.Term {
 			source.when(settings.SecondArgument, source.endsBeforeLast),
 		)
 	case substringMethod:
-		// The smaller one of two bounds is the start.
-		starts := source.when(settings.FirstArgument, isBehindFirst)
-		if len(source.arguments) > settings.SecondArgument {
-			starts = smt.And(starts, source.when(settings.SecondArgument, isBehindFirst))
+		if len(source.arguments) <= settings.SecondArgument || isUndefined(source.arguments[settings.SecondArgument]) {
+			return source.when(settings.FirstArgument, isBehindFirst)
 		}
 
-		return starts
+		// The smaller one of two bounds is the start, and the larger one the end.
+		return smt.Or(source.whenBoth(isBehindFirst), source.whenBoth(source.isInFrontOfEnd))
+	case popMethod, shiftMethod:
+		return smt.BooleanLiteral(true)
+	case spliceMethod:
+		return source.takesOut()
 	default:
 		return smt.BooleanLiteral(false)
 	}
+}
+
+// takesOut says when splice takes an element out of a list that has one: it starts in the list, and
+// it takes at least one element, or all that follow
+// (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.splice).
+func (source *partSource) takesOut() smt.Term {
+	inside := source.when(settings.FirstArgument, func(start smt.Term) smt.Term {
+		return smt.Compare(settings.LessThan, start, source.size.term)
+	})
+
+	if len(source.arguments) <= settings.SecondArgument {
+		return inside
+	}
+
+	return smt.And(inside, source.when(settings.SecondArgument, isBehindFirst))
+}
+
+// whenBoth is a condition about both bounds of a part.
+func (source *partSource) whenBoth(holds func(argument smt.Term) smt.Term) smt.Term {
+	return smt.And(source.when(settings.FirstArgument, holds), source.when(settings.SecondArgument, holds))
 }
 
 // when is a condition about an argument that is a number, and false for every other one.
@@ -731,7 +789,122 @@ func (source *partSource) startsBehindFirst(start smt.Term) smt.Term {
 // endsBeforeLast says that slice ends in front of the last element.
 func (source *partSource) endsBeforeLast(end smt.Term) smt.Term {
 	return smt.Or(
-		smt.Compare(settings.LessOrEqual, end, smt.Number(-firstLength)),
-		smt.Compare(settings.LessThan, end, source.size.term),
+		smt.Compare(settings.LessOrEqual, end, smt.Number(-firstLength)), source.isInFrontOfEnd(end),
+	)
+}
+
+// isInFrontOfEnd says that a position is below the length. The length without a written number of
+// at least one always is, because every length is a safe integer: no limit of a length has to
+// be known for that.
+func (source *partSource) isInFrontOfEnd(position smt.Term) smt.Term {
+	for _, argument := range source.written {
+		if source.size.isLessened(position, skipOuter(argument)) {
+			return smt.BooleanLiteral(true)
+		}
+	}
+
+	return smt.Compare(settings.LessThan, position, source.size.term)
+}
+
+// isLessened reports whether a number is a length without the number of at least one that an
+// expression takes from it: length - 1, length -= 1 and length--.
+func (size partSize) isLessened(number smt.Term, expression *shimast.Node) bool {
+	taken := float64(firstLength)
+
+	if expression.Kind == shimast.KindBinaryExpression {
+		written, isWritten := literalNumber(expression.AsBinaryExpression().Right)
+		if !isWritten {
+			return false
+		}
+
+		taken = written
+	}
+
+	return taken >= firstLength &&
+		number.Text == smt.Arithmetic(settings.Subtraction, size.term, smt.Number(taken)).Text
+}
+
+// noteRead says that a read of an element or a letter gives undefined when the list or the text is
+// empty (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.at).
+func (prover *prover) noteRead(read *shimast.Node, size partSize) {
+	absent := prover.freshVariable(smt.Boolean)
+	prover.noted.taken[read] = isAbsentWhen(absent)
+	prover.assume(
+		[]smt.Term{smt.Or(absent, size.isFilled())}, nodeText(prover.file, read)+": nothing stands in an empty one",
+	)
+}
+
+// noteLetter says when text[index] is undefined: a letter stands at every integer from 0 to in front
+// of the length
+// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-stringgetownproperty).
+func (prover *prover) noteLetter(node *shimast.Node, text, index value) {
+	if !isPresentValue(&text, smt.String) || !isPresentValue(&index, smt.Float) {
+		return
+	}
+
+	prover.noted.taken[node] = func() smt.Term {
+		length := prover.lengthOfText(text.term, nodeText(prover.file, node.Expression()))
+
+		return smt.Not(smt.And(
+			smt.IsInteger(index.term),
+			smt.Compare(settings.GreaterOrEqual, index.term, smt.Number(shortestLength)),
+			smt.Compare(settings.LessThan, index.term, length),
+		))
+	}
+}
+
+// writtenLength is a list whose length gets a value, with the length that it had.
+type writtenLength struct {
+	list   *arrayHandle
+	before partSize
+}
+
+// writtenLengthOf is the list whose length an assignment writes in code that can run itself again,
+// or nil.
+func (prover *prover) writtenLengthOf(assigned *shimast.Node) *writtenLength {
+	if !prover.isRecursive() || assigned.Kind != shimast.KindPropertyAccessExpression ||
+		assigned.Name().Text() != lengthProperty {
+		return nil
+	}
+
+	list := prover.value(assigned.Expression())
+	if list.array == nil || list.mayBeAbsent() {
+		return nil
+	}
+
+	return &writtenLength{list: list.array, before: partSize{term: prover.snapshotOf(list.array).length}}
+}
+
+// noteWrittenLength says that a list has the length that it got: every other value throws a
+// RangeError
+// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-arraysetlength).
+func (prover *prover) noteWrittenLength(assigned *shimast.Node, written *writtenLength, stored value) {
+	if written == nil || !isPresentValue(&stored, smt.Float) {
+		return
+	}
+
+	length := prover.snapshotOf(written.list).length
+	if length.Text == written.before.term.Text {
+		return
+	}
+
+	facts := []smt.Term{
+		smt.Compare(settings.GreaterOrEqual, length, stored.term),
+		smt.Compare(settings.LessOrEqual, length, stored.term),
+	}
+
+	change := assigned.Parent
+	if change.Kind == shimast.KindBinaryExpression &&
+		change.AsBinaryExpression().OperatorToken.Kind == shimast.KindEqualsToken {
+		change = skipOuter(change.AsBinaryExpression().Right)
+	}
+
+	if written.before.isLessened(stored.term, change) {
+		facts = append(facts, partSize{term: length}.isShorterThan(written.before))
+	}
+
+	prover.assume(
+		[]smt.Term{implies(smt.And(prover.path...), smt.And(facts...))},
+		nodeText(prover.file, assigned)+": the length that the list got",
 	)
 }

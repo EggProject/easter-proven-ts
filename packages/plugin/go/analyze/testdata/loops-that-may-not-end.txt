@@ -1415,3 +1415,7 @@ export function run(queue: number[]): void { while (queue.length > 0) { queue.sp
 === shorter splice zero count
 want: [CP200]
 export function run(queue: number[]): void { while (queue.length > 0) { queue.splice(-1, 0); } }
+
+=== constant loop constant
+want: [CP200]
+const WIDTH = 1e300; export function f(t: string): string { let out = t; while (out.length < WIDTH) { out = "0" + out; } return out; }

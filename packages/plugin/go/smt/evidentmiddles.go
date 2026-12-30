@@ -58,7 +58,7 @@ func (search *evidence) halfOfSum(known *facts, sum string) *middle {
 		return nil
 	}
 
-	isStrict := order == less && search.isExact(known, sum, low, high)
+	isStrict := order == less && search.areExact(known, exactIntegerBound/halves, sum, low, high)
 
 	return &middle{low: low, high: high, isBelowHigh: isStrict, isAboveLow: isStrict}
 }
@@ -92,9 +92,15 @@ func (search *evidence) partOfDifference(known *facts, start, part string) *midd
 		return nil
 	}
 
+	// An integer part gives an integer sum between both, which no safe integer rounds.
+	bound := float64(exactIntegerBound / halves)
+	if head, _ := search.partsOf(part); head == roundToIntegral {
+		bound = exactIntegerBound
+	}
+
 	return &middle{
 		low: low, high: high, isAboveLow: false,
-		isBelowHigh: order == less && search.isExact(known, difference, low, high),
+		isBelowHigh: order == less && search.areExact(known, bound, difference, low, high),
 	}
 }
 
@@ -115,12 +121,12 @@ func (search *evidence) dividedByTwo(known *facts, part string) string {
 	return arguments[leftOperand]
 }
 
-// isExact reports whether a sum or a difference of two integers is so small that it is not rounded,
-// and neither is a sum of one of them with a part of it.
-func (search *evidence) isExact(known *facts, result, low, high string) bool {
-	for _, text := range []string{result, low, high} {
+// areExact reports whether two integers and their sum or difference are integers up to a bound that
+// is so small that a calculation with them is not rounded.
+func (search *evidence) areExact(known *facts, bound float64, numbers ...string) bool {
+	for _, text := range numbers {
 		current := search.rangeOf(known, text)
-		if !current.isIntegral || current.mayBeNaN || current.magnitude().high > exactIntegerBound/halves {
+		if !current.isIntegral || current.mayBeNaN || current.magnitude().high > bound {
 			return false
 		}
 	}

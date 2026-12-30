@@ -2166,3 +2166,160 @@ export function f(values: readonly number[]): number {
   const first = values[0];
   return first === undefined ? f(values) : 0;
 }
+
+=== size at behind
+want: [CP200] End not proven for the recursion
+export function f(v: readonly number[]): number { return v.at(0) !== undefined ? 0 : 1 + f(v.slice(1)); }
+
+=== size at not shorter
+want: [CP200] End not proven for the recursion
+export function f(v: readonly number[]): number { return v.at(0) === undefined ? 0 : 1 + f(v.slice(0)); }
+
+=== size binary limit rises
+want: [CP200] End not proven for the recursion
+export function f(low: PositiveOrZeroInteger, high: PositiveOrZeroInteger): number { return low >= high || high > 100000 ? low : f(low + 1, high + 1 > 1000 ? 5 : high + 1); }
+
+=== size binary
+want: [CP200] End not proven for the recursion
+export function f(v: readonly number[], low: PositiveOrZeroInteger, high: PositiveOrZeroInteger): number { if (low >= high || high > v.length) { return low; } const mid: number = Math.floor((low + high) / 2); return (v[mid] ?? 0) < 1 ? f(v, mid, high) : f(v, low, mid); }
+
+=== size char at inverted
+want: [CP200] End not proven for the recursion
+export function f(t: string): number { return t.charAt(0) !== "" ? 0 : 1 + f(t.slice(1)); }
+
+=== size char at
+want: [CP200] End not proven for the recursion
+export function f(t: string): number { return t.charAt(0) === "" ? 0 : 1 + f(t.slice(t.length)+"a"); }
+
+=== size fill kept list grows
+want: [CP200] End not proven for the recursion
+export function f(v: readonly number[], w: number[]): readonly number[] { w.push(1); return v.length >= w.length ? v : f([...v, 0], w); }
+
+=== size fill limit grows
+want: [CP200] End not proven for the recursion
+export function f(v: readonly number[], w: readonly number[]): readonly number[] { return v.length > w.length ? v : f([...v, 0], [...w, 0]); }
+
+=== size fill same
+want: [CP200] End not proven for the recursion
+export function f(v: readonly number[]): readonly number[] { return v.length >= 10 ? v : f([...v]); }
+
+=== size fill
+want: [CP200] End not proven for the recursion
+export function f(v: readonly number[]): readonly number[] { return v.length === 10 ? v : f([...v, 0]); }
+
+=== size length longer
+want: [CP200] End not proven for the recursion
+export function f(v: number[]): number { if (v.length === 0) { return 0; } v.length += 1; return 1 + f(v); }
+
+=== size length same
+want: [CP200] End not proven for the recursion
+export function f(v: number[]): number { if (v.length === 0) { return 0; } v.length = v.length - 0; return 1 + f(v); }
+
+=== size length then push
+want: [CP200] End not proven for the recursion
+export function f(v: number[]): number { if (v.length === 0) { return 0; } v.length--; v.push(1); return 1 + f(v); }
+
+=== size letter inverted
+want: [CP200] End not proven for the recursion
+export function f(t: string): number { return t[0] !== undefined ? 0 : 1 + f(t.slice(1)); }
+
+=== size negative falls
+want: [CP200] End not proven for the recursion
+import type { NegativeOrZeroInteger } from "@easter-proven-ts/types";
+export function f(n: NegativeOrZeroInteger): number { return n === 5 ? 0 : f(n - 1); }
+
+=== size negative stays
+want: [CP100] Endless recursion
+export function f(n: number): number { return n > 5 ? 0 : f(n - 1); }
+
+=== size optional becomes absent
+want: [CP200] End not proven for the recursion
+export function f(n?: number): number { return n === undefined ? f(3) : n <= 0 ? f(undefined) : f(n - 1); }
+
+=== size optional
+want: [CP200] End not proven for the recursion
+export function f(n?: number): number { return n !== undefined && n <= 0 ? 0 : f(n); }
+
+=== size pad constant unknown
+want: [CP200] End not proven for the recursion
+const WIDTH = Number("x"); export function f(t: string): string { return t.length >= WIDTH ? t : f("0" + t); }
+
+=== size pad constant
+want: [CP200] End not proven for the recursion
+const WIDTH = 8; export function f(t: string): string { return t.length === WIDTH ? t : f("0" + t); }
+
+=== size pad empty
+want: [CP200] End not proven for the recursion
+export function f(t: string, pad: string, width: PositiveOrZeroInteger): string { return t.length >= width ? t : f(pad + t, pad, width); }
+
+=== size pad limit is longer
+want: [CP200] End not proven for the recursion
+export function f(t: string): string { return t.length >= t.length + 1 ? t : f("0" + t); }
+
+=== size pad limit moves
+want: [CP200] End not proven for the recursion
+export function f(t: string, width: PositiveOrZeroInteger): string { return t.length >= width ? t : f("0" + t, t.length + 5); }
+
+=== size pad no number
+want: [CP200] End not proven for the recursion
+export function f(t: string, width: number): string { return t.length >= width ? t : f("0" + t, width); }
+
+=== size pad variable
+want: [CP200] End not proven for the recursion
+let width = 8; export function f(t: string): string { width += 1; return t.length >= width ? t : f("0" + t); }
+
+=== size slice end minus zero
+want: [CP200] End not proven for the recursion
+export function f(v: readonly number[]): number { return v.length === 0 ? 0 : f(v.slice(0, v.length - 0)); }
+
+=== size slice end other list
+want: [CP200] End not proven for the recursion
+export function f(v: readonly number[], w: readonly number[]): number { return v.length === 0 ? 0 : f(v.slice(0, w.length - 1), w); }
+
+=== size slice end plus
+want: [CP200] End not proven for the recursion
+export function f(v: readonly number[]): number { return v.length === 0 ? 0 : f(v.slice(0, v.length + 1)); }
+
+=== size slice end whole
+want: [CP200] End not proven for the recursion
+export function f(v: readonly number[]): number { return v.length === 0 ? 0 : f(v.slice(0, v.length)); }
+
+=== size splice behind
+want: [CP200] End not proven for the recursion
+export function f(v: number[]): number { if (v.length === 0) { return 0; } v.splice(v.length, 1); return 1 + f(v); }
+
+=== size splice inserts
+want: [CP200] End not proven for the recursion
+export function f(v: number[]): number { if (v.length === 0) { return 0; } v.splice(0, 1, 7); return 1 + f(v); }
+
+=== size splice none
+want: [CP200] End not proven for the recursion
+export function f(v: number[]): number { if (v.length === 0) { return 0; } v.splice(0, 0); return 1 + f(v); }
+
+=== size substring both
+want: [CP200] End not proven for the recursion
+export function f(t: string): number { return t === "" ? 0 : f(t.substring(t.length, t.length - t.length)); }
+
+=== size substring end
+want: [CP200] End not proven for the recursion
+export function f(t: string): number { return t === "" ? 0 : f(t.substring(0, t.length)); }
+
+=== size substring swapped
+want: [CP200] End not proven for the recursion
+export function f(t: string): number { return t === "" ? 0 : f(t.substring(t.length - 1, t.length)); }
+
+=== size trim
+want: [CP200] End not proven for the recursion
+export function f(t: string): number { const s = t.trimStart(); return s === "" ? 0 : f(s.slice(0)); }
+
+=== size divisor not a number
+want: [CP200] End not proven for the recursion gcd
+export function gcd(a: number, b: number): number { return b === 0 ? a : gcd(b, a % b); }
+
+=== size divisor other way
+want: [CP100] Endless recursion: gcd
+export function gcd(a: PositiveOrZeroInteger, b: PositiveOrZeroInteger): number { return b === 0 ? a : gcd(b, b); }
+
+=== size divisor swapped
+want: [CP200] End not proven for the recursion gcd
+export function gcd(a: number, b: number): number { return b === 0 ? a : gcd(a % b, b); }

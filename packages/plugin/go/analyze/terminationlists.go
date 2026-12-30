@@ -197,10 +197,10 @@ func (prover *prover) fillsList(loop *shimast.Node, list *shimast.Symbol, limit 
 
 // isReachable reports whether a limit is a number that does not change in the loop
 // and is at most the longest length of what the loop fills, so that the length reaches it:
-// such a literal, the length of a value that gets no larger, or a variable that is proven to
-// hold one.
+// such a number that the code writes, also as a constant of the program, the length of a value
+// that gets no larger, or a variable that is proven to hold one.
 func (prover *prover) isReachable(found *growth, limit *shimast.Node, longest float64) bool {
-	if number, isNumber := literalNumber(limit); isNumber {
+	if number, isNumber := prover.analyzer.finiteNumber(limit); isNumber {
 		return number <= longest
 	}
 

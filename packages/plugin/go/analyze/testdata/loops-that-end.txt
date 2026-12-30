@@ -806,3 +806,6 @@ export function fromTheEnd(from: readonly string[]): number {
   }
   return rest.length;
 }
+
+=== constant loop constant
+const WIDTH = 8; export function f(t: string): string { let out = t; while (out.length < WIDTH) { out = "0" + out; } return out; }
