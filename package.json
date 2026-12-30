@@ -228,6 +228,8 @@
     "tests/fixtures/termination-review-silent-correct",
     "tests/fixtures/termination-review-silent-wrong",
     "tests/fixtures/termination-review-structures-correct",
+    "tests/fixtures/termination-review-structures-refused-correct",
+    "tests/fixtures/termination-review-structures-refused-wrong",
     "tests/fixtures/termination-review-structures-wrong",
     "tests/fixtures/termination-review-traversals-correct",
     "tests/fixtures/termination-review-traversals-wrong",

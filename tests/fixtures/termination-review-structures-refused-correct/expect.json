@@ -1,0 +1,236 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "and-list.js",
+      "expression": "module.run()",
+      "returns": "-"
+    },
+    {
+      "module": "base-argument.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "base-chain.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "binary-queue-undefined.js",
+      "expression": "module.run()",
+      "returns": "10"
+    },
+    {
+      "module": "binary-recursion-list.js",
+      "expression": "module.run()",
+      "returns": "10"
+    },
+    {
+      "module": "binary-recursion.js",
+      "expression": "module.run()",
+      "returns": "10"
+    },
+    {
+      "module": "break-label-behind.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "condition-pop-left.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "condition-pop.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "condition-second.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "continue-behind.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "continue-outer-behind.js",
+      "expression": "module.run()",
+      "returns": 0
+    },
+    {
+      "module": "declared-before.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "files-queue-assign.js",
+      "expression": "module.run()",
+      "returns": "7"
+    },
+    {
+      "module": "files-recursion-flatmap.js",
+      "expression": "module.run()",
+      "returns": "0,2,0,5"
+    },
+    {
+      "module": "forever-else.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "forever-not.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "forever-or.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "head-comma.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "head-outer.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "length-one-le.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "length-zero-less.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "levels-chosen-flatmap.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "menu-levels.js",
+      "expression": "module.run()",
+      "returns": "3"
+    },
+    {
+      "module": "menu-recursion-map.js",
+      "expression": "module.run()",
+      "returns": "3"
+    },
+    {
+      "module": "menu-recursion-reduce.js",
+      "expression": "module.run()",
+      "returns": "4"
+    },
+    {
+      "module": "parameter.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "pattern-parameter-outside.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "pattern-parameter.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "record-deep.js",
+      "expression": "module.run()",
+      "returns": 4
+    },
+    {
+      "module": "record-entries.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "record-foreach.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "record-stack.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "record-values.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "returned.js",
+      "expression": "module.run()",
+      "returns": 0
+    },
+    {
+      "module": "step-comma.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "step-plus-one.js",
+      "expression": "module.run()",
+      "returns": 0
+    },
+    {
+      "module": "step-undefined-first.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "stringify-list-of-names.js",
+      "expression": "module.run()",
+      "returns": 29
+    },
+    {
+      "module": "stringify-names-named.js",
+      "expression": "module.run()",
+      "returns": 14
+    },
+    {
+      "module": "switch-falls-through.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "switch-returns.js",
+      "expression": "module.run()",
+      "returns": 7
+    },
+    {
+      "module": "third-parameter.js",
+      "expression": "module.run()",
+      "returns": 4
+    },
+    {
+      "module": "try-finally.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "yield-star.js",
+      "expression": "module.run()",
+      "returns": 5
+    }
+  ]
+}
