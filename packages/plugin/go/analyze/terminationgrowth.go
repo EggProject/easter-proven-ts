@@ -760,7 +760,7 @@ func (found *growth) inCall(call *shimast.Node) {
 		return
 	}
 
-	if function := analyzer.calledCode(call, callee); function != nil {
+	if function := analyzer.codeCalled(call, callee); function != nil {
 		found.inCalled(function)
 
 		return
@@ -769,7 +769,7 @@ func (found *growth) inCall(call *shimast.Node) {
 	callee = analyzer.heldMethod(callee)
 
 	switch name := accessedName(callee); {
-	case analyzer.runsNoCode(call):
+	case analyzer.runsNoCode(call), analyzer.bindsForCall(call):
 	case !analyzer.callsPlatform(call):
 		found.inOtherCall(call, callee)
 	case !found.knowsArguments(call):

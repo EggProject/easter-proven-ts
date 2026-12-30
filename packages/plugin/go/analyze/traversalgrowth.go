@@ -877,13 +877,13 @@ func (growth *growthSearch) inCall(call *shimast.Node) {
 		return
 	}
 
-	if function := growth.analyzer.calledCode(call, callee); function != nil {
+	if function := growth.analyzer.codeCalled(call, callee); function != nil {
 		growth.inFunction(call, function)
 
 		return
 	}
 
-	if growth.analyzer.runsNoCode(call) {
+	if growth.analyzer.runsNoCode(call) || growth.analyzer.bindsForCall(call) {
 		return
 	}
 

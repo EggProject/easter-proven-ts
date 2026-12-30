@@ -554,6 +554,55 @@ func movesLastIndex(name string) bool {
 	return owner == regularExpressionName || owner == stringObject && slices.Contains(ofText, method)
 }
 
+// codeCalled is the function of the project that a call always runs, itself or through a method
+// that hands its arguments on, or nil.
+func (analyzer *Analyzer) codeCalled(call, callee *shimast.Node) *shimast.Node {
+	if function := analyzer.calledCode(call, callee); function != nil {
+		return function
+	}
+
+	return analyzer.functionHandedOn(call)
+}
+
+// functionHandedOn is the function of the project that a call runs through a method that hands its
+// arguments on, as in add.call(undefined, 1), add.apply(undefined, [1]), add.bind(undefined, 1)() and
+// Reflect.apply(add, undefined, [1]), or nil. argumentsGiven says which values it gets.
+func (analyzer *Analyzer) functionHandedOn(call *shimast.Node) *shimast.Node {
+	callee := skipOuter(call.Expression())
+
+	var function *shimast.Node
+
+	switch {
+	case callee.Kind == shimast.KindCallExpression:
+		return analyzer.functionBound(call)
+	case callee.Kind != shimast.KindPropertyAccessExpression:
+		return nil
+	case analyzer.reflects(callee) && !analyzer.isReplaced(applyMethod) &&
+		len(call.Arguments()) > settings.EmptyLength:
+		function = call.Arguments()[settings.FirstArgument]
+	case analyzer.runsPlainly(call, callMethod) || analyzer.runsPlainly(call, applyMethod):
+		function = callee.Expression()
+	default:
+		return nil
+	}
+
+	symbol := analyzer.variableOf(skipOuter(function))
+	if symbol == nil {
+		return nil
+	}
+
+	return analyzer.functionOfSymbol(symbol)
+}
+
+// bindsForCall reports whether a call is add.bind(undefined, 1) in add.bind(undefined, 1)(): it only
+// makes a function, and functionHandedOn knows which one runs then.
+func (analyzer *Analyzer) bindsForCall(bind *shimast.Node) bool {
+	call := withOuter(bind).Parent
+
+	return call.Kind == shimast.KindCallExpression && skipOuter(call.Expression()) == bind &&
+		analyzer.functionBound(call) != nil
+}
+
 // takesKnownArguments reports whether no argument of a call of the library runs code that
 // the call graph does not show at the call: a function that the library calls has to be written
 // there or be one that a name always stands for, and what is read element by element has to be a list, a

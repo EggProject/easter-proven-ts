@@ -1021,3 +1021,23 @@ export function f(size: number): void {
   let limit = size;
   [1, 2].forEach(((x: number): void => { for (let i = 0; i < limit; i++) { limit = limit - 1; } }) as (x: number) => void);
 }
+
+=== handed on apply
+function add(n: number, m: number): number { return m + n * 0; }
+export function sum(list: number[]): number { let n = 0; for (const x of list) { n = add.apply(undefined, [n, x]); } return n; }
+
+=== handed on bound
+function add(n: number, m: number): number { return m + n * 0; }
+export function sum(list: number[]): number { let n = 0; for (const x of list) { n = add.bind(undefined, n)(x); } return n; }
+
+=== handed on call
+function add(n: number, m: number): number { return m + n * 0; }
+export function sum(list: number[]): number { let n = 0; for (const x of list) { n = add.call(undefined, n, x); } return n; }
+
+=== handed on reflect
+function add(n: number, m: number): number { return m + n * 0; }
+export function sum(list: number[]): number { let n = 0; for (const x of list) { n = Reflect.apply(add, undefined, [n, x]); } return n; }
+
+=== handed on while call
+function add(n: number, m: number): number { return m + n * 0; }
+export function sum(list: number[]): number { let n = 0; let i = 0; while (i < list.length) { n = add.call(undefined, n, 1); n = Reflect.apply(add, undefined, [n, 1]); n = add.bind(undefined, n)(1); i += 1; } return n; }

@@ -1925,3 +1925,78 @@ export function f(size: number): void {
   let limit = size;
   [1].forEach(((x: number): void => { for (let i = 0; i < limit; i++) { limit = limit + 1; } }) satisfies (x: number) => void);
 }
+
+=== handed on apply adds to argument
+want: [CP200]
+function add(m: number, to: number[]): void { to.push(m); }
+export function sum(list: number[]): void { for (const x of list) { add.apply(undefined, [x, list]); } }
+
+=== handed on apply with the list
+want: [CP200]
+function add(to: number[][], m: number[]): void { to.push(m); }
+export function sum(list: number[][]): void { const given: [number[][], number[]] = [list, [1]]; for (const x of list) { x.pop(); add.apply(undefined, given); } }
+
+=== handed on bound adds to argument
+want: [CP200]
+function add(to: number[], m: number): void { to.push(m); }
+export function sum(list: number[]): void { for (const x of list) { add.bind(undefined, list)(x); } }
+
+=== handed on bound in a constant
+want: [CP200]
+function add(to: number[], m: number): void { to.push(m); }
+export function sum(list: number[]): void { const put = add.bind(undefined, list); for (const x of list) { put.call(undefined, x); } }
+
+=== handed on call adds to argument
+want: [CP200]
+function add(to: number[], m: number): void { to.push(m); }
+export function sum(list: number[]): void { for (const x of list) { add.call(undefined, list, x); } }
+
+=== handed on call adds to this by arrow
+want: [CP200]
+function add(this: number[], m: number): void { const more = (): void => { this[this.length] = m; }; more(); }
+export function sum(list: number[]): void { for (const x of list) { add.call(list, x); } }
+
+=== handed on call adds to this
+want: [CP200]
+function add(this: number[], m: number): void { this.push(m); }
+export function sum(list: number[]): void { for (const x of list) { add.call(list, x); } }
+
+=== handed on reflect adds to argument
+want: [CP200]
+function add(m: number, to: number[]): void { to.push(m); }
+export function sum(list: number[]): void { for (const x of list) { Reflect.apply(add, undefined, [x, list]); } }
+
+=== handed on reflect adds to this
+want: [CP200]
+function add(this: number[], m: number): void { this.push(m); }
+export function sum(list: number[]): void { for (const x of list) { Reflect.apply(add, list, [x]); } }
+
+=== handed on replaced apply
+want: [CP200]
+function add(n: number, m: number): number { return n + m; }
+export function sum(list: number[]): number { Reflect.apply = ((): number => { list.push(1); return 1; }) as typeof Reflect.apply; let n = 0; for (const x of list) { n = Reflect.apply(add, undefined, [n, x]); } return n; }
+
+=== handed on while bound this
+want: [CP200]
+function add(this: number[], m: number): void { this.push(m); }
+export function sum(list: number[]): void { let i = 0; while (i < list.length) { add.bind(list)(i); i += 1; } }
+
+=== handed on while bound
+want: [CP200]
+function add(to: number[], m: number): void { to.push(m); }
+export function sum(list: number[]): void { let i = 0; while (i < list.length) { add.bind(undefined, list)(i); i += 1; } }
+
+=== handed on while call
+want: [CP200]
+function add(to: number[], m: number): void { to.push(m); }
+export function sum(list: number[]): void { let i = 0; while (i < list.length) { add.call(undefined, list, i); i += 1; } }
+
+=== handed on while reflect this
+want: [CP200]
+function add(this: number[], m: number): void { this.push(m); }
+export function sum(list: number[]): void { let i = 0; while (i < list.length) { Reflect.apply(add, list, [i]); i += 1; } }
+
+=== handed on while this
+want: [CP200]
+function add(this: number[], m: number): void { this.push(m); }
+export function sum(list: number[]): void { let i = 0; while (i < list.length) { add.call(list, i); i += 1; } }
