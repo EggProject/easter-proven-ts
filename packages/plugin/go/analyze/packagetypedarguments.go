@@ -61,8 +61,10 @@ func (values *typedValues) isTyped(node *shimast.Node) bool {
 	switch node.Kind {
 	case shimast.KindNumericLiteral, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral,
 		shimast.KindTemplateExpression, shimast.KindTrueKeyword, shimast.KindFalseKeyword,
-		shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression, shimast.KindTypeOfExpression:
+		shimast.KindTypeOfExpression:
 		return true
+	case shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression:
+		return values.isTypedByOperand(node)
 	case shimast.KindConditionalExpression:
 		conditional := node.AsConditionalExpression()
 
@@ -85,8 +87,21 @@ func (analyzer *Analyzer) getsAssertedType(node *shimast.Node) bool {
 		!mayBeUndefined(analyzer.checker.GetTypeAtLocation(node))
 }
 
-// isTypedResult reports it for an operator. The operators + and those that give one of their
-// sides take the type from there.
+// isTypedByOperand reports it for an operator with one operand, which gives a bigint for a
+// bigint, except for !.
+func (values *typedValues) isTypedByOperand(node *shimast.Node) bool {
+	if node.Kind == shimast.KindPostfixUnaryExpression {
+		return values.isTyped(node.AsPostfixUnaryExpression().Operand)
+	}
+
+	expression := node.AsPrefixUnaryExpression()
+
+	return expression.Operator == shimast.KindExclamationToken || values.isTyped(expression.Operand)
+}
+
+// isTypedResult reports it for an operator. TypeScript also gives the type number to a
+// calculation with values of the type any, which gives a bigint for two of them. One with a
+// bigint and another value throws, so one side with its type is enough.
 func (values *typedValues) isTypedResult(expression *shimast.BinaryExpression) bool {
 	switch expression.OperatorToken.Kind {
 	case shimast.KindPlusToken, shimast.KindBarBarToken, shimast.KindAmpersandAmpersandToken,
@@ -94,8 +109,15 @@ func (values *typedValues) isTypedResult(expression *shimast.BinaryExpression) b
 		return values.isTyped(expression.Left) && values.isTyped(expression.Right)
 	case shimast.KindCommaToken:
 		return values.isTyped(expression.Right)
+	case shimast.KindMinusToken, shimast.KindAsteriskToken, shimast.KindSlashToken, shimast.KindPercentToken,
+		shimast.KindAsteriskAsteriskToken, shimast.KindAmpersandToken, shimast.KindBarToken, shimast.KindCaretToken,
+		shimast.KindLessThanLessThanToken, shimast.KindGreaterThanGreaterThanToken:
+		return values.isTyped(expression.Left) || values.isTyped(expression.Right)
+	case shimast.KindLessThanToken, shimast.KindGreaterThanToken, shimast.KindLessThanEqualsToken,
+		shimast.KindGreaterThanEqualsToken:
+		return true
 	default:
-		return !isAssignmentOperator(expression.OperatorToken.Kind)
+		return isComparison(expression.OperatorToken.Kind)
 	}
 }
 

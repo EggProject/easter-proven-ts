@@ -42,6 +42,8 @@ type commonFiles struct {
 	texts *writtenTexts
 	// harmless are the names of harmlessGlobals and globalObjects.
 	harmless map[string]bool
+	// copies are the answers of copiedExports for the calls of __toCommonJS.
+	copies map[*shimast.Node]*shimast.Node
 }
 
 func newCommonFiles(analyzer *Analyzer) *commonFiles {
@@ -56,7 +58,7 @@ func newCommonFiles(analyzer *Analyzer) *commonFiles {
 		keeping: map[bool]*variableAnswers{true: newVariableAnswers(), false: newVariableAnswers()},
 		foreign: map[*shimast.SourceFile]bool{}, origins: map[*shimast.Node]*shimast.Node{},
 		texts:    &writtenTexts{analyzer: analyzer, known: map[*shimast.Node]*string{}},
-		harmless: harmless,
+		harmless: harmless, copies: map[*shimast.Node]*shimast.Node{},
 	}
 }
 
@@ -259,12 +261,19 @@ func (common *commonFiles) copiedExports(value *shimast.Node) *shimast.Node {
 		return nil
 	}
 
+	object, isKnown := common.copies[value]
+	if isKnown {
+		return object
+	}
+
 	file, names := sourceFileOf(value), value.Arguments()[settings.FirstElement].Text()
 
-	object := namedExports(file, names)
-	if object == nil || !common.hasHelpersOfESBuild(file, copyOfESBuild) || !onlyExports(file.AsNode(), names) {
-		return nil
+	object = namedExports(file, names)
+	if !common.hasHelpersOfESBuild(file, copyOfESBuild) || !onlyExports(file.AsNode(), names) {
+		object = nil
 	}
+
+	common.copies[value] = object
 
 	return object
 }

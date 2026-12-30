@@ -51,6 +51,11 @@ func TestArgumentWithoutItsTypeGivesNoCondition(test *testing.T) {
 		"a type predicate": `function isNumber(value: unknown): value is number { return true; }
 			export function total(price: number | undefined): PositiveNumber {
 			return isNumber(price) ? magnitude(price) : 1; }`,
+		"a calculation with any": `export function total(price: any): PositiveNumber { return magnitude(-price); }`,
+		"a calculation with two values of any": `export function total(price: any, rate: any): PositiveNumber {
+			return magnitude(price * rate); }`,
+		"a calculation with a counted value of any": `export function total(price: any): PositiveNumber {
+			return magnitude(price++); }`,
 		"a result of a method": `export function total(prices: number[]): PositiveNumber {
 			return magnitude(prices.pop()!); }`,
 	} {
@@ -80,6 +85,8 @@ func TestArgumentWithItsTypeGivesTheCondition(test *testing.T) {
 			return magnitude((price * rate + 1) / 2); }`,
 		"a calculation with an element": `export function total(prices: number[]): PositiveNumber {
 			return magnitude(prices[0]! * 2); }`,
+		"a calculation with one value of any": `export function total(price: any): PositiveNumber {
+			return magnitude(price * 2); }`,
 		"a chosen number": `export function total(price: number): PositiveNumber {
 			return magnitude(price > 1 ? price : -price); }`,
 		"a calculated constant": `export function total(price: number): PositiveNumber {
@@ -99,6 +106,22 @@ func TestArgumentWithItsTypeGivesTheCondition(test *testing.T) {
 			project := packageOfPrices(declaredMagnitude, magnitudeCode, usedMagnitude+function)
 			expectMessages(test, analyzePackages(test, project))
 		})
+	}
+}
+
+// TestComparisonGivesTheCondition holds that a comparison has its type for operands of any type.
+func TestComparisonGivesTheCondition(test *testing.T) {
+	test.Parallel()
+
+	for _, comparison := range []string{
+		"price > 1", "price < 1", "price >= 1", "price <= 1", "price === 1", "price != 1", "!price",
+	} {
+		project := packageOfPrices(
+			"export declare function magnitude(isLarge: boolean): number;\n",
+			"export function magnitude(isLarge) { return isLarge === undefined ? -1 : 1; }\n",
+			usedMagnitude+"export function total(price: any): PositiveNumber { return magnitude("+comparison+"); }",
+		)
+		expectMessages(test, analyzePackages(test, project))
 	}
 }
 
