@@ -1871,3 +1871,57 @@ export function f(list: number[]): void { for (const value of list) { list[list.
 want: [CP200]
 function put(list: number[], place: number, value: number): void { list[place] = value; }
 export function f(list: number[]): void { for (const value of list) { put(list, 3, value); put(list, list.length, value); } }
+
+=== waiting field as limit
+want: [CP200]
+interface Box { limit: number }
+async function wait(box: Box): Promise<void> { await Promise.resolve(); box.limit = box.limit + 1; }
+export async function f(box: Box): Promise<void> {
+  if (!(box.limit <= 1000)) { return; }
+  for (let round = 0; round < 10; round++) {
+    for (let index = 0; index < box.limit; index++) { await wait(box); }
+  }
+}
+export async function g(limit: number): Promise<void> { await f({ limit }); }
+
+=== waiting index stands
+want: [CP200]
+export async function f(size: number): Promise<void> {
+  if (!(size <= 1000)) { return; }
+  let limit = size;
+  for (let round = 0; round < 10; round++) {
+    for (let index = 0; index < limit; index += 0) { await Promise.resolve(); }
+    limit = limit - 1;
+  }
+}
+
+=== waiting limit rises while waiting
+want: [CP200]
+export async function f(size: number): Promise<void> {
+  if (!(size <= 1000)) { return; }
+  let limit = size;
+  const more = (): void => { limit = limit + 1; };
+  for (let round = 0; round < 10; round++) {
+    for (let index = 0; index < limit; index++) { await Promise.resolve().then(more); }
+    limit = limit - 1;
+  }
+}
+
+=== waiting limit rises
+want: [CP200]
+export async function f(size: number): Promise<void> {
+  if (!(size <= 1000)) { return; }
+  let limit = size;
+  for (let round = 0; round < 10; round++) {
+    for (let index = 0; index < limit; index++) { await Promise.resolve(); limit = limit + 1; }
+    limit = limit - 1;
+  }
+}
+
+=== waiting wrapped callback
+want: [CP200]
+export function f(size: number): void {
+  if (!(size <= 1000)) { return; }
+  let limit = size;
+  [1].forEach(((x: number): void => { for (let i = 0; i < limit; i++) { limit = limit + 1; } }) satisfies (x: number) => void);
+}

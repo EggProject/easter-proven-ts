@@ -289,10 +289,7 @@ func isPlainFunction(function *shimast.Node) bool {
 // inlined forEach: its body is analysed as the body of a loop of the
 // enclosing function, not as a function of its own.
 func (analyzer *Analyzer) isInlinedForEachCallback(function *shimast.Node) bool {
-	parent := function.Parent
-	for parent != nil && parent.Kind == shimast.KindParenthesizedExpression {
-		parent = parent.Parent
-	}
+	parent := withOuter(function).Parent
 
 	return parent != nil && parent.Kind == shimast.KindCallExpression && len(parent.Arguments()) == singleArgument &&
 		skipOuter(parent.Arguments()[settings.FirstElement]) == function && analyzer.isInlinedForEach(parent)

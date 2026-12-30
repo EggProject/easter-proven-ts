@@ -995,3 +995,29 @@ export function f(list: number[]): void { for (const value of list) { list[4] = 
 === numbered written in a function
 function put(list: number[], value: number): void { list[3] = value; }
 export function f(list: number[]): void { for (const value of list) { put(list, value); } }
+
+=== waiting limit by round
+export async function f(size: number): Promise<void> {
+  if (!(size <= 1000)) { return; }
+  for (let round = 0; round < 10; round++) {
+    const limit = size - round;
+    for (let index = 0; index < limit; index++) { await Promise.resolve(); }
+  }
+}
+
+=== waiting limit falls
+export async function f(size: number): Promise<void> {
+  if (!(size <= 1000)) { return; }
+  let limit = size;
+  for (let round = 0; round < 10; round++) {
+    for (let index = 0; index < limit; index++) { await Promise.resolve(); }
+    limit = limit - 1;
+  }
+}
+
+=== waiting wrapped callback
+export function f(size: number): void {
+  if (!(size <= 1000)) { return; }
+  let limit = size;
+  [1, 2].forEach(((x: number): void => { for (let i = 0; i < limit; i++) { limit = limit - 1; } }) as (x: number) => void);
+}

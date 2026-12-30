@@ -95,7 +95,7 @@ func (prover *prover) judgeLoop(current *loop, specification *loopSpecification)
 	end := prover.endOf(current, node)
 	current.open = prover.openLoopOf(node, end)
 
-	if current.open != nil && !end.endless && !end.waits && hasNumericEnd(node) {
+	if current.open != nil && !end.endless && hasNumericEnd(node) {
 		current.open.measures = prover.measuresOf(current, node)
 	}
 
