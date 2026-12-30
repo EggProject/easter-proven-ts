@@ -186,6 +186,12 @@ const (
 	// MaximumPathSteps is how deep inside a new object the ownership rules
 	// follow where a value is. A value deeper inside can be anywhere in it.
 	MaximumPathSteps = 8
+	// VisitedQuestionLimit is how many questions the search for new values in a walk over a graph
+	// asks. A walk that needs more is one that can make new values.
+	VisitedQuestionLimit = 20_000
+	// StateQuestionLimit is how many expressions the search for the values of a parameter at one call
+	// looks at. Behind them a value can be each one.
+	StateQuestionLimit = 1000
 	// GivenStepLimit is how many members deep the search for two holders of one list
 	// tells the values apart that code outside of the program gives. Behind them every
 	// value can be each other one.

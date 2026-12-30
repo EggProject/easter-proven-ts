@@ -324,6 +324,11 @@ func (analyzer *Analyzer) declarationOfCall(call *shimast.Node) *shimast.Node {
 // namesLibraryMethod reports whether a call that a declaration of the project describes
 // names a method that an object of the library can have too.
 func (analyzer *Analyzer) namesLibraryMethod(call *shimast.Node) bool {
+	if !isCallKind(call.Kind) {
+		// The place runs a method that it does not name, as using and a spread do.
+		return true
+	}
+
 	declaration := analyzer.declarationOfCall(call)
 	if declaration != nil && isPlatformFile(sourceFileOf(declaration)) {
 		return false

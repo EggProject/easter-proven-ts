@@ -112,7 +112,10 @@ func (proof *recursionProof) ends(part *recursivePart) (bool, *obstacle) {
 
 // falls reports whether a size of the parameters falls over every endless chain of the calls.
 func (proof *recursionProof) falls(part *recursivePart) bool {
-	return alwaysFalls(proof.changes(part, samePositions)) || alwaysFalls(proof.changes(part, everyPair))
+	return alwaysFalls(proof.changes(part, samePositions)) || alwaysFalls(proof.changes(part, everyPair)) ||
+		proof.analyzer.structures.endsByStates(part.runs, func() []*sizeChange {
+			return proof.changes(part, everyPair)
+		})
 }
 
 // reportRecursion reports one call of a part whose repetition is not proven to end, and gives

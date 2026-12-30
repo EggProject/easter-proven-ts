@@ -20,7 +20,7 @@ const changesGivenList = "can put something into a list that a caller can also g
 
 // changedOnWalk is the first place that can change the walked parts, or nil when no place can.
 func (found *structures) changedOnWalk(part *recursivePart, names []string) *obstacle {
-	if changed := found.unchangedNames(names); changed != nil {
+	if changed := found.unchangedFor(names, found.runsInCalls(part)); changed != nil {
 		return changed
 	}
 
@@ -38,13 +38,21 @@ func (found *structures) changedByCaller(part *recursivePart, names []string) *o
 			running = found.runningWith(part)
 		}
 
-		if running[found.analyzer.recursion.graph.runner(list)] &&
+		if !found.isNewBefore(list, part, names) && running[found.analyzer.recursion.graph.runner(list)] &&
 			!found.isMadeOnWalk(list, map[*shimast.Node]bool{}) && found.canBeGivenAsPart(list, names) {
 			return &obstacle{node: list.Parent, reason: changesGivenList}
 		}
 	}
 
 	return nil
+}
+
+// isNewBefore reports whether a place puts only new objects into a list, and never while the calls of a
+// part run.
+func (found *structures) isNewBefore(list *shimast.Node, part *recursivePart, names []string) bool {
+	growth := found.growthBy(skipOuter(list))
+
+	return growth != nil && found.putsOnlyNew(growth, names) && !found.runsInCalls(part)(growth)
 }
 
 // runners are the codes that run each code. A place of shared edges stands between the codes
@@ -153,7 +161,7 @@ func (found *structures) canBeGivenAs(one, other *shimast.Node) bool {
 // isMadeOnWalk reports whether the call from outside that runs the code around a list has
 // made the list after its start: no value that a caller gave can have it as a part.
 func (found *structures) isMadeOnWalk(list *shimast.Node, seen map[*shimast.Node]bool) bool {
-	function := outerFunction(list)
+	function := found.runningFor(outerFunction(list))
 	if function == nil {
 		return false
 	}
@@ -169,6 +177,21 @@ func (found *structures) isMadeOnWalk(list *shimast.Node, seen map[*shimast.Node
 	}
 
 	return found.getsMadeOnWalk(symbol.ValueDeclaration(), seen)
+}
+
+// runningFor is the function whose call runs a function at once: the one around it for the callback of a
+// method of an array, and otherwise the function itself.
+func (found *structures) runningFor(function *shimast.Node) *shimast.Node {
+	for function != nil {
+		given := found.callbackCall(withOuter(function).Parent)
+		if given == nil || skipOuter(given.callback) != function {
+			return function
+		}
+
+		function = outerFunction(function)
+	}
+
+	return nil
 }
 
 // isGivenAway reports whether another program can have a list before the place where it stands. A

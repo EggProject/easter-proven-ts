@@ -14,13 +14,22 @@ import (
 type listSearch struct {
 	found   *structures
 	symbols map[*shimast.Symbol]bool
+	// returned are the places in returns that were followed: a function can give back what it gets from
+	// itself.
+	returned map[*shimast.Node]bool
+	// keepers are the variables of the lists that hold such a list as an element.
+	keepers map[*shimast.Symbol]bool
 	stopped *obstacle
 	// names are the fields that can hold such a list.
 	names   []string
 	waiting []*shimast.Node
+	// grown are the places that only put new objects into the lists, when takesNew says that these do not
+	// stop the search.
+	grown []*newPart
 	// staysInPlace says that nothing else may get the list, whatever it does with it. An element
 	// that is a list does not count.
 	staysInPlace bool
+	takesNew     bool
 	// keepsSize says that the lists may not get a number or a text either: it closes no
 	// cycle, but the list gets longer.
 	keepsSize bool
@@ -29,7 +38,9 @@ type listSearch struct {
 func (found *structures) newListSearch(keepsSize bool, names ...string) *listSearch {
 	return &listSearch{
 		found: found, names: names, waiting: nil, symbols: map[*shimast.Symbol]bool{}, stopped: nil,
-		keepsSize: keepsSize, staysInPlace: false,
+		returned: map[*shimast.Node]bool{},
+		keepers:  map[*shimast.Symbol]bool{}, keepsSize: keepsSize, staysInPlace: false,
+		grown: nil, takesNew: false,
 	}
 }
 
@@ -46,6 +57,24 @@ func (found *structures) changesList(
 	}
 
 	return search.run()
+}
+
+// closesCycle is changesList for a list that may get new objects at any time.
+func (found *structures) closesCycle(
+	known *shimast.Symbol, places []*shimast.Node, names []string,
+) *obstacle {
+	search := found.newListSearch(false, slices.Clone(names)...)
+	search.symbols[known], search.takesNew = true, true
+
+	for _, place := range places {
+		search.use(place)
+	}
+
+	if stopped := search.run(); stopped != nil {
+		return stopped
+	}
+
+	return firstClosing(search.grown, search.names)
 }
 
 // onlyLooksAt reports whether a use of a list reads the list in place, and gives it to nothing
@@ -389,7 +418,7 @@ func (search *listSearch) member(list, access *shimast.Node) {
 // method judges the call of a method of a list.
 func (search *listSearch) method(list, call *shimast.Node, name string) {
 	switch {
-	case search.changedBy(call, name):
+	case search.changedBy(call, name) && !search.getsNew(call, name):
 		search.stop(call, changesPartList)
 	case slices.Contains([]string{sortMethod, reverseMethod, copyWithinMethod, fillMethod}, name):
 		// These give the list itself.
@@ -401,6 +430,20 @@ func (search *listSearch) method(list, call *shimast.Node, name string) {
 
 		search.inner(list, func() { search.innerBy(call, name) })
 	}
+}
+
+// getsNew notes a method that puts only new objects into a list, when the search takes them.
+func (search *listSearch) getsNew(call *shimast.Node, name string) bool {
+	if !search.takesNew || !slices.Contains([]string{pushMethod, unshiftMethod, spliceMethod}, name) {
+		return false
+	}
+
+	part := search.found.newPartOf(call)
+	if part != nil {
+		search.grown = append(search.grown, part)
+	}
+
+	return part != nil
 }
 
 // changedBy reports whether a method puts something into a list, or gives the list itself to code
@@ -560,6 +603,18 @@ func (search *listSearch) argument(list, call *shimast.Node) {
 		return
 	}
 
+	if outer := search.found.keptIn(list, call); outer != nil {
+		search.keeper(call, outer)
+
+		return
+	}
+
+	if holder := search.found.mapWith(call); holder != nil {
+		search.intoMap(holder)
+
+		return
+	}
+
 	runs := search.found.edges.runsAt(call)
 	if !areKnown(runs) {
 		search.intoLibrary(list, call)
@@ -615,17 +670,34 @@ func (found *structures) onlyReads(list, call *shimast.Node) bool {
 	}
 
 	callee := skipOuter(call.Expression())
-	if callee.Kind != shimast.KindPropertyAccessExpression || !found.analyzer.callsStandardLibrary(call) {
+	if callee.Kind != shimast.KindPropertyAccessExpression {
 		return false
 	}
 
 	object, name := skipOuter(callee.Expression()), callee.Name().Text()
+	if found.isConsole(object) {
+		return true
+	}
+
+	if !found.analyzer.callsStandardLibrary(call) {
+		return false
+	}
+
 	if name == concatMethod {
 		return found.isPlainArray(object)
 	}
 
 	return object.Kind == shimast.KindIdentifier && found.analyzer.isGlobalLibrary(object) &&
 		found.readsWith(object.Text(), name, list, call)
+}
+
+// isConsole reports whether an expression names the console, which only writes what it gets. The types of
+// Node.js declare it a second time.
+func (found *structures) isConsole(object *shimast.Node) bool {
+	symbol := found.analyzer.valueSymbol(object)
+
+	return accessedNameIsOf(object, "console") && symbol != nil && len(symbol.Declarations()) > settings.EmptyLength &&
+		isPlatformSymbol(symbol)
 }
 
 // readsWith is onlyReads for a function of an object of the library.
@@ -636,8 +708,6 @@ func (found *structures) readsWith(object, name string, list, call *shimast.Node
 			withOuter(call.Arguments()[settings.FirstArgument]) == withOuter(list)
 	case jsonObject:
 		return name == stringifyMethod && found.readsWithoutFunction(call)
-	case "console":
-		return true
 	case objectTypeName:
 		return slices.Contains([]string{keysMethod, valuesMethod, entriesMethod, "isFrozen"}, name)
 	default:
@@ -654,13 +724,34 @@ func (search *listSearch) result(list *shimast.Node) {
 		return
 	}
 
+	if search.returned[list] {
+		return
+	}
+
+	search.returned[list] = true
+
 	for _, run := range search.found.edges.callersOf(function) {
-		if run.direct {
+		switch {
+		case run.direct:
 			search.use(run.site)
-		} else if search.found.callbackCall(run.site) == nil || search.keepsResult(run.site, list) {
+		case search.isAccumulated(run.site, function):
+			search.intoParameter(run.site, parameterAt(parametersOf(function), settings.FirstArgument))
+			search.use(run.site)
+		case search.found.callbackCall(run.site) == nil || search.keepsResult(run.site, list):
 			search.stop(run.site, changesPartList)
+		default:
 		}
 	}
+}
+
+// isAccumulated reports whether a function is the callback of reduce: its result is the first argument of
+// its next run, or what the method gives
+// (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.reduce).
+func (search *listSearch) isAccumulated(call, function *shimast.Node) bool {
+	given := search.found.callbackCall(call)
+
+	return given != nil && given.position == settings.SecondArgument &&
+		skipOuter(given.callback) == function && !getsAllArguments(function) && !mentionsArguments(function)
 }
 
 // givesBackAtOnce reports whether a return of some code gives its value to the calls of the code.

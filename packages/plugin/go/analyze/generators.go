@@ -612,6 +612,7 @@ func (found *growth) yieldsToReaders(node *shimast.Node) bool {
 // inReader searches code that a reader runs between two elements.
 func (found *growth) inReader(code *shimast.Node) {
 	function := skipOuter(code)
+	found.readers = append(found.readers, code)
 
 	switch {
 	case found.analyzer.isFunctionFromElsewhere(code):

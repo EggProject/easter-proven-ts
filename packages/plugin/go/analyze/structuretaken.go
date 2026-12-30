@@ -19,6 +19,8 @@ type takenElement struct {
 	place *shimast.Node
 	// paths lead to the parts of the element that a round puts into the list.
 	paths []*structuralPath
+	// isByPlace says that the element stays in the list (takenByPlace).
+	isByPlace bool
 }
 
 // repeats is how often the parts behind one field of the element can go into the list in one round.
@@ -50,9 +52,14 @@ func (search *stepSearch) repeats(paths []*structuralPath) int {
 // Dershowitz and Manna, which has no endless way down
 // (https://en.wikipedia.org/wiki/Dershowitz%E2%80%93Manna_ordering).
 func (found *structures) walkedList(loop *shimast.Node) *loopWalk {
-	for _, taken := range found.takenIn(loop) {
+	var taking []*takenElement
+	if loop.Kind != shimast.KindForOfStatement {
+		taking = found.takenIn(loop)
+	}
+
+	for _, taken := range slices.Concat(taking, found.takenByPlace(loop)) {
 		list := found.listVariable(taken.list)
-		if list == nil || !found.endsWithout(loop, taken, list) {
+		if list == nil || !found.endsWhenTaken(loop, taken, list) {
 			continue
 		}
 
@@ -62,6 +69,19 @@ func (found *structures) walkedList(loop *shimast.Node) *loopWalk {
 	}
 
 	return nil
+}
+
+// isWalkOver tells a walk from a traversal: a loop that reads a list by place and adds no part itself.
+// Unknown code counts as an addition there, so either each call makes the list anew, or no such code
+// runs.
+func (found *structures) isWalkOver(loop *shimast.Node, taken *takenElement, list *shimast.Symbol) bool {
+	return !taken.isByPlace || len(taken.paths) > settings.EmptyLength || found.isMadeFor(list, loop) ||
+		!waitsIn(loop) && !found.analyzer.growthIn(loop).unknown
+}
+
+// endsWhenTaken reports whether a loop ends when its list has no element that no round has had.
+func (found *structures) endsWhenTaken(loop *shimast.Node, taken *takenElement, list *shimast.Symbol) bool {
+	return taken.isByPlace || found.endsWithout(loop, taken, list)
 }
 
 // takenIn are the elements that every round of a loop takes from a list.
@@ -92,7 +112,7 @@ func (found *structures) takenByStep(loop *shimast.Node) *takenElement {
 		return nil
 	}
 
-	return &takenElement{list: poppedList(next), variable: symbol, place: nil, paths: nil}
+	return &takenElement{list: poppedList(next), variable: symbol, place: nil, paths: nil, isByPlace: false}
 }
 
 // assignmentWith is the plain assignment to a variable that is asked for among the parts of an
@@ -163,7 +183,7 @@ func (found *structures) takenByStatement(loop, statement *shimast.Node) []*take
 		if found.keepsTaken(declaration) {
 			all = append(all, &takenElement{
 				list: poppedList(declaration.Initializer()), variable: declaration.Symbol(),
-				place: statement, paths: nil,
+				place: statement, paths: nil, isByPlace: false,
 			})
 		}
 	}
@@ -188,6 +208,7 @@ func (found *structures) takenBy(loop, assignment, place *shimast.Node) *takenEl
 
 	return &takenElement{
 		list: poppedList(assignment.AsBinaryExpression().Right), variable: symbol, place: place, paths: nil,
+		isByPlace: false,
 	}
 }
 
@@ -344,6 +365,10 @@ func (found *structures) walkFrom(loop *shimast.Node, taken *takenElement, list 
 		return nil
 	}
 
+	if !found.isWalkOver(loop, taken, list) {
+		return nil
+	}
+
 	walked.repeats = search.repeats(taken.paths)
 
 	return walked
@@ -378,7 +403,8 @@ func (found *structures) listVariable(list *shimast.Node) *shimast.Symbol {
 // keepsWalk judges one use of a list: it only looks at the list, puts parts into it, or gives it away
 // when the loop is over.
 func (search *stepSearch) keepsWalk(mention, loop *shimast.Node, walked *loopWalk) bool {
-	if !search.found.runsInPlace(mention, loop) || isWriteTarget(mention) {
+	if !search.found.runsInPlace(mention, loop) || isWriteTarget(mention) ||
+		walked.taken.isByPlace && isInside(mention, loop) && movesElements(mention) {
 		return false
 	}
 
@@ -428,18 +454,34 @@ func (search *stepSearch) addParts(growth, loop *shimast.Node, walked *loopWalk)
 		return false
 	}
 
-	for _, argument := range valuesGiven(growth) {
-		path := search.ofSources(search.found.handedOfList([]*shimast.Node{argument}))
-		if path == nil || !path.isLower || path.times == settings.EmptyLength ||
-			!search.found.isGivenOnce(growth, loop, path) {
-			return false
-		}
+	return !slices.ContainsFunc(valuesGiven(growth), func(argument *shimast.Node) bool {
+		sources := search.found.handedOfList([]*shimast.Node{argument})
 
-		walked.names = withNames(walked.names, path.names...)
-		walked.taken.paths = append(walked.taken.paths, path)
+		return (!sources.givesNothing() || !search.isAboveNothing(growth, loop, walked)) &&
+			!search.addPart(search.ofSources(sources), growth, loop, walked)
+	})
+}
+
+// addPart is addParts for the path to one argument.
+func (search *stepSearch) addPart(path *structuralPath, growth, loop *shimast.Node, walked *loopWalk) bool {
+	if path == nil || !path.isLower || path.times == settings.EmptyLength ||
+		!search.found.isGivenOnce(growth, loop, path) {
+		return false
 	}
 
+	walked.names = withNames(walked.names, path.names...)
+	walked.taken.paths = append(walked.taken.paths, path)
+
 	return true
+}
+
+// isAboveNothing reports whether the element of a round is an object where a round puts undefined or null
+// into the list. The round of such an element puts nothing there, and it does not count as one.
+func (search *stepSearch) isAboveNothing(growth, loop *shimast.Node, walked *loopWalk) bool {
+	root := walked.taken.variable
+
+	return !search.mayBeList(root) && search.found.isObjectAt(search.namingRoot(root, growth, growth)) &&
+		search.found.isGivenOnce(growth, loop, whatItHeld(growth))
 }
 
 // isGivenOnce reports whether every run of a place in one round of a loop gives another

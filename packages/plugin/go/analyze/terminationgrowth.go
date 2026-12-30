@@ -58,6 +58,8 @@ type growth struct {
 	// initializers are the values of the fields of the classes that the loop makes
 	// objects of.
 	initializers []*shimast.Node
+	// readers are the parts of the readers of a generator that run between two of its elements.
+	readers []*shimast.Node
 	// moved are the lists whose elements a method or a new length puts at other positions,
 	// replaces or takes away: the element at one position can be another one after it.
 	moved []*shimast.Node
@@ -93,6 +95,7 @@ func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 		hidden:       map[*shimast.Node]bool{},
 		isHidden:     false,
 		initializers: nil,
+		readers:      nil,
 		captured:     map[*shimast.Symbol]bool{},
 		places:       map[*shimast.Symbol][]*shimast.Node{},
 		moved:        nil,
@@ -226,7 +229,8 @@ func (found *growth) enters(function *shimast.Node) bool {
 
 // runs reports whether a node stands in code outside of the loop that runs with it.
 func (found *growth) runs(node *shimast.Node) bool {
-	return found.isSearched(outerFunction(node)) || found.isInInitializer(node)
+	return found.isSearched(outerFunction(node)) || found.isInInitializer(node) ||
+		slices.ContainsFunc(found.readers, func(code *shimast.Node) bool { return isInside(node, code) })
 }
 
 func (found *growth) isInInitializer(node *shimast.Node) bool {

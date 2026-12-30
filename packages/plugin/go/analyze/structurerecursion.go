@@ -25,7 +25,11 @@ func (found *structures) provesPart(part *recursivePart) (bool, *obstacle) {
 		return false, nil
 	}
 
-	arcs := neededArcs(part, found.runsOf(part), found.arcsOf(part))
+	if found.recursionEndsVisited(part) {
+		return true, nil
+	}
+
+	arcs := found.neededArcs(part, found.runsOf(part), found.arcsOf(part))
 	if arcs == nil {
 		return false, nil
 	}
@@ -35,19 +39,16 @@ func (found *structures) provesPart(part *recursivePart) (bool, *obstacle) {
 		names = withNames(names, arc.names...)
 	}
 
-	if changed := found.changedOnWalk(part, names); changed != nil {
-		return false, changed
+	missing := found.changedOnWalk(part, names)
+	for index := settings.FirstElement; missing == nil && index < len(arcs); index++ {
+		missing = found.cycleInGiven(arcs[index].from, names)
 	}
 
-	for _, arc := range arcs {
-		if cycle := found.cycleInParameter(arc.from, names); cycle != nil {
-			return false, cycle
-		}
+	if missing == nil {
+		found.proven = append(found.proven, part)
 	}
 
-	found.proven = append(found.proven, part)
-
-	return true, nil
+	return missing == nil, missing
 }
 
 // cycleInParameter is cycleIn for a parameter of a walk. A function reaches the object that a pattern
@@ -101,20 +102,26 @@ func isReadAtOnce(call *shimast.Node) bool {
 // neededArcs leaves out the parameters without which the calls still end, such as a list
 // that every call gives on: nobody has to prove anything about them. It gives nil when the
 // calls do not end.
-func neededArcs(part *recursivePart, runs []codeRun, arcs []partArc) []partArc {
-	if !alwaysFalls(heightChanges(runs, arcs)) {
+func (found *structures) neededArcs(part *recursivePart, runs []codeRun, arcs []partArc) []partArc {
+	if !found.heightsFall(runs, arcs) {
 		return nil
 	}
 
 	for _, code := range part.codes {
-		for _, parameter := range parametersOf(code) {
-			if fewer := arcsWithout(arcs, parameter); alwaysFalls(heightChanges(runs, fewer)) {
+		for _, parameter := range variablesGiven(code) {
+			if fewer := arcsWithout(arcs, parameter); found.heightsFall(runs, fewer) {
 				arcs = fewer
 			}
 		}
 	}
 
 	return arcs
+}
+
+// heightsFall reports whether the heights of the parameters, with what the calls do once, end the calls.
+func (found *structures) heightsFall(runs []codeRun, arcs []partArc) bool {
+	return alwaysFalls(heightChanges(runs, arcs)) ||
+		found.endsByStates(runs, func() []*sizeChange { return heightChanges(runs, arcs) })
 }
 
 // arcsWithout leaves out what a parameter gets and gives.
@@ -144,8 +151,11 @@ func heightChanges(runs []codeRun, arcs []partArc) []*sizeChange {
 	return changes
 }
 
-func positionOf(parameter *shimast.Node) int {
-	return slices.Index(parameter.Parent.Parameters(), parameter)
+// positionOf is the place of a parameter, or behind all of them that of a variable in a pattern.
+func positionOf(given *shimast.Node) int {
+	function := parameterWith(given).Parent
+
+	return slices.Index(slices.Concat(function.Parameters(), fieldsGiven(function)), given)
 }
 
 // arcsOf finds the parts of parameters that the calls of a part give on.
@@ -153,8 +163,8 @@ func (found *structures) arcsOf(part *recursivePart) []partArc {
 	var arcs []partArc
 
 	for _, run := range found.runsOf(part) {
-		for _, parameter := range parametersOf(run.code) {
-			if arc := found.arcInto(run, parameter); arc != nil {
+		for _, given := range variablesGiven(run.code) {
+			if arc := found.arcIntoGiven(run, given); arc != nil {
 				arcs = append(arcs, *arc)
 			}
 		}
@@ -190,17 +200,10 @@ func (found *structures) arcInto(run codeRun, parameter *shimast.Node) *partArc 
 	}
 
 	own := parametersOf(run.from)
-	search := &stepSearch{
-		found: found, home: nil,
-		isRoot: func(symbol *shimast.Symbol) bool {
-			return slices.Contains(own, symbol.ValueDeclaration()) && !found.getsOtherValues(symbol)
-		},
-		// A callback that the call graph does not count as a code runs inside of its function.
-		passes: found.analyzer.isInlinedForEachCallback, isFilled: false, isInBranch: false,
-		isInList: false, isSpread: false, followed: nil,
-	}
+	path := found.stepsFrom(func(symbol *shimast.Symbol) bool {
+		return slices.Contains(own, symbol.ValueDeclaration()) && !found.getsOtherValues(symbol)
+	}).of(argument.value)
 
-	path := search.of(argument.value)
 	if path == nil {
 		return nil
 	}
@@ -218,17 +221,10 @@ func (found *structures) keepsList(list *shimast.Node) bool {
 		return false
 	}
 
-	search := &stepSearch{
-		found: found, home: nil,
-		isRoot: func(symbol *shimast.Symbol) bool {
-			return symbol.ValueDeclaration().Kind == shimast.KindParameter && !found.getsOtherValues(symbol) &&
-				!found.analyzer.isInlinedForEachCallback(symbol.ValueDeclaration().Parent)
-		},
-		passes: found.analyzer.isInlinedForEachCallback, isFilled: false, isInBranch: false,
-		isInList: false, isSpread: false, followed: nil,
-	}
-
-	path := search.of(list)
+	path := found.stepsFrom(func(symbol *shimast.Symbol) bool {
+		return symbol.ValueDeclaration().Kind == shimast.KindParameter && !found.getsOtherValues(symbol) &&
+			!found.analyzer.isInlinedForEachCallback(symbol.ValueDeclaration().Parent)
+	}).of(list)
 	if path == nil || found.unchangedParts(path.names, true) != nil {
 		return false
 	}

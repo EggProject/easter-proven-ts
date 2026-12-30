@@ -1,0 +1,2 @@
+interface Node { readonly id: number; readonly next: Node[] }
+export function f(): number { const first: Node = { id: 1, next: [] }; first.next.push(first); const seen = new Set<Node>(); const open = [first]; let sum = 0; while (open.length > 0) { using stack = new DisposableStack(); stack.defer((): void => { sum += 1; }); const node = open.pop(); if (node !== undefined && !seen.has(node)) { seen.add(node); open.push(...node.next); sum += node.id; } } return sum; }

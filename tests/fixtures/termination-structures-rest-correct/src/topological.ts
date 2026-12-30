@@ -1,0 +1,2 @@
+export function order(names: readonly string[], edges: ReadonlyMap<string, readonly string[]>): string[] { const done = new Set<string>(); const result: string[] = []; const visit = (name: string): void => { if (done.has(name)) { return; } done.add(name); (edges.get(name) ?? []).forEach((next: string): void => { visit(next); }); result.push(name); }; names.forEach((name: string): void => { visit(name); }); return result; }
+export function run(): string[] { return order(["a", "b"], new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]])); }
