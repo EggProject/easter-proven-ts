@@ -116,15 +116,15 @@ flowchart TD
 
 ## General rules
 
+- **MANDATORY: deliver what was asked for, the way it was asked for.** Nothing that was asked for is left out, and nothing is changed, built or invented that nobody asked for: no feature, abstraction, option, error handling, logic, rule, design or text. When the request names a tool or a generator, its output is delivered unchanged. An idea of our own is only proposed, in a sentence of its own, and goes in only after it was approved. When anything differs from the request, the first sentence of the report says what. What another rule of this file demands is done beside the request and changes nothing in what was asked for.
 - **MANDATORY: a known defect is never left where it is.** Whoever learns of a defect, or that something does not meet these rules, repairs it in the same work and reports it. What cannot go into the same pull request gets its issue at once, with its proof and with the concrete reason why it did not fit; the pull request states the reason too, and the check `title` refuses it when one of the two is missing. A note, a page of the wiki or a probe alone is not enough. Defects with the same cause share one issue, and an open issue that fits takes the new one. **The wiki never collects defects.** New behaviour is only proposed.
 - **MANDATORY: no workaround, ever.** A workaround only goes around the problem: the cause stays, a known hole stays open, or it works in our own tests and examples but not in a real code base. Nobody searches for one, proposes one or accepts one. Until the problem itself is solved and the solution is proven, it counts as unsolved.
 - `engineering-principles` is loaded first in every session, whatever the task is.
-- State your assumptions and name what is unclear before the work starts, and name the simpler solution when there is one. Nothing is built or invented that nobody asked for: no feature, abstraction, option, error handling, logic or rule.
 - **Never save on** the validation of what comes from outside, permissions, secrets, escaping, error handling around input and output, accessibility, and tests for logic.
 - A change is surgical: only what the task needs, in the style of the code around it. What is not broken is not rebuilt, and only what your own change made useless is removed.
-- Success criteria come first, for every task. A bug fix begins with the test that fails. Work is done only when every part was run and checked; say what was not checked.
+- Success criteria come first, for every task. State your assumptions and name what is unclear before the work starts, and name the simpler solution when there is one. A bug fix begins with the test that fails. Work is done only when every part was run and checked; say what was not checked.
 - Search the web before a problem is measured: the search shows whether the measurement is needed.
-- Whoever presents a change says where each part of it comes from: a request, a decision, memory, or an idea of our own.
+- Whoever presents a change says where each part of it comes from: a request, a decision, memory, or an idea of our own that was approved.
 - Before you write your own code, look in the repository, the standard library, the platform and the installed dependencies. A new dependency is the last resort: say which one and why.
 - A comment explains why, and never repeats what the code does. A deliberately simpler solution is marked in the code with `SHORTCUT: <what>; <when to replace>`.
 - Program code comes with tests that run in the CI. In a test, a fake stands in for every external dependency. A test fails when a flag or an environment variable is missing from the help text.
