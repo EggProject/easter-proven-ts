@@ -436,7 +436,7 @@ func (analyzer *Analyzer) isCollectionType(current *shimchecker.Type) bool {
 
 // presentMembers are the types of a union without undefined and null, or the type alone.
 func presentMembers(current *shimchecker.Type) []*shimchecker.Type {
-	return slices.DeleteFunc(slices.Clone(membersOf(current)), func(member *shimchecker.Type) bool {
+	return slices.DeleteFunc(slices.Clone(unionMembers(current)), func(member *shimchecker.Type) bool {
 		return member.Flags()&shimchecker.TypeFlagsNullable != noFlags
 	})
 }

@@ -101,12 +101,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/fields-give-object-away.ts",
-        "line": 35,
-        "contains": ["Contract not proven for return value of tied"]
-      },
-      {
         "code": "CP401",
         "file": "src/fields-give-object-away.ts",
         "line": 35,

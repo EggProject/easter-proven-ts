@@ -58,6 +58,9 @@ type fileEdits struct {
 	// checksArrays is set when a helper checks an array or a tuple, which
 	// needs the captured Array.isArray.
 	checksArrays bool
+	// readsOwn is set when a helper asks whether an object holds a value itself, which
+	// needs the captured Object.prototype.hasOwnProperty.
+	readsOwn bool
 	// checksResolved is set when a function returns a Promise whose resolved
 	// value is checked, which needs the checkResolved helper.
 	checksResolved bool
@@ -107,6 +110,7 @@ func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
 		edits:       nil,
 
 		checksArrays:      false,
+		readsOwn:          false,
 		checksResolved:    false,
 		checksPatterns:    false,
 		checksCase:        false,
@@ -553,6 +557,12 @@ func (edits *fileEdits) captureLibrary() {
 	if edits.copiesSteps {
 		captures += edits.capture(iteratorKey, anyType, globalObject+"Symbol.iterator") +
 			edits.capture(listIterator, anyType, globalObject+"Array.prototype["+globalObject+"Symbol.iterator]")
+	}
+
+	if edits.readsOwn {
+		// The declarations of a library before ES2022 have no Object.hasOwn.
+		captures += edits.capture(hasOwnHelper,
+			"((value: object, name: string) => boolean)", boundMethod("Object.prototype.hasOwnProperty"))
 	}
 
 	if captures != "" {

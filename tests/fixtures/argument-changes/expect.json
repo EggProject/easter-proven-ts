@@ -5186,6 +5186,12 @@
         "contains": [
           "Contract violated: value assigned to second.price in change can break PositiveOrZeroNumber"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/defined-under-a-number.ts",
+        "line": 5,
+        "contains": ["Contract not proven for value assigned to target[\"0\"] in asPlain."]
       }
     ]
   }

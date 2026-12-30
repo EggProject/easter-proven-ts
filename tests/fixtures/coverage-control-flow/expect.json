@@ -701,6 +701,18 @@
         "contains": ["End not proven for the recursion differentWrong -> differentWrong."],
         "file": "src/recursion-with-an-undecided-length.ts",
         "line": 17
+      },
+      {
+        "code": "CP100",
+        "file": "src/chosen-object.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value.price of chosenWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/chosen-object.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value.price of presentWrong"]
       }
     ]
   }

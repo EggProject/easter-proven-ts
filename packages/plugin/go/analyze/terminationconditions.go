@@ -271,10 +271,6 @@ func (prover *prover) givenVariable(fact shownFact, isNone func(value *shimast.N
 
 func isNullKeyword(value *shimast.Node) bool { return value.Kind == shimast.KindNullKeyword }
 
-func (prover *prover) isUndefinedName(value *shimast.Node) bool {
-	return value.Kind == shimast.KindIdentifier && prover.isUndefinedIdentifier(value)
-}
-
 // foundPosition is the variable that a fact shows not to be -1, which indexOf gives when it finds
 // nothing, or nil.
 func (analyzer *Analyzer) foundPosition(fact shownFact) *shimast.Symbol {

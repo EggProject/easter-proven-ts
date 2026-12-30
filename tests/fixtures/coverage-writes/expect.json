@@ -1219,6 +1219,54 @@
         "file": "src/weaker-name-by-a-default.ts",
         "line": 9,
         "contains": ["value assigned to plain.price in namedByADefaultWrong can break"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/list-or-object-with-an-index.ts",
+        "line": 20,
+        "contains": ["Contract violated: value assigned to prices[0] in storedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/list-or-object-with-an-index.ts",
+        "line": 24,
+        "contains": ["Contract violated: argument items[0] of holder.prices.push in pushedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/set-of-a-union-member.ts",
+        "line": 13,
+        "contains": ["Contract violated: value assigned to item.price in storedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/static-index-signature.ts",
+        "line": 12,
+        "contains": ["Contract violated: value assigned to Prices[\"first\"] in storedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/static-index-signature.ts",
+        "line": 16,
+        "contains": ["Contract violated: value assigned to Prices.second in namedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 101,
+        "contains": ["End not proven for the for...of over items.values() in loweredRight."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 104,
+        "contains": ["End not proven for the for...of over items in loweredRight."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 57,
+        "contains": ["End not proven for the call items.forEach(...) in inACallback."]
       }
     ]
   }

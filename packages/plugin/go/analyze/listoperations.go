@@ -808,7 +808,7 @@ func (analyzer *Analyzer) listKindsOf(current *shimchecker.Type) listKinds {
 		return kinds
 	}
 
-	members := slices.DeleteFunc(slices.Clone(membersOf(current)), isPrimitiveType)
+	members := slices.DeleteFunc(slices.Clone(unionMembers(current)), isPrimitiveType)
 	canBe := func(classes ...string) bool {
 		return slices.ContainsFunc(members, func(member *shimchecker.Type) bool {
 			return slices.ContainsFunc(classes, func(class string) bool { return analyzer.canServeAs(class, member) })
@@ -907,7 +907,7 @@ func (analyzer *Analyzer) canServeAs(class string, asked *shimchecker.Type) bool
 
 // canBeCalled reports whether a member can be a function.
 func (analyzer *Analyzer) canBeCalled(member *shimast.Symbol) bool {
-	return slices.ContainsFunc(membersOf(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, member)),
+	return slices.ContainsFunc(unionMembers(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, member)),
 		func(current *shimchecker.Type) bool {
 			return saysNothing(current) || analyzer.checker.TypeHasCallOrConstructSignatures(current)
 		})

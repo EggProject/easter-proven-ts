@@ -59,7 +59,7 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 
 	// The name can be a key of an index signature, too.
 	written := append(prover.askedOfField(name, prover.symbolOf(name), name.Text()),
-		valuesUnder(prover.changedType(assigned.Expression()), nameSet{name.Text(): true})...)
+		valuesUnder(prover.indexedContainer(assigned.Expression()), nameSet{name.Text(): true})...)
 
 	for _, declared := range written {
 		prover.storeUnder(declared, object, stored, where)

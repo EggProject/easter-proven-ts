@@ -152,6 +152,10 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 		return
 	}
 
+	if prover.obligateBySource(inner, stored, where) {
+		return
+	}
+
 	prover.obligateKnown(prover.analyzer.provenMember(inner, stored), stored, where)
 }
 
@@ -277,7 +281,9 @@ func (prover *prover) sourceExposed(declared *shape, source *shimast.Node) bool 
 	}
 
 	return slices.ContainsFunc(prover.exposedSources, func(exposed exposedSource) bool {
-		if exposed.source == source || !prover.analyzer.breaksInside(exposed.declared, declared) {
+		if exposed.source == source || asksTheSame(exposed.declared, declared) ||
+			prover.analyzer.areSeparate(exposed.source, source) || prover.analyzer.collects(source, exposed.source) ||
+			!prover.analyzer.breaksInside(exposed.declared, declared) {
 			return false
 		}
 
@@ -285,6 +291,40 @@ func (prover *prover) sourceExposed(declared *shape, source *shimast.Node) bool 
 
 		return other != nil && other.root() == group.root()
 	})
+}
+
+// asksTheSame reports whether a type is another one, or that one with null or undefined beside
+// it: what is written through it keeps the conditions of the other.
+func asksTheSame(held, declared *shape) bool {
+	return held == declared || held != nil && held.kind == shapeUnion &&
+		all(held.members, func(member *shape) bool { return member == declared || isNullish(member) })
+}
+
+// collects reports whether an expression makes a new Map or Set of a value: reading what it is
+// made of writes nothing.
+func (analyzer *Analyzer) collects(made, given *shimast.Node) bool {
+	made = skipOuter(made)
+	if made.Kind != shimast.KindNewExpression || !inside(given, made) {
+		return false
+	}
+
+	class := skipOuter(made.Expression())
+
+	return class.Kind == shimast.KindIdentifier && (class.Text() == mapTypeName || class.Text() == setTypeName) &&
+		analyzer.callsStandardLibrary(made)
+}
+
+// areSeparate reports whether two expressions make a new object each, and neither gets an object
+// that the other can hold too: a write into one of them changes nothing in the other.
+func (analyzer *Analyzer) areSeparate(first, second *shimast.Node) bool {
+	return first != nil && second != nil && first != second &&
+		analyzer.takesNoObject(skipOuter(first)) && analyzer.takesNoObject(skipOuter(second))
+}
+
+// takesNoObject reports whether an expression makes a new instance of a class out of nothing that
+// can be an object.
+func (analyzer *Analyzer) takesNoObject(made *shimast.Node) bool {
+	return made.Kind == shimast.KindNewExpression && !slices.ContainsFunc(made.Arguments(), analyzer.isReference)
 }
 
 // showsNothing reports whether a declared type asks for nothing the prover
@@ -403,6 +443,10 @@ func (prover *prover) obligateScalar(declared *shape, stored value, where place)
 // obligateObject records the conditions of the fields of an object.
 func (prover *prover) obligateObject(declared *shape, stored value, where place) {
 	if stored.object == nil {
+		if prover.obligateSources(declared, prover.sourcesOf(stored, where), where) {
+			return
+		}
+
 		prover.obligateUnknown(declared, where, nodeText(prover.file, where.node)+
 			" (an object the prover does not analyse)")
 
@@ -425,6 +469,156 @@ func (prover *prover) obligateObject(declared *shape, stored value, where place)
 	}
 }
 
+// objectOrNull is the object type of a union that has null, undefined and one object type, or nil.
+func objectOrNull(declared *shape) *shape {
+	if declared.kind != shapeUnion {
+		return nil
+	}
+
+	others := slices.DeleteFunc(slices.Clone(declared.members), isNullish)
+	if len(others) != singleMember || others[settings.FirstElement].kind != shapeObject ||
+		!slices.ContainsFunc(declared.members, isNullShape) {
+		return nil
+	}
+
+	return others[settings.FirstElement]
+}
+
+// obligateBySource proves a value by where it comes from: one that has its type there already
+// (keepsItsType), or null or new instances for a union of null and an object type. It reports
+// false for any other value.
+func (prover *prover) obligateBySource(declared *shape, stored value, where place) bool {
+	if prover.keepsItsType(declared, stored, where) {
+		return true
+	}
+
+	object := objectOrNull(declared)
+	if object == nil || stored.isKnown() {
+		return false
+	}
+
+	sources := slices.DeleteFunc(prover.sourcesOf(stored, where), func(source valueSource) bool {
+		return source.expression.Kind == shimast.KindNullKeyword
+	})
+
+	return prover.obligateSources(object, sources, where)
+}
+
+// instanceByClass is a new instance of a class as a value of its type, when the class itself
+// fulfils each condition of the declared type. The type of any other field says nothing about a
+// new instance, because the constructor can leave the field without a value.
+func (prover *prover) instanceByClass(declared *shape, made *shimast.Node) (value, bool) {
+	if made.Kind != shimast.KindNewExpression || prover.sourceExposed(declared, made) {
+		return unknownValue(), false
+	}
+
+	instance := prover.instanceType(made)
+	if instance == nil || slices.ContainsFunc(declared.fields, func(asked *field) bool {
+		return prover.analyzer.hasConditions(asked.shape) && !prover.analyzer.isFulfilledByClass(made, asked.name)
+	}) {
+		return unknownValue(), false
+	}
+
+	fresh := prover.assumeFresh(instance, nodeText(prover.file, made), nil)
+
+	return fresh, fresh.object != nil
+}
+
+// isFulfilledByClass reports whether a field of a new instance is of its type by itself: a get
+// and a method prove what they return, and the initial value of a field is proven where it stands.
+// It loses its condition under another name only when that value was there before the instance, or
+// when the class gives the instance away.
+func (analyzer *Analyzer) isFulfilledByClass(made *shimast.Node, name string) bool {
+	member := analyzer.checker.GetPropertyOfType(analyzer.checker.GetTypeAtLocation(made), name)
+	if member == nil || member.ValueDeclaration() == nil {
+		return false
+	}
+
+	declaration := member.ValueDeclaration()
+	switch declaration.Kind {
+	case shimast.KindMethodDeclaration:
+		return true
+	case shimast.KindGetAccessor, shimast.KindSetAccessor:
+		return slices.ContainsFunc(member.Declarations(), func(accessor *shimast.Node) bool {
+			return accessor.Kind == shimast.KindGetAccessor
+		})
+	case shimast.KindPropertyDeclaration:
+		return declaration.Initializer() != nil &&
+			!analyzer.canLackCondition(declaration.Initializer()) &&
+			!analyzer.givesInstanceAway(analyzer.classNamed(skipOuter(made.Expression())))
+	default:
+		return false
+	}
+}
+
+// fulfilsItself reports whether a new instance of a class of the project fulfils every condition
+// of its own type by itself (isFulfilledByClass).
+func (analyzer *Analyzer) fulfilsItself(made *shimast.Node) bool {
+	class := analyzer.classNamed(skipOuter(made.Expression()))
+	if class == nil || !analyzer.projectFiles.has(sourceFileOf(class)) {
+		return true
+	}
+
+	if known, found := analyzer.fulfilledClasses[class]; found {
+		return known
+	}
+
+	// A class whose fields hold an instance of itself never ends to make them.
+	analyzer.fulfilledClasses[class] = false
+	analyzer.fulfilledClasses[class] = all(analyzer.shapeOfClass(class).fields, func(one *field) bool {
+		return !analyzer.hasConditions(one.shape) || analyzer.isFulfilledByClass(made, one.name)
+	})
+
+	return analyzer.fulfilledClasses[class]
+}
+
+// givesInstanceAway reports whether a class, or one that it extends, hands the whole instance on
+// while it makes it, as register(this) does in a constructor: what gets it can change a field
+// under a type without its condition.
+func (analyzer *Analyzer) givesInstanceAway(class *shimast.Node) bool {
+	if class == nil {
+		return false
+	}
+
+	if known, found := analyzer.givenInstances[class]; found {
+		return known
+	}
+
+	// A class that extends itself is an error of TypeScript.
+	analyzer.givenInstances[class] = false
+	extended := extendedOf(class)
+	analyzer.givenInstances[class] = slices.ContainsFunc(class.Members(), givesThisInMember) ||
+		extended != nil && analyzer.givesInstanceAway(analyzer.classNamed(skipOuter(extended.Expression())))
+
+	return analyzer.givenInstances[class]
+}
+
+// givesThisInMember reports whether the constructor or the initial value of a field uses this as
+// a whole, and not only to name a member of it.
+func givesThisInMember(member *shimast.Node) bool {
+	switch {
+	case member.Kind == shimast.KindConstructor && member.Body() != nil:
+		return usesWholeThis(member.Body())
+	case isInstanceField(member) && member.Initializer() != nil:
+		return usesWholeThis(member.Initializer())
+	default:
+		return false
+	}
+}
+
+func usesWholeThis(node *shimast.Node) bool {
+	switch {
+	case node.Kind == shimast.KindThisKeyword:
+		return !isMemberAccess(node.Parent) || node.Parent.Expression() != node
+	case node.Kind == shimast.KindFunctionDeclaration || node.Kind == shimast.KindFunctionExpression ||
+		isClassLike(node):
+		// this is another one there.
+		return false
+	default:
+		return node.ForEachChild(usesWholeThis)
+	}
+}
+
 // obligateField records the conditions of one field of an object.
 func (prover *prover) obligateField(declaredField *field, object *objectValue, where place) {
 	if !prover.analyzer.hasConditions(declaredField.shape) {
@@ -437,8 +631,25 @@ func (prover *prover) obligateField(declaredField *field, object *objectValue, w
 		return
 	}
 
+	if prover.holdsInferred(declaredField, object) {
+		return
+	}
+
 	fieldValue := prover.readField(object, declaredField.name, nil)
 	prover.obligateShape(declaredField.shape, fieldValue, where.at("."+declaredField.name, nil, declaredField.optional))
+}
+
+// holdsInferred reports whether an object has a field without an annotation already with the
+// type that is asked for, and that type is one whose values the prover does not analyse, such
+// as Item | null. What is stored in such a field has been proven where it was stored.
+func (prover *prover) holdsInferred(asked *field, object *objectValue) bool {
+	if !asked.inferred || object.isLiteral || object.shape == nil || prover.analyzer.isAnalysed(asked.shape) {
+		return false
+	}
+
+	held, found := object.shape.field(asked.name)
+
+	return found && held.shape == asked.shape && (object.identity == nil || !prover.isExposed(object.identity))
 }
 
 // obligateArray records the conditions of the elements of an array: each

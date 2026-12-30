@@ -210,7 +210,9 @@
         "!go/settings/*_test.go",
         "!go/smt/*_test.go",
         "!go/solvers/*_test.go",
-        "go/solvers/binaries.json"
+        "go/solvers/binaries.json",
+        "$TURBO_ROOT$/packages/types/*.{ts,tsx}",
+        "$TURBO_ROOT$/packages/types/package.json"
       ],
       "outputLogs": "new-only"
     },

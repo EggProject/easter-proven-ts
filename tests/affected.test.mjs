@@ -76,6 +76,7 @@ const cases = [
       "fixtures ",
       "fixtures:declaration-errors",
       "go:analyze",
+      "go:plugin",
       "go:predicate",
       LINT,
       "renaming ",

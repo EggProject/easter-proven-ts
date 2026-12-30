@@ -5387,9 +5387,6 @@
       },
       "refused": [
         {
-          "inside": "chosenInside"
-        },
-        {
           "inside": "chosen"
         }
       ]
@@ -5465,16 +5462,19 @@
       },
       "refused": [
         {
-          "choice": "condition"
+          "choice": "condition",
+          "use": "loop"
         },
         {
           "choice": "otherwise"
         },
         {
-          "choice": "absent"
+          "choice": "absent",
+          "use": "loop"
         },
         {
-          "choice": "falsy"
+          "choice": "falsy",
+          "use": "loop"
         },
         {
           "choice": "both"
@@ -5941,9 +5941,6 @@
         },
         {
           "name": "listPattern"
-        },
-        {
-          "name": "condition"
         }
       ]
     },

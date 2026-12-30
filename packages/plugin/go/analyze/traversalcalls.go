@@ -222,7 +222,7 @@ func (analyzer *Analyzer) hidesIterator(argument *shimast.Node) bool {
 
 	current := analyzer.checker.GetTypeAtLocation(argument)
 
-	return current == nil || slices.ContainsFunc(membersOf(current), func(member *shimchecker.Type) bool {
+	return current == nil || slices.ContainsFunc(unionMembers(current), func(member *shimchecker.Type) bool {
 		return member.Flags()&shimchecker.TypeFlagsAnyOrUnknown != noFlags || member.Symbol() != nil &&
 			member.Symbol().Name() == arrayLikeName && len(member.Symbol().Declarations()) > settings.EmptyLength &&
 			isStandardLibraryFile(sourceFileOf(member.Symbol().Declarations()[settings.FirstElement]))

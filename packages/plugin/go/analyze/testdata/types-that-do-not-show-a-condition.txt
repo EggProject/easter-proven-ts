@@ -102,7 +102,6 @@ export function f(cb: (g: typeof base) => void, x: typeof base): PositiveOrZeroN
 
 === the type of a constant that TypeScript infers
 want: is used after it was moved into parameter g of cb
-want: Contract not proven for return value of f
 interface Good { price: PositiveOrZeroNumber } function make(): Good { return { price: 1 }; } const base = { inner: make() };
 export function put(g: { price: number }): void { g.price = -1; }
 export function f(cb: (g: typeof base) => void, x: typeof base): PositiveOrZeroNumber { cb(x); return x.inner.price; }

@@ -164,7 +164,7 @@ func (search *traversalSearch) guardText(value *shimast.Node) {
 func (analyzer *Analyzer) fixedKind(value *shimast.Node) typeGuard {
 	guard := isText
 
-	for _, kind := range membersOf(analyzer.checker.GetTypeAtLocation(value)) {
+	for _, kind := range unionMembers(analyzer.checker.GetTypeAtLocation(value)) {
 		switch {
 		case kind.Flags()&(shimchecker.TypeFlagsStringLike|shimchecker.TypeFlagsNullable) != noFlags:
 		case analyzer.collectionOf(kind) == fixedCollection:
@@ -177,8 +177,8 @@ func (analyzer *Analyzer) fixedKind(value *shimast.Node) typeGuard {
 	return guard
 }
 
-// membersOf are the types of a union, or the type alone.
-func membersOf(kind *shimchecker.Type) []*shimchecker.Type {
+// unionMembers are the types of a union, or the type alone.
+func unionMembers(kind *shimchecker.Type) []*shimchecker.Type {
 	if kind.Flags()&shimchecker.TypeFlagsUnion != noFlags {
 		return kind.Types()
 	}

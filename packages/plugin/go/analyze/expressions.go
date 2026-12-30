@@ -105,7 +105,9 @@ func (analyzer *Analyzer) canBePrimitive(expression *shimast.Node) bool {
 		checker.GetStringType(), checker.GetNumberType(), checker.GetBooleanType(), checker.GetBigIntType(),
 	}
 
-	return slices.ContainsFunc(membersOf(checker.GetTypeAtLocation(expression)), func(member *shimchecker.Type) bool {
+	members := unionMembers(checker.GetTypeAtLocation(expression))
+
+	return slices.ContainsFunc(members, func(member *shimchecker.Type) bool {
 		return member.Flags()&shimchecker.TypeFlagsObject != noFlags &&
 			slices.ContainsFunc(primitives, func(primitive *shimchecker.Type) bool {
 				return checker.IsTypeAssignableTo(primitive, member)
@@ -116,6 +118,7 @@ func (analyzer *Analyzer) canBePrimitive(expression *shimast.Node) bool {
 // asserted is the value of an expression that an assertion gives another type.
 func (prover *prover) asserted(node, assertion *shimast.Node) value {
 	result := prover.value(assertion.Expression())
+	prover.obligateAsserted(assertion, result)
 	prover.exposeTo(prover.analyzer.shapeOf(assertedType(assertion)), result)
 
 	// A class that extends this one can ask for more than its own conditions.
@@ -481,7 +484,7 @@ func (analyzer *Analyzer) hasLengthOfList(expression *shimast.Node) bool {
 		return false
 	}
 
-	return !slices.ContainsFunc(membersOf(current), func(member *shimchecker.Type) bool {
+	return !slices.ContainsFunc(unionMembers(current), func(member *shimchecker.Type) bool {
 		kind := analyzer.collectionOf(member)
 
 		return kind != listCollection && kind != fixedCollection

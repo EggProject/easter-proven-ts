@@ -70,7 +70,6 @@ func (prover *prover) plainCall(
 	arguments := prover.values(argumentNodes)
 	prover.recordCall(node, arguments)
 	source := prover.partSourceOf(node, callee, receiver, arguments)
-
 	calleeName := nodeText(prover.file, callee)
 
 	resolved := prover.analysedCallee(node, calleeName)
@@ -88,6 +87,7 @@ func (prover *prover) plainCall(
 		prover.obligateBorrowedBefore(node, effects)
 	}
 
+	prover.obligateCollected(node, callee, arguments)
 	prover.exposeSpreadElements(node, declaration, effects)
 
 	lent := prover.lendingOf(node, declaration, effects, arguments)
@@ -99,7 +99,7 @@ func (prover *prover) plainCall(
 
 	prover.exposeReceiver(node, effects, receiver)
 
-	if !prover.analyzer.callsTextMethod(node, callee) && !prover.analyzer.callsPlainReader(node, callee) {
+	if !prover.analyzer.callsReader(node, callee) {
 		prover.changedByCall(effects, lent)
 	}
 
@@ -118,6 +118,11 @@ func (prover *prover) plainCall(
 	prover.aliasSettled(then, result)
 
 	return prover.comparePart(source, result)
+}
+
+// callsReader reports whether a call only reads: a method of a text, or a plain function of the library.
+func (analyzer *Analyzer) callsReader(node, callee *shimast.Node) bool {
+	return analyzer.callsTextMethod(node, callee) || analyzer.callsPlainReader(node, callee)
 }
 
 // calledOn is the value a method is called on, or the call of then whose

@@ -15,3 +15,12 @@ export function made(): Tea {
 export function passed(): number {
   return priceOf(new Milk());
 }
+class Water {
+  price: number = 1;
+}
+export function madeWrong(): Tea {
+  return new Water();
+}
+export function passedWrong(): number {
+  return priceOf(new Water());
+}

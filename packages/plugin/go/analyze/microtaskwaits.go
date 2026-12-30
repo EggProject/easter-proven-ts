@@ -190,7 +190,7 @@ func (search *silenceSearch) isBeforeRounds(declaration *shimast.Node) bool {
 // isLibraryPromise reports whether the type of an expression is the Promise of the library. An
 // object that only has a method then can wait again each time.
 func (analyzer *Analyzer) isLibraryPromise(expression *shimast.Node) bool {
-	return all(membersOf(analyzer.checker.GetTypeAtLocation(expression)), func(part *shimchecker.Type) bool {
+	return all(unionMembers(analyzer.checker.GetTypeAtLocation(expression)), func(part *shimchecker.Type) bool {
 		symbol := part.Symbol()
 
 		return isSettled(part) || symbol != nil && symbol.Name() == promiseTypeName &&
@@ -234,7 +234,7 @@ func (search *silenceSearch) ofOperation(expression *shimast.Node) silence {
 // mayBeFalse reports whether the type of an expression has a value that converts to false
 // (https://tc39.es/ecma262/#sec-toboolean).
 func (analyzer *Analyzer) mayBeFalse(expression *shimast.Node) bool {
-	return slices.ContainsFunc(membersOf(analyzer.checker.GetTypeAtLocation(expression)),
+	return slices.ContainsFunc(unionMembers(analyzer.checker.GetTypeAtLocation(expression)),
 		func(part *shimchecker.Type) bool {
 			if part.Flags()&(shimchecker.TypeFlagsLiteral|shimchecker.TypeFlagsBooleanLiteral) != noFlags {
 				return slices.Contains([]string{`""`, "0", "-0", "0n", "false"}, analyzer.checker.TypeToString(part))
@@ -492,7 +492,7 @@ func (search *silenceSearch) ofDisposal(list *shimast.Node) silence {
 
 	for _, declaration := range declarations {
 		answers = append(answers, answerFor(declaration.Initializer() != nil && all(
-			membersOf(search.analyzer.checker.GetTypeAtLocation(declaration.Initializer())),
+			unionMembers(search.analyzer.checker.GetTypeAtLocation(declaration.Initializer())),
 			func(part *shimchecker.Type) bool { return part.Flags()&absentFlags != noFlags })))
 	}
 

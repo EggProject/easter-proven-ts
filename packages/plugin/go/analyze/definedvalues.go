@@ -699,6 +699,7 @@ func unnamedFields(shapes []*shape) []*field {
 	for _, under := range shapes {
 		found = append(found, &field{
 			shape: under, name: "", optional: false, readonly: false, private: false, numeric: false, method: false,
+			computed: false, inferred: false,
 		})
 	}
 
@@ -727,7 +728,7 @@ func (analyzer *Analyzer) fieldsOfType(current *shimchecker.Type, names nameSet)
 		return found
 	}
 
-	return append(found, analyzer.fieldsIndexed(current)...)
+	return append(found, analyzer.fieldsIndexed(current, names)...)
 }
 
 func (analyzer *Analyzer) fieldsNamedIn(current *shimchecker.Type, names nameSet) []*definedField {
@@ -749,16 +750,23 @@ func (analyzer *Analyzer) namesEach(current *shimchecker.Type, names nameSet) bo
 	})
 }
 
-// fieldsIndexed are the values behind the index signatures of a type.
-func (analyzer *Analyzer) fieldsIndexed(current *shimchecker.Type) []*definedField {
-	indexed := analyzer.indexedTypes(current)
+// fieldsIndexed are the values behind the index signatures of a type under which one of some names,
+// or any name, can stand. A signature for numbers says nothing about a name that is no number
+// (https://www.typescriptlang.org/docs/handbook/2/objects.html#index-signatures).
+func (analyzer *Analyzer) fieldsIndexed(current *shimchecker.Type, names nameSet) []*definedField {
+	var found []*definedField
 
-	found := make([]*definedField, settings.EmptyLength, len(indexed))
-	for _, under := range indexed {
+	for _, signature := range shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current) {
+		if names != nil && signature.KeyType().Flags()&shimchecker.TypeFlagsNumber != noFlags &&
+			!names.hasOne(isNumberName) {
+			continue
+		}
+
+		under := signature.ValueType()
 		found = append(found, &definedField{
 			field: &field{
 				shape: anythingShape(), name: "", optional: true, readonly: false, private: false, numeric: false,
-				method: false,
+				method: false, computed: false, inferred: false,
 			},
 			current:        under,
 			class:          nil,
@@ -786,7 +794,7 @@ func (analyzer *Analyzer) fieldTyped(property *shimast.Symbol) *definedField {
 	found := &definedField{
 		field: &field{
 			shape: analyzer.annotatedShape(property), name: property.Name(), optional: isOptional, readonly: false,
-			private: false, numeric: false, method: isMethod,
+			private: false, numeric: false, method: isMethod, computed: false, inferred: false,
 		},
 		current:        current,
 		givesCondition: analyzer.givesCondition(current),

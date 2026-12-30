@@ -163,8 +163,17 @@ func TestTheBuildParsesOnlyTheRewrittenFiles(test *testing.T) {
 	}
 }
 
-// exitCodeOf runs a command on a project with one file and returns its exit code.
+// exitCodeOf runs a command on a project with one file, which gives an error only to a
+// declaration file, and returns its exit code.
 func exitCodeOf(test *testing.T, command, compilerOptions string) int {
+	test.Helper()
+
+	return exitCodeOfFile(test, command, compilerOptions,
+		"export const Counter = class { private count = 0; };\n")
+}
+
+// exitCodeOfFile runs a command on a project with one file and returns its exit code.
+func exitCodeOfFile(test *testing.T, command, compilerOptions, text string) int {
 	test.Helper()
 	testenvironment.Z3(test)
 
@@ -173,7 +182,7 @@ func exitCodeOf(test *testing.T, command, compilerOptions string) int {
 	for name, text := range map[string]string{
 		settings.ConfigurationFile: `{ "compilerOptions": { "strict": true, ` + compilerOptions +
 			` }, "files": ["main.ts"] }`,
-		"main.ts": "export const Counter = class { private count = 0; };\n",
+		"main.ts": text,
 	} {
 		writeError := os.WriteFile(filepath.Join(directory, name), []byte(text), settings.PrivateFileMode)
 		if writeError != nil {
@@ -204,6 +213,25 @@ func TestTheBundlerCommandWritesNoDeclarationFile(test *testing.T) {
 	} {
 		if code := exitCodeOf(test, transformCommand, options); code != want {
 			test.Errorf("%s: want exit code %d, got %d", options, want, code)
+		}
+	}
+}
+
+// TestTheChecksBuildWithTheLibraryOfTheProject verifies that a runtime check uses nothing that
+// the declarations of an older library do not have: with "noEmitOnError" TypeScript checks the
+// types of what the plugin writes, too.
+func TestTheChecksBuildWithTheLibraryOfTheProject(test *testing.T) {
+	test.Parallel()
+
+	const text = "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n" +
+		"export class Money { get cents(): PositiveOrZeroNumber { return 1; } }\n" +
+		"export function read(money: Money): PositiveOrZeroNumber { return money.cents; }\n"
+
+	for _, target := range []string{"ES2015", "ES2021", "ES2022"} {
+		options := `"noEmitOnError": true, "outDir": "dist", "rootDir": ".", "module": "esnext", ` +
+			`"target": "` + target + `"`
+		if code := exitCodeOfFile(test, buildCommand, options, text); code != exitSuccess {
+			test.Errorf("%s: want exit code %d, got %d", target, exitSuccess, code)
 		}
 	}
 }
