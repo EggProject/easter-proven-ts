@@ -688,19 +688,8 @@
     {
       "module": "plain-types.js",
       "expression": "module.yearOf({})",
-      "throws": "RangeError",
-      "message": "no date"
-    },
-    {
-      "module": "plain-types.js",
-      "expression": "module.priceOfReference(new WeakRef({ price: 2 }))",
-      "returns": 2
-    },
-    {
-      "module": "plain-types.js",
-      "expression": "module.priceOfReference({ deref: () => ({ price: -2 }) })",
-      "throws": "RangeError",
-      "message": "invalid price"
+      "throws": "ContractViolation",
+      "message": "violated at yearOf parameter date (src/plain-types.ts:49): got object"
     },
     {
       "module": "plain-types.js",

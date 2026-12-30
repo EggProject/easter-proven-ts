@@ -1,0 +1,105 @@
+=== a wrong object where null is allowed
+want: Contract violated: argument x.price of g in f
+interface Goods { price: PositiveOrZeroNumber }
+declare function g(x: Goods | null): void;
+export function f(): void { g({ price: -1 }); }
+
+=== a wrong object where null and a function are allowed
+want: Contract violated: argument x.price of g in f
+interface Goods { price: PositiveOrZeroNumber }
+declare function g(x: Goods | null | (() => Goods)): void;
+export function f(): void { g({ price: -1 }); }
+
+=== a wrong object for a type argument with null
+want: Contract violated: argument x.price of g in f
+interface Goods { price: PositiveOrZeroNumber }
+declare function g<S>(x: S): void;
+export function f(): void { g<Goods | null>({ price: -1 }); }
+
+=== a wrong object where a number is allowed
+want: Contract violated: argument x.price of g in f
+interface Goods { price: PositiveOrZeroNumber }
+declare function g(x: Goods | PositiveOrZeroNumber | null): void;
+export function f(): void { g({ price: -1 }); }
+
+=== a wrong number where an object is allowed
+want: Contract not proven for argument x of g in f
+interface Goods { price: PositiveOrZeroNumber }
+declare function g(x: Goods | PositiveOrZeroNumber | null): void;
+export function f(): void { g(-1); }
+
+=== a function that makes a wrong object
+want: Contract not proven for argument x of g in f
+want: (anonymous function) needs an explicit return type annotation
+interface Goods { price: PositiveOrZeroNumber }
+declare function g(x: Goods | (() => Goods)): void;
+export function f(): void { g(() => ({ price: -1 })); }
+
+=== an object of a weaker type or null
+want: Contract not proven for argument x of g in f
+interface Goods { price: PositiveOrZeroNumber }
+declare function g(x: Goods | null): void;
+export function f(a: { price: number } | null): void { g(a); }
+
+=== a number without a condition
+want: Contract not proven for argument x of g in f
+interface Goods { price: PositiveOrZeroNumber }
+declare function g(x: PositiveOrZeroNumber | null): void;
+export function f(a?: number): void { if (a !== undefined) { g(a); } }
+
+=== a field that can be left out
+want: Contract violated: return value of f
+interface Goods { price: PositiveOrZeroNumber }
+export function f(p: { a?: PositiveOrZeroNumber }): PositiveOrZeroNumber | null { return p.a as PositiveOrZeroNumber; }
+
+=== null or a wrong number
+want: Contract not proven for return value of f
+interface Goods { price: PositiveOrZeroNumber }
+export function f(b: boolean): PositiveOrZeroNumber | null { return b ? null : -1; }
+
+=== null or a wrong object
+want: Contract not proven for return value of f
+interface Goods { price: PositiveOrZeroNumber }
+export function f(b: boolean): Goods | null { return b ? null : { price: -1 }; }
+
+=== null under an assertion
+want: Contract not proven for return value of f
+interface Goods { price: PositiveOrZeroNumber }
+export function f(): PositiveOrZeroNumber | undefined { return null as unknown as PositiveOrZeroNumber; }
+
+=== a wrong list where null is allowed
+want: Contract violated: return value[1] of f
+interface Goods { price: PositiveOrZeroNumber }
+export function f(): PositiveOrZeroNumber[] | null { return [1, -1]; }
+
+=== a correct list where null is allowed
+interface Goods { price: PositiveOrZeroNumber }
+export function f(): PositiveOrZeroNumber[] | null { return [1, 2]; }
+
+=== an object held under a weaker type with null
+want: Contract not proven for parameter b.price of f
+interface Goods { price: PositiveOrZeroNumber }
+export function f(b: Goods): void { const a: { price: number } | null = b; if (a) { a.price = -1; } }
+
+=== an object passed under a weaker type with null
+want: b is used after it was moved into parameter x of g at src/main.ts:7, which can store it, because its body is not visible
+want: Contract not proven for parameter b.price of f
+want: Contract not proven for return value of f
+interface Goods { price: PositiveOrZeroNumber }
+declare function g(x: { price: number } | null): void;
+export function f(b: Goods): PositiveOrZeroNumber { g(b); return b.price; }
+
+=== a wrong member of a union with null
+want: Contract not proven for return value of f
+type T = { kind: "a"; price: PositiveOrZeroNumber } | { kind: "b"; name: string } | null;
+export function f(): T { return { kind: "a", price: -1 }; }
+
+=== a wrong object beside null in a list
+want: Contract violated: return value[1].price of f
+interface Goods { price: PositiveOrZeroNumber }
+export function f(): (Goods | null)[] { return [null, { price: -1 }]; }
+
+=== a variable that begins with null
+want: Contract not proven for return value of f
+interface Goods { price: PositiveOrZeroNumber }
+export function f(b: boolean): PositiveOrZeroNumber | null { let a: number | null = null; if (b) { a = -1; } return a; }

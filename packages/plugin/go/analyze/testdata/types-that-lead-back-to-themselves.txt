@@ -1,0 +1,243 @@
+=== a method that gives this
+class A { n = 1; m(): this { return this; } } class B extends A { k = 1; }
+export function f(b: B): number { return b.m().m().k; }
+
+=== a copy of a type with this
+interface Cl { clone(): this } interface Pt extends Cl { x: number }
+export function f(p: Pt): void { const q = p.clone(); q.x = 2; }
+
+=== a type that is its own argument
+interface C2<T> { me(): T; v: number } interface D1 extends C2<D1> { w: number }
+export function f(d: D1): void { d.me().w = 1; }
+
+=== a list put into itself
+export function f(): number { const a = []; a.push(1); a.push(...a); return a.length; }
+
+=== a list put before itself
+export function f(): number { const a = []; a.push(1); a.unshift(...a); return a.length; }
+
+=== two lists put into each other
+export function f(): number { const a = []; const b = []; a.push(1); b.push(...a); a.push(...b); return a.length; }
+
+=== the condition behind this
+want: Contract violated: value assigned to g.same().same().a in f
+interface G { a: PositiveOrZeroNumber; same(): this }
+export function f(g: G): void { g.same().same().a = -1; }
+
+=== the condition behind this that is met
+interface G { a: PositiveOrZeroNumber; same(): this }
+export function f(g: G): void { g.same().same().a = 1; }
+
+=== the condition behind its own argument
+want: Contract violated: value assigned to d.me().me().v in f
+interface C2<T> { me(): T; v: PositiveOrZeroNumber } interface D1 extends C2<D1> { w: number }
+export function f(d: D1): void { d.me().me().v = -1; }
+
+=== the condition in two lists put into each other
+want: Contract violated: value assigned to b[0]!.price in f
+interface Good { price: PositiveOrZeroNumber }
+export function f(item: Good): number { const a = []; const b = []; a.push(item); b.push(...a); a.push(...b); b[0]!.price = -1; return a.length; }
+
+=== two lists put into each other that are right
+interface Good { price: PositiveOrZeroNumber }
+export function f(item: Good): number { const a = []; const b = []; a.push(item); b.push(...a); a.push(...b); b[0]!.price = 1; return a.length; }
+
+=== an element put into its own list
+want: Contract violated: value assigned to a[1]!.price in f
+interface Good { price: PositiveOrZeroNumber }
+export function f(item: Good): void { const a = []; a.push(item); a.push(a[0]!); a[1]!.price = -1; }
+
+=== the condition in a list put into itself
+want: Contract violated: value assigned to a[1]!.price in f
+interface Good { price: PositiveOrZeroNumber }
+export function f(item: Good): void { const a = []; a.push(item); a.push(...a); a[1]!.price = -1; }
+
+=== lists put into a new list
+interface Good { price: PositiveOrZeroNumber }
+export function f(item: Good, items: Good[]): number { const a = []; a.push(item); a.push(...items); a.unshift(...items, item); return a.length; }
+
+=== the condition in a copy of a new list
+want: Contract violated: value assigned to b[0]!.price in f
+interface Good { price: PositiveOrZeroNumber }
+export function f(items: Good[]): void { const a = []; a.push(...items); const b = []; b.push(...a); b[0]!.price = -1; }
+
+=== a type that grows in four ways
+interface G<T> { v: T; a?: G<T[]>; b?: G<[T]>; c?: G<{ x: T }>; d?: G<Set<T>> }
+export function f(b: G<number>): void { b.v = 1; }
+
+=== a field with the type of a result
+want: Contract not proven for return value of g
+export class Cell<V> { current = this.first(); first(): V { return null as V; } }
+export function g(): Cell<PositiveOrZeroNumber> { return new Cell<number>(); }
+
+=== a field with the type of a result that is written
+want: Contract not proven for value assigned to a.current in g
+export class Cell<V> { current = this.first(); first(): V { return null as V; } }
+export function g(a: Cell<PositiveOrZeroNumber>): void { a.current = -1; }
+
+=== a list with the type of a result
+want: Contract not proven for parameter a in g
+export class Cell<V> { items = this.load(); load(): V[] { return []; } }
+export function g(a: Cell<PositiveOrZeroNumber>): void { a.items.push(-1); }
+
+=== a get with the type of an argument
+want: Contract not proven for return value of f
+class S<T> { get v(): T { return null as T; } }
+export function f(w: S<number>): S<PositiveOrZeroNumber> { return w; }
+
+=== fields of a generic class that show no argument
+class Cell<V> { public count = [1, 2]; public name = this.text(); public constructor(public item: V) {} public text(): string { return "a"; } }
+export function g(cell: Cell<PositiveOrZeroNumber>): Cell<PositiveOrZeroNumber> { return cell; }
+
+=== the result of an inherited method that gives this
+interface A { m(): this }
+interface X extends A { price: PositiveOrZeroNumber }
+export function f(x: X, raw: PositiveOrZeroNumber): void { x.m().price = raw; const y = x.m(); y.price = raw; }
+
+=== the condition of an inherited method that gives this
+want: Contract violated: value assigned to x.m().price in f
+interface A { m(): this }
+interface X extends A { price: PositiveOrZeroNumber }
+export function f(x: X): void { x.m().price = -1; }
+
+=== a weaker name for what an inherited method gives as this
+want: Contract not proven for parameter x.price of f when it returns
+interface W { price: number }
+interface A { m(): this }
+interface X extends A { price: PositiveOrZeroNumber }
+export function f(x: X, raw: number): void { const w: W = x.m(); w.price = raw; }
+
+=== elements of a union put into their own list
+type U = { kind: "a"; price: PositiveOrZeroNumber } | { kind: "b"; price: PositiveOrZeroNumber };
+export function f(x: U, raw: PositiveOrZeroNumber): void { const l = []; l.push(x); l.push(l[0]!); const k = []; k.push(...l); l.push(...k); k[0]!.price = raw; }
+
+=== the condition of a union put into its own list
+want: Contract violated: value assigned to k[0]!.price in f
+type U = { kind: "a"; price: PositiveOrZeroNumber } | { kind: "b"; price: PositiveOrZeroNumber };
+export function f(x: U): void { const l = []; l.push(x); l.push(l[0]!); const k = []; k.push(...l); l.push(...k); k[0]!.price = -1; }
+
+=== a builder that gives its own type back
+interface Builder<T> { m<K extends keyof T>(k: K, v: T[K]): Builder<T>; price: PositiveOrZeroNumber; made: T }
+interface Y { a: PositiveOrZeroNumber }
+type X = Builder<Y>;
+export function f(x: X, raw: PositiveOrZeroNumber): void { x.m("a", 1).price = raw; }
+
+=== the result this of a type from a conditional type
+type F<T> = T extends (infer U)[] ? F<U> : T;
+interface Y { price: PositiveOrZeroNumber; m(): this }
+export function f(x: F<Y[][]>, raw: PositiveOrZeroNumber): void { x.m().price = raw; }
+
+=== this with one more field
+interface X { price: PositiveOrZeroNumber; m(): this & { extra: number } }
+export function f(x: X, raw: PositiveOrZeroNumber): void { x.m().price = raw; }
+
+=== a variable that gets its own inherited method result in a loop
+interface A { m(): this }
+interface X extends A { price: PositiveOrZeroNumber }
+export function f(x: X, raw: PositiveOrZeroNumber): void { let y = x; for (let i = 0; i < 3; i++) { y = y.m(); } y.price = raw; }
+
+=== one type under an alias and its own name
+interface Item2 { price: PositiveOrZeroNumber }
+type Shown = Item2;
+function pick(x: Shown): Item2 { return x; }
+export function f(x: Shown, raw: PositiveOrZeroNumber): void { const y = pick(x); y.price = raw; }
+
+=== one type under an alias and its own name, without a body
+interface Item2 { price: PositiveOrZeroNumber }
+type Shown = Item2;
+declare function pick(x: Shown): Item2;
+export function f(x: Shown, raw: PositiveOrZeroNumber): void { const y = pick(x); y.price = raw; }
+
+=== the weaker one of two uses of a generic type, behind an alias
+want: Contract not proven for parameter x.a.v of f when it returns
+interface Box<T> { v: T }
+type Strong = Box<PositiveOrZeroNumber>;
+interface Two { a: Strong; b: Box<number> }
+function pick(x: Two): Box<number> { return x.a; }
+export function f(x: Two): void { const y = pick(x); y.v = -1; }
+
+=== the stronger one of two uses of a generic type under the name of the weaker alias
+want: Contract not proven for parameter x.a.v of f when it returns
+interface Box<T> { v: T }
+type Loose = Box<number>;
+interface Two { a: Box<PositiveOrZeroNumber>; b: Loose }
+function pick(x: Two): Loose { return x.a; }
+export function f(x: Two): void { const y = pick(x); y.v = -1; }
+
+=== two uses of a generic type, both behind an alias
+want: Contract not proven for parameter x.a.v of f when it returns
+interface Box<T> { v: T }
+type Loose = Box<number>;
+type Strong = Box<PositiveOrZeroNumber>;
+interface Two { a: Strong; b: Loose }
+declare function pick(x: Two): Loose;
+export function f(x: Two): void { const y = pick(x); y.v = -1; }
+
+=== a further member that asks less than this
+want: Contract violated: value assigned to x.m().price in f
+interface X { price: PositiveOrZeroNumber; m(): this & { price: number } }
+export function f(x: X): void { x.m().price = -1; }
+
+=== a further member with a condition of its own
+want: Contract not proven for return value of f
+interface X { price: number; m(): this & { price: PositiveOrZeroNumber } }
+export function f(x: X): PositiveOrZeroNumber { const strict = x.m(); x.price = -1; return strict.price; }
+
+=== a method that gives another object as this
+want: Contract not proven for return value.price of f
+class A { m(): this { return { m: this.m } as unknown as this; } }
+class X extends A { price: PositiveOrZeroNumber = 1; }
+export function f(x: X): X { return x.m(); }
+
+=== an alias of a generic object type
+type Thing<T> = { value: T; next(): Thing<T> };
+type Shown = Thing<PositiveOrZeroNumber>;
+export function f(x: Shown, raw: PositiveOrZeroNumber): void { x.next().value = raw; }
+
+=== the condition behind an alias of a generic object type
+want: Contract violated: value assigned to x.next().value in f
+type Thing<T> = { value: T; next(): Thing<T> };
+type Shown = Thing<PositiveOrZeroNumber>;
+export function f(x: Shown): void { x.next().value = -1; }
+
+=== the weaker one of two aliases of a generic object type
+want: Contract not proven for parameter x.a.value of f when it returns
+type Thing<T> = { value: T };
+type Loose = Thing<number>;
+interface Two { a: Thing<PositiveOrZeroNumber>; b: Loose }
+declare function pick(x: Two): Loose;
+export function f(x: Two): void { const y = pick(x); y.value = -1; }
+
+=== the condition of an intersection behind this
+want: Contract violated: value assigned to x.next().price in f
+interface Chain { next(): this }
+type Linked = Chain & { price: PositiveOrZeroNumber };
+export function f(x: Linked): void { x.next().price = -1; }
+
+=== an intersection behind this
+interface Chain { next(): this }
+type Linked = Chain & { price: PositiveOrZeroNumber; copy?: Linked };
+export function f(x: Linked, raw: PositiveOrZeroNumber): void { let y = x; y = x.next(); y.price = raw; }
+
+=== the condition of an intersection behind this and an optional chain
+want: Contract violated: value assigned to y.price in f
+interface Chain { next(): this }
+export function f(x: (Chain & { price: PositiveOrZeroNumber }) | undefined): void { const y = x?.next(); if (y) { y.price = -1; } }
+
+=== the condition of an intersection of three behind this
+want: Contract violated: value assigned to x.next().prev().price in f
+interface Chain { next(): this }
+interface Back { prev(): this }
+export function f(x: Chain & Back & { price: PositiveOrZeroNumber }): void { x.next().prev().price = -1; }
+
+=== the condition of a class that is mixed in, behind this
+want: Contract violated: value assigned to x.next().price in f
+class Chain { next(): this { return this; } }
+class Good { price: PositiveOrZeroNumber = 1; }
+export function f(x: Chain & Good): void { x.next().price = -1; }
+
+=== a type whose parts have the same names but are optional
+type Deep<T> = { [K in keyof T]?: T[K] extends object ? Deep<T[K]> : T[K] };
+interface Tree { price: PositiveOrZeroNumber; inner: Tree }
+function same<V>(v: V): V { return v; }
+export function f(x: Required<Deep<Tree>>, raw: PositiveOrZeroNumber): void { same(x).price = raw; }

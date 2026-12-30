@@ -1,0 +1,130 @@
+=== text beside an empty object type
+export function either(color: "red" | "blue" | (string & {})): number { return color.length; }
+export function one(color: string & {}): number { return color.length; }
+export function count(size: number & {}): number { return size; }
+export function key(color: "red" | (string & Record<never, never>)): number { return color.length; }
+
+=== text beside an empty object type in an object with a condition
+want: Contract violated: value assigned to item.price in wrong
+interface Item { color: "red" | (string & {}); price: PositiveOrZeroNumber }
+export function right(item: Item): PositiveOrZeroNumber { return item.price; }
+export function wrong(item: Item): void { item.price = -1; }
+
+=== a number with a condition beside an empty object type
+want: Contract violated: return value of wrong
+export function right(price: PositiveOrZeroNumber & {}): PositiveOrZeroNumber { return price; }
+export function wrong(): PositiveOrZeroNumber & {} { return -1; }
+
+=== a value of a narrower type than TypeScript shows
+want: Contract violated
+interface Loose { price: number }
+interface Strict { price: PositiveOrZeroNumber; label: string }
+export function wrong(first: Loose, second: Strict): void { let one = first; one = second; one.price = -1; }
+
+=== a value of a narrower type that has a method
+want: Contract violated
+interface Box<Type> { value: Type; set(value: Type): void }
+interface Labelled<Type> extends Box<Type> { label: string }
+export function wrong(first: Box<number>, second: Labelled<PositiveOrZeroNumber>): void {
+  let box = first; box = second; box.set(-1);
+}
+
+=== a type that a comparison excludes
+want: Contract not proven for value assigned to one.price in wrong
+interface Loose { kind: "loose"; price: number }
+interface Strict { kind: "strict"; price: PositiveOrZeroNumber }
+export function right(one: Loose | Strict): void { if (one.kind === "loose") { one.price = -1; } }
+export function wrong(one: Loose | Strict): void { if (one.kind === "strict") { one.price = -1; } }
+
+=== a function in an object literal
+interface Box<Type> { value: Type; set(value: Type): void }
+export function right(first: Box<number>): void {
+  let state = { box: first, log: (): number => 1 };
+  state = { box: first, log: (): number => 2 };
+  state.box.set(-1);
+}
+
+=== a value of a narrower type after a test for its field
+want: Contract not proven for value assigned to other.price in wrong
+interface Loose { price: number }
+interface Strict { price: PositiveOrZeroNumber; label: string }
+export function wrong(first: Loose, second: Strict): void {
+  let one = first;
+  one = second;
+  if ("label" in one) { const other = one; other.price = -1; }
+}
+
+=== the type parameter of a method in a list
+want: Contract violated: argument value of
+interface Box<Type> { put<Kind extends Type>(value: Kind): void }
+export function right(boxes: Box<PositiveOrZeroNumber>[], free: Box<number>[]): void {
+  boxes[0]!.put(1); boxes[0]!.put<PositiveOrZeroNumber>(1); free[0]!.put(-1); free[0]!.put<number>(-1);
+}
+export function wrong(boxes: Box<PositiveOrZeroNumber>[]): void { boxes[0]!.put(-1); }
+
+=== a written argument of the type parameter of a method
+want: Contract violated: argument value of
+interface Box<Type> { put<Kind extends Type>(value: Kind): void }
+export function wrong(box: Box<PositiveOrZeroNumber>): void { box.put<number>(-1); }
+
+=== two uses of a generic type with types that are not read
+want: Contract violated: return value of wrong
+interface Tag<Type> { tag: Type }
+type Chosen<First, Second> = Tag<First> extends Tag<Second> ? number : PositiveOrZeroNumber;
+export function right(): Chosen<URL, URL> { return -1; }
+export function wrong(): Chosen<URL, Headers> { return -1; }
+
+=== null or undefined beside an object in an intersection
+want: Contract violated: value assigned to value.child.price in wrong
+interface Item { price: PositiveOrZeroNumber }
+export function right(value: { child?: Item } & { child: Item }): void { value.child.price = 1; }
+export function either(value: (Item | null) & { label: string }): void { value.price = 1; }
+export function link(value: { at?: URL } & { at: URL; price: PositiveOrZeroNumber }): string { return value.at.href; }
+export function wrong(value: { child?: Item } & { child: Item }): void { value.child.price = -1; }
+
+=== several literals that choose the members of a union
+want: Contract violated: value assigned to value.size in wrong
+type Form = { kind: "a"; size: PositiveOrZeroNumber } | { kind: "b"; size: PositiveOrZeroNumber } | { kind?: "c"; text: string };
+export function right(value: Form & { kind: "a" | "b" }): void { value.size = 1; }
+export function wrong(value: Form & { kind: "a" | "b" }): void { value.size = -1; }
+
+=== null that chooses the member of a union
+want: Contract violated: value assigned to value.error.code in wrong
+type Answer = { value: string; error: null } | { value: null; error: { code: PositiveOrZeroNumber } };
+export function right(value: Answer & { value: null }): void { value.error.code = 1; }
+export function wrong(value: Answer & { value: null }): void { value.error.code = -1; }
+
+=== undefined in a list that is made of what a method takes out
+want: Contract violated: argument items[0].price of found.push in wrong
+interface Item { price: PositiveOrZeroNumber }
+class Box<Type> { constructor(public value: Type) {} }
+export function right(items: Item[], one?: Item): void {
+  const found = [items.pop()]; found.push(undefined);
+  const passed = [one]; passed.push(undefined);
+  const box = new Box(items.shift()); box.value = undefined;
+}
+export function wrong(items: Item[]): void { const found = [items.pop()]; found.push({ price: -1 }); }
+
+=== an argument that can be undefined for a type parameter
+want: Contract violated: argument items[0].price of many(items.pop()).push in wrong
+interface Item { price: PositiveOrZeroNumber }
+function many<Type>(value: Type | undefined): Type[] { return value === undefined ? [] : [value]; }
+export function right(items: Item[]): void { many(items.pop()).push({ price: 1 }); }
+export function wrong(items: Item[]): void { many(items.pop()).push({ price: -1 }); }
+
+=== enum without members
+want: Contract violated: return value of f
+enum Identifier {}
+export function f(value: Identifier): PositiveOrZeroNumber { return value; }
+
+=== enum without members, correct
+enum Identifier {}
+export function f(value: Identifier): PositiveOrZeroNumber { return value >= 0 && Number.isFinite(value) ? value : 1; }
+
+=== number for an enum without members, correct
+enum Identifier {}
+export function f(value: number): Identifier { return value; }
+
+=== type predicate about another parameter, correct
+type Wide = Item & { extra: number };
+export function f(items: Item[]): void { const some = items.filter((item: Item, index: number, all: Item[]): all is Wide[] => all.length > index); if (some.length > 0) { some[0]!.price = -2; } }

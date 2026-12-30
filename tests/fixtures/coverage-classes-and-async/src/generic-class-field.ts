@@ -6,3 +6,6 @@ class Box<Value> {
 export function changed(box: Box<PositiveOrZeroNumber>): void {
   box.value = 1;
 }
+export function changedWrong(box: Box<PositiveOrZeroNumber>): void {
+  box.value = -1;
+}

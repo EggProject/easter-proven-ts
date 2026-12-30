@@ -1,6 +1,7 @@
 package analyze_test
 
 import (
+	"fmt"
 	"runtime/debug"
 	"runtime/metrics"
 	"slices"
@@ -168,7 +169,7 @@ func TestTheWaysToOneThingAreWalkedOnce(test *testing.T) {
 
 // TestAValueUnderTwoKeysIsAskedOnce verifies that a value that a Record has under
 // two keys is not searched twice at every level. The values under the keys of a
-// Record are not proven, so each of these programs has the same message.
+// Record are not proven, so every variable has a message.
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestAValueUnderTwoKeysIsAskedOnce(test *testing.T) {
@@ -182,8 +183,13 @@ func TestAValueUnderTwoKeysIsAskedOnce(test *testing.T) {
 		step:  "  const held#: Keyed# = { left: held#-, right: held#- };\n", end: endOfFunction,
 	}
 	allocatedBy := func(steps int) uint64 {
-		return allocated(test, types.text(steps)+values.text(steps),
-			"[CP200] Contract not proven for initial value of variable held0 in run")
+		want := make([]string, settings.EmptyLength, steps+firstStep)
+		for step := range steps + firstStep {
+			want = append(want,
+				fmt.Sprintf("[CP200] Contract not proven for initial value of variable held%d in run", step))
+		}
+
+		return allocated(test, types.text(steps)+values.text(steps), want...)
 	}
 
 	allocatedBy(firstStep)

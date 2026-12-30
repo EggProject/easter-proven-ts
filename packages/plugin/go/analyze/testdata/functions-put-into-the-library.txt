@@ -80,3 +80,6 @@ import type { PositiveNumber } from "@easter-proven-ts/types";
 const shared: Good = { price: 1 };
 export const joined: object = Object.assign({}, { size: 1 });
 export function f(): PositiveNumber { shared.price = 1; if (shared.price === 0) { return 1; } Math.abs(2); return shared.price; }
+
+=== a class of the library that several of its files declare
+export function replace(other: DateConstructor): void { globalThis.Date = other; }

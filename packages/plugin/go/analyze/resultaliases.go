@@ -28,6 +28,10 @@ type resultAlias struct {
 	sameType bool
 	// elements is set when the result is a new array whose elements are shared.
 	elements bool
+	// keepsThis is set when the result has the type this of the argument. The function was
+	// called on a name with that type, so the result allows the same writes as this name,
+	// whatever the value shows of its type.
+	keepsThis bool
 }
 
 // aliasResults handles the arguments the result of a call can share objects
@@ -37,19 +41,16 @@ type resultAlias struct {
 func (prover *prover) aliasResults(
 	node, declaration *shimast.Node, effects *functionEffects, result, receiver value, arguments []value,
 ) {
-	declared := anythingShape()
-	if stepped := prover.analyzer.steppedType(node); stepped != nil {
-		declared = arrayShape(stepped)
-	} else if returned := prover.analyzer.returnedType(declaration); returned != nil {
-		declared = prover.analyzer.shapeOf(returned)
-	}
+	declared := prover.typeOfResult(node, declaration)
 
 	callee := calleeOf(node)
 	if disturbed := effects.disturbed.receiver; disturbed.returned && isMemberAccess(callee) {
 		prover.aliasResult(&resultAlias{
 			result: result, declared: declared, argument: receiver, own: nil, node: callee.Expression(),
-			asserted: disturbed.asserted,
-			sameType: prover.analyzer.typeOccursIn(node, callee.Expression()), elements: false,
+			asserted:  disturbed.asserted,
+			sameType:  prover.analyzer.typeOccursIn(node, callee.Expression()),
+			elements:  false,
+			keepsThis: prover.analyzer.givesThis(declaration.Type()),
 		})
 	}
 
@@ -59,10 +60,53 @@ func (prover *prover) aliasResults(
 			prover.aliasResult(&resultAlias{
 				result: result, declared: declared, argument: argument, own: nil, node: node.Arguments()[index],
 				asserted: disturbed.asserted,
-				sameType: prover.analyzer.typeOccursIn(node, node.Arguments()[index]), elements: false,
+				sameType: prover.analyzer.typeOccursIn(node, node.Arguments()[index]),
+				elements: false, keepsThis: false,
 			})
 		}
 	}
+}
+
+// givesThis reports whether a return type is this, or this with further members that have
+// no condition. It can be nil.
+func (analyzer *Analyzer) givesThis(returned *shimast.Node) bool {
+	if returned == nil {
+		return false
+	}
+
+	returned = withoutTypeParentheses(returned)
+	if returned.Kind != shimast.KindIntersectionType {
+		return analyzer.isThisType(returned)
+	}
+
+	isThis := func(member *shimast.Node) bool { return analyzer.isThisType(withoutTypeParentheses(member)) }
+	members := returned.AsIntersectionTypeNode().Types.Nodes
+
+	return slices.ContainsFunc(members, isThis) && all(members, func(member *shimast.Node) bool {
+		return isThis(member) || !analyzer.isOpen(member) && !analyzer.containsContract(member)
+	})
+}
+
+// typeOfResult is the type of the result of a call. What the arguments say of a generic
+// one shows the conditions that it keeps, and this is the type of the receiver, not that
+// of the class or interface that declares the method.
+func (prover *prover) typeOfResult(call, declaration *shimast.Node) *shape {
+	if stepped := prover.analyzer.steppedType(call); stepped != nil {
+		return arrayShape(stepped)
+	}
+
+	returned := prover.analyzer.returnedType(declaration)
+	if returned == nil {
+		return anythingShape()
+	}
+
+	if prover.analyzer.isOpen(returned) || prover.analyzer.thisIn(returned) != nil {
+		if inferred := prover.typeAtCall(call, declaration, returned); inferred != nil {
+			return inferred
+		}
+	}
+
+	return prover.analyzer.shapeOf(returned)
 }
 
 // returnedType is the declared type of what a function returns, or resolves
@@ -93,6 +137,8 @@ func (prover *prover) aliasResult(alias *resultAlias) {
 
 		return
 	}
+
+	alias.sameType = alias.keepsThis || prover.analyzer.sharesType(alias, own)
 
 	if !alias.sameType || alias.asserted {
 		prover.exposeAlias(alias, own)
@@ -175,20 +221,26 @@ func (prover *prover) aliasChoices(alias *resultAlias) {
 // of its name shows what can be written through it, and without one the result
 // is known for as long as this function changes no object the argument shares.
 func (prover *prover) aliasUnknown(alias *resultAlias) {
-	if alias.node == nil || alias.sameType || alias.argument.isScalar() || !prover.analyzer.isReference(alias.node) {
+	if alias.node == nil || alias.argument.isScalar() || !prover.analyzer.isReference(alias.node) {
 		return
 	}
 
-	breaks := false
-	if own := prover.declaredTypeOf(alias.node); own != nil && own.kind != shapeAnything {
-		breaks = prover.analyzer.breaksInside(own, alias.declared)
-	} else if group := prover.valueGroups().groupOf(alias.node); group != nil {
-		breaks = group.root().changed && prover.analyzer.hasConditions(alias.declared)
-	}
-
-	if breaks {
+	if prover.breaksResult(alias) {
 		prover.exposeValue(alias.result)
 	}
+}
+
+// breaksResult reports whether a write through the name of an argument can break a
+// condition of the result.
+func (prover *prover) breaksResult(alias *resultAlias) bool {
+	if own := prover.declaredTypeOf(alias.node); own != nil && own.kind != shapeAnything {
+		return !prover.analyzer.sharesType(alias, own) && prover.analyzer.breaksInside(own, alias.declared)
+	}
+
+	group := prover.valueGroups().groupOf(alias.node)
+
+	return !alias.sameType && group != nil && group.root().changed &&
+		prover.analyzer.hasConditions(alias.declared)
 }
 
 func (prover *prover) aliasPart(alias *resultAlias, part value) {
@@ -198,7 +250,7 @@ func (prover *prover) aliasPart(alias *resultAlias, part value) {
 
 	prover.aliasResult(&resultAlias{
 		result: alias.result, declared: alias.declared, argument: part, own: nil, node: nil,
-		asserted: alias.asserted, sameType: false, elements: alias.elements,
+		asserted: alias.asserted, sameType: false, elements: alias.elements, keepsThis: false,
 	})
 }
 
@@ -347,11 +399,93 @@ func (analyzer *Analyzer) typeOccursIn(result, container *shimast.Node) bool {
 	occurs, found := analyzer.occurring[pair]
 	if !found {
 		occurs = analyzer.newTypeSearch().holds(pair.first,
-			func(part *shimchecker.Type) bool { return part == wanted })
+			func(part *shimchecker.Type) bool { return analyzer.isOneType(part, wanted) })
 		analyzer.occurring[pair] = occurs
 	}
 
 	return occurs
+}
+
+// isOneType reports whether two types are the same one. An alias of a generic type
+// (type Shown = Box<Item>) has a type object of its own in the checker, so that messages
+// show its name: only its declaration and what it accepts tell that it is Box<Item>.
+func (analyzer *Analyzer) isOneType(first, second *shimchecker.Type) bool {
+	return first == second || first.Symbol() != nil && first.Symbol() == second.Symbol() &&
+		analyzer.checker.IsTypeAssignableTo(first, second) && analyzer.checker.IsTypeAssignableTo(second, first)
+}
+
+// sharesType reports whether the type of the result is that of the argument, or of a part
+// of it, for TypeScript and with its conditions.
+func (analyzer *Analyzer) sharesType(alias *resultAlias, own *shape) bool {
+	return alias.sameType && analyzer.hasTypeInside(own, alias.declared)
+}
+
+// hasTypeInside reports whether a type, or a part of it, has the conditions of another
+// type. TypeScript does not show them: for it Box<PositiveNumber> is Box<number>, also under
+// the names of two aliases. So every part that can be the same type for it has to have them,
+// unless the type is one that is declared with its own members. What is written through one
+// of several types has to fit all of them, so one that is there is enough. The type of a list
+// that the prover follows has no alias, and a list stands for each of its lists.
+func (analyzer *Analyzer) hasTypeInside(container, wanted *shape) bool {
+	return slices.ContainsFunc(objectsOf(wanted), func(object *shape) bool {
+		return analyzer.hasDeclaredInside(container, object) || analyzer.hasNamedInside(container, object)
+	})
+}
+
+// hasDeclaredInside is hasTypeInside for a list, and for a type that its declaration tells
+// from every other one.
+func (analyzer *Analyzer) hasDeclaredInside(container, object *shape) bool {
+	if !object.isList() && !object.hasOwnMembers() {
+		return false
+	}
+
+	return slices.ContainsFunc(analyzer.objectsIn(container), func(part *shape) bool {
+		return part.kind == object.kind && (part.isList() || part.declaration == object.declaration) &&
+			analyzer.hasSameConditions(part, object)
+	})
+}
+
+// hasNamedInside is hasTypeInside for a type that only its fields show.
+func (analyzer *Analyzer) hasNamedInside(container, object *shape) bool {
+	named := analyzer.sameNamed(container, object)
+
+	return len(named) > settings.EmptyLength &&
+		all(named, func(part *shape) bool { return analyzer.hasSameConditions(part, object) })
+}
+
+// hasSameConditions reports whether each of two types keeps the conditions of the other one.
+func (analyzer *Analyzer) hasSameConditions(first, second *shape) bool {
+	return analyzer.preserves(first, second) && analyzer.preserves(second, first)
+}
+
+// hasOwnMembers reports whether a type is a class, an interface or an alias without type
+// parameters whose members are written where it is declared: no other type is the same one.
+func (current *shape) hasOwnMembers() bool {
+	declaration := current.declaration
+	if declaration == nil || current.use != nil {
+		return false
+	}
+
+	return declaresObjectType(declaration) ||
+		declaration.Kind == shimast.KindTypeAliasDeclaration && declaration.Type().Kind == shimast.KindTypeLiteral
+}
+
+// sameNamed are the types in a container with the fields of a type. The declaration does not
+// show that two types are one when an alias or a conditional type gives one of them.
+func (analyzer *Analyzer) sameNamed(container, wanted *shape) []*shape {
+	return slices.DeleteFunc(slices.Clone(analyzer.objectsIn(container)), func(part *shape) bool {
+		return part.kind != wanted.kind || len(part.fields) != len(wanted.fields) ||
+			!all(wanted.fields, func(asked *field) bool {
+				named, found := part.field(asked.name)
+
+				return found && named.optional == asked.optional && named.readonly == asked.readonly
+			})
+	})
+}
+
+// objectsOf are the members of a type that can be an object.
+func objectsOf(declared *shape) []*shape {
+	return slices.DeleteFunc(flattened(declared), holdsNoObject)
 }
 
 // holds searches a type for a wanted one. A type can refer to itself, and

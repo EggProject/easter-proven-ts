@@ -118,15 +118,21 @@ func optionalShape(inner *shape) *shape {
 	return newShape(shapeUnion, inner.name+" | "+undefinedText, inner, literalShape(undefinedText))
 }
 
-// field returns the field of an object shape with the name.
 func (current *shape) field(name string) (*field, bool) {
-	for _, candidate := range current.fields {
+	found := fieldNamed(current.fields, name)
+
+	return found, found != nil
+}
+
+// fieldNamed is the field with a name, or nil.
+func fieldNamed(fields []*field, name string) *field {
+	for _, candidate := range fields {
 		if candidate.name == name {
-			return candidate, true
+			return candidate
 		}
 	}
 
-	return nil, false
+	return nil
 }
 
 // readField reads a field of an object. A field of a checked object carries
@@ -423,7 +429,7 @@ func (prover *prover) objectLiteralProperty(property *shimast.Node) writtenField
 		return prover.spreadFields(spread)
 	case shimast.KindPropertyAssignment:
 		written := prover.stored(prover.value(property.Initializer()))
-		name, named := fieldName(property)
+		name, named := prover.analyzer.fieldName(property)
 
 		return writes(name, written, named)
 	case shimast.KindShorthandPropertyAssignment:
@@ -431,7 +437,7 @@ func (prover *prover) objectLiteralProperty(property *shimast.Node) writtenField
 
 		return writes(property.Name().Text(), written, true)
 	default:
-		name, named := fieldName(property)
+		name, named := prover.analyzer.fieldName(property)
 
 		return writes(name, unknownValue(), named)
 	}
@@ -556,7 +562,7 @@ func (prover *prover) bindObjectElement(element *shimast.Node, object *objectVal
 		property = binding.PropertyName
 	}
 
-	fieldNameText, named := literalPropertyName(property)
+	fieldNameText, named := prover.analyzer.propertyName(property)
 	if !named {
 		prover.bindUnknownPattern(element)
 
@@ -574,6 +580,14 @@ func literalPropertyName(name *shimast.Node) (string, bool) {
 	switch name.Kind {
 	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNumericLiteral:
 		return nameText(name), true
+	case shimast.KindComputedPropertyName:
+		text := name.Expression()
+		if text.Kind == shimast.KindStringLiteral || text.Kind == shimast.KindNumericLiteral ||
+			text.Kind == shimast.KindNoSubstitutionTemplateLiteral {
+			return nameText(text), true
+		}
+
+		return "", false
 	default:
 		return "", false
 	}

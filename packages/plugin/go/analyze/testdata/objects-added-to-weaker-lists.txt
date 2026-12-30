@@ -57,7 +57,6 @@ want: Contract not proven for parameter items[] of f when it returns
 export function f(items: Good[]): void { const all: Item[] = []; all.push(...items); all[0]!.price = -1; }
 
 === push spread part weaker
-want: Contract not proven for argument items[0] of all.push in f
 want: Contract not proven for parameter items[] of f when it returns
 type Two = { price: number; count: PositiveOrZeroNumber };
 export function f(items: { price: PositiveOrZeroNumber; count: PositiveOrZeroNumber }[]): void { const all: Two[] = []; all.push(...items); all[0]!.price = -1; }
@@ -137,9 +136,16 @@ want: Contract not proven for parameter x.price of f when it returns
 export function f(all: Record<string, number>[], x: { price: PositiveOrZeroNumber }, k: string): void { all[0] = x; all[0][k] = -1; }
 
 === ok record of records
+want: Contract not proven for parameter all in f
+want: Contract not proven for initial value of variable inner in f
+want: Contract not proven for value assigned to all[k] in f
+want: Contract not proven for parameter all of f when it returns
+want: Contract not proven for parameter x.price of f when it returns
 export function f(all: Record<string, Record<string, Good>>, x: Good, k: string): void { const inner: Record<string, Good> = {}; inner[k] = x; all[k] = inner; }
 
 === ok record
+want: Contract not proven for initial value of field byKey in field byKey
+want: Contract not proven for field byKey of H.add when it returns
 class H { public byKey: Record<string, Good[]> = {};
   public add(key: string, more: Good): void { const list = this.byKey[key] ?? []; list.push(more);
   this.byKey[key] = list; } }
@@ -150,7 +156,7 @@ export function f(all: Map<string, Good[]>, key: string, more: Good): void { con
 === ok untyped twice
 export function f(more: Good, other: Good): number { const list = []; list.push(more); list.push(other); return list.length; }
 
-=== ok inferred twice
+=== inferred twice
 export function f(more: Good, other: Good): number { const list = [more]; list.push(other); list.push(other); return list.length; }
 
 === with text

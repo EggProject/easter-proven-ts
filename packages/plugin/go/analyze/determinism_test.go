@@ -175,9 +175,12 @@ func TestQueriesAreIndependentOfSourceNames(test *testing.T) {
 		{renamedIdentifier: "units", "limit": "upperBound", "second": "aardvark", "index": "position"},
 		{renamedIdentifier: "count", "isBulk": "isLargeOrder", "third": "middle", "fourth": "beta"},
 		{renamedIdentifier: "numberOfItemsInTheShoppingCartOfTheCustomer", "price": "unitPriceBeforeAnyDiscount"},
-		{"item": "line", "items": "lines", "sku": "code", "found": "match", "Item": "Product"},
+		{"item": "line", "items": "lines", "sku": "code", "found": "match", itemName: "Product"},
 		{"total": "runningSum", "values": "amounts", "seen": "positives", "value": "worth", "summed": "added"},
-		{"log": "journal", "view": "shown", "entries": "records", "holder": "box", "amount": "sum", "priced": "tagged"},
+		{
+			"log": "journal", "view": "shown", entriesName: "records",
+			"holder": "box", "amount": "sum", "priced": "tagged",
+		},
 		{"fetched": "looked", "settled": "waited", "current": "now", "pair": "both", "rebate": "reduction"},
 	} {
 		test.Run(strconv.Itoa(index), func(subtest *testing.T) {

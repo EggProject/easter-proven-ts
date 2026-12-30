@@ -176,7 +176,7 @@ export function step(item: { price: PositiveOrZeroNumber }, errors: Errors, opti
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			messages := projectMessages(test, []moduleFile{{name: "main.ts", text: borrowed + one.made + end}})
+			messages := projectMessages(test, []moduleFile{{name: mainModule, text: borrowed + one.made + end}})
 			if found := strings.Contains(strings.Join(messages, "\n"), "when it calls "); found != one.want {
 				test.Errorf("a message at the call: %t, want %t in %q", found, one.want, messages)
 			}
@@ -189,7 +189,7 @@ export function step(item: { price: PositiveOrZeroNumber }, errors: Errors, opti
 func TestPredicateOfThisIsUnknown(test *testing.T) {
 	test.Parallel()
 
-	messages := projectMessages(test, []moduleFile{{name: "main.ts", text: libraryImport + `
+	messages := projectMessages(test, []moduleFile{{name: mainModule, text: libraryImport + `
 class Client {
   price: number = -1;
   isReady(): this is Ready { const token: unknown = "a"; return typeof token === "string"; }

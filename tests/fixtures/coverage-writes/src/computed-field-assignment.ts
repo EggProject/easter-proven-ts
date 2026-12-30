@@ -29,3 +29,7 @@ export function returnedWithItsCondition(item: Item): PositiveOrZeroNumber {
   item[name] = -1;
   return item.price;
 }
+
+export function changedRight(item: Item, name: keyof Item): void {
+  item[name] = 2;
+}

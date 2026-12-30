@@ -87,7 +87,9 @@ func (prover *prover) plainCall(
 	prover.exposeSpreadElements(node, declaration, effects)
 
 	lent := prover.lendingOf(node, declaration, effects, arguments)
-	prover.obligateLent(lent, declaration, calleeName, argumentNodes, arguments)
+
+	prover.obligateLent(lent, declaration, calleeName, argumentNodes,
+		prover.withoutAdded(node, callee, receiver, arguments, lent))
 	prover.obligateArrayChange(node, callee, receiver, arguments)
 	prover.libraryWrites(node, callee, declaration, receiver, arguments)
 
@@ -244,7 +246,7 @@ func (prover *prover) exposeWritten(function standardFunction, nodes []*shimast.
 // the types of the fields of the object name it, too.
 func (prover *prover) exposeStored(targets []*shimast.Node, stored *shimast.Node) {
 	for _, target := range targets {
-		declared := prover.analyzer.writtenType(target)
+		declared := prover.changedType(target)
 		if declared == nil {
 			continue
 		}
@@ -640,7 +642,8 @@ func (prover *prover) obligateArgument(
 	index int,
 ) {
 	argumentNode, name := argumentNodes[index], declarationName(parameter)
-	declared := prover.analyzer.passedShape(parameter, argumentNode)
+	asked := prover.argumentShape(parameter, callOfArgument(argumentNode))
+	declared := prover.analyzer.passedShape(asked, parameter, argumentNode)
 	isRest := parameter.AsParameterDeclaration().DotDotDotToken != nil
 
 	if isRest {
@@ -649,10 +652,10 @@ func (prover *prover) obligateArgument(
 
 	where := place{
 		node:      argumentNode,
-		target:    target("argument "+name, " of "+calleeName, "passes "+name, equalsText),
+		target:    target(argumentPrefix+name, ofCallee+calleeName, passesPrefix+name, equalsText),
 		path:      "",
 		condition: nil,
-		optional:  parameter.QuestionToken() != nil || parameter.Initializer() != nil,
+		optional:  mayBeLeftOut(parameter),
 		written:   false,
 	}
 
@@ -665,15 +668,29 @@ func (prover *prover) obligateArgument(
 	}
 }
 
-// passedShape is the type that a parameter asks of an argument: for a rest
-// parameter that of an element, or of all of them for a spread argument.
-func (analyzer *Analyzer) passedShape(parameter, argument *shimast.Node) *shape {
-	declared := analyzer.shapeOf(parameter.Type())
+// callOfArgument is the call, the new expression or the tagged template that a node is an
+// argument of.
+func callOfArgument(argument *shimast.Node) *shimast.Node {
+	if argument.Parent.Kind == shimast.KindTemplateSpan {
+		return argument.Parent.Parent.Parent
+	}
+
+	return argument.Parent
+}
+
+// passedShape is the type that a parameter of a declared type asks of an
+// argument: for a rest parameter that of an element, or of all of them for a
+// spread argument.
+func (analyzer *Analyzer) passedShape(declared *shape, parameter, argument *shimast.Node) *shape {
 	if parameter.AsParameterDeclaration().DotDotDotToken == nil {
 		return declared
 	}
 
 	if declared.kind != shapeArray {
+		if analyzer.hasConditions(declared) {
+			return newShape(shapeUnsupported, declared.name)
+		}
+
 		return anythingShape()
 	}
 
@@ -696,16 +713,28 @@ func (prover *prover) callResult(
 		return unknownValue(), false
 	}
 
-	declared := prover.analyzer.shapeOf(returnType)
-	if declared.kind == shapeArray && prover.isSplitByObject(node) {
-		declared = arrayShape(optionalShape(declared.element()))
+	// One of the arguments tells more than the condition of its type.
+	if result, found := prover.genericResult(node, declaration, calleeName, arguments); found {
+		return result, true
 	}
 
+	declared := prover.returnedShape(node, returnType)
 	if prover.analyzer.showsFacts(declared) {
 		return prover.assumeFresh(declared, calleeName+"(...)", node), true
 	}
 
-	return prover.genericResult(node, declaration, calleeName, arguments)
+	return unknownValue(), false
+}
+
+// returnedShape is the declared type of what a call returns. The text of a split by
+// an object can have parts that are undefined.
+func (prover *prover) returnedShape(call, returnType *shimast.Node) *shape {
+	declared := prover.analyzer.shapeOf(returnType)
+	if declared.kind == shapeArray && prover.isSplitByObject(call) {
+		return arrayShape(optionalShape(declared.element()))
+	}
+
+	return declared
 }
 
 // declarationName is the name of a declaration, read from its own file.

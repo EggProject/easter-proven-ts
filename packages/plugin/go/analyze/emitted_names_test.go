@@ -15,6 +15,9 @@ import (
 // after the rewritten source on lines of their own.
 const helperMarker = "\nfunction __easterProvenTs_"
 
+// entriesName is a method of Map, and what the checks of recursive types remember.
+const entriesName = "entries"
+
 // oneModule is the number of rewritten modules of a test source.
 const oneModule = 1
 
@@ -24,12 +27,17 @@ const oneModule = 1
 var helperDefinition = regexp.MustCompile(
 	`^__easterProvenTs_[0-9a-f]{8}_(PositiveOrZeroNumber|PositiveInteger|NonEmptyString|Percent|number|` +
 		`_check|_failure|_describe|Item|ArrayOfItem|Tuple|MapOfNonEmptyStringToPositiveOrZeroNumber|` +
-		`SetOfNonEmptyString|LiteralOrUndefined|Literal|Undefined|_isArray|_checkResolved)$`,
+		`SetOfNonEmptyString|LiteralOrUndefined|Literal|Undefined|_isArray|_checkResolved|Tree|Leaf|TreeOrLeaf|` +
+		`ArrayOfTreeOrLeaf|_partsOf(Tree|Leaf|TreeOrLeaf|ArrayOfTreeOrLeaf)|_start|` +
+		`_later|_find|_mark|_fits|BigInt|Date|Pattern|RegExp|_apply|_isBigInteger|_isReadable|_matches|` +
+		`_readDate|_readRegExp|_standsAt|_solve|_Map|_mapGet|_mapSet|_(isArray|Map|mapGet|mapSet)Kept)$`,
 )
 
 // isArrayCapture matches the statement that captures Array.isArray when the
 // module loads.
-var isArrayCapture = regexp.MustCompile(`const __easterProvenTs_[0-9a-f]{8}__isArray = Array\.isArray; `)
+var isArrayCapture = regexp.MustCompile(
+	`var (__easterProvenTs_[0-9a-f]{8}__isArray)Kept: \(\(value: unknown\) => value is any\[\]\) \| undefined = ` +
+		`globalThis\.Array\.isArray; function `)
 
 var (
 	stringLiteral   = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
@@ -45,11 +53,16 @@ var (
 // fails the test, so a new name has to be a full word and be added on purpose.
 func isAllowedWord(token string) bool {
 	allowed := []string{
-		functionWord, "const", "let", "if", "for", "of", "return", "throw", "new", "typeof", "true", "false",
-		"null", "undefined", "any", "unknown", "string", "number", "object",
-		"RangeError", "JSON", "stringify", "name", "length", "get", "entries", "has", "values",
+		functionWord, "const", "let", "var", "is", "if", "for", "of", "return", "throw", "new", "typeof", "true",
+		"false", "null", "undefined", "any", "unknown", "string", "number", "object",
+		"RangeError", "JSON", "stringify", "name", "length", "get", "has", "values",
 		"value", "checked", "violation", "check", "failure", "label", "path", "location", "index", "entry",
 		"element", "Array", "isArray", "async", "await",
+		"visited", entriesName, "first", "end", "next", "added", "helper", "holds", "isTried", "solving",
+		"while", "else", "void", "boolean", "break", "continue", "members", "fitting", "part", "whole", "waiting",
+		"asked", "askedBy", "asking", "failed", "current", "Function", "prototype", "call", "bind", "Map", "set",
+		"globalThis", "base", "catch", "digit", "digits", "found", "isLast", "kind", "parts", "place", "places",
+		"position", "read", "readonly", "start", "stop", "text", "try",
 	}
 
 	return slices.Contains(allowed, token) || helperDefinition.MatchString(token)
@@ -98,12 +111,23 @@ export function count(
 ): number {
   return items.length;
 }
+interface Leaf { readonly price: PositiveOrZeroNumber; readonly tree?: Tree }
+interface Tree { readonly parts: readonly (Tree | Leaf)[] }
+export function parts(tree: Tree): number { return tree.parts.length; }
+export function labelled(
+  code: `+"`id-${number}`"+`,
+  amount: bigint,
+  day: Date,
+  pattern: RegExp,
+): number {
+  return code.length;
+}
 export async function resolved(price: PositiveOrZeroNumber): Promise<PositiveOrZeroNumber> { return price; }
 `)
 
 	_, helpers, found := strings.Cut(text, helperMarker)
-	if !found || !strings.Contains(helpers, "_checkResolved(") {
-		test.Fatalf("no check helper or no checkResolved helper in the emitted module:\n%s", text)
+	if !found || !strings.Contains(helpers, "_checkResolved(") || !strings.Contains(helpers, "_fits(") {
+		test.Fatalf("no check helper, checkResolved helper or check of a recursive union:\n%s", text)
 	}
 
 	capture := isArrayCapture.FindString(text)
@@ -166,5 +190,19 @@ func TestArrayCheckCapturesIsArrayAfterTheDirectives(test *testing.T) {
 
 	if !strings.HasPrefix(rest, isArrayCapture.FindString(rest)) || isArrayCapture.FindString(rest) == "" {
 		test.Errorf("the capture of Array.isArray does not start the first statement:\n%s", text)
+	}
+}
+
+// The places of a pattern are matched with it, so no helper stands in the output for one alone.
+func TestAPatternHasOneHelper(test *testing.T) {
+	test.Parallel()
+
+	result := analyzeModule(test, "export function shout(name: `${Uppercase<string>}-1`): string { return name; }\n",
+		&smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit})
+
+	for _, rewritten := range result.Rewritten {
+		if strings.Contains(rewritten, "_Pattern2") {
+			test.Errorf("a place of the pattern has a helper of its own:\n%s", rewritten)
+		}
 	}
 }
