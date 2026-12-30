@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"maps"
+	"math"
 	"path"
 	"slices"
 	"strings"
@@ -586,6 +587,12 @@ func (analyzer *Analyzer) unstatedConditions(
 		return contract.Primitive != function.returns.contract.Primitive || contract.Predicate == nil
 	})
 
+	if slices.ContainsFunc(evaluators, func(evaluator *packageEvaluator) bool {
+		return evaluator.breaksEachWithoutNumbers(candidates)
+	}) {
+		return nil
+	}
+
 	proven := provenByAll(candidates, evaluators)
 
 	// Every condition holds for the values of a function that never returns, also two that
@@ -629,7 +636,7 @@ func (analyzer *Analyzer) runsCommonModule(function *packageFunction) bool {
 // a value of the other sign breaks them.
 func provenByAll(candidates []*Contract, evaluators []*packageEvaluator) []*Contract {
 	half := len(candidates) / settings.Halves
-	breaksEach := func(evaluator *packageEvaluator) bool { return evaluator.breaksEach(candidates) }
+	breaksEach := func(evaluator *packageEvaluator) bool { return evaluator.breaksEach(candidates, nil) }
 
 	switch {
 	case half == settings.EmptyLength:
@@ -660,11 +667,28 @@ func (evaluator *packageEvaluator) canReturn() bool {
 	})
 }
 
+// breaksEachWithoutNumbers asks breaksEach for the parameters NaN alone. A calculation with NaN
+// gives NaN, which no condition of the library allows, and the solver sees it without
+// calculating: a question about every number takes seconds for a % b or a * b / c.
+func (evaluator *packageEvaluator) breaksEachWithoutNumbers(contracts []*Contract) bool {
+	if len(evaluator.numbers) == settings.EmptyLength {
+		return false
+	}
+
+	others := make([]smt.Term, settings.EmptyLength, len(evaluator.numbers))
+	for _, number := range evaluator.numbers {
+		others = append(others, smt.Not(smt.Equal(number, smt.Number(math.NaN()))))
+	}
+
+	return evaluator.breaksEach(contracts, others)
+}
+
 // breaksEach reports whether one value of the function can break all of the conditions at
-// once, so that none of them is provable. Most functions end with one such question.
-func (evaluator *packageEvaluator) breaksEach(contracts []*Contract) bool {
+// once, so that none of them is provable. Most functions end with one such question. except
+// has the cases that are left out.
+func (evaluator *packageEvaluator) breaksEach(contracts []*Contract, except []smt.Term) bool {
 	asked := evaluator.goalsOf(func(given packageValue) smt.Term {
-		conditions := make([]smt.Term, settings.EmptyLength, len(contracts))
+		conditions := slices.Clone(except)
 		for _, contract := range contracts {
 			conditions = append(conditions, shapeOfContract(contract).goal(given))
 		}
@@ -708,41 +732,15 @@ func (evaluator *packageEvaluator) provesAll(contract *Contract) bool {
 // assumeProvenByPackage adds what the code of a package proves about the result of a
 // call, which the types of the package do not state. The proof is about arguments of the
 // declared types, and nothing else at the call asks for a type without a condition.
-func (prover *prover) assumeProvenByPackage(call *shimast.Node, arguments []value, result value) {
+func (prover *prover) assumeProvenByPackage(call *shimast.Node, result value) {
 	function := prover.analyzer.packages.called[call]
-	if function == nil || !result.isScalar() || slices.ContainsFunc(call.Arguments(), isSpread) {
+	if function == nil || !result.isScalar() || len(function.conditions) == settings.EmptyLength ||
+		!prover.analyzer.takesDeclaredTypes(function.declaration, call.Arguments()) {
 		return
-	}
-
-	for index, parameter := range argumentParameters(function.declaration) {
-		if index < len(arguments) && !prover.analyzer.hasDeclaredType(parameter, arguments[index]) {
-			return
-		}
 	}
 
 	for _, contract := range function.conditions {
 		prover.assume([]smt.Term{smt.ApplyPredicate(contract.Predicate, result.term)},
 			nodeText(prover.file, call)+": "+contract.Label()+", proven by the code of "+function.packageName)
-	}
-}
-
-// hasDeclaredType reports whether an argument is one of the values that parameterValue of
-// a packageEvaluator stands for. The prover has no term for a value of the type any. One
-// that can be undefined although the parameter does not accept it is an error at the
-// argument (obligateParts).
-func (analyzer *Analyzer) hasDeclaredType(parameter *shimast.Node, given value) bool {
-	if parameter.Type() == nil || isRestParameter(parameter) {
-		return true
-	}
-
-	inner, isOptional := optionalInner(analyzer.shapeOf(parameter.Type()))
-
-	switch {
-	case inner.kind != shapeScalar:
-		return true
-	case given.isScalar():
-		return given.term.Sort == sortOfPrimitive(inner.contract.Primitive)
-	default:
-		return (isOptional || parameter.QuestionToken() != nil) && absentTerm(given).Text == settings.TrueText
 	}
 }

@@ -74,6 +74,10 @@ func (evaluator *packageEvaluator) parameterValue(name, declared *shimast.Node, 
 	given := evaluator.prover.assumeFresh(written, name.Text(), name)
 	evaluator.prover.observeValue(name.Text(), given)
 
+	if given.term.Sort == smt.Float {
+		evaluator.numbers = append(evaluator.numbers, given.term)
+	}
+
 	return known(given)
 }
 

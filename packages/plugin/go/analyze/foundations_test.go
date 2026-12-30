@@ -69,6 +69,18 @@ func runFolder(
 ) ([]string, *analyze.Result) {
 	test.Helper()
 
+	return runWithSolver(
+		test, directory, exclude,
+		&smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}, arguments...,
+	)
+}
+
+// runWithSolver is runFolder with a solver.
+func runWithSolver(
+	test *testing.T, directory string, exclude []string, solver *smt.Solver, arguments ...string,
+) ([]string, *analyze.Result) {
+	test.Helper()
+
 	var loadOptions driver.LoadProgramOptions
 
 	loadOptions.TsgoArgs = arguments
@@ -88,7 +100,6 @@ func runFolder(
 	}
 
 	options := configuration.Options{Exclude: exclude}
-	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
 	analyzer := analyze.New(program, directory, options, solver)
 	reported := analyzer.TypeScriptDiagnostics()
 	result := analyzer.Run()

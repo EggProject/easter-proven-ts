@@ -77,7 +77,9 @@ type packageEvaluator struct {
 	// nested are the names that a function inside of the function assigns: it can run
 	// at any time, so they are never known.
 	nested map[string]bool
-	state  *sharedMap[*shimast.Symbol, packageValue]
+	// numbers are the parameters of the type number.
+	numbers []smt.Term
+	state   *sharedMap[*shimast.Symbol, packageValue]
 	// stored are the variables that were ever in the state, by their names.
 	stored map[string][]*shimast.Symbol
 	// returns are the values that the function gives, in the order of the code.
@@ -95,7 +97,7 @@ type packageEvaluator struct {
 // newPackageEvaluator makes the evaluator of a function of a package.
 func newPackageEvaluator(packaged *Analyzer, code *shimast.Node, function *packageFunction) *packageEvaluator {
 	evaluator := &packageEvaluator{
-		analyzer: packaged, function: code, nested: map[string]bool{}, returns: nil, doubts: nil,
+		analyzer: packaged, function: code, nested: map[string]bool{}, numbers: nil, returns: nil, doubts: nil,
 		repeated: notRepeated, stored: map[string][]*shimast.Symbol{},
 		prover: packaged.newProver(
 			sourceFileOf(code), cmp.Or(function.member, function.name)+" of the package "+function.packageName, code,

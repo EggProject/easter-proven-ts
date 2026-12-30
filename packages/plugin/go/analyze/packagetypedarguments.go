@@ -1,0 +1,182 @@
+package analyze
+
+import (
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// The code of a package is proven for arguments of the declared types, and TypeScript gives a
+// type also to a value that has another one: prices["a"] of a Record<string, number> and
+// the name in const [first] = prices can be undefined, and an assertion gives every type. So
+// a condition that only the code of the package shows counts for the forms listed here.
+
+// typedValues follows an argument to the places that give it its value.
+type typedValues struct {
+	analyzer *Analyzer
+	// open are the variables that are being followed: one that gets its own value gets no new one.
+	open map[*shimast.Symbol]bool
+}
+
+// takesDeclaredTypes reports whether every argument of a call has the type that the function
+// declares. The arguments of a spread are not known.
+func (analyzer *Analyzer) takesDeclaredTypes(declaration *shimast.Node, arguments []*shimast.Node) bool {
+	parameters := argumentParameters(declaration)
+
+	for index, argument := range arguments {
+		if isSpread(argument) || index < len(parameters) && !analyzer.hasDeclaredType(parameters[index], argument) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// hasDeclaredType reports whether an argument is one of the values that parameterValue of a
+// packageEvaluator stands for. A parameter of another type than a number, text or boolean is
+// unknown there.
+func (analyzer *Analyzer) hasDeclaredType(parameter, argument *shimast.Node) bool {
+	if parameter.Type() == nil || isRestParameter(parameter) {
+		return true
+	}
+
+	if inner, _ := optionalInner(analyzer.shapeOf(parameter.Type())); inner.kind != shapeScalar {
+		return true
+	}
+
+	values := typedValues{analyzer: analyzer, open: map[*shimast.Symbol]bool{}}
+
+	return values.isTyped(argument)
+}
+
+// isTyped reports whether an expression always has a value of the type that TypeScript
+// gives it.
+func (values *typedValues) isTyped(node *shimast.Node) bool {
+	if values.analyzer.getsAssertedType(node) {
+		return false
+	}
+
+	node = skipOuter(node)
+
+	switch node.Kind {
+	case shimast.KindNumericLiteral, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral,
+		shimast.KindTemplateExpression, shimast.KindTrueKeyword, shimast.KindFalseKeyword,
+		shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression, shimast.KindTypeOfExpression:
+		return true
+	case shimast.KindConditionalExpression:
+		conditional := node.AsConditionalExpression()
+
+		return values.isTyped(conditional.WhenTrue) && values.isTyped(conditional.WhenFalse)
+	case shimast.KindBinaryExpression:
+		return values.isTypedResult(node.AsBinaryExpression())
+	case shimast.KindCallExpression:
+		return values.analyzer.givesDeclaredType(node)
+	case shimast.KindIdentifier:
+		return values.isTypedVariable(node)
+	default:
+		return false
+	}
+}
+
+// getsAssertedType reports whether an assertion, value as Type or value!, gives an expression a
+// type that its value may not have.
+func (analyzer *Analyzer) getsAssertedType(node *shimast.Node) bool {
+	return outerAssertion(node) != nil || mayBeUndefined(analyzer.checker.GetTypeAtLocation(skipOuter(node))) &&
+		!mayBeUndefined(analyzer.checker.GetTypeAtLocation(node))
+}
+
+// isTypedResult reports it for an operator. The operators + and those that give one of their
+// sides take the type from there.
+func (values *typedValues) isTypedResult(expression *shimast.BinaryExpression) bool {
+	switch expression.OperatorToken.Kind {
+	case shimast.KindPlusToken, shimast.KindBarBarToken, shimast.KindAmpersandAmpersandToken,
+		shimast.KindQuestionQuestionToken:
+		return values.isTyped(expression.Left) && values.isTyped(expression.Right)
+	case shimast.KindCommaToken:
+		return values.isTyped(expression.Right)
+	default:
+		return !isAssignmentOperator(expression.OperatorToken.Kind)
+	}
+}
+
+// givesDeclaredType reports whether a call runs a function that checks its own result at run
+// time, or one of the library that states a number, text or boolean without a type parameter.
+func (analyzer *Analyzer) givesDeclaredType(call *shimast.Node) bool {
+	if analyzer.checksName(call) {
+		return true
+	}
+
+	signature := analyzer.checker.GetResolvedSignature(call)
+	if signature == nil || signature.Declaration() == nil || signature.Declaration().Type() == nil ||
+		!isStandardLibraryFile(sourceFileOf(signature.Declaration())) {
+		return false
+	}
+
+	switch signature.Declaration().Type().Kind {
+	case shimast.KindNumberKeyword, shimast.KindStringKeyword, shimast.KindBooleanKeyword:
+		return true
+	default:
+		return false
+	}
+}
+
+// isTypedVariable reports whether every value of a variable has its type.
+func (values *typedValues) isTypedVariable(name *shimast.Node) bool {
+	symbol := values.analyzer.valueSymbol(name)
+	if symbol == nil || len(symbol.Declarations()) != singleDeclaration {
+		return false
+	}
+
+	if values.open[symbol] {
+		return true
+	}
+
+	values.open[symbol] = true
+	declaration := symbol.Declarations()[settings.FirstElement]
+
+	return values.startsTyped(declaration) && !isAssignedElsewhere(declaration) &&
+		all(values.analyzer.mentionsOf(symbol, name), func(mention *shimast.Node) bool {
+			return !values.analyzer.isGivenToPredicate(mention) &&
+				(!isWritten(mention) || values.keepsType(symbol, mention))
+		})
+}
+
+// startsTyped reports whether the first value of a variable has its type. The function checks
+// its parameters when it starts.
+func (values *typedValues) startsTyped(declaration *shimast.Node) bool {
+	switch declaration.Kind {
+	case shimast.KindParameter:
+		if isRestParameter(declaration) || declaration.Type() == nil || declaration.Parent.Body() == nil ||
+			declaration.Initializer() != nil && !values.isTyped(declaration.Initializer()) {
+			return false
+		}
+
+		inner, _ := optionalInner(values.analyzer.shapeOf(declaration.Type()))
+
+		return inner.kind == shapeScalar
+	case shimast.KindVariableDeclaration:
+		return declaration.Initializer() != nil && values.isTyped(declaration.Initializer())
+	default:
+		return false
+	}
+}
+
+// keepsType reports whether a place that writes a variable gives it a value of its type. After
+// a test for undefined TypeScript believes in the value also when a function that runs in
+// between writes undefined, so the variable may not have that type.
+func (values *typedValues) keepsType(symbol *shimast.Symbol, mention *shimast.Node) bool {
+	if mayBeUndefined(values.analyzer.checker.GetTypeOfSymbol(symbol)) {
+		return false
+	}
+
+	if written, isAssigned := writtenValue(mention); isAssigned {
+		return written != nil && values.isTyped(written)
+	}
+
+	switch outerParent(mention).parent.Kind {
+	case shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression:
+		return true
+	default:
+		return false
+	}
+}
