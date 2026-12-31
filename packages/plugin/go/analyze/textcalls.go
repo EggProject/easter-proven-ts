@@ -503,7 +503,7 @@ func (prover *prover) joinedTemplate(
 
 		text, converted := prover.textOf(substitution, current)
 		if !converted {
-			text = prover.convertedText(substitution)
+			text = prover.convertedText(substitution, current)
 		}
 
 		parts = append(parts, text, smt.StringLiteral(fixed(span.AsTemplateSpan().Literal)))
@@ -543,7 +543,7 @@ func (prover *prover) calledTag(node, tag *shimast.Node) value {
 
 // convertedText is the text of a value the prover has no term for. The
 // conversion of an object runs its toString, which can change any value.
-func (prover *prover) convertedText(node *shimast.Node) smt.Term {
+func (prover *prover) convertedText(node *shimast.Node, current value) smt.Term {
 	flags := prover.analyzer.checker.GetTypeAtLocation(node).Flags()
 	if flags&shimchecker.TypeFlagsBigIntLike != noFlags {
 		text := prover.opaqueValue(smt.String, nodeText(prover.file, node)+" as text").term
@@ -552,7 +552,13 @@ func (prover *prover) convertedText(node *shimast.Node) smt.Term {
 		return text
 	}
 
-	prover.runsImplicitly(node, implicitRun{act: converts, value: node})
+	run := implicitRun{act: converts, value: node}
+	if disturbed := prover.analyzer.disturbedByRun(run); disturbed.receiver.changed {
+		// The function can write its this under a type without the conditions of the object.
+		prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), current) })
+	}
+
+	prover.runsImplicitly(node, run)
 
 	return prover.opaqueValue(smt.String, nodeText(prover.file, node)+" as text").term
 }

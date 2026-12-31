@@ -278,10 +278,14 @@ type memberIndex struct {
 	transfers []transfer
 	// generators are the generators of the project.
 	generators []*shimast.Node
+	// stepped is the answer of anyGeneratorEffect, or nil.
+	stepped *parameterEffect
 	// testers are the answer of askingTesters.
 	testers []memberFunction
 	// runners are the types of what the library makes that runs functions of the project later.
 	runners []*shimchecker.Type
+	// iterators are the types of the classes that extend Iterator of the library.
+	iterators []*shimchecker.Type
 	// disguised is set when an assertion hides a function, or an object of the
 	// project, under the type of an object of the library (collectDisguise).
 	disguised bool
@@ -772,7 +776,8 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		subclasses: map[*shimast.Node][]*shimast.Node{}, bases: nil, importers: nil,
 		declared: map[*shimast.Node]map[memberKey]*shimast.Node{}, names: nil,
 		runs: map[memberKey][]memberFunction{}, inheriting: nil, holders: map[*shimast.Node]bool{},
-		disguised: false, generators: nil, testers: nil, runners: nil, hidesRunners: false, moves: false,
+		disguised: false, generators: nil, stepped: nil, testers: nil, runners: nil, iterators: nil,
+		hidesRunners: false, moves: false,
 		transfers: nil, reached: sync.OnceValue(analyzer.collectReached),
 		fillsLibrary: sync.OnceValue(analyzer.fillsLibrary),
 		concealed:    nil, taking: map[*shimast.Node]bool{}, concealedFor: map[concealedRun]bool{},

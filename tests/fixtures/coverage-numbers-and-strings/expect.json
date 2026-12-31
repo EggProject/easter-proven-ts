@@ -1672,7 +1672,7 @@
       {
         "code": "CP100",
         "file": "src/template-literal-object.ts",
-        "line": 21,
+        "line": 22,
         "contains": ["Contract violated: return value of describedWrong"]
       },
       {

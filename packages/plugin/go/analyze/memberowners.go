@@ -350,6 +350,10 @@ func (analyzer *Analyzer) collectLoose(node *shimast.Node) {
 	switch node.Kind {
 	case shimast.KindSpreadAssignment:
 		analyzer.collectCopied(node.Expression(), node.Parent)
+	case shimast.KindPropertyAssignment:
+		if nameOfMember(node) == prototypeName {
+			analyzer.collectCopied(node.Initializer(), node.Parent)
+		}
 	case shimast.KindCallExpression:
 		analyzer.collectAssigned(node)
 	case shimast.KindAsExpression, shimast.KindTypeAssertionExpression:
@@ -554,9 +558,15 @@ func (analyzer *Analyzer) disposalEffects(value *shimast.Node) []*functionEffect
 		return nil
 	}
 
+	return analyzer.effectsUnder(current, disposingNames())
+}
+
+// effectsUnder are the effects of the functions of the project that can run under some names of a value
+// of a type. Those under one name are joined once, and not again for every value.
+func (analyzer *Analyzer) effectsUnder(current *shimchecker.Type, names []string) []*functionEffects {
 	var effects []*functionEffects
 
-	for _, name := range disposingNames() {
+	for _, name := range names {
 		if key := (memberKey{name: name, kind: calledMember}); analyzer.hasMember(key) {
 			effects = append(effects, analyzer.effectsOfMember(key, nil, current, nil, nil))
 		}
@@ -581,10 +591,16 @@ func (analyzer *Analyzer) disturbedByDisposal(value *shimast.Node) disturbance {
 		result = result.joined(&effects.disturbed)
 	}
 
-	// The end of a block closes the iterator of a generator.
-	if analyzer.fitsGenerator(analyzer.checker.GetTypeAtLocation(value)) {
+	// The end of a block closes the iterator of a generator, and any other one by its return.
+	receiver := analyzer.checker.GetTypeAtLocation(value)
+	if analyzer.fitsGenerator(receiver) {
 		generated := analyzer.disturbedByGenerators()
 		result = result.joined(&generated)
+	}
+
+	if analyzer.closesOwnIterator(receiver) {
+		closed := analyzer.disturbedByLibrary([]*shimast.Node{value}, nextMember)
+		result = result.joined(&closed)
 	}
 
 	return result

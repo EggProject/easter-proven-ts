@@ -18,5 +18,6 @@ export function describedWrong(
     return 0;
   }
   const text = `${value}`;
-  return item.price === 5 ? -1 : text.length;
+  void text;
+  return item.price === 5 ? -1 : 0;
 }

@@ -252,10 +252,28 @@ func steppingPrograms() []growingProgram {
 			end: "",
 		},
 		{
+			name: "tests of instances that ask for a condition", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "interface Good { value: PositiveOrZeroNumber }\n",
+			step: "class Kind# { static [Symbol.hasInstance](cell: Good): boolean { return cell.value > #; } }\n" +
+				"export function run#(cell: Good): number { return cell instanceof Kind# ? cell.value : #; }\n",
+			end: "",
+		},
+		{
 			name: "blocks with using", steps: settings.GrowthStepsOfUsualPrograms,
 			start: "",
 			step: "class Held# { count#: number = 0; [Symbol.dispose](): void { this.count# = #; } }\n" +
 				"export function run#(): number { using held = new Held#(); return held.count#; }\n",
+			end: "",
+		},
+		{
+			name: "methods of the library on iterators of classes", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "",
+			step: "class Steps# extends Iterator<number, undefined, undefined> {\n" +
+				"  count#: number = 0;\n" +
+				"  next(): IteratorResult<number, undefined> {\n" +
+				"    this.count# = #;\n    return { done: true, value: undefined };\n  }\n" +
+				"}\n" +
+				"export function run#(steps: Steps#): number { return steps.take(1).toArray().length; }\n",
 			end: "",
 		},
 	}

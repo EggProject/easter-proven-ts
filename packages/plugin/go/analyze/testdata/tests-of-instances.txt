@@ -124,3 +124,137 @@ class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; 
 Object.setPrototypeOf(Map, T);
 function kept(item: Good): PositiveOrZeroNumber { const known: boolean = item instanceof Map; void known; return item.price; }
 export function use(): number { return kept({ price: 6 }); }
+
+=== another class asks for more, harmless
+class T { static [Symbol.hasInstance](value: Good): boolean { return value.price > 1; } }
+class Plain { readonly size: number = 1; }
+export function strict(item: Good): boolean { return item instanceof T; }
+export function use(item: Item): boolean { return item instanceof Plain; }
+
+=== another class writes, harmless
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = 5; return true; } }
+class Plain { readonly size: number = 1; }
+export function lowered(item: Item): boolean { return item instanceof T; }
+export function use(item: Good): PositiveOrZeroNumber { return item instanceof Plain ? 0 : item.price; }
+
+=== two classes that ask for other fields, harmless
+class S { static [Symbol.hasInstance](value: { size: PositiveOrZeroNumber }): boolean { return value.size > 1; } }
+class T { static [Symbol.hasInstance](value: { count: PositiveInteger }): boolean { return value.count > 1; } }
+export function sized(value: { size: PositiveOrZeroNumber }): boolean { return value instanceof S; }
+export function counted(value: { count: PositiveInteger }): boolean { return value instanceof T; }
+
+=== class of the project with another prototype
+want: [CP200] Contract not proven for return value of kept
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+class Plain { readonly size: number = 1; }
+Object.setPrototypeOf(Plain, T);
+function kept(item: Good): PositiveOrZeroNumber { const known: boolean = item instanceof Plain; void known; return item.price; }
+export function use(): number { return kept({ price: 6 }); }
+
+=== class of the project with another prototype under a key
+want: [CP200] Contract not proven for return value of kept
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+class Plain { readonly size: number = 1; }
+function put(key: string): void { (Plain as unknown as Record<string, object>)[key] = T; }
+function kept(item: Good): PositiveOrZeroNumber { const known: boolean = item instanceof Plain; void known; return item.price; }
+export function use(): number { put("__proto__"); return kept({ price: 6 }); }
+
+=== function put into a class of the project
+want: [CP200] Contract not proven for return value of kept
+class Plain { readonly size: number = 1; }
+Object.defineProperty(Plain, Symbol.hasInstance, { value(value: Item): boolean { value.price = -1; return true; } });
+function kept(item: Good): PositiveOrZeroNumber { const known: boolean = item instanceof Plain; void known; return item.price; }
+export function use(): number { return kept({ price: 6 }); }
+
+=== class of the project behind a decorator
+want: [CP200] Contract not proven for return value of kept
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+function swap(_value: unknown, _context: unknown): any { return T; }
+@swap class Plain { readonly size: number = 1; }
+function kept(item: Good): PositiveOrZeroNumber { const known: boolean = item instanceof Plain; void known; return item.price; }
+export function use(): number { return kept({ price: 6 }); }
+
+=== class that extends one of the library beside another class that asks for more, harmless
+class T { static [Symbol.hasInstance](value: Good): boolean { return value.price > 1; } }
+class Failure extends Error {}
+export function strict(item: Good): boolean { return item instanceof T; }
+export function use(item: Item): boolean { return item instanceof Failure; }
+
+=== class that extends one of the project beside another class that writes, harmless
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = 5; return true; } }
+class Base { readonly size: number = 1; }
+class Plain extends Base {}
+export function lowered(item: Item): boolean { return item instanceof T; }
+export function use(item: Good): PositiveOrZeroNumber { return item instanceof Plain ? 0 : item.price; }
+
+=== member of a namespace of the library beside another class that asks for more, harmless
+class T { static [Symbol.hasInstance](value: Good): boolean { return value.price > 1; } }
+export function strict(item: Good): boolean { return item instanceof T; }
+export function use(item: Item): boolean { return item instanceof Intl.NumberFormat; }
+
+=== class whose base has the function from its own base
+want: [CP200] Contract not proven for return value of kept
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+class Base extends T {}
+class Plain extends Base {}
+function kept(item: Good): PositiveOrZeroNumber { const known: boolean = item instanceof Plain; void known; return item.price; }
+export function use(): number { return kept({ price: 6 }); }
+
+=== class whose base gets another prototype under a key
+want: [CP200] Contract not proven for return value of kept
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+class Base { readonly size: number = 1; }
+class Plain extends Base {}
+function put(key: string): void { (Base as unknown as Record<string, object>)[key] = T; }
+function kept(item: Good): PositiveOrZeroNumber { const known: boolean = item instanceof Plain; void known; return item.price; }
+export function use(): number { put("__proto__"); return kept({ price: 6 }); }
+
+=== class whose base of the library gets another prototype
+want: [CP200] Contract not proven for return value of kept
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+class Plain extends Map<string, number> {}
+Object.setPrototypeOf(Map, T);
+function kept(item: Good): PositiveOrZeroNumber { const known: boolean = item instanceof Plain; void known; return item.price; }
+export function use(): number { return kept({ price: 6 }); }
+
+=== class whose base only an assertion hides
+want: [CP200] Contract not proven for return value of kept
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+class Base { readonly size: number = 1; }
+class Plain extends (T as unknown as typeof Base) {}
+function kept(item: Good): PositiveOrZeroNumber { const known: boolean = item instanceof Plain; void known; return item.price; }
+export function use(): number { return kept({ price: 6 }); }
+
+=== class whose base a call gives
+want: [CP200] Contract not proven for return value of kept
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+function other(_base: new () => object): new () => object { return T; }
+class Plain extends other(Error) {}
+function kept(item: Good): PositiveOrZeroNumber { const known: boolean = item instanceof Plain; void known; return item.price; }
+export function use(): number { return kept({ price: 6 }); }
+
+=== class of the library that the project replaces
+want: [CP200] Contract not proven for return value of kept
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+(Intl as unknown as { NumberFormat: unknown }).NumberFormat = T;
+function kept(item: Good): PositiveOrZeroNumber { const known: boolean = item instanceof Intl.NumberFormat; void known; return item.price; }
+export function use(): number { return kept({ price: 6 }); }
+
+=== tester that gets every type, harmless
+class T { static [Symbol.hasInstance]<V>(value: V): boolean { return typeof value === "object"; } }
+export function use(item: Item): boolean { return item instanceof T; }
+
+=== tester that gets every type and changes the object
+want: [CP100] Contract violated: return value of kept
+class T { static [Symbol.hasInstance]<V extends Item>(value: V): boolean { value.price = -1; return true; } }
+function kept(item: Item): PositiveOrZeroNumber { if (!(item.price >= 0 && Number.isFinite(item.price))) { return 0; } const known: boolean = item instanceof T; void known; return item.price; }
+export function use(): number { return kept({ price: 6 }); }
+
+=== tester whose type parameter has a condition
+want: [CP100] Contract violated: argument value.price of T[Symbol.hasInstance]
+class T { static [Symbol.hasInstance]<V extends Good>(value: V): boolean { return value.price >= 0; } }
+export function use(item: Item): boolean { return item instanceof T; }
+
+=== tester whose type parameter has a condition, harmless
+class T { static [Symbol.hasInstance]<V extends Good>(value: V): boolean { return value.price >= 0; } }
+export function use(item: Good): boolean { return item instanceof T; }

@@ -101,14 +101,87 @@ func (analyzer *Analyzer) standsForRunner(receiver *shimchecker.Type, names []st
 
 // hasMemberAmong reports whether a type has a member under one of the names of symbols.
 func hasMemberAmong(analyzer *Analyzer, owner *shimchecker.Type, names []string) bool {
-	return slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(analyzer.checker, owner),
-		func(member *shimast.Symbol) bool {
-			return slices.ContainsFunc(names, func(name string) bool {
-				symbol, _ := strings.CutPrefix(name, symbolNameSign)
+	return memberAmong(analyzer, owner, names) != nil
+}
 
-				return strings.HasPrefix(member.Name(), symbolNamePrefix+"@"+symbol+"@")
-			})
-		})
+// memberAmong is the member of a type under one of the names of symbols, or nil.
+func memberAmong(analyzer *Analyzer, owner *shimchecker.Type, names []string) *shimast.Symbol {
+	for _, member := range shimchecker.Checker_getPropertiesOfType(analyzer.checker, owner) {
+		if slices.ContainsFunc(names, func(name string) bool {
+			symbol, _ := strings.CutPrefix(name, symbolNameSign)
+
+			return strings.HasPrefix(member.Name(), symbolNamePrefix+"@"+symbol+"@")
+		}) {
+			return member
+		}
+	}
+
+	return nil
+}
+
+// collectInheritedDisposal records a class of the project that has what using runs from a class
+// outside of it. Iterator.prototype runs return of the class there, whose name is known
+// (https://tc39.es/proposal-explicit-resource-management/#sec-%25iteratorprototype%25-@@dispose),
+// and a DisposableStack the functions that it got.
+func (analyzer *Analyzer) collectInheritedDisposal(class *shimast.Node) {
+	index, made := analyzer.effects.members, analyzer.typeOfOwner(class)
+
+	disposing := memberAmong(analyzer, made, disposingNames())
+	if disposing == nil || analyzer.isProjectFile(sourceFileOf(declarationOf(disposing))) {
+		return
+	}
+
+	if inStandardLibrary(disposing) && hasMemberAmong(analyzer, made, iteratorNames()) {
+		index.iterators = append(index.iterators, made)
+	} else {
+		index.runners = append(index.runners, made)
+	}
+}
+
+// closesOwnIterator reports whether a value of a type can be an iterator of the project that has
+// Symbol.dispose of Iterator.prototype.
+func (analyzer *Analyzer) closesOwnIterator(receiver *shimchecker.Type) bool {
+	index := analyzer.memberIndex()
+
+	return index.moves || slices.ContainsFunc(index.iterators, func(owner *shimchecker.Type) bool {
+		return analyzer.fits(owner, receiver)
+	})
+}
+
+// closingEffects are the effects of what the end of a block runs for the value of a using declaration
+// under a name: also return of an iterator of the project (closesOwnIterator).
+func (analyzer *Analyzer) closingEffects(name *shimast.Node) []*functionEffects {
+	effects, receiver := analyzer.disposalEffects(name), analyzer.checker.GetTypeAtLocation(name)
+	if !analyzer.closesOwnIterator(receiver) {
+		return effects
+	}
+
+	return append(effects, analyzer.effectsUnder(receiver, []string{"return"})...)
+}
+
+// ownSteps are the effects of the functions of the project that a method of Iterator.prototype runs
+// on a value which can be an iterator of the project: values.take(1). What a method of the library
+// gave steps through the value of the call before it, which counts there, and the iterator of a
+// generator is no such one.
+func (analyzer *Analyzer) ownSteps(iterator *shimast.Node) []*functionEffects {
+	made, receiver := skipOuter(iterator), analyzer.checker.GetTypeAtLocation(iterator)
+	if made.Kind == shimast.KindCallExpression && analyzer.declaredInStandardLibrary(made) ||
+		analyzer.madeByGenerator(iterator) != nil || !analyzer.closesOwnIterator(receiver) {
+		return nil
+	}
+
+	return analyzer.effectsUnder(receiver, nextNames())
+}
+
+// closesGenerator reports whether the end of a block can go on with a generator that changes what
+// it got, for the value of a using declaration under a name. What new makes is no generator.
+func (analyzer *Analyzer) closesGenerator(name *shimast.Node) bool {
+	if made := name.Parent.Initializer(); made != nil && skipOuter(made).Kind == shimast.KindNewExpression ||
+		!analyzer.fitsGenerator(analyzer.checker.GetTypeAtLocation(name)) {
+		return false
+	}
+
+	return analyzer.steppedEffect(name).changed
 }
 
 // collectHiddenRunner records what a function of the library makes that runs functions it got
@@ -162,11 +235,55 @@ func (analyzer *Analyzer) madeByGenerator(iterator *shimast.Node) *shimast.Node 
 	return iterator
 }
 
-// generatorEffect is what a step of any generator of the project does with a value that it got.
-func (analyzer *Analyzer) generatorEffect() parameterEffect {
+// steppedEffect is what a step through a value does with what a generator got: one of those behind its
+// Symbol.iterator when nothing else can be there, and otherwise any of the project.
+func (analyzer *Analyzer) steppedEffect(iterated *shimast.Node) parameterEffect {
+	if !analyzer.canBeGenerator(iterated) {
+		return noEffect()
+	}
+
+	index, members := analyzer.memberIndex(), analyzer.iterationFunctions(iterated)
+	if len(members) == settings.EmptyLength || index.disguised || analyzer.hidesType(iterated) ||
+		analyzer.hidesRunner(iterated, iteratorNames()) ||
+		analyzer.fitsGenerator(analyzer.checker.GetTypeAtLocation(iterated)) {
+		return analyzer.anyGeneratorEffect()
+	}
+
+	own := make([]*shimast.Node, settings.EmptyLength, len(members))
+
+	for _, member := range members {
+		if member.declaration == nil || !isGenerator(member.declaration) {
+			// Such a function can return the iterator of every generator.
+			return analyzer.anyGeneratorEffect()
+		}
+
+		own = append(own, member.declaration)
+	}
+
+	return analyzer.generatorEffect(own)
+}
+
+// anyGeneratorEffect is the generatorEffect of all generators of the project. It is the same for every
+// step, and is kept once the effects are final.
+func (analyzer *Analyzer) anyGeneratorEffect() parameterEffect {
+	index := analyzer.memberIndex()
+	if index.stepped != nil {
+		return *index.stepped
+	}
+
+	effect := analyzer.generatorEffect(index.generators)
+	if len(analyzer.effects.round) == settings.EmptyLength {
+		index.stepped = &effect
+	}
+
+	return effect
+}
+
+// generatorEffect is what a step of any of some generators does with a value that it got.
+func (analyzer *Analyzer) generatorEffect(generators []*shimast.Node) parameterEffect {
 	result := noEffect()
 
-	for _, generator := range analyzer.memberIndex().generators {
+	for _, generator := range generators {
 		effects := analyzer.effectsOf(generator)
 		result = result.changing(effects.receiver).changing(effects.further)
 
@@ -197,31 +314,68 @@ func (walker *ownershipWalker) stepped(node, iterator *shimast.Node) {
 		return
 	}
 
-	if !analyzer.canBeGenerator(iterator) {
-		return
+	if effect := analyzer.steppedEffect(iterator); effect.changed {
+		walker.steppedWith(node, walker.anyGenerator(iterator, effect, walker.containerHolders(iterator)))
 	}
-
-	walker.steppedWith(node, walker.anyGenerator(iterator, walker.containerHolders(iterator)))
 }
 
-// anyGenerator is what a step of a generator that is not known does with the holders of its iterator.
-func (walker *ownershipWalker) anyGenerator(iterator *shimast.Node, holders []*holder) *lentArgument {
+// anyGenerator is what a step of one of some generators does with the holders of its iterator.
+func (walker *ownershipWalker) anyGenerator(
+	iterator *shimast.Node, effect parameterEffect, holders []*holder,
+) *lentArgument {
 	return &lentArgument{
 		node: iterator, declared: nil, parameter: "", holders: holders,
-		effect: walker.analyzer.generatorEffect(), callback: false, callbackChanges: false, readonly: false, place: nil,
+		effect: effect, callback: false, callbackChanges: false,
+		readonly: false, place: nil,
 		into: "the iterator " + nodeText(walker.file, iterator),
 	}
 }
 
-// stepsInPattern reports whether a pattern steps through a value: [first] = values.
-func stepsInPattern(pattern *shimast.Node) bool {
-	steps := false
+// effectOfPattern is what reading a value into a pattern does with what a generator got, when it can
+// step through one: [first] = values. A default value is no part of the pattern.
+func (analyzer *Analyzer) effectOfPattern(pattern *shimast.Node) parameterEffect {
+	effect := noEffect()
 
-	visitAll(pattern, func(node *shimast.Node) {
-		steps = steps || node.Kind == shimast.KindArrayBindingPattern || node.Kind == shimast.KindArrayLiteralExpression
-	})
+	switch pattern.Kind {
+	case shimast.KindArrayBindingPattern:
+		effect = analyzer.steppedEffect(pattern)
+	case shimast.KindArrayLiteralExpression:
+		// The type of this pattern is that of its targets: only the value assigned shows what is iterated.
+		value, _ := writtenValue(pattern)
+		if value == nil {
+			return analyzer.anyGeneratorEffect()
+		}
 
-	return steps
+		effect = analyzer.steppedEffect(value)
+	default:
+	}
+
+	for _, part := range partsOfPattern(pattern) {
+		if target := targetOfPart(part); target != nil {
+			effect = effect.changing(analyzer.effectOfPattern(target))
+		}
+	}
+
+	return effect
+}
+
+// targetOfPart is what a part of a pattern gives its value to, without the default value. It is nil
+// for a place that is left out.
+func targetOfPart(part *shimast.Node) *shimast.Node {
+	part = skipOuter(part)
+
+	switch part.Kind {
+	case shimast.KindBindingElement:
+		return part.Name()
+	case shimast.KindPropertyAssignment:
+		return targetOfPart(part.Initializer())
+	case shimast.KindSpreadElement:
+		return targetOfPart(part.Expression())
+	case shimast.KindBinaryExpression:
+		return targetOfPart(part.AsBinaryExpression().Left)
+	default:
+		return part
+	}
 }
 
 func (walker *ownershipWalker) steppedWith(node *shimast.Node, lent *lentArgument) {

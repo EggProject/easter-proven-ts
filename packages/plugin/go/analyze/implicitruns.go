@@ -315,18 +315,57 @@ func (prover *prover) testedInstance(expression *shimast.BinaryExpression, teste
 }
 
 // testersOf are the askingTesters that can test for a class. For a class of the library that is a
-// trap of a Proxy, or a function that the project can put into an object of the library.
+// trap of a Proxy, or a function that the project can put into an object of the library. For a class
+// of the project whose bases are known it is every one but the members of the other classes.
 func (analyzer *Analyzer) testersOf(class *shimast.Node) []memberFunction {
 	testers := analyzer.askingTesters()
-	if !analyzer.isLibraryClass(class) {
+
+	own, known := analyzer.knownLine(class)
+	if !known {
 		return testers
 	}
 
 	index := analyzer.memberIndex()
 
 	return slices.DeleteFunc(slices.Clone(testers), func(member memberFunction) bool {
-		return testerOf(member) != nil && !index.reachesLibrary(member)
+		return testerOf(member) != nil && !index.reachesLibrary(member) &&
+			(len(own) == settings.EmptyLength || isMemberOfOther(member, own))
 	})
+}
+
+// knownLine are the classes of the project from the one that an expression names to its last base:
+// none for a class of the library. It is not known when another class can stand in one of these
+// places, because instanceof finds Symbol.hasInstance of a base too.
+func (analyzer *Analyzer) knownLine(class *shimast.Node) ([]*shimast.Node, bool) {
+	var line []*shimast.Node
+
+	for class != nil && !analyzer.namesLibraryClass(analyzer.standsFor(class)) {
+		own := analyzer.projectClass(class)
+		if own == nil || slices.Contains(line, own) || hasDecorator(own) || analyzer.canGetPrototype(own) {
+			return nil, false
+		}
+
+		line = append(line, own)
+		class = extendedBy(own)
+	}
+
+	return line, true
+}
+
+// canGetPrototype reports whether a write under a name that is not known, which can be __proto__,
+// can give a class another prototype.
+func (analyzer *Analyzer) canGetPrototype(class *shimast.Node) bool {
+	return slices.ContainsFunc(analyzer.memberIndex().functions[memberKey{name: anyName, kind: calledMember}],
+		func(member memberFunction) bool { return member.unnamed && analyzer.canBeWrittenInto(member, class) })
+}
+
+// isMemberOfOther reports whether a function is written into a class as its member that is none of
+// some classes. One that the project puts into an object later is none, whatever it is written in.
+func isMemberOfOther(member memberFunction, classes []*shimast.Node) bool {
+	other := classOfMember(member.declaration)
+
+	return other != nil && !slices.Contains(classes, other) &&
+		member.into == nil && member.object == nil && !member.written
 }
 
 // askingTesters are the functions behind Symbol.hasInstance that do more with a value than to read
@@ -335,7 +374,7 @@ func (analyzer *Analyzer) askingTesters() []memberFunction {
 	index := analyzer.memberIndex()
 	if index.testers == nil {
 		index.testers = slices.DeleteFunc(slices.Clone(analyzer.instanceTests()), func(member memberFunction) bool {
-			return !analyzer.keepsTested(member) && !analyzer.hasConditions(analyzer.testedShape(testerOf(member)))
+			return !analyzer.keepsTested(member) && !analyzer.hasConditions(analyzer.askedShape(testerOf(member)))
 		})
 	}
 
@@ -378,13 +417,6 @@ func (analyzer *Analyzer) keepsTested(member memberFunction) bool {
 	return given.changed || given.held || given.asserted
 }
 
-// isLibraryClass reports whether an expression is the name of a class of the library.
-func (analyzer *Analyzer) isLibraryClass(node *shimast.Node) bool {
-	node = skipOuter(node)
-
-	return node.Kind == shimast.KindIdentifier && analyzer.isLibraryName(node)
-}
-
 // obligateTested records the obligation that a tested value has the type of the parameter.
 func (prover *prover) obligateTested(expression *shimast.BinaryExpression, declaration *shimast.Node, tested value) {
 	if declaration == nil || !prover.analyzer.isProjectFile(sourceFileOf(declaration)) ||
@@ -392,8 +424,13 @@ func (prover *prover) obligateTested(expression *shimast.BinaryExpression, decla
 		return
 	}
 
+	asked := prover.analyzer.askedShape(declaration)
+	if prover.analyzer.asksNothing(declaration, asked) {
+		return
+	}
+
 	name := declarationName(argumentParameters(declaration)[settings.FirstElement])
-	prover.obligateParts(prover.analyzer.testedShape(declaration), tested, place{
+	prover.obligateParts(asked, tested, place{
 		node: expression.Left,
 		target: target(argumentPrefix+name, ofCallee+nodeText(prover.file, expression.Right)+"[Symbol.hasInstance]",
 			passesPrefix+name, equalsText),
@@ -406,21 +443,38 @@ func hasParameter(declaration *shimast.Node) bool {
 	return shimast.IsFunctionLike(declaration) && len(argumentParameters(declaration)) > settings.EmptyLength
 }
 
-// testedShape is the type under which a function gets the value that instanceof tests. One that
-// nobody knows gets anything.
-func (analyzer *Analyzer) testedShape(declaration *shimast.Node) *shape {
+// askedShape is the type that a function asks of the value that instanceof tests. A type parameter
+// asks for its constraint, because the body knows no more of it.
+func (analyzer *Analyzer) askedShape(declaration *shimast.Node) *shape {
 	if declaration == nil || !hasParameter(declaration) ||
 		argumentParameters(declaration)[settings.FirstElement].Type() == nil {
 		return anythingShape()
 	}
 
-	parameter := argumentParameters(declaration)[settings.FirstElement]
+	return analyzer.argumentShape(argumentParameters(declaration)[settings.FirstElement])
+}
 
-	if analyzer.isOpen(parameter.Type()) {
-		return newShape(shapeUnsupported, nodeText(sourceFileOf(parameter), parameter.Type()))
+// asksNothing reports whether the type that a function with a type parameter asks has no condition.
+func (analyzer *Analyzer) asksNothing(declaration *shimast.Node, asked *shape) bool {
+	typeNode := argumentParameters(declaration)[settings.FirstElement].Type()
+
+	return typeNode != nil && analyzer.isOpen(typeNode) && !analyzer.hasConditions(asked)
+}
+
+// testedShape is the type under which a function gets the value that instanceof tests. One that
+// nobody knows, or whose type arguments are not known, gets anything.
+func (analyzer *Analyzer) testedShape(declaration *shimast.Node) *shape {
+	asked := analyzer.askedShape(declaration)
+	if declaration == nil || !hasParameter(declaration) {
+		return asked
 	}
 
-	return analyzer.argumentShape(parameter)
+	typeNode := argumentParameters(declaration)[settings.FirstElement].Type()
+	if typeNode != nil && analyzer.isOpen(typeNode) {
+		return newShape(shapeUnsupported, nodeText(sourceFileOf(typeNode), typeNode))
+	}
+
+	return asked
 }
 
 // implicitName evaluates a computed name, which is converted to a key before the

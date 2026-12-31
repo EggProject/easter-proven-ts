@@ -380,8 +380,8 @@ func (walker *ownershipWalker) destructured(pattern *shimast.Node, holders []*ho
 	walker.implicitlyHeld(pattern, holders, walker.analyzer.effectsBehindAll(walker.analyzer.patternMembers(pattern)),
 		"what "+nodeText(walker.file, pattern)+" reads")
 
-	if stepsInPattern(pattern) {
-		walker.steppedWith(pattern, walker.anyGenerator(pattern, holders))
+	if effect := walker.analyzer.effectOfPattern(pattern); effect.changed {
+		walker.steppedWith(pattern, walker.anyGenerator(pattern, effect, holders))
 	}
 }
 
@@ -460,9 +460,11 @@ func (walker *ownershipWalker) disposedNames(list *shimast.Node) []*shimast.Node
 	var names []*shimast.Node
 
 	for _, declaration := range list.AsVariableDeclarationList().Declarations.Nodes {
-		effect := implicitEffect(walker.analyzer.disposalEffects(declaration.Name()))
-		if effect.escaped != nil || effect.changed || effect.thrown {
-			names = append(names, declaration.Name())
+		name := declaration.Name()
+
+		effect := implicitEffect(walker.analyzer.closingEffects(name))
+		if effect.escaped != nil || effect.changed || effect.thrown || walker.analyzer.closesGenerator(name) {
+			names = append(names, name)
 		}
 	}
 
@@ -488,12 +490,21 @@ func (walker *ownershipWalker) disposal(statement *shimast.Node) *lastCode {
 		}
 
 		for _, name := range names {
-			walker.implicitlyHeld(name, walker.containerHolders(name), walker.analyzer.disposalEffects(name),
-				"the end of the block of "+nodeText(walker.file, name))
+			walker.disposed(name)
 		}
 
 		return false
 	}}
+}
+
+// disposed applies what the end of a block does with the value of a using declaration under a name.
+func (walker *ownershipWalker) disposed(name *shimast.Node) {
+	walker.implicitlyHeld(name, walker.containerHolders(name), walker.analyzer.closingEffects(name),
+		"the end of the block of "+nodeText(walker.file, name))
+
+	if walker.analyzer.closesGenerator(name) {
+		walker.stepped(name, name)
+	}
 }
 
 // disposalRuns reports whether the end of the block of a using declaration can run code that

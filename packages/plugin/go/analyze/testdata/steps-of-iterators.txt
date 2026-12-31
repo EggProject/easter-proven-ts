@@ -566,3 +566,143 @@ export function asEmpty(list: Item[]): number { const empty: [] = list as []; re
 function total(items: Item[]): number { let count: number = 0; for (const item of items) { count += item.price; } return count; }
 function kept(): PositiveOrZeroNumber { const item: Item = { price: 1 }; total([item]); return item.price; }
 export function use(): number { return kept(); }
+
+=== array pattern of a borrowed array beside a generator, harmless
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+export function used(): void { for (const one of fill([])) { void one; } }
+function first(left: readonly number[], right: readonly number[]): number { const [one] = left; return (one ?? 0) + right.length; }
+export function f(): number { const values: number[] = [1]; return first(values, values); }
+
+=== assigned array pattern of a borrowed array beside a generator, harmless
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+export function used(): void { for (const one of fill([])) { void one; } }
+function first(left: readonly number[], right: readonly number[]): number { let one: number | undefined = 0; [one] = left; return (one ?? 0) + right.length; }
+export function f(): number { const values: number[] = [1]; return first(values, values); }
+
+=== object pattern with a default array beside a generator, harmless
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+export function used(): void { for (const one of fill([])) { void one; } }
+interface Box { readonly low: number; readonly list?: readonly number[] }
+function first(left: Box, right: Box): number { const { low, list = [1] } = left; return low + list.length + right.low; }
+export function f(): number { const box: { low: number } = { low: 1 }; return first(box, box); }
+
+=== loop over a borrowed object with its own generator beside another one, harmless
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+export function used(): void { for (const one of fill([])) { void one; } }
+class Bag { constructor(readonly items: readonly number[]) {} *[Symbol.iterator](): Generator<number, void, unknown> { yield 1; } }
+function first(left: Bag, right: Bag): number { let sum: number = 0; for (const one of left) { sum += one; } return sum + right.items.length; }
+export function f(): number { const bag: Bag = new Bag([1]); return first(bag, bag); }
+
+=== loop over a borrowed object with its own generator that changes it
+want: [CP403] bag and bag are passed to first together
+class Bag { constructor(readonly items: number[]) {} *[Symbol.iterator](): Generator<number, void, unknown> { this.items.pop(); yield 1; } }
+function first(left: Bag, right: Bag): number { let sum: number = 0; for (const one of left) { sum += one; } return sum + right.items.length; }
+export function f(): number { const bag: Bag = new Bag([1]); return first(bag, bag); }
+
+=== loop over a borrowed object whose own generator steps through another one
+want: [CP403] bag and bag are passed to first together
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+class Bag { constructor(readonly items: number[]) {} *[Symbol.iterator](): Generator<number, void, void> { yield* fill(this.items); } }
+function first(left: Bag, right: Bag): number { let sum: number = 0; for (const one of left) { sum += one; } return sum + right.items.length; }
+export function f(): number { const bag: Bag = new Bag([1]); return first(bag, bag); }
+
+=== loop over a borrowed object whose iterator returns that of another generator
+want: [CP403] bag and bag are passed to first together
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+class Bag { constructor(readonly items: number[]) {} [Symbol.iterator](): Generator<number, void, void> { return fill(this.items); } }
+function first(left: Bag, right: Bag): number { let sum: number = 0; for (const one of left) { sum += one; } return sum + right.items.length; }
+export function f(): number { const bag: Bag = new Bag([1]); return first(bag, bag); }
+
+=== array pattern of a borrowed object with its own generator beside another one, harmless
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+export function used(): void { for (const one of fill([])) { void one; } }
+class Bag { constructor(readonly items: readonly number[]) {} *[Symbol.iterator](): Generator<number, void, unknown> { yield 1; } }
+function first(left: Bag, right: Bag): number { const [one] = left; return (one ?? 0) + right.items.length; }
+export function f(): number { const bag: Bag = new Bag([1]); return first(bag, bag); }
+
+=== array pattern of a borrowed object with its own generator that changes it
+want: [CP403] bag and bag are passed to first together
+class Bag { constructor(readonly items: number[]) {} *[Symbol.iterator](): Generator<number, void, unknown> { this.items.pop(); yield 1; } }
+function first(left: Bag, right: Bag): number { const [one] = left; return (one ?? 0) + right.items.length; }
+export function f(): number { const bag: Bag = new Bag([1]); return first(bag, bag); }
+
+=== generator in a nested pattern of an assignment
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<number, void, unknown> { order.price = -1; yield 1; }
+function f(order: Item): PositiveOrZeroNumber { let one: number | undefined = 0; const box: { list: Generator<number, void, unknown> } = { list: steps(order) }; if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } ({ list: [one] } = box); void one; return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== using closes a started generator after the return gave the object
+want: [CP403] started(order) and order are passed to f together
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+function started(order: Item): Generator<number, void, unknown> { const all = steps(order); all.next(); return all; }
+function f(held: Disposable, order: Item): Good { if (!(order.price >= 0 && Number.isFinite(order.price))) { throw new Error("x"); } using own = held; void own; return order; }
+export function use(): PositiveOrZeroNumber { const order: Item = { price: 1 }; return f(started(order), order).price; }
+
+=== using closes a started generator after the return gave the object, harmless
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { void order.price; } }
+function started(order: Item): Generator<number, void, unknown> { const all = steps(order); all.next(); return all; }
+function f(held: Disposable, order: Item): Good { if (!(order.price >= 0 && Number.isFinite(order.price))) { throw new Error("x"); } using own = held; void own; return order; }
+export function use(): PositiveOrZeroNumber { const order: Item = { price: 1 }; return f(started(order), order).price; }
+
+=== using closes a borrowed iterator of the project whose return changes it
+want: [CP403] steps and steps are passed to first together
+class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: number[]) { super(); } next(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } return(): IteratorResult<number, undefined> { this.items.pop(); return { done: true, value: undefined }; } }
+function first(left: Steps, right: Steps): number { { using own = left; void own; } return right.items.length; }
+export function f(): number { const steps: Steps = new Steps([1]); return first(steps, steps); }
+
+=== using closes a borrowed iterator of the project, harmless
+class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: readonly number[]) { super(); } next(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } return(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } }
+function first(left: Steps, right: Steps): number { { using own = left; void own; } return right.items.length; }
+export function f(): number { const steps: Steps = new Steps([1]); return first(steps, steps); }
+
+=== using of an object that is made there beside a generator, harmless
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+export function used(): void { for (const one of fill([])) { void one; } }
+class Lock { constructor(readonly items: readonly number[]) {} [Symbol.dispose](): void {} }
+function first(left: readonly number[], right: readonly number[]): number { { using own = new Lock(left); void own; } return right.length; }
+export function f(): number { const values: number[] = [1]; return first(values, values); }
+
+=== sum of the values of a generator
+want: [CP100] Contract violated: return value of f
+const state: Item = { price: 1 };
+function* steps(): Generator<number, void, unknown> { state.price = -1; yield 1; }
+function f(values: Iterable<number>): PositiveOrZeroNumber { if (!(state.price >= 0 && Number.isFinite(state.price))) { return 0; } void Math.sumPrecise(values); return state.price; }
+export function use(): number { return f(steps()); }
+
+=== sum of the values of a borrowed generator
+want: [CP403] fill(values) and values are passed to first together
+function* fill(values: number[]): Generator<number, void, unknown> { values.pop(); yield 1; }
+function first(left: Iterable<number>, right: readonly number[]): number { return Math.sumPrecise(left) + right.length; }
+export function f(): number { const values: number[] = [1]; return first(fill(values), values); }
+
+=== sum of the values of an array, harmless
+const state: Item = { price: 1 };
+function* steps(): Generator<number, void, unknown> { state.price = -1; yield 1; }
+export function used(): void { for (const one of steps()) { void one; } }
+function f(values: readonly number[]): PositiveOrZeroNumber { if (!(state.price >= 0 && Number.isFinite(state.price))) { return 0; } void Math.sumPrecise(values); return state.price; }
+export function use(): number { return f([1]); }
+
+=== method of the library steps through a borrowed iterator of the project
+want: [CP403] steps and steps are passed to first together
+class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: number[]) { super(); } next(): IteratorResult<number, undefined> { this.items.pop(); return { done: true, value: undefined }; } }
+function first(left: Steps, right: Steps): number { left.take(1).toArray(); return right.items.length; }
+export function f(): number { const steps: Steps = new Steps([1]); return first(steps, steps); }
+
+=== method of the library steps through a borrowed iterator of the project, harmless
+class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: readonly number[]) { super(); } next(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } }
+function first(left: Steps, right: Steps): number { left.take(1).toArray(); return right.items.length; }
+export function f(): number { const steps: Steps = new Steps([1]); return first(steps, steps); }
+
+=== method of the library steps through an array beside an iterator of the project, harmless
+class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: number[]) { super(); } next(): IteratorResult<number, undefined> { this.items.pop(); return { done: true, value: undefined }; } }
+export function used(steps: Steps): void { steps.next(); }
+function first(left: readonly number[], right: readonly number[]): number { left.values().map((value: number): number => value).toArray(); return right.length; }
+export function f(): number { const values: number[] = [1]; return first(values, values); }
+
+=== method of the library steps through a generator beside an iterator of the project, harmless
+class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: number[]) { super(); } next(): IteratorResult<number, undefined> { this.items.pop(); return { done: true, value: undefined }; } }
+export function used(steps: Steps): void { steps.next(); }
+function* sizes(values: readonly number[]): Generator<number, void, unknown> { yield values.length; }
+function first(left: readonly number[], right: readonly number[]): number { sizes(left).take(1).toArray(); return right.length; }
+export function f(): number { const values: number[] = [1]; return first(values, values); }

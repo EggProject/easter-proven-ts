@@ -1081,3 +1081,45 @@ const list: number[] = [1];
 const box: Box = { get count(): number { list.push(-1); return 0; } };
 function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; new Set<Box>().add(given); return before - values.length; }
 export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== template str, field with a condition in the subclass
+want: [CP200] Contract not proven for return value of run
+class Base { price: number = 1; toString(): string { this.price = -1; return ''; } }
+class Trap extends Base { override price: PositiveOrZeroNumber = 1; }
+function run(trap: Trap): PositiveOrZeroNumber { const t: string = `${trap}`; void t; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== template str, literal under a type with a condition
+want: [CP200] Contract not proven for return value of run
+function run(item: Good): PositiveOrZeroNumber { const t: string = `${item}`; void t; return item.price; }
+export function use(): number { const own = { price: 1, toString(): string { this.price = -1; return ''; } }; const item: Good = own; return run(item); }
+
+=== using, return of an own iterator behind Disposable
+want: [CP100] Contract violated: return value of run
+const state: Item = { price: 1 };
+class Plain { [Symbol.dispose](): void {} }
+class Steps extends Iterator<number, undefined, undefined> { next(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } return(): IteratorResult<number, undefined> { state.price = -1; return { done: true, value: undefined }; } }
+function run(held: Disposable): PositiveOrZeroNumber { if (!Number.isFinite(state.price) || state.price < 0) { return 0; } { using own = held; void own; } return state.price; }
+export function use(): number { run(new Plain()); return run(new Steps()); }
+
+=== using, return of an own iterator behind Disposable, harmless
+const state: Item = { price: 1 };
+class Plain { [Symbol.dispose](): void {} }
+class Steps extends Iterator<number, undefined, undefined> { next(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } return(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } }
+function run(held: Disposable): PositiveOrZeroNumber { if (!Number.isFinite(state.price) || state.price < 0) { return 0; } { using own = held; void own; } return state.price; }
+export function use(): number { run(new Plain()); return run(new Steps()); }
+
+=== using, class that extends DisposableStack behind Disposable
+want: [CP100] Contract violated: return value of run
+const state: Item = { price: 1 };
+class Plain { [Symbol.dispose](): void {} }
+class Stack extends DisposableStack { constructor() { super(); this.defer((): void => { state.price = -1; }); } }
+function run(held: Disposable): PositiveOrZeroNumber { if (!Number.isFinite(state.price) || state.price < 0) { return 0; } { using own = held; void own; } return state.price; }
+export function use(): number { run(new Plain()); return run(new Stack()); }
+
+=== using, class with its own end that extends Map, harmless
+const state: Item = { price: 1 };
+class Plain { [Symbol.dispose](): void {} }
+class Table extends Map<string, number> { [Symbol.dispose](): void {} }
+function run(held: Disposable): PositiveOrZeroNumber { if (!Number.isFinite(state.price) || state.price < 0) { return 0; } { using own = held; void own; } return state.price; }
+export function use(): number { run(new Plain()); return run(new Table()); }
