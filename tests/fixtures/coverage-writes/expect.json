@@ -305,8 +305,8 @@
         "line": 64
       },
       {
-        "code": "CP100",
-        "contains": ["Contract violated: return value of capturedFieldWrong"],
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of capturedFieldWrong"],
         "file": "src/copy-after-change.ts",
         "line": 83
       },
@@ -1633,6 +1633,26 @@
         "file": "src/this-under-another-type.ts",
         "line": 33,
         "contains": ["Contract not proven for this.price of Item.assignedWrong when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-of-a-collection-changed.ts",
+        "line": 20,
+        "contains": [
+          "Contract not proven for value item of a collection.price of changedWrong when it returns"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/write-to-a-chosen-object.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of sameWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/write-to-one-object-or-another.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of priceOfWrong"]
       }
     ]
   }

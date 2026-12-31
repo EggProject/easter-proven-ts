@@ -88,15 +88,41 @@ func (prover *prover) obligateCollection(node, callee, declaration *shimast.Node
 
 	prover.obligateFirstContents(node, declaration, arguments)
 
-	function := standardFunctionOf(declaration)
-	if !isMemberAccess(callee) || !isStandardLibraryFile(sourceFileOf(declaration)) ||
-		!slices.Contains(collections(), function.owner) ||
-		!slices.Contains(append(collectionStores(), insertComputedMethod), function.name) {
+	if !storesInCollection(callee, declaration) {
 		return
 	}
 
 	for _, contents := range prover.contentsBehind(callee.Expression()) {
-		prover.obligateStored(node, contents, arguments, function)
+		prover.obligateStored(node, contents, arguments, standardFunctionOf(declaration))
+	}
+}
+
+// storesInCollection reports whether a call is one of a method with which a collection of the
+// library stores what it gets.
+func storesInCollection(callee, declaration *shimast.Node) bool {
+	function := standardFunctionOf(declaration)
+
+	return isMemberAccess(callee) && isStandardLibraryFile(sourceFileOf(declaration)) &&
+		slices.Contains(collections(), function.owner) &&
+		slices.Contains(append(collectionStores(), insertComputedMethod), function.name)
+}
+
+// followCollection follows, after a call that stored objects in a collection, what the function
+// writes into them later.
+func (prover *prover) followCollection(node, callee, declaration *shimast.Node, arguments []value) {
+	if !storesInCollection(callee, declaration) || prover.collectionOfGets(node, callee) != nil {
+		return
+	}
+
+	given := node.Arguments()
+	if spread := slices.IndexFunc(given, isSpread); spread != notFound {
+		given = given[:spread]
+	}
+
+	for _, contents := range prover.contentsBehind(callee.Expression()) {
+		for index, argument := range given[:min(len(contents), len(given))] {
+			prover.followHeld(contents[index], argument, arguments[index])
+		}
 	}
 }
 
@@ -117,7 +143,6 @@ func (prover *prover) obligateStored(
 			prover.obligateComputed(contents[index], argument, where)
 		default:
 			prover.obligateHeld(contents[index], arguments[index], where)
-			prover.followHeld(contents[index], argument, arguments[index])
 		}
 	}
 }
@@ -217,7 +242,8 @@ func (prover *prover) obligateFirstContents(node, declaration *shimast.Node, arg
 // asksFor reports whether what a collection gets has to be looked at: its types have conditions,
 // or a set of an object can ask for more than they do.
 func (analyzer *Analyzer) asksFor(contents []*shape) bool {
-	return analyzer.asksInSetters || analyzer.hasUntypedSetters() || slices.ContainsFunc(contents, analyzer.hasConditions)
+	return analyzer.asksInSetters || analyzer.hasUntypedSetters() ||
+		slices.ContainsFunc(contents, analyzer.hasConditions)
 }
 
 // madeCollection is the node with the type arguments of a collection that is made: new Map(...),

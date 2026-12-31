@@ -16,17 +16,29 @@ import (
 // askingSetters are the fields among the members of a class or an object type whose set asks for
 // more than the field shows.
 func (analyzer *Analyzer) askingSetters(resolved *shape, members []*shimast.Node) []*field {
+	setters := analyzer.settersAmong(resolved, members, func(member *shimast.Node) bool {
+		return member.Kind == shimast.KindSetAccessor && !isStatic(member)
+	})
+	analyzer.asksInSetters = analyzer.asksInSetters || len(setters) > settings.EmptyLength
+
+	return setters
+}
+
+// settersAmong is askingSetters for the members that isSetter accepts.
+func (analyzer *Analyzer) settersAmong(
+	resolved *shape, members []*shimast.Node, isSetter func(member *shimast.Node) bool,
+) []*field {
 	var setters []*field
 
 	for _, member := range members {
-		if member.Kind == shimast.KindSetAccessor && !isStatic(member) {
-			if setter := analyzer.askingSetter(resolved, member); setter != nil {
-				setters = append(setters, setter)
-			}
+		if !isSetter(member) {
+			continue
+		}
+
+		if setter := analyzer.askingSetter(resolved, member); setter != nil {
+			setters = append(setters, setter)
 		}
 	}
-
-	analyzer.asksInSetters = analyzer.asksInSetters || len(setters) > settings.EmptyLength
 
 	return setters
 }
@@ -96,15 +108,8 @@ func (search *untypedSearch) objectOf(made *shimchecker.Type) *shape {
 	resolved := newShape(shapeObject, made.Symbol().Name())
 
 	for _, property := range search.analyzer.checker.GetPropertiesOfType(made) {
-		for _, declaration := range property.Declarations() {
-			if !isUntypedSetter(declaration) {
-				continue
-			}
-
-			if setter := search.analyzer.askingSetter(resolved, declaration); setter != nil {
-				resolved.setters = append(resolved.setters, setter)
-			}
-		}
+		resolved.setters = append(resolved.setters,
+			search.analyzer.settersAmong(resolved, property.Declarations(), isUntypedSetter)...)
 
 		if held := search.partOf(search.analyzer.checker.GetTypeOfSymbol(property)); held != nil {
 			resolved.fields = append(resolved.fields, plainField(property.Name(), held))
@@ -316,11 +321,17 @@ func (search *setterSearch) lost(target, source *shape) *field {
 	}
 
 	search.seen[pair] = true
-	targets, sources := flattened(target), flattened(source)
 
-	switch {
-	case max(len(targets), len(sources)) > singleMember:
+	if targets, sources := flattened(target), flattened(source); max(len(targets), len(sources)) > singleMember {
 		return search.lostInUnion(targets, sources)
+	}
+
+	return search.lostInOne(target, source)
+}
+
+// lostInOne is lost for two types that are no unions.
+func (search *setterSearch) lostInOne(target, source *shape) *field {
+	switch {
 	case isObjectOrParts(target) && isObjectOrParts(source):
 		return search.lostInFields(target, source)
 	case target.isList() && source.isList() && target.kind != shapeTuple:

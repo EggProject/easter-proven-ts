@@ -51,12 +51,12 @@ function log(n: number): void { }
 export function use(): PositiveOrZeroNumber { const first = { p: 1 }; let o: Part = first; log(1); return o.p; }
 
 === merged write
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(b: boolean): PositiveOrZeroNumber { const first = { p: 1 }; const second = { p: 2 }; let o: { i: Part } = { i: first }; (b ? first : second).p = -1; return o.i.p; }
 
 === merged alias
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(b: boolean): PositiveOrZeroNumber { const first = { p: 1 }; const second = { p: 2 }; let o: { i: Part } = { i: first }; const w = b ? first : second; w.p = -1; return o.i.p; }
 

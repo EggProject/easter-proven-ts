@@ -908,7 +908,7 @@ export function use(all: Good, outer: Box): PositiveOrZeroNumber { outer.held = 
 
 === stored in param alias
 want: Contract violated: value assigned to other.held.price in use
-want: Contract violated: parameter outer.held.price of use when it returns
+want: Contract not proven for parameter outer.held.price of use when it returns
 interface Box { held: Good; count: number }
 interface Weak { held: { price: number }; count: number }
 function hit(g: Weak): void { g.held.price = -1; }

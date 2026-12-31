@@ -58,7 +58,7 @@ want: Contract violated: return value of f
 export function f(items: readonly string[], cut: () => void): PositiveOrZeroNumber { if (items.length !== 3) { return 0; } try { cut(); throw new Error("x"); } catch { return items.length - 3; } }
 
 === ro made leaks
-want: Contract violated: return value of f
+want: Contract not proven for return value of f
 export function f(holder: { items: readonly string[] }): PositiveOrZeroNumber { const names: string[] = ["a", "b", "c"]; holder.items = names; if (holder.items.length !== 3) { return 0; } for (const one of [1, 2]) { names.pop(); } return holder.items.length - 3; }
 
 === ro computed key

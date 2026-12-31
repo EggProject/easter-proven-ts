@@ -377,3 +377,26 @@ export function f(m: Set<Good>): void { const n: Weak = { price: 1 }; m.add(n); 
 want: Contract not proven for value n of a collection of f when it returns.
 interface Weak { price: number }
 export function f(m: Set<PositiveOrZeroNumber[]>): void { const n: PositiveOrZeroNumber[] = [1]; m.add(n); const l: number[] = n; l.push(-1); }
+
+=== an object of a Set changed under a weaker name before
+interface Weak { price: number }
+interface Good { price: PositiveOrZeroNumber }
+export function f(m: Set<Good>): void { const n: Weak = { price: 1 }; n.price = 2; m.add(n); }
+
+=== an object of a Map changed under a weaker name before and after
+want: Contract not proven for value n of a collection.price of f when it returns
+interface Weak { price: number }
+interface Good { price: PositiveOrZeroNumber }
+export function f(m: Map<string, Good>): void { const n: Weak = { price: 1 }; n.price = 2; m.set("a", n); n.price = -1; }
+
+=== an object inside of an object of a Set changed under a weaker name
+want: Contract not proven for value item of a collection.inner.price of f when it returns
+interface Weak { price: number }
+interface Good { price: PositiveOrZeroNumber }
+export function f(m: Set<{ inner: Good }>): void { const inner: Weak = { price: 1 }; const item = { inner }; m.add(item); inner.price = -1; }
+
+=== an object of a Set changed on the path that stores it
+want: Contract not proven for value n of a collection.price of f when it returns
+interface Weak { price: number }
+interface Good { price: PositiveOrZeroNumber }
+export function f(m: Set<Good>, c: boolean): void { const n: Weak = { price: 1 }; if (c) { m.add(n); } else { console.log(1); } if (c) { n.price = -1; } }

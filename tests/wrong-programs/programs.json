@@ -5255,9 +5255,6 @@
       "refused": [
         {
           "leaves": "given"
-        },
-        {
-          "way": "chosen"
         }
       ]
     },
@@ -5342,11 +5339,7 @@
           }
         }
       },
-      "refused": [
-        {
-          "inside": "chosen"
-        }
-      ]
+      "refused": []
     },
     "one-of-two-objects": {
       "text": [
@@ -5418,13 +5411,6 @@
         }
       },
       "refused": [
-        {
-          "choice": "condition",
-          "use": "loop"
-        },
-        {
-          "choice": "otherwise"
-        },
         {
           "choice": "absent",
           "use": "loop"

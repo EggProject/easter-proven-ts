@@ -29,7 +29,7 @@ type epochChange struct {
 // conditions, one for each object asked for, under which it is the written one.
 type fieldWrite struct {
 	object  *objectValue
-	aliases map[*identity]smt.Term
+	aliases map[*identity]writtenCondition
 	name    string
 	stored  value
 }
@@ -41,26 +41,39 @@ type joinedEpochs struct {
 	whenFalse int
 }
 
-// pathEnd is where a branch left the bindings and the objects.
+// pathEnd is where a branch left the bindings and the objects. newest is the newest epoch then.
 type pathEnd struct {
 	state   *sharedMap[*shimast.Symbol, value]
 	outside *sharedMap[*shimast.Symbol, value]
 	epoch   int
+	newest  int
 }
 
 // here is where the current path has come to.
 func (prover *prover) here() pathEnd {
-	return pathEnd{state: prover.state, outside: prover.outside, epoch: prover.epoch}
+	return pathEnd{state: prover.state, outside: prover.outside, epoch: prover.epoch, newest: prover.newestEpoch}
 }
 
 // branching is here for a path that branches: what one branch does is not seen in the other.
 func (prover *prover) branching() pathEnd {
-	return pathEnd{state: prover.state.copied(), outside: prover.outside.copied(), epoch: prover.epoch}
+	return pathEnd{
+		state: prover.state.copied(), outside: prover.outside.copied(), epoch: prover.epoch, newest: prover.newestEpoch,
+	}
 }
 
-// startFrom begins a branch where another one began, too.
+// startFrom begins a branch where another one began, too. When the other one changed something, this
+// one begins in an epoch of its own, which has the values of the start: what this branch exposes is
+// not exposed since before the changes of the other one.
 func (prover *prover) startFrom(start pathEnd) {
 	prover.state, prover.outside, prover.epoch = start.state.copied(), start.outside.copied(), start.epoch
+
+	if prover.newestEpoch != start.newest {
+		prover.epoch = prover.reserveEpoch()
+		prover.changes[prover.epoch] = &epochChange{
+			write: nil, list: nil, run: nil, before: noEpoch,
+			joined: &joinedEpochs{condition: smt.BooleanLiteral(true), whenTrue: start.epoch, whenFalse: start.epoch},
+		}
+	}
 }
 
 // continueFrom goes on where a path ended: the only one that does not stop.
@@ -100,7 +113,7 @@ func (prover *prover) forgetSince(before, newest int) {
 // recordWrite notes that the current epoch differs from the one before only in a field.
 func (prover *prover) recordWrite(before int, object *objectValue, name string, stored value) {
 	prover.changes[prover.epoch] = &epochChange{
-		write: &fieldWrite{object: object, name: name, stored: stored, aliases: map[*identity]smt.Term{}},
+		write: &fieldWrite{object: object, name: name, stored: stored, aliases: map[*identity]writtenCondition{}},
 		list:  nil, joined: nil, run: nil, before: before,
 	}
 }
@@ -375,6 +388,8 @@ func (reading *fieldReading) isWrittenBefore(epoch int) bool {
 		switch {
 		case change == nil, change.run != nil && !reading.prover.outlasts(reading.object, reading.name, *change.run):
 			return false
+		case change.joined != nil && change.joined.whenTrue == change.joined.whenFalse:
+			epoch = change.joined.whenTrue
 		case change.joined != nil,
 			change.write != nil && change.write.object != nil && change.write.name == reading.name:
 			return true
@@ -423,6 +438,10 @@ func (reading *fieldReading) standard(epoch int) value {
 
 func (reading *fieldReading) joined(epoch int, joined *joinedEpochs) value {
 	whenTrue, whenFalse := reading.in(joined.whenTrue), reading.in(joined.whenFalse)
+	if joined.whenTrue == joined.whenFalse {
+		return whenTrue
+	}
+
 	if merged := chosenBy(joined.condition, whenTrue, whenFalse); merged.isKnown() || isAlwaysAbsent(&merged) {
 		return merged
 	}
@@ -435,7 +454,8 @@ func (reading *fieldReading) joined(epoch int, joined *joinedEpochs) value {
 // known, it is one of the two.
 func (reading *fieldReading) written(epoch int, change *epochChange) value {
 	write := change.write
-	same := reading.prover.isWritten(write, reading.object)
+	written := reading.prover.isWritten(write, reading.object)
+	same := written.same
 
 	switch {
 	case same == smt.BooleanLiteral(false):
@@ -447,14 +467,26 @@ func (reading *fieldReading) written(epoch int, change *epochChange) value {
 	default:
 	}
 
-	// It is no new value with the type of the field: one that is wrong would contradict the type, and
-	// a contradiction proves everything, also the write itself.
-	before := reading.in(change.before)
-	if !haveOneSort(before, write.stored) {
-		return reading.standard(epoch)
+	read, before := reading.standard(epoch), reading.in(change.before)
+	if !haveOneSort(read, before) || !haveOneSort(read, write.stored) {
+		return read
 	}
 
+	// The type of the field holds, so a wrong value went into another object, but only where nobody
+	// knows which one it was: in the object that is known to be the written one, a wrong value would
+	// contradict the type, and a contradiction proves everything, also the write itself.
+	reading.prover.assume([]smt.Term{equalWhen(written.guessed, read, write.stored)},
+		reading.object.label+"."+reading.name+": the value before the write, or the written one")
+
 	return mergeValue(same, write.stored, before)
+}
+
+// equalWhen says that a value is another one when a condition holds.
+func equalWhen(condition smt.Term, read, other value) smt.Term {
+	return implies(condition, smt.And(
+		smt.Equal(absentTerm(read), absentTerm(other)),
+		implies(smt.Not(absentTerm(read)), smt.Equal(read.term, other.term)),
+	))
 }
 
 // haveOneSort reports whether two values are both a number, both a string or both a boolean.
@@ -490,27 +522,47 @@ func (object *objectValue) when(holds func(choice *objectValue) smt.Term) smt.Te
 }
 
 // isWritten is the condition under which an object is the one that a write changed.
-func (prover *prover) isWritten(write *fieldWrite, object *objectValue) smt.Term {
+func (prover *prover) isWritten(write *fieldWrite, object *objectValue) writtenCondition {
 	if known, found := write.aliases[object.identity]; found {
 		return known
 	}
 
-	same := write.object.when(func(written *objectValue) smt.Term { return prover.isSameObject(written, object) })
-	write.aliases[object.identity] = same
+	guesses := map[*objectValue]smt.Term{}
+	written := writtenCondition{
+		same: write.object.when(func(choice *objectValue) smt.Term {
+			same, isGuess := prover.isSameObject(choice, object)
+			guesses[choice] = smt.BooleanLiteral(false)
 
-	return same
+			if isGuess {
+				guesses[choice] = same
+			}
+
+			return same
+		}),
+		guessed: write.object.when(func(choice *objectValue) smt.Term { return guesses[choice] }),
+	}
+	write.aliases[object.identity] = written
+
+	return written
 }
 
-// isSameObject is the condition under which two names stand for one object. Two literals are
-// two objects.
-func (prover *prover) isSameObject(written, read *objectValue) smt.Term {
+// writtenCondition is when an object is the one that a write changed: same is the condition, and
+// guessed the part of it in which nobody knows whether two names stand for one object.
+type writtenCondition struct {
+	same    smt.Term
+	guessed smt.Term
+}
+
+// isSameObject is the condition under which two names stand for one object, and whether nobody
+// knows it. Two literals are two objects.
+func (prover *prover) isSameObject(written, read *objectValue) (smt.Term, bool) {
 	switch {
 	case written.identity == read.identity:
-		return smt.BooleanLiteral(true)
+		return smt.BooleanLiteral(true), false
 	case written.isLiteral && read.isLiteral:
-		return smt.BooleanLiteral(false)
+		return smt.BooleanLiteral(false), false
 	default:
-		return prover.opaqueValue(smt.Boolean, written.label+" and "+read.label+" are the same object").term
+		return prover.opaqueValue(smt.Boolean, written.label+" and "+read.label+" are the same object").term, true
 	}
 }
 

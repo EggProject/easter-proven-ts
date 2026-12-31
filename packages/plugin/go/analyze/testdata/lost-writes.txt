@@ -301,3 +301,16 @@ export function run(flag: boolean): PositiveOrZeroNumber { let kept: Checked; co
 want: Contract violated: value assigned to z.price in run
 interface Checked { price: PositiveOrZeroNumber }
 export function run(flag: boolean): PositiveOrZeroNumber { let kept: Checked; let z; if (flag) { z = (kept = { price: 1 }); } else { z = (kept = { price: 2 }); } z.price = -5; return kept.price; }
+
+=== a wrong value in an object of a weaker type beside the result of a function
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+function checked(loose: Loose): Checked { if (!Number.isFinite(loose.price) || loose.price < 0) { return { price: 0 }; } return { price: loose.price }; }
+export function run(loose: Loose): PositiveOrZeroNumber { const kept = checked(loose); loose.price = -1; return kept.price; }
+
+=== a wrong value in an object of a weaker type that the function gave back
+want: Contract not proven for return value of run
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+function checked(loose: Loose): Checked { if (!Number.isFinite(loose.price) || loose.price < 0) { return { price: 0 }; } return loose; }
+export function run(loose: Loose): PositiveOrZeroNumber { const kept = checked(loose); loose.price = -1; return kept.price; }

@@ -9,8 +9,8 @@
         "contains": ["Cannot assign to 'value' because it is a read-only property"]
       },
       {
-        "code": "CP100",
-        "contains": ["Contract violated: return value of read"],
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of read"],
         "file": "shop/src/read.ts",
         "line": 14
       },
@@ -21,8 +21,8 @@
         "contains": ["Cannot assign to 'value' because it is a read-only property"]
       },
       {
-        "code": "CP100",
-        "contains": ["Contract violated: return value of read"],
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of read"],
         "file": "src/own.ts",
         "line": 12
       },

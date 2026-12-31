@@ -104,6 +104,7 @@ func (prover *prover) plainCall(
 	}
 
 	prover.exposeAddedArguments(node, callee, receiver, arguments)
+	prover.followCollection(node, callee, declaration, arguments)
 	prover.obligateSettled(then)
 
 	result := prover.resultByDeclaration(node, callee, receiver, func() (value, bool) {

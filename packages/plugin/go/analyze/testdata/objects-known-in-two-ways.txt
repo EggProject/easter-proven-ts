@@ -36,13 +36,13 @@ interface Loose { price: number }
 export function run(): PositiveOrZeroNumber { let kept: Checked; const other: Loose = (kept = { price: 1 }); other.price = -5; return kept.price; }
 
 === an assignment on both sides of a condition
-want: may have been changed through a reference whose type has no contract
+want: Contract violated: return value of run
 interface Checked { price: PositiveOrZeroNumber }
 interface Loose { price: number }
 export function run(flag: boolean): PositiveOrZeroNumber { let kept: Checked; const other: Loose = flag ? (kept = { price: 1 }) : (kept = { price: 2 }); other.price = -5; return kept.price; }
 
 === a variable whose object a condition chose
-want: may have been changed through a reference whose type has no contract
+want: Contract violated: return value of run
 interface Checked { price: PositiveOrZeroNumber }
 interface Loose { price: number }
 export function run(flag: boolean, again: boolean): PositiveOrZeroNumber { let kept: Checked = { price: 1 }; if (flag) { kept = { price: 2 }; } const other: Loose = again ? kept : { price: 0 }; other.price = -5; return kept.price; }
