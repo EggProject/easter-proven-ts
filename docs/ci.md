@@ -150,7 +150,7 @@ The message names the task and the file or the folder:
 3. An entry in [scripts/trace-exceptions.mjs](../scripts/trace-exceptions.mjs) is right only when a change of the file cannot change the result of the task. It has the reason with it.
 4. When a file changed in the run, start it again and change nothing until it has ended.
 
-The name `a-new-file` in a message stands for a file that does not exist: the task lists the folder and reads the files of this kind in it, so a new one would change what it does. A name in the other case, such as `docs/CI.MD`, does not count when the task has listed its folder: ttsc looks for one to learn whether the file system tells small letters from capital ones. A name with a slash at its end is a folder that the task asks for by its name, although it states no file in it: when the folder is renamed, the task can fail.
+The name `a-new-file` in a message stands for a file that does not exist: the task lists the folder and reads the files of this kind in it, so a new one would change what it does. A name in the other case, such as `docs/CI.MD`, does not count when the task has listed its folder: ttsc looks for one to learn whether the file system tells small letters from capital ones, and then asks whether `docs/ci.md` is there. That file counts only when the task opened it. A name with a slash at its end is a folder that the task asks for by its name, although it states no file in it: when the folder is renamed, the task can fail.
 
 ## Adding a fixture
 

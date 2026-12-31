@@ -8,13 +8,13 @@ import path from "node:path";
 import { runCaptured } from "./child-process.mjs";
 
 /**
- * Absolute paths that a command opened or asked for, folders whose content it listed, and paths where it found nothing.
- * @typedef {{ readonly found: ReadonlySet<string>, readonly listed: ReadonlySet<string>, readonly missing: ReadonlySet<string> }} Accesses
+ * Absolute paths that a command opened or asked for, folders whose content it listed, paths where it found nothing, and what of the first it opened.
+ * @typedef {{ readonly found: ReadonlySet<string>, readonly listed: ReadonlySet<string>, readonly missing: ReadonlySet<string>, readonly opened: ReadonlySet<string> }} Accesses
  */
 
 /**
  * The accesses while they are collected.
- * @typedef {{ readonly found: Pick<Set<string>, "add">, readonly listed: Pick<Set<string>, "add">, readonly missing: Pick<Set<string>, "add"> }} CollectedAccesses
+ * @typedef {{ readonly found: Pick<Set<string>, "add">, readonly listed: Pick<Set<string>, "add">, readonly missing: Pick<Set<string>, "add">, readonly opened: Pick<Set<string>, "add"> }} CollectedAccesses
  */
 
 /**
@@ -73,9 +73,11 @@ const addPath = ({ error = "", opened = "" }, asked, accesses) => {
     accesses.missing.add(asked);
   }
   // What is no file has a name such as pipe:[1] or anon_inode:[eventfd].
-  if (path.isAbsolute(opened)) {
-    accesses.found.add(decodePath(opened));
+  if (!path.isAbsolute(opened)) {
+    return;
   }
+  accesses.found.add(decodePath(opened));
+  accesses.opened.add(decodePath(opened));
 };
 
 /**
@@ -141,7 +143,7 @@ const readTrace = async (directory, started) => {
    * The accesses of every process.
    * @type {Readonly<Record<keyof Accesses, Set<string>>>}
    */
-  const accesses = { found: new Set(), listed: new Set(), missing: new Set() };
+  const accesses = { found: new Set(), listed: new Set(), missing: new Set(), opened: new Set() };
   const files = await opendir(directory);
   // One after the other: a command that starts thousands of processes leaves more files than a process may have open.
   for await (const { name } of files) {

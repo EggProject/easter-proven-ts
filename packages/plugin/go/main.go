@@ -208,8 +208,6 @@ func execute(command string, arguments []string) int {
 
 	var loadOptions driver.LoadProgramOptions
 
-	folders := newListedFolders()
-	loadOptions.FS = folders
 	applyOutputFlags(commandFlags, &loadOptions)
 
 	loaded, found := loadProgram(commandFlags, &loadOptions)
@@ -218,8 +216,6 @@ func execute(command string, arguments []string) int {
 	}
 	defer loaded.close()
 
-	folders.isAnalysis.Store(true)
-
 	if len(loaded.parseDiagnostics) > settings.EmptyLength {
 		report.Report(os.Stderr, func(writer io.Writer) {
 			driver.WritePrettyDiagnostics(writer, loaded.parseDiagnostics, commandFlags.workingDirectory)
@@ -227,6 +223,8 @@ func execute(command string, arguments []string) int {
 
 		return exitErrors
 	}
+
+	questions := noteQuestions(loaded.program)
 
 	// The solver has no path until a verified copy exists, and runs nothing without one.
 	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
@@ -251,7 +249,7 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
-	code := write(command, commandFlags, loaded.program, folders, result, binary)
+	code := write(command, commandFlags, loaded.program, questions, result, binary)
 	if code == exitSuccess && driver.CountErrors(typeScriptDiagnostics) > noErrors {
 		return exitErrors
 	}
@@ -415,7 +413,7 @@ func write(
 	command string,
 	commandFlags flags,
 	analysed *driver.Program,
-	folders *listedFolders,
+	questions *askedQuestions,
 	result *analyze.Result,
 	binary *solvers.Binary,
 ) int {
@@ -423,7 +421,7 @@ func write(
 	case buildCommand:
 		return emit(commandFlags, analysed, result)
 	case transformCommand:
-		graph := programGraph(analysed, commandFlags, folders)
+		graph := programGraph(analysed, commandFlags, questions)
 
 		return transform(commandFlags, graph, result, binary)
 	}

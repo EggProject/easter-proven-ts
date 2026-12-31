@@ -26,8 +26,8 @@ import { repositoryFiles } from "./repository-files.mjs";
  */
 
 /**
- * What a task used of the repository: files by their path from its root, the folders that it listed, those that it listed or asked for, and paths where it looked for a file and found none.
- * @typedef {{ readonly files: ReadonlySet<string>, readonly folders: ReadonlySet<string>, readonly reached: ReadonlySet<string>, readonly missing: ReadonlySet<string> }} Used
+ * What a task used of the repository: files by their path from its root, the folders that it listed, those that it listed or asked for, paths where it looked for a file and found none, and what it opened.
+ * @typedef {{ readonly files: ReadonlySet<string>, readonly folders: ReadonlySet<string>, readonly reached: ReadonlySet<string>, readonly missing: ReadonlySet<string>, readonly opened: ReadonlySet<string> }} Used
  */
 
 const FAILURE = 1;
@@ -86,17 +86,17 @@ const otherCase = (name) => {
 };
 
 /**
- * The questions by which ttsc learns whether a file system tells small letters from capital ones: it lists a folder, looks for one of its names in the other case, and asks for the name itself when it finds nothing. Which name it takes depends on the order in which the computer lists the folder, and what the file holds changes nothing.
- * @param {Pick<Used, "folders" | "missing">} used - The folders that the task listed, and where it found nothing.
+ * The questions by which ttsc learns whether a file system tells small letters from capital ones: it lists a folder, looks for one of its names in the other case, and asks for the name itself when it finds nothing. Which name it takes depends on the order in which the computer lists the folder, and what the file holds changes nothing. It never opens the file, so one that the task opened counts.
+ * @param {Pick<Used, "folders" | "missing" | "opened">} used - The folders that the task listed, where it found nothing, and what it opened.
  * @param {ReadonlySet<string>} known - The files and the folders of the repository.
- * @returns {Set<string>} Both spellings of each name.
+ * @returns {Set<string>} Both spellings of each name, or only the other one of a file that the task opened.
  */
-const caseQuestions = ({ folders, missing }, known) => {
+const caseQuestions = ({ folders, missing, opened }, known) => {
   const spellings = [...missing]
     .filter((file) => isListed(file, folders))
     .map((file) => [file, path.join(path.dirname(file), otherCase(path.basename(file)))])
     .filter(([, name = ""]) => known.has(name));
-  return new Set(spellings.flat());
+  return new Set(spellings.flat().filter((name) => !opened.has(name)));
 };
 
 /**
@@ -105,7 +105,7 @@ const caseQuestions = ({ folders, missing }, known) => {
  * @param {{ readonly files: readonly string[], readonly links: Links }} repository - The files of the repository and the links to our own packages.
  * @returns {Used} What the step used.
  */
-const usedBy = ({ found, listed, missing }, { files, links }) => {
+const usedBy = ({ found, listed, missing, opened }, { files, links }) => {
   /**
    * Turns absolute paths into paths of the repository.
    * @param {ReadonlySet<string>} locations - The absolute paths.
@@ -127,6 +127,7 @@ const usedBy = ({ found, listed, missing }, { files, links }) => {
     files: new Set(asked.filter((file) => known.has(file))),
     folders: listedFolders,
     missing: new Set(possible),
+    opened: new Set(inRepository(opened)),
     reached: listedFolders.union(new Set(asked.filter((folder) => folders.has(folder)))),
   };
 };
