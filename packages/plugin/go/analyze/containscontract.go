@@ -120,7 +120,7 @@ func declaredTypes(declaration *shimast.Node) []*shimast.Node {
 		return signatureTypes(declaration)
 	case shimast.KindVariableDeclaration, shimast.KindParameter, shimast.KindPropertySignature,
 		shimast.KindPropertyDeclaration, shimast.KindBindingElement, shimast.KindPropertyAssignment,
-		shimast.KindShorthandPropertyAssignment:
+		shimast.KindShorthandPropertyAssignment, shimast.KindBinaryExpression, shimast.KindExportAssignment:
 		if function := functionIn(declaration); function != nil {
 			return signatureTypes(function)
 		}
@@ -134,12 +134,28 @@ func declaredTypes(declaration *shimast.Node) []*shimast.Node {
 // functionIn is the function that a variable or a field without a written type
 // is made of, or nil.
 func functionIn(declaration *shimast.Node) *shimast.Node {
-	initial := declaration.Initializer()
+	initial := declaredValue(declaration)
 	if declaration.Type() != nil || initial == nil || !isFunctionExpression(initial) {
 		return nil
 	}
 
 	return initial
+}
+
+// declaredValue is the expression that a declaration gives its value, or nil.
+func declaredValue(declaration *shimast.Node) *shimast.Node {
+	switch declaration.Kind {
+	case shimast.KindShorthandPropertyAssignment:
+		// { price } has no initial value that could be a function: its name leads to the value.
+		return nil
+	case shimast.KindBinaryExpression:
+		// make.price = price declares a field of the function make.
+		return declaration.AsBinaryExpression().Right
+	case shimast.KindExportAssignment:
+		return declaration.Expression()
+	default:
+		return declaration.Initializer()
+	}
 }
 
 // valueOrigins are what tells the type of a value: its written type, or else
@@ -161,11 +177,12 @@ func valueOrigins(declaration *shimast.Node) []*shimast.Node {
 	}
 
 	// The variable of a loop over a list has the type of an element.
-	if list := declaration.Parent; list != nil && list.Parent != nil && list.Parent.Kind == shimast.KindForOfStatement {
+	if list := declaration.Parent; list != nil && list.Kind == shimast.KindVariableDeclarationList &&
+		list.Parent.Kind == shimast.KindForOfStatement {
 		return []*shimast.Node{list.Parent.Expression()}
 	}
 
-	return []*shimast.Node{declaration.Initializer()}
+	return []*shimast.Node{declaredValue(declaration)}
 }
 
 // isExpressionName reports whether a node is a name that is read as a value.
@@ -180,7 +197,7 @@ func isExpressionName(node *shimast.Node) bool {
 func (analyzer *Analyzer) givesContract(name *shimast.Node, seen map[*shimast.Node]bool) bool {
 	symbol := resolveTypeSymbol(analyzer.checker, name)
 	if name.Parent.Kind == shimast.KindShorthandPropertyAssignment {
-		symbol = analyzer.checker.GetShorthandAssignmentValueSymbol(name.Parent)
+		symbol = analyzer.withoutAlias(analyzer.checker.GetShorthandAssignmentValueSymbol(name.Parent))
 	}
 
 	function := calledFunction(name, symbol)
