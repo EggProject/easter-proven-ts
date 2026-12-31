@@ -22,8 +22,13 @@ type askedMember struct {
 // object, and only in one of a type that fits (fittingMembers). Most names have none of
 // the second kind, and then all receivers share the answer.
 type namedFunctions struct {
-	always []memberFunction
-	byType []memberFunction
+	// written are those that the project puts into a known object under a name that is not
+	// known, and elsewhere is the same without them, or nil when there is none
+	// (behindHolder).
+	written   map[*shimast.Node][]memberFunction
+	elsewhere *namedFunctions
+	always    []memberFunction
+	byType    []memberFunction
 }
 
 // named are the functions of the project that a member with a name can run.
@@ -65,18 +70,47 @@ func (analyzer *Analyzer) candidatesFor(key memberKey, receiver *shimchecker.Typ
 		return known
 	}
 
-	behind := &namedFunctions{always: nil, byType: nil}
+	var functions []memberFunction
 
 	for _, member := range index.under(key) {
 		if !member.given && member.fitsName(key.name) {
-			behind.add(member, analyzer.placeOf(member, asked.ofArray))
+			functions = append(functions, member)
+		}
+	}
+
+	behind := analyzer.placed(functions, asked.ofArray)
+	if len(behind.written) > settings.EmptyLength {
+		behind.elsewhere = analyzer.placed(slices.DeleteFunc(functions, isInKnownObject), asked.ofArray)
+	}
+
+	index.behind[asked] = behind
+
+	return behind
+}
+
+// placed sorts functions by the objects that can have them.
+func (analyzer *Analyzer) placed(functions []memberFunction, inArrays bool) *namedFunctions {
+	behind := &namedFunctions{
+		always: nil, byType: nil, written: map[*shimast.Node][]memberFunction{}, elsewhere: nil,
+	}
+
+	for _, member := range functions {
+		behind.add(member, analyzer.placeOf(member, inArrays))
+
+		if isInKnownObject(member) {
+			behind.written[member.object] = append(behind.written[member.object], member)
 		}
 	}
 
 	behind.always = slices.Clip(behind.always)
-	index.behind[asked] = behind
 
 	return behind
+}
+
+// isInKnownObject reports whether the project writes a function under a name that is not
+// known into an object that is.
+func isInKnownObject(member memberFunction) bool {
+	return member.unnamed && member.object != nil
 }
 
 func (behind *namedFunctions) add(member memberFunction, place memberPlace) {
@@ -272,11 +306,11 @@ func (analyzer *Analyzer) collectLoose(node *shimast.Node) {
 
 // collectAssigned records the objects whose members Object.assign copies.
 func (analyzer *Analyzer) collectAssigned(call *shimast.Node) {
-	if writerName(calleeOf(call)) != assignMethod || !analyzer.declaredInStandardLibrary(call) {
+	if analyzer.objectWriter(call) != assignMethod || len(call.Arguments()) == settings.EmptyLength {
 		return
 	}
 
-	for _, source := range call.Arguments()[min(singleArgument, len(call.Arguments())):] {
+	for _, source := range call.Arguments()[singleArgument:] {
 		analyzer.collectCopied(source, call.Arguments()[settings.FirstElement])
 	}
 }

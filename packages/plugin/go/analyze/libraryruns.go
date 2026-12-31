@@ -446,10 +446,10 @@ func outermostFunction(node *shimast.Node) *shimast.Node {
 }
 
 func (analyzer *Analyzer) isOrHoldsMember(node *shimast.Node) bool {
-	name, _ := analyzer.nameWrittenIn(node)
-	_, runs := analyzer.declaredFunction(node, name)
+	_, runs := analyzer.declaredFunction(node)
+	value := writtenInitializer(node)
 
-	return runs || node.ForEachChild(analyzer.isOrHoldsMember)
+	return runs && (value == nil || !isLiteralValue(value)) || node.ForEachChild(analyzer.isOrHoldsMember)
 }
 
 // collectDisguise finds an assertion that gives a function a type that cannot

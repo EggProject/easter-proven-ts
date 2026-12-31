@@ -173,7 +173,7 @@ func (check *enumCheck) arguments(call *shimast.Node) {
 // assigned reports the sources of Object.assign.
 func (check *enumCheck) assigned(call *shimast.Node) {
 	arguments := argumentsOf(call)
-	if len(arguments) <= singleMember || writerName(calleeOf(call)) != assignMethod ||
+	if len(arguments) <= singleMember || check.standardWriter(call) != assignMethod ||
 		!check.callsStandardLibrary(call) {
 		return
 	}

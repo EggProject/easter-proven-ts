@@ -70,6 +70,14 @@ func namesakePrograms() []growingProgram {
 				"export function use#(shelf: Shelf#, like: Like#): void { shelf.lower(); like.lower(); }\n",
 			end: "",
 		},
+		{
+			name: "objects that get a hidden function under a key", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "interface Named { readonly name: string }\nconst hidden: Named = (): void => {};\n",
+			step: "const kinds# = { lower: (): void => {} };\n" +
+				"export function put#(key: string): void { (kinds# as any)[key] = hidden; }\n" +
+				"export function use#(): void { kinds#.lower(); }\n",
+			end: "",
+		},
 	}
 }
 

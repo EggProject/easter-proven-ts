@@ -105,6 +105,14 @@
       {
         "code": "CP403",
         "contains": [
+          "shared is passed to changeWhileReplaced, which runs code that can change shared"
+        ],
+        "file": "src/class-written-into-a-member.ts",
+        "line": 36
+      },
+      {
+        "code": "CP403",
+        "contains": [
           "shared is passed to changeWhileInherited, which runs code that can change shared"
         ],
         "file": "src/fields-of-a-hidden-class.ts",
