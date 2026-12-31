@@ -557,25 +557,77 @@ func joinedText(node *shimast.Node) string {
 // (https://html.spec.whatwg.org/multipage/webappapis.html#event-handler-content-attributes).
 func (flow *programFlow) makeForPage(run *libraryRun) {
 	_, method, _ := strings.Cut(run.name, memberSeparator)
-	position, isElement := settings.FirstArgument, strings.HasPrefix(method, "createElement")
+	position := settings.FirstArgument
 
-	if strings.HasSuffix(method, "NS") {
+	if strings.HasSuffix(method, "NS") || method == documentMaker {
 		position = settings.SecondArgument
 	}
 
-	isScript := func(name string) bool { return !flow.graph.analyzer.isInertElement(run.call.site, name) }
-
 	switch {
-	case isElement && !flow.namesNo(run.call, position, isScript):
+	case givesNoName(method):
+	case strings.Contains(method, "Attribute"):
+		flow.makeAttribute(run, position)
+	case strings.HasPrefix(method, "create") && !flow.namesNoScript(run, method, position):
 		flow.events.makesScripts = true
 		flow.move(flow.events.every, flow.events.scripts)
 		flow.move(flow.events.scripts, flow.events.inserted)
-	case slices.Contains([]string{
-		"createAttribute", "createAttributeNS", "setAttribute", "setAttributeNS", "toggleAttribute",
-	}, method):
-		flow.makeAttribute(run, position)
 	default:
 	}
+}
+
+// documentMaker makes a document with an element that has the given name
+// (https://dom.spec.whatwg.org/#dom-domimplementation-createdocument).
+const documentMaker = "createDocument"
+
+// givesNoName reports whether a method whose name says that it makes something, or that it is about an
+// attribute, gives no element and no attribute a name that the program chooses. Every other such method
+// counts as one that does.
+func givesNoName(method string) bool {
+	return slices.Contains(slices.Concat(
+		// They make nodes that are no elements, a document with the elements html, head, title and body, or
+		// objects that go through nodes (https://dom.spec.whatwg.org/#interface-document,
+		// https://dom.spec.whatwg.org/#dom-domimplementation-createhtmldocument).
+		listedNames("createCDATASection createComment createDocumentFragment createDocumentType createEvent "+
+			"createHTMLDocument createNodeIterator createProcessingInstruction createRange createTextNode "+
+			"createTreeWalker"),
+		// The standard says which part of a table they make (https://html.spec.whatwg.org/multipage/tables.html).
+		listedNames("createCaption createTBody createTFoot createTHead"),
+		// They make pictures and addresses, and no node (https://html.spec.whatwg.org/multipage/canvas.html,
+		// https://w3c.github.io/FileAPI/#dfn-createObjectURL).
+		listedNames("createConicGradient createImageData createLinearGradient createObjectURL createPattern "+
+			"createRadialGradient"),
+		// They read or remove an attribute, or get one that createAttribute has made
+		// (https://dom.spec.whatwg.org/#interface-element).
+		listedNames("getAttribute getAttributeNS getAttributeNames getAttributeNode getAttributeNodeNS "+
+			"hasAttribute hasAttributeNS hasAttributes removeAttribute removeAttributeNS removeAttributeNode "+
+			"setAttributeNode setAttributeNodeNS"),
+	), method)
+}
+
+// namesNoScript reports whether the element that a call makes is no script. The element of a new document
+// is one only when its name without a prefix is script, and null or an empty name gives none.
+func (flow *programFlow) namesNoScript(run *libraryRun, method string, position int) bool {
+	if method != documentMaker {
+		return flow.namesNo(run.call, position, func(name string) bool {
+			return !flow.graph.analyzer.isInertElement(run.call.site, name)
+		})
+	}
+
+	return isWrittenMissing(run.call.site, position) || flow.namesNo(run.call, position, func(name string) bool {
+		return name[strings.LastIndex(name, prefixSign)+singleMember:] == scriptTag
+	})
+}
+
+const (
+	// prefixSign stands between the prefix and the name of an element.
+	prefixSign = ":"
+	scriptTag  = "script"
+)
+
+// isWrittenMissing reports whether a call has null or undefined at a position.
+func isWrittenMissing(call *shimast.Node, position int) bool {
+	return call.Kind == shimast.KindCallExpression && position < len(call.Arguments()) &&
+		!slices.ContainsFunc(call.Arguments(), isSpread) && isMissingValue(call.Arguments()[position])
 }
 
 // isInertElement reports whether an element with a name runs no text as code. The declarations name
