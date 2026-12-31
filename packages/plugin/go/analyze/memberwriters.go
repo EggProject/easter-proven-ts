@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -63,8 +64,8 @@ func codeMakers() []string {
 // Object.assign, Object.create and a changed prototype give an object is
 // written under its name somewhere; a changed prototype of a class also
 // changes the constructor super(...) runs (rebases).
-func (analyzer *Analyzer) collectLibraryWrite(node *shimast.Node) {
-	name := analyzer.writerOf(node)
+func (analyzer *Analyzer) collectLibraryWrite(node *shimast.Node, writer string) {
+	name := cmp.Or(writer, writerName(calleeOf(node)))
 	if !slices.Contains(memberWriters(), name) || analyzer.isForwarded(node) {
 		return
 	}
@@ -91,15 +92,9 @@ func (analyzer *Analyzer) collectUnknownWrite(name string, node *shimast.Node) {
 }
 
 // isCalledOnWriter reports whether a function is a member of an object of
-// writerOwners, whatever type an assertion gives it.
+// writerOwners, also of globalThis.Object, whatever type an assertion gives it.
 func isCalledOnWriter(callee *shimast.Node) bool {
-	if !isMemberAccess(callee) {
-		return false
-	}
-
-	owner := skipOuter(callee.Expression())
-
-	return owner.Kind == shimast.KindIdentifier && slices.Contains(writerOwners(), owner.Text())
+	return isMemberAccess(callee) && slices.Contains(writerOwners(), writerName(skipOuter(callee.Expression())))
 }
 
 // collectWrites adds what a call of a function of memberWriters writes.
@@ -143,9 +138,14 @@ func (analyzer *Analyzer) rebases(object, value *shimast.Node) {
 // rebasesByMember records the same for a write of a member of the object: __proto__, or a
 // name that is not known on a class.
 func (analyzer *Analyzer) rebasesByMember(object *shimast.Node, name string, value *shimast.Node) {
-	if name == prototypeName || name == anyName && analyzer.isClassValue(object) &&
-		(value == nil || analyzer.canRun(value, name)) {
+	switch {
+	case name == prototypeName:
+		analyzer.effects.members.moves = true
+		analyzer.collectNewPrototype(object, value)
 		analyzer.rebases(object, value)
+	case name == anyName && analyzer.isClassValue(object):
+		analyzer.whenRun(value, name, func() { analyzer.rebases(object, value) })
+	default:
 	}
 }
 
@@ -280,12 +280,7 @@ func (analyzer *Analyzer) collectWritten(name string, node *shimast.Node, argume
 		analyzer.collectTraps(arguments)
 	case name == setPrototypeMethod:
 	case name == fromEntriesMethod:
-		if analyzer.holdsCallable(node) {
-			member := unknownMember()
-			member.into, member.unnamed = analyzer.checker.GetTypeAtLocation(node), true
-			member.text = analyzer.keysAreTexts(arguments)
-			analyzer.effects.members.add(anyName, calledMember, member)
-		}
+		analyzer.collectEntries(node, arguments)
 	case name == createMethod && len(arguments) <= singleArgument:
 	case name == definePropertiesMethod, name == createMethod:
 		analyzer.collectDescriptors(arguments)
@@ -319,26 +314,13 @@ func (analyzer *Analyzer) collectNamedWrite(writer string, arguments []*shimast.
 		analyzer.rebasesByMember(object, name, arguments[descriptorPosition])
 	}
 
-	target := analyzer.writtenInto(object, name)
+	target := analyzer.writtenInto(object, name, arguments[singleArgument])
 
 	if writer == definePropertyMethod {
 		analyzer.collectDescriptor(target, arguments[descriptorPosition])
 	} else {
 		analyzer.collectValue(target, calledMember, arguments[descriptorPosition])
 	}
-}
-
-// writtenMember is a member that a function of the library writes.
-type writtenMember struct {
-	name string
-	// placed is set when the object can be one the library made.
-	placed bool
-	// written is set when the object is not proven to be one of the project.
-	written bool
-}
-
-func (analyzer *Analyzer) writtenInto(object *shimast.Node, name string) writtenMember {
-	return writtenMember{name: name, placed: analyzer.isPlacedIn(object), written: !analyzer.isOwnPlace(object)}
 }
 
 // isOwnPlace reports whether an expression is proven to be an object the
@@ -364,51 +346,24 @@ func (analyzer *Analyzer) isOwnPlace(object *shimast.Node) bool {
 
 // collectMove finds a function of the library that gives an object the
 // members of another one, so that a function written into a class or a literal
-// can stand in an object of the library.
-func (analyzer *Analyzer) collectMove(node *shimast.Node) {
-	analyzer.collectRetarget(node)
+// can stand in an object of the library. A function nobody sees that has the name of one
+// that copies, or of Reflect.construct, can be it.
+func (analyzer *Analyzer) collectMove(node *shimast.Node, writer string) {
+	index, arguments := analyzer.effects.members, node.Arguments()
+	likely := cmp.Or(writer, analyzer.unseenName(node))
 
-	if arguments := node.Arguments(); analyzer.writerOf(node) == assignMethod && len(arguments) > settings.EmptyLength {
-		target := skipOuter(arguments[settings.FirstElement])
-		analyzer.effects.members.copies = analyzer.effects.members.copies ||
-			target.Kind != shimast.KindObjectLiteralExpression
-	}
+	analyzer.collectRetarget(likely, arguments)
+	analyzer.collectTransfers(likely, arguments)
 
-	analyzer.effects.members.moves = analyzer.effects.members.moves ||
-		(isCalledOnWriter(calleeOf(node)) || analyzer.standardWriter(node) != "") &&
-			analyzer.movesMembers(analyzer.writerOf(node), node.Arguments())
-}
-
-// writerOf is the name of the function that a call runs: that of a function of
-// Object or Reflect however the call is written, and otherwise the last name of
-// the callee.
-func (analyzer *Analyzer) writerOf(call *shimast.Node) string {
-	if name := analyzer.standardWriter(call); name != "" {
-		return name
-	}
-
-	return writerName(calleeOf(call))
-}
-
-// standardWriter is the name of the function of Object or Reflect that a call
-// resolves to, or "" for any other one.
-func (analyzer *Analyzer) standardWriter(call *shimast.Node) string {
-	if !analyzer.declaredInStandardLibrary(call) {
-		return ""
-	}
-
-	function := standardFunctionOf(analyzer.checker.GetResolvedSignature(call).Declaration())
-	if function.owner != objectConstructor && function.owner != reflectNamespace {
-		return ""
-	}
-
-	return function.name
+	index.copies = index.copies || likely == assignMethod && len(arguments) > settings.EmptyLength &&
+		skipOuter(arguments[settings.FirstElement]).Kind != shimast.KindObjectLiteralExpression
+	index.moves = index.moves || analyzer.movesMembers(writer, arguments)
 }
 
 // collectRetarget records a call of Reflect.construct that gives new.target.
-func (analyzer *Analyzer) collectRetarget(node *shimast.Node) {
+func (analyzer *Analyzer) collectRetarget(writer string, arguments []*shimast.Node) {
 	analyzer.effects.members.retargets = analyzer.effects.members.retargets ||
-		analyzer.writerOf(node) == constructMethod && analyzer.movesMembers(constructMethod, node.Arguments())
+		writer == constructMethod && analyzer.movesMembers(writer, arguments)
 }
 
 func (analyzer *Analyzer) movesMembers(writer string, arguments []*shimast.Node) bool {
@@ -428,9 +383,16 @@ func (analyzer *Analyzer) movesMembers(writer string, arguments []*shimast.Node)
 	}
 }
 
-// writerName is the last name of a callee, or "" for another expression.
+// writerName is the last name of a callee, also of tool["assign"], or "" for another
+// expression.
 func writerName(callee *shimast.Node) string {
 	switch callee.Kind {
+	case shimast.KindElementAccessExpression:
+		if key := memberNameOf(callee); isTextLiteral(key) {
+			return key.Text()
+		}
+
+		return ""
 	case shimast.KindPropertyAccessExpression:
 		return callee.Name().Text()
 	case shimast.KindIdentifier:
@@ -443,27 +405,35 @@ func writerName(callee *shimast.Node) string {
 // collectWriterUse finds a use of Object, Reflect or Proxy that does not show
 // which of their functions is called where: const define =
 // Object.defineProperty, Object[name], call(Reflect), globalThis.Object; and a
-// text that is run as code.
-func (analyzer *Analyzer) collectWriterUse(identifier *shimast.Node) {
-	owner := slices.Contains(writerOwners(), identifier.Text())
-	if !owner && !slices.Contains(codeMakers(), identifier.Text()) {
+// text that is run as code. The use is a name, or a member in brackets.
+func (analyzer *Analyzer) collectWriterUse(use *shimast.Node) {
+	name := writerName(use)
+
+	owner := slices.Contains(writerOwners(), name)
+	if !owner && !slices.Contains(codeMakers(), name) {
 		return
 	}
 
-	used := analyzer.usedAsWriter(identifier)
+	used := analyzer.usedAsWriter(use)
 	if used != nil && (owner && !analyzer.showsWriter(used) || !owner && isCalled(used)) {
 		analyzer.addUnderAnyName()
 	}
 }
 
-// usedAsWriter is usedByName, or nil for a name that hides the object of the library.
-func (analyzer *Analyzer) usedAsWriter(identifier *shimast.Node) *shimast.Node {
-	used := usedByName(identifier)
-	if used == identifier && isNumberOrText(analyzer.valueSymbol(identifier)) {
+// usedAsWriter is the expression that a use of a name gives (usedByName), or the member that
+// is read in brackets, or nil where that is no function: labels["Object"] can be a text, and a
+// constant with the name of an object of the library can be a number.
+func (analyzer *Analyzer) usedAsWriter(use *shimast.Node) *shimast.Node {
+	switch {
+	case use.Kind == shimast.KindIdentifier && isNumberOrText(analyzer.valueSymbol(use)):
+		return nil
+	case use.Kind == shimast.KindIdentifier:
+		return usedByName(use)
+	case analyzer.holdsFunction(use):
+		return use
+	default:
 		return nil
 	}
-
-	return used
 }
 
 // isNumberOrText reports whether a name stands for a constant that is written as a number or as
@@ -593,7 +563,7 @@ func (analyzer *Analyzer) collectDescriptors(arguments []*shimast.Node) {
 		}
 
 		analyzer.collectDescriptor(
-			analyzer.writtenInto(arguments[settings.FirstElement], name), property.Initializer())
+			analyzer.writtenInto(arguments[settings.FirstElement], name, nil), property.Initializer())
 	}
 }
 
@@ -648,30 +618,5 @@ func (analyzer *Analyzer) collectDescribed(target writtenMember, kind memberKind
 		analyzer.addWritten(target, kind, projectMember(property))
 	default:
 		analyzer.addWritten(target, kind, unknownMember())
-	}
-}
-
-// collectValue adds the function a member gets as its value.
-func (analyzer *Analyzer) collectValue(target writtenMember, kind memberKind, value *shimast.Node) {
-	if !analyzer.canRun(value, target.name) {
-		return
-	}
-
-	member := projectMember(analyzer.functionValue(value))
-	member.uncallable = !analyzer.holdsFunction(value)
-	analyzer.addWritten(target, kind, member)
-}
-
-// addWritten adds a function that a function of the library puts into a
-// member. What a getter gives runs when the member is called.
-func (analyzer *Analyzer) addWritten(target writtenMember, kind memberKind, member memberFunction) {
-	member.placed, member.written = target.placed, target.written
-	analyzer.effects.members.add(target.name, kind, member)
-
-	if kind == getterMember && target.name != anyName &&
-		(member.declaration == nil || analyzer.givesFunction(member.declaration)) {
-		given := unknownMember()
-		given.placed, given.written = target.placed, target.written
-		analyzer.effects.members.add(target.name, calledMember, given)
 	}
 }

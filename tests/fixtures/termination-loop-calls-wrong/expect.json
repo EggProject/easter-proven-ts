@@ -268,12 +268,6 @@
         ]
       },
       {
-        "code": "CP403",
-        "file": "src/error-cause-getter.ts",
-        "line": 17,
-        "contains": ["items is passed to errorCauseGetter, which runs code that can change items"]
-      },
-      {
         "code": "CP200",
         "file": "src/error-message-to-string.ts",
         "line": 3,
@@ -1111,7 +1105,7 @@
         "line": 12,
         "contains": [
           "End not proven for the for...of over items in unionKeys.",
-          "items.push(1) at src/union-keys.ts:7 can add an element to items during the traversal, and every added element is read too"
+          "one.union(other) at src/union-keys.ts:13 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {

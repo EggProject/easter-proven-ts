@@ -413,7 +413,7 @@ func pageCollectionFunctions() []endingGroup {
 			"URLSearchParamsIterator"
 	)
 
-	reads, runs := behaving(readsCallbacks), behaving(runsCallbacks)
+	reads, runs := leaving(readsCallbacks), leaving(runsCallbacks)
 
 	return []endingGroup{
 		{"", reading, membersNamed(pairs, "entries keys values [Symbol.iterator]"), reads},

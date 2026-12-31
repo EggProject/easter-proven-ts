@@ -76,7 +76,6 @@ const cases = [
       "examples:react-vite",
       "fixtures ",
       "go:analyze",
-      "go:plugin",
       "go:predicate",
       LINT,
       "renaming ",
@@ -86,7 +85,7 @@ const cases = [
       "solver",
     ],
   },
-  // Every example and the projects of the test of declaration files import the package as an ECMAScript module, for which this is the declaration.
+  // What imports the package as an ECMAScript module gets this declaration: every example, the projects of the test of declaration files, the program that the tests of go:plugin build, and the language programs of this kind of modules.
   {
     file: "packages/types/index.d.mts",
     selects: [
@@ -94,8 +93,10 @@ const cases = [
       "fixtures ",
       "fixtures:declaration-errors",
       "go:analyze",
+      "go:plugin",
       LINT,
       "scripts:documentation",
+      "scripts:language-programs",
     ],
   },
   {

@@ -211,7 +211,8 @@
         "!go/smt/*_test.go",
         "!go/solvers/*_test.go",
         "go/solvers/binaries.json",
-        "$TURBO_ROOT$/packages/types/*.{ts,tsx}",
+        "$TURBO_ROOT$/packages/types/index.d.mts",
+        "$TURBO_ROOT$/packages/types/internal.{d.ts,ts,tsx}",
         "$TURBO_ROOT$/packages/types/package.json"
       ],
       "outputLogs": "new-only"
@@ -465,6 +466,7 @@
         "!packages/plugin/go/solvers/*_test.go",
         "packages/plugin/go/solvers/binaries.json",
         "packages/types/*.{ts,tsx}",
+        "packages/types/index.d.mts",
         "packages/types/package.json",
         "tests/go-virtual-project/**",
         "tests/language-*.mjs",

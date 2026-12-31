@@ -66,7 +66,7 @@ func writingFunctions() []endingGroup {
 func pageWriters() []endingGroup {
 	const pages = settings.WebPagesAddress
 
-	reads, texts := behaving(readsCallbacks).converting(), behaving(readsCallbacks).convertingTexts()
+	reads, texts := leaving(readsCallbacks).converting(), leaving(readsCallbacks).convertingTexts()
 
 	return slices.Concat(elementWriters(), treeChangers(), eventRaisers(), namedRaisers(), []endingGroup{
 		{headersName, settings.FetchAddress + "#dom-headers-", "append delete set", texts},
@@ -95,10 +95,10 @@ func pageWriters() []endingGroup {
 func elementWriters() []endingGroup {
 	const document = settings.DocumentAddress + "#dom-"
 
-	keeps := behaving(keepsCallbacks).converting()
-	makes := behaving(readsCallbacks).converting().makingEmpty()
-	texts := behaving(readsCallbacks).convertingTexts()
-	inserts := behaving(keepsCallbacks).convertingTexts()
+	keeps := leaving(keepsCallbacks).converting()
+	makes := leaving(readsCallbacks).converting().makingEmpty()
+	texts := leaving(readsCallbacks).convertingTexts()
+	inserts := leaving(keepsCallbacks).convertingTexts()
 	inserts.raises = insertsNodes
 
 	return []endingGroup{
@@ -128,7 +128,7 @@ func eventRaisers() []endingGroup {
 	const pages = settings.WebPagesAddress + "interaction.html#dom-"
 
 	raising := func(events raisedEvents) endingFunction {
-		function := behaving(readsCallbacks).converting().standingApart()
+		function := leaving(readsCallbacks).converting().standingApart()
 		function.raises = events
 
 		return function
@@ -150,9 +150,9 @@ func pageFunctions() []endingGroup {
 		pages    = settings.WebPagesAddress
 	)
 
-	reads := behaving(readsCallbacks).converting()
-	keeps := behaving(keepsCallbacks).converting()
-	finds := behaving(readsCallbacks).finding()
+	reads := leaving(readsCallbacks).converting()
+	keeps := leaving(keepsCallbacks).converting()
+	finds := leaving(readsCallbacks).finding()
 
 	return []endingGroup{
 		{elementTypeName, document + elementPart, "closest getAttribute getAttributeNS getAttributeNames " +
@@ -190,7 +190,7 @@ func exchangeFunctions() []endingGroup {
 		files = settings.FileAddress + "#dfn-"
 	)
 
-	reads := behaving(readsCallbacks).converting()
+	reads := leaving(readsCallbacks).converting()
 
 	return []endingGroup{
 		{addressName, settings.UniformResourceLocatorAddress + "#dom-url-", "canParse parse toJSON", reads},
@@ -260,7 +260,7 @@ func canvasFunctions() []endingGroup {
 		drawing = canvas + "context-2d-"
 	)
 
-	reads := behaving(readsCallbacks).converting()
+	reads := leaving(readsCallbacks).converting()
 
 	return []endingGroup{
 		{"CanvasDrawImage", drawing, "drawImage", reads},
@@ -279,7 +279,7 @@ func canvasFunctions() []endingGroup {
 		{"CanvasGradient", canvas + "canvasgradient-", "addColorStop", reads},
 		{"CanvasPattern", canvas + "canvaspattern-", "setTransform", reads},
 		{"HTMLCanvasElement", canvas + "canvas-", "getContext toDataURL", reads},
-		{"HTMLCanvasElement", canvas + "canvas-", "toBlob", behaving(defersCallbacks).converting()},
+		{"HTMLCanvasElement", canvas + "canvas-", "toBlob", leaving(defersCallbacks).converting()},
 		{"Path2D", canvas + "path2d-", "addPath", reads},
 	}
 }
@@ -293,10 +293,10 @@ func pageConstructors() []endingGroup {
 		events   = settings.UserEventsAddress + "#dom-"
 	)
 
-	reads := behaving(readsCallbacks).converting()
-	keeps := behaving(keepsCallbacks).converting()
-	defers := behaving(defersCallbacks).converting()
-	runs := behaving(runsCallbacks).converting()
+	reads := leaving(readsCallbacks).converting()
+	keeps := leaving(keepsCallbacks).converting()
+	defers := leaving(defersCallbacks).converting()
+	runs := leaving(runsCallbacks).converting()
 
 	return []endingGroup{
 		{"", settings.UniformResourceLocatorAddress + "#dom-url-href", "URL.toString", reads},
@@ -355,7 +355,7 @@ func pageConstructors() []endingGroup {
 func nodeFunctions() []endingGroup {
 	const documentation = settings.NodeDocumentationAddress
 
-	reads, keeps := behaving(readsCallbacks).converting(), behaving(keepsCallbacks).converting()
+	reads, keeps := leaving(readsCallbacks).converting(), leaving(keepsCallbacks).converting()
 
 	return []endingGroup{
 		{"", documentation + "path.html", ownedBy("path", "basename dirname extname format isAbsolute join "+

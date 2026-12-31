@@ -61,7 +61,10 @@ func (walker *ownershipWalker) implicitly(object *shimast.Node, functions []memb
 func (walker *ownershipWalker) implicitlyHeld(
 	node *shimast.Node, holders []*holder, functions []memberFunction, what string,
 ) {
-	walker.runsMembers(functions)
+	// What they do besides using the object counts for whoever runs this code.
+	for _, member := range functions {
+		walker.runs(walker.analyzer.effectsBehind(member))
+	}
 
 	if len(functions) == settings.EmptyLength || len(holders) == settings.EmptyLength {
 		return
@@ -76,19 +79,6 @@ func (walker *ownershipWalker) implicitlyHeld(
 		callback: false, callbackChanges: false, readonly: false, place: nil,
 		into: "parameter " + thisKeyword + " of " + what,
 	})
-}
-
-// runsMembers records in a summary what functions that run without a call do besides using the
-// object they belong to: a getter, a conversion or an iterator can write every variable that a
-// function can.
-func (walker *ownershipWalker) runsMembers(functions []memberFunction) {
-	if walker.summary == nil {
-		return
-	}
-
-	for _, member := range functions {
-		walker.runs(walker.analyzer.effectsBehind(member))
-	}
 }
 
 // givenToSetter gives a value to the setters that can be behind a member.

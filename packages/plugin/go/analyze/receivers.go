@@ -369,15 +369,15 @@ func (prover *prover) dependsOnObject(name, declaration *shimast.Node) bool {
 		classOfThis(skipOuter(name.Parent.Expression())) != declarationAround(declaration)
 }
 
-// classOfThis is the class whose object a this is, or nil: in a static member this is the class
-// itself, and a function that states the type of its this can be called on another object.
+// classOfThis is the class whose object a this is, or nil: a function that states the type of
+// its this can be called on another object.
 func classOfThis(expression *shimast.Node) *shimast.Node {
 	if expression.Kind != shimast.KindThisKeyword {
 		return nil
 	}
 
 	owner := thisOwner(expression)
-	if owner == nil || !isClassLike(owner.Parent) || owner.Kind == shimast.KindClassStaticBlockDeclaration ||
+	if owner == nil || !isClassLike(owner.Parent) ||
 		owner.ModifierFlags()&shimast.ModifierFlagsStatic != noFlags || statedThis(owner) != nil {
 		return nil
 	}

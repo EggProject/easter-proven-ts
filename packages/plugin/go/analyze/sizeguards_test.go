@@ -99,6 +99,13 @@ export function last(from: Uint8Array): number {
   for (const value of from) { found = value; }
   return found;
 }`, countsRounds},
+		"a text whose length each round reads twice": {`
+export function rounds(from: string): number {
+  let left = from;
+  let found = 0;
+  while (left.length > 0) { left = left.substring(0, left.length - 1); found = (found + 1) % 5; }
+  return found;
+}`, checksType},
 		"a callback that only assigns": {`
 export function last(from: ReadonlySet<number>): number {
   let found = 0;

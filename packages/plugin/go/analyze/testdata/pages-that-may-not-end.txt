@@ -439,3 +439,13 @@ export function f(): void { for (const item of document.getElementsByTagName("LI
 === tag markup body
 want: [CP200] Contract not proven for end of the for loop in f
 export function f(): void { const found = document.getElementsByTagName("p"); for (let index = 0; index < found.length; index += 1) { document.body.innerHTML += "<p></p>"; } }
+
+=== script of a new document
+want: [CP200] End not proven for
+function run(): void { const made: Node = document.implementation.createDocument("http://www.w3.org/1999/xhtml", "script", null).documentElement; made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }
+
+=== script with a prefix of a new document
+want: [CP200] End not proven for
+function run(): void { const made: Node = document.implementation.createDocument("http://www.w3.org/1999/xhtml", "html:script").firstChild!; document.body.append(made); made.textContent = 'window.dispatchEvent(new Event("go"))'; }
+export function f(): void { window.addEventListener('go', run); run(); }

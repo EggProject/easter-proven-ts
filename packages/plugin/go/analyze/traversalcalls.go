@@ -13,6 +13,11 @@ import (
 // code of a library is not read, so every iterable that it gets counts as read,
 // and only what ECMAScript itself states is excepted.
 func (analyzer *Analyzer) callTraversals(file *shimast.SourceFile, call *shimast.Node) []*traversal {
+	return append(analyzer.hiddenTraversals(file, call), analyzer.shownTraversals(file, call)...)
+}
+
+// shownTraversals are the arguments of a call that it reads, and the object of a method that it names.
+func (analyzer *Analyzer) shownTraversals(file *shimast.SourceFile, call *shimast.Node) []*traversal {
 	signature := analyzer.checker.GetResolvedSignature(call)
 	if signature == nil || signature.Declaration() == nil ||
 		!analyzer.isProjectFile(sourceFileOf(signature.Declaration())) {
@@ -103,7 +108,7 @@ func (analyzer *Analyzer) argumentTraversals(
 func (analyzer *Analyzer) walksArgument(call *shimast.Node, position int, signature *shimchecker.Signature) bool {
 	argument := call.Arguments()[position]
 	method := analyzer.standardMethod(call)
-	isRead := analyzer.isReadArgument(argument, method)
+	isRead := analyzer.isReadArgument(argument)
 
 	if signature == nil || !analyzer.callsStandardLibrary(call) {
 		return isRead
@@ -161,8 +166,7 @@ func (analyzer *Analyzer) isOfPlatform(function *shimast.Node) bool {
 
 // mayHaveIterator reports whether an argument that is no spread has elements, or can have them.
 func (analyzer *Analyzer) mayHaveIterator(argument *shimast.Node) bool {
-	return argument.Kind != shimast.KindSpreadElement &&
-		(analyzer.isIterable(argument) || analyzer.hidesIterator(argument))
+	return analyzer.isReadArgument(argument) || analyzer.hidesIterator(argument)
 }
 
 // argumentsPassed are the arguments that call, apply or Reflect.apply hands on, or none and false.
@@ -206,11 +210,25 @@ func (analyzer *Analyzer) standardMethod(call *shimast.Node) string {
 	return name.Text()
 }
 
-// isReadArgument reports whether a call can read the elements of an argument: an
-// iterable, or what a method that compares sets gets. A spread is a traversal of its own.
-func (analyzer *Analyzer) isReadArgument(argument *shimast.Node, method string) bool {
-	return argument.Kind != shimast.KindSpreadElement &&
-		(analyzer.isIterable(argument) || slices.Contains(setComparisons(), method))
+// isReadArgument reports whether a call can read the elements of an argument: an iterable, or an object with
+// keys, which the methods that compare sets read
+// (https://tc39.es/ecma262/multipage/keyed-collections.html#sec-getsetrecord). A spread is a traversal of
+// its own.
+func (analyzer *Analyzer) isReadArgument(argument *shimast.Node) bool {
+	return argument.Kind != shimast.KindSpreadElement && (analyzer.isIterable(argument) ||
+		analyzer.hasMethod(analyzer.checker.GetTypeAtLocation(argument), keysMethod))
+}
+
+// hasMethod reports whether a type, or the limit of a type variable, or a part of a union has a member with
+// a name.
+func (analyzer *Analyzer) hasMethod(current *shimchecker.Type, name string) bool {
+	if current != nil && current.Flags()&shimchecker.TypeFlagsTypeParameter != noFlags {
+		current = analyzer.checker.GetBaseConstraintOfType(current)
+	}
+
+	return current != nil && slices.ContainsFunc(unionMembers(current), func(member *shimchecker.Type) bool {
+		return analyzer.checker.GetPropertyOfType(member, name) != nil
+	})
 }
 
 // hidesIterator reports whether an argument can have an iterator that its type does not say:
@@ -326,20 +344,6 @@ func (analyzer *Analyzer) isWalked(declared *shimchecker.Type) bool {
 	}
 }
 
-// setComparisons are the methods of a Set that read the keys of another value,
-// whose type is no iterable.
-func setComparisons() []string {
-	return []string{
-		unionMethod,
-		intersectionMethod,
-		differenceMethod,
-		symmetricDifferenceMethod,
-		isSubsetOfMethod,
-		isSupersetOfMethod,
-		isDisjointFromMethod,
-	}
-}
-
 // otherFunctions are the arguments of a call that it can run between two
 // elements of one of them.
 func otherFunctions(arguments []*shimast.Node, read *shimast.Node) []*shimast.Node {
@@ -429,17 +433,11 @@ func (analyzer *Analyzer) readsReceiver(callee *shimast.Node, kind collection, c
 	case analyzer.holdsPageCollection(current):
 		return name == forEachMethod && !analyzer.hasPlaces(current)
 	case kind == noCollection:
-		return (!isNameOrText || readsIterator(name)) && analyzer.isIterable(callee.Expression())
+		return (!isNameOrText || !takesOneStep(name)) && analyzer.isIterable(callee.Expression()) &&
+			analyzer.hasMethod(current, nextName)
 	default:
 		return kind == keyedCollection && name == forEachMethod
 	}
-}
-
-// readsIterator reports whether a method of an iterator reads it to its end.
-func readsIterator(name string) bool {
-	return slices.Contains([]string{
-		forEachMethod, "toArray", reduceMethod, someMethod, everyMethod, findMethod,
-	}, name)
 }
 
 // addCallback adds what the function that forEach of a Set or a Map runs gets: the element,

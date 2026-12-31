@@ -298,7 +298,7 @@ func (analyzer *Analyzer) isGlobalElement(element *shimast.Node) bool {
 func (analyzer *Analyzer) isGlobalMember(object *shimast.Node, name string) bool {
 	object = skipOuter(object)
 
-	if len(analyzer.runMembers(memberKey{name: name, kind: placedMember})) > settings.EmptyLength {
+	if analyzer.isPlacedOver(name, analyzer.typesOfValues([]*shimast.Node{object})) {
 		return false
 	}
 
@@ -327,7 +327,7 @@ func (walker *ownershipWalker) initializers(class *shimast.Node) {
 
 // outsideCall handles a call of a package or of a function the plugin cannot
 // resolve: nothing is known about its body, so it may change and store every
-// value of the project it gets, and run its getters.
+// value of the project it gets.
 func (walker *ownershipWalker) outsideCall(node *shimast.Node) {
 	walker.unanalysedCall()
 
@@ -341,20 +341,6 @@ func (walker *ownershipWalker) outsideCall(node *shimast.Node) {
 
 	for index := range lent {
 		walker.applyEffect(node, &lent[index])
-	}
-
-	walker.readsGivenValues(node)
-}
-
-// readsGivenValues runs the getters of what a call gives to code that is not visible, which can
-// read every field of it.
-func (walker *ownershipWalker) readsGivenValues(node *shimast.Node) {
-	for _, argument := range argumentsOf(node) {
-		if argument != nil && !isSpread(argument) && !walker.analyzer.isCallable(argument) {
-			walker.runsMembers(
-				walker.analyzer.everyAccessor(walker.analyzer.checker.GetTypeAtLocation(argument), getterMember),
-			)
-		}
 	}
 }
 

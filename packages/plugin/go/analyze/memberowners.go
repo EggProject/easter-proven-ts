@@ -3,6 +3,7 @@ package analyze
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -22,8 +23,13 @@ type askedMember struct {
 // object, and only in one of a type that fits (fittingMembers). Most names have none of
 // the second kind, and then all receivers share the answer.
 type namedFunctions struct {
-	always []memberFunction
-	byType []memberFunction
+	// written are those that the project puts into a known object under a name that is not
+	// known, and elsewhere is the same without them, or nil when there is none
+	// (behindHolder).
+	written   map[*shimast.Node][]memberFunction
+	elsewhere *namedFunctions
+	always    []memberFunction
+	byType    []memberFunction
 }
 
 // named are the functions of the project that a member with a name can run.
@@ -56,27 +62,104 @@ func (analyzer *Analyzer) named(key memberKey, receiver *shimchecker.Type) []mem
 	return functions
 }
 
-// candidatesFor finds the functions of named, once for all receivers.
+// candidatesFor finds the functions of named, once for all receivers. All names share those
+// that are under no known name.
 func (analyzer *Analyzer) candidatesFor(key memberKey, receiver *shimchecker.Type) *namedFunctions {
 	index := analyzer.memberIndex()
+	ofArray := analyzer.isArrayReceiver(receiver)
 
-	asked := askedMember{key: key, ofArray: analyzer.isArrayReceiver(receiver), receiver: nil}
-	if known, found := index.behind[asked]; found {
-		return known
+	unnamed := memberKey{name: anyName, kind: key.kind}
+	if strings.HasPrefix(key.name, symbolNameSign) {
+		unnamed.name = symbolNameSign
 	}
 
-	behind := &namedFunctions{always: nil, byType: nil}
+	if len(index.functions[key]) == settings.EmptyLength {
+		key = unnamed
+	}
 
-	for _, member := range index.under(key) {
-		if !member.given && member.fitsName(key.name) {
-			behind.add(member, analyzer.placeOf(member, asked.ofArray))
+	asked := askedMember{key: key, ofArray: ofArray, receiver: nil}
+
+	behind, found := index.behind[asked]
+	if !found {
+		if key == unnamed {
+			behind = analyzer.candidates(index.under(key), key.name, ofArray)
+		} else {
+			behind = analyzer.candidates(index.functions[key], key.name, ofArray).with(
+				analyzer.candidatesFor(unnamed, receiver))
+		}
+
+		index.behind[asked] = behind
+	}
+
+	return behind
+}
+
+func (analyzer *Analyzer) candidates(members []memberFunction, name string, inArrays bool) *namedFunctions {
+	var functions []memberFunction
+
+	for _, member := range members {
+		if !member.given && member.fitsName(name) {
+			functions = append(functions, member)
 		}
 	}
 
-	behind.always = slices.Clip(behind.always)
-	index.behind[asked] = behind
+	behind := analyzer.placed(functions, inArrays)
+	if len(behind.written) > settings.EmptyLength {
+		behind.elsewhere = analyzer.placed(
+			slices.DeleteFunc(functions, analyzer.memberIndex().isInKnownObject), inArrays)
+	}
 
 	return behind
+}
+
+// with adds the functions under no known name to those under one, which are never in written.
+func (behind *namedFunctions) with(unnamed *namedFunctions) *namedFunctions {
+	joined := &namedFunctions{
+		written: unnamed.written, elsewhere: nil,
+		always: joinedMembers(behind.always, unnamed.always), byType: joinedMembers(behind.byType, unnamed.byType),
+	}
+	if unnamed.elsewhere != nil {
+		joined.elsewhere = behind.with(unnamed.elsewhere)
+	}
+
+	return joined
+}
+
+// joinedMembers is a list after another one, and no copy where one of them is empty.
+func joinedMembers(first, second []memberFunction) []memberFunction {
+	switch settings.EmptyLength {
+	case len(first):
+		return second
+	case len(second):
+		return first
+	default:
+		return slices.Concat(first, second)
+	}
+}
+
+// placed sorts functions by the objects that can have them.
+func (analyzer *Analyzer) placed(functions []memberFunction, inArrays bool) *namedFunctions {
+	behind := &namedFunctions{
+		always: nil, byType: nil, written: map[*shimast.Node][]memberFunction{}, elsewhere: nil,
+	}
+
+	for _, member := range functions {
+		behind.add(member, analyzer.placeOf(member, inArrays))
+
+		if analyzer.memberIndex().isInKnownObject(member) {
+			behind.written[member.object] = append(behind.written[member.object], member)
+		}
+	}
+
+	behind.always, behind.byType = slices.Clip(behind.always), slices.Clip(behind.byType)
+
+	return behind
+}
+
+// isInKnownObject reports whether the project writes a function under a name that is not
+// known into an object that is, and into no other one that the project moves members to.
+func (index *memberIndex) isInKnownObject(member memberFunction) bool {
+	return member.unnamed && member.object != nil && !index.movesInto(member)
 }
 
 func (behind *namedFunctions) add(member memberFunction, place memberPlace) {
@@ -91,14 +174,21 @@ func (behind *namedFunctions) add(member memberFunction, place memberPlace) {
 
 // fittingMembers are the functions that an object of the type of the receiver can have.
 func (analyzer *Analyzer) fittingMembers(functions []memberFunction, receiver *shimchecker.Type) []memberFunction {
-	return slices.DeleteFunc(slices.Clone(functions), func(member memberFunction) bool {
+	var fitting []memberFunction
+
+	// Few of many functions fit, so the list is not copied first.
+	for _, member := range functions {
 		made := member.into
 		if made == nil {
 			made = analyzer.typeOfOwner(ownerOf(member))
 		}
 
-		return !analyzer.canBeUnderType(made, receiver)
-	})
+		if analyzer.canReach(member, made, receiver) {
+			fitting = append(fitting, member)
+		}
+	}
+
+	return fitting
 }
 
 // memberPlace says which of the objects that are asked for can have a function.
@@ -272,11 +362,11 @@ func (analyzer *Analyzer) collectLoose(node *shimast.Node) {
 
 // collectAssigned records the objects whose members Object.assign copies.
 func (analyzer *Analyzer) collectAssigned(call *shimast.Node) {
-	if writerName(calleeOf(call)) != assignMethod || !analyzer.declaredInStandardLibrary(call) {
+	if analyzer.objectWriter(call) != assignMethod || len(call.Arguments()) == settings.EmptyLength {
 		return
 	}
 
-	for _, source := range call.Arguments()[min(singleArgument, len(call.Arguments())):] {
+	for _, source := range call.Arguments()[singleArgument:] {
 		analyzer.collectCopied(source, call.Arguments()[settings.FirstElement])
 	}
 }

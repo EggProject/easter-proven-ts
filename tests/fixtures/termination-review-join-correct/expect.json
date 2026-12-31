@@ -13,11 +13,6 @@
       "returns": 81
     },
     {
-      "module": "static-block-store.js",
-      "expression": "module.Limits.lowest",
-      "returns": 1
-    },
-    {
       "module": "collection-with-own-add.js",
       "expression": "module.sizes()",
       "returns": 3

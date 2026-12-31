@@ -17,6 +17,7 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // unwrittenForms are the forms no source file has after it was parsed without
@@ -166,7 +167,11 @@ func loadedFiles(test *testing.T, texts map[string]string) *Analyzer {
 		program = nil
 	})
 
-	return New(program, directory, configuration.Defaults(), nil)
+	// These tests ask about the program and not for a proof. A question that comes up in a run fails
+	// to start this solver, which is reported, and a test that needs the answer gives it z3.
+	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
+
+	return New(program, directory, configuration.Defaults(), solver)
 }
 
 // onlyFile is the one file of an analyzer that loaded made.

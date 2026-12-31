@@ -356,3 +356,19 @@ export function f(): void { for (const item of document.getElementsByTagName("h2
 
 === tag markup other
 export function f(): void { const found = document.getElementsByTagName("p"); for (let index = 0; index < found.length; index += 1) { document.body.innerHTML += "<pre></pre>"; } }
+
+=== picture of a new document
+function run(): void { const made: Node = document.implementation.createDocument("http://www.w3.org/2000/svg", "svg", null).documentElement; made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }
+
+=== own element of a new document
+function run(): void { const made: Node = document.implementation.createDocument(null, "root").documentElement; made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }
+
+=== new document without an element
+function run(): void { const made: Node = document.implementation.createDocument(null, null).createElement("p"); made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }
+
+=== new page
+function run(): void { const made: Node = document.implementation.createHTMLDocument("script").body; made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }

@@ -107,7 +107,7 @@ func (analyzer *Analyzer) keysAreTexts(arguments []*shimast.Node) bool {
 // only under a symbol. The steps of an iterator have texts as names, but only a
 // function under a symbol gives an iterator of the project.
 func (index *memberIndex) runsUnderSymbol(kind memberKind) bool {
-	switch kind &^ onlyPlaced {
+	switch kind.run() {
 	case iteratorMember, instanceMember:
 		return true
 	case nextMember:
@@ -129,7 +129,7 @@ func (index *memberIndex) givesIterators() bool {
 // name.
 func (analyzer *Analyzer) canHaveUnnamed(member memberFunction, name string, receiver *shimchecker.Type) bool {
 	return member.fitsName(name) &&
-		(!member.unnamed || member.into == nil || analyzer.canBeUnderType(member.into, receiver))
+		(!member.unnamed || member.into == nil || analyzer.canReach(member, member.into, receiver))
 }
 
 // fitsName reports whether a member with a name can be the function: one that was
@@ -153,18 +153,16 @@ type retyping struct {
 // the other, an assertion or a copy gives its members to another object, or a type
 // predicate or the type any hides what it is.
 func (analyzer *Analyzer) canBeUnderType(made, seen *shimchecker.Type) bool {
-	index := analyzer.memberIndex()
+	return analyzer.memberIndex().moves || analyzer.isSeenAs(made, seen)
+}
 
-	asked := typePair{first: made, second: seen}
-	if known, found := index.underType[asked]; found {
-		return known
+// canReach is canBeUnderType for the object that a function is written into.
+func (analyzer *Analyzer) canReach(member memberFunction, made, seen *shimchecker.Type) bool {
+	if !member.isConcealed() {
+		return analyzer.canBeUnderType(made, seen)
 	}
 
-	under := index.moves || analyzer.canBeOneObject(made, seen) || analyzer.isUntyped(seen) ||
-		analyzer.isRetyped(made, seen) || analyzer.isRetyped(seen, made)
-	index.underType[asked] = under
-
-	return under
+	return analyzer.isSeenAs(made, seen) || analyzer.canGetConcealed(seen)
 }
 
 // isUntyped reports whether a value of the type any, or one that a type predicate
@@ -187,27 +185,6 @@ func (analyzer *Analyzer) isGivenAs(given []*shimchecker.Type, asked *shimchecke
 	return slices.ContainsFunc(given, func(current *shimchecker.Type) bool {
 		return analyzer.checker.IsTypeAssignableTo(current, asked)
 	})
-}
-
-// isRetyped reports whether an assertion or a copy gives an object of one type, or its
-// members, the other one.
-func (analyzer *Analyzer) isRetyped(before, after *shimchecker.Type) bool {
-	return slices.ContainsFunc(analyzer.memberIndex().retyped, func(assertion retyping) bool {
-		if assertion.literal {
-			return before == assertion.from && analyzer.isAccepted(assertion.to, after)
-		}
-
-		return analyzer.canBeOneObject(before, assertion.from) &&
-			analyzer.isAccepted(analyzer.targetFor(assertion, before), after)
-	})
-}
-
-// isAccepted reports whether TypeScript accepts a value of a type where the other type
-// is asked for, or one of them does not show what it is.
-func (analyzer *Analyzer) isAccepted(given, asked *shimchecker.Type) bool {
-	given, asked = analyzer.shownType(given), analyzer.shownType(asked)
-
-	return given == nil || asked == nil || analyzer.checker.IsTypeAssignableTo(given, asked)
 }
 
 // targetFor is the type that an assertion gives an object of a type. In a function
@@ -244,31 +221,6 @@ func (analyzer *Analyzer) withConstraints(current *shimchecker.Type) *shimchecke
 
 	return shimchecker.Checker_instantiateType(
 		analyzer.checker, current, shimchecker.Checker_newTypeMapper(parameters, constraints))
-}
-
-// canBeOneObject reports whether TypeScript accepts an object of one type as a value
-// of the other, or one of them does not show what it is.
-func (analyzer *Analyzer) canBeOneObject(first, second *shimchecker.Type) bool {
-	return analyzer.isAccepted(first, second) || analyzer.isAccepted(second, first)
-}
-
-// shownType is a type, or what a type parameter or a conditional type extends, or nil
-// when it does not show what its values are.
-func (analyzer *Analyzer) shownType(current *shimchecker.Type) *shimchecker.Type {
-	if !hidesObject(current) {
-		return analyzer.withConstraints(current)
-	}
-
-	if current == nil || current.Flags()&shimchecker.TypeFlagsInstantiable == noFlags {
-		return nil
-	}
-
-	constraint := analyzer.checker.GetBaseConstraintOfType(current)
-	if hidesObject(constraint) {
-		return nil
-	}
-
-	return constraint
 }
 
 // collectUntyped are the types that a value of the type any gets where it stands, without

@@ -425,13 +425,61 @@ func (prover *prover) doubtOf(current *loop, found *growth) *doubt {
 		doubted.addPlace(places, read.valueConstants(), found.placeOf(read.node))
 	}
 
+	prover.guardTexts(current, found, doubted)
 	prover.addOnce(current, doubted, overRound)
 
 	return doubted
 }
 
+// placeOfTexts is the one place of all reads of the length of a text.
+const placeOfTexts = "text"
+
+// readsLengthOfText reports whether an expression is the length of a variable whose type is a text.
+// No code can change the length of a text
+// (https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-ecmascript-language-types-string-type).
+func (analyzer *Analyzer) readsLengthOfText(node *shimast.Node) bool {
+	return node.Kind == shimast.KindPropertyAccessExpression && node.Name().Text() == lengthProperty &&
+		analyzer.variableOf(node.Expression()) != nil &&
+		hasTextType(analyzer.checker.GetTypeAtLocation(node.Expression()))
+}
+
+// guardTexts makes the emitted code check that a value whose length a round reads at several places
+// is a text: an object of another program behind this type can give a length of its own to each read.
+// A steady one is known to be a text, or checked already.
+func (prover *prover) guardTexts(current *loop, found *growth, doubted *doubt) {
+	for constant, expressions := range prover.textsOfLengths(current) {
+		if !doubted.constants[constant] && len(expressions) > singleMember {
+			prover.analyzer.guardTypes(slices.DeleteFunc(expressions, func(expression *shimast.Node) bool {
+				return found.isSteadyRead(withOuter(expression).Parent)
+			}), isText)
+		}
+	}
+}
+
+// textsOfLengths are the texts whose lengths a round reads, by the constants of these lengths.
+func (prover *prover) textsOfLengths(current *loop) map[string][]*shimast.Node {
+	texts := map[string][]*shimast.Node{}
+
+	for index := range prover.reads[current.reads.start:current.reads.end] {
+		read := &prover.reads[current.reads.start+index]
+		if read.node == nil || !prover.analyzer.readsLengthOfText(read.node) {
+			continue
+		}
+
+		for _, constant := range read.valueConstants() {
+			texts[constant] = append(texts[constant], read.node.Expression())
+		}
+	}
+
+	return texts
+}
+
 // placeOf is the place of a read: reads that share one check are at one place.
 func (found *growth) placeOf(node *shimast.Node) string {
+	if found.analyzer.readsLengthOfText(node) {
+		return placeOfTexts
+	}
+
 	if found.isSteadyRead(node) {
 		return nodeText(sourceFileOf(node), node)
 	}

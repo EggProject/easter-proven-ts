@@ -33,14 +33,16 @@ func (prover *prover) movesPosition(loop *shimast.Node, fact shownFact) bool {
 		}
 	}
 
-	return fact.right == nil && prover.analyzer.testsBehind(loop, fact.left)
+	return prover.asksForMatch(fact) && prover.analyzer.isPlainSearch(fact.left) &&
+		prover.analyzer.matchesBehind(loop, fact.left)
 }
 
-// testsBehind reports whether a condition is pattern.test(text), which searches as exec does and is
-// false when that gives null
+// asksForMatch reports whether a condition is pattern.exec(text), alone or compared with null, or
+// pattern.test(text), which searches as exec does and is false when that gives null
 // (https://tc39.es/ecma262/multipage/text-processing.html#sec-regexp.prototype.test).
-func (analyzer *Analyzer) testsBehind(loop, call *shimast.Node) bool {
-	return isMethodCall(call, testMethod) && analyzer.isPlainSearch(call) && analyzer.matchesBehind(loop, call)
+func (prover *prover) asksForMatch(fact shownFact) bool {
+	return fact.right == nil && isMethodCall(fact.left, testMethod) ||
+		prover.showsValue(fact, isNullKeyword) && isMethodCall(fact.left, execMethod)
 }
 
 // writtenVariable is the variable that an expression reads, also behind the = that

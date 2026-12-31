@@ -102,6 +102,25 @@ func namesakePrograms() []growingProgram {
 				"export function use#(shelf: Shelf#, like: Like#): void { shelf.lower(); like.lower(); }\n",
 			end: "",
 		},
+		{
+			name: "objects that get a hidden function under a key", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "interface Named { readonly name: string }\nconst hidden: Named = (): void => {};\n",
+			step: "const kinds# = { lower: (): void => {} };\n" +
+				"export function put#(key: string): void { (kinds# as any)[key] = hidden; }\n" +
+				"export function use#(): void { kinds#.lower(); }\n",
+			end: "",
+		},
+		{
+			name: "dictionaries of a project that hides a function", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "export function log(value: unknown): string { return typeof value; }\nlog((): void => {});\n",
+			step: "interface Goods# { readonly id: string; readonly weight#: number }\n" +
+				"const all#: Record<string, Goods#> = {};\n" +
+				"class Shop# { public add(goods: Goods#): void { all#[goods.id] = goods; } }\n" +
+				"export function copy#(goods: Goods#): object { return Object.assign({}, { [goods.id]: goods }); }\n" +
+				"export function sum#(goods: readonly Goods#[]): string { const shop: Shop# = new Shop#(); " +
+				"for (const one of goods) { shop.add(one); } return String(Object.values(all#).length); }\n",
+			end: "",
+		},
 	}
 }
 
