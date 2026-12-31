@@ -168,6 +168,10 @@ func loadProgram(
 	options *driver.LoadProgramOptions,
 	report diagnosticcompletion.Request,
 ) (*driver.Program, bool) {
+	// Of a tsconfig.json that an adapter wrote outside of the project, ttsc gives the one that it
+	// stands for: TypeScript looks for the packages of "types" from its folder.
+	options.SemanticConfigPath = os.Getenv(driver.SemanticConfigPathEnv)
+
 	program, parseDiagnostics, loadError := driver.LoadProgram(
 		commandFlags.workingDirectory,
 		commandFlags.configurationPath,
@@ -333,7 +337,10 @@ func analyzeProgram(
 	solver *smt.Solver,
 	commandFlags flags,
 ) (*analyze.Result, *solvers.Binary, []driver.Diagnostic) {
-	binary, solverError := solvers.Locate(solvers.Z3, filepath.Dir(commandFlags.configurationPath))
+	// Not the folder of the tsconfig.json: the adapter for Vite writes one outside of the project
+	// for "resolve.alias", and ttsc then gives the folder of the project beside it.
+	projectDirectory := driver.PluginConfigBaseDir(commandFlags.workingDirectory, commandFlags.configurationPath)
+	binary, solverError := solvers.Locate(solvers.Z3, projectDirectory)
 	copied := &solverCopy{packaged: binary, isolated: nil, solverError: solverError}
 
 	if solverError == nil {

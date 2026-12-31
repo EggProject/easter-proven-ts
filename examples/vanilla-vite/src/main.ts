@@ -1,4 +1,4 @@
-import { addItem, emptyCart, firstLineTotal, parseItem, roundCents } from "./cart";
+import { addItem, emptyCart, firstLineTotal, parseItem, roundCents } from "@/cart";
 
 /**
  * The line total of the input, rounded to cents.
