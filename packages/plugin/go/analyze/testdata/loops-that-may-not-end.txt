@@ -2255,3 +2255,13 @@ function* numbers(): Generator<number, void> { let at = 0; while (true) { yield 
 class Adding { *[Symbol.iterator](): Generator<number, void> { list.push(1); yield 1; } }
 const adding = new Adding();
 export function f(): number { let n = 0; for (const x of list.values().flatMap((v: number): IteratorObject<number, unknown, unknown> => numbers().flatMap((y: number): Adding => adding).take(3))) { n += 1; } return n; }
+
+=== endless list for a function that Reflect.apply runs
+want: [CP200]
+function* numbers(): Generator<number, void> { while (true) { yield 1; } }
+export function f(): number { const copy: number[] = Reflect.apply(Array.from, Array, [numbers()]); return copy.length; }
+
+=== list for a function that Reflect.apply runs and that adds
+want: [CP200]
+const list: number[] = [1];
+export function f(): number { const copy: number[] = Reflect.apply(Array.from, Array, [list, (one: number): number => list.push(one)]); return copy.length; }

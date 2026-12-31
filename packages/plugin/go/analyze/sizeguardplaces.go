@@ -228,7 +228,7 @@ func (search *traversalSearch) countsPlace(read *shimast.Node, guard stepGuard) 
 		return search.countsPattern(patternReading(place), read, guard)
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		return search.countsMethod(place, read, guard)
-	case shimast.KindCallExpression, shimast.KindNewExpression:
+	case shimast.KindCallExpression, shimast.KindNewExpression, shimast.KindArrayLiteralExpression:
 		return search.countsArgument(place, read, guard)
 	case shimast.KindReturnStatement, shimast.KindArrowFunction:
 		return search.countsResult(read, guard)
@@ -303,6 +303,10 @@ func (search *traversalSearch) countsArgument(argument, read *shimast.Node, guar
 	analyzer := search.analyzer
 
 	call := argument.Parent
+	if call.Kind == shimast.KindArrayLiteralExpression {
+		return search.countsListed(argument, read, guard)
+	}
+
 	if !analyzer.callsStandardLibrary(call) {
 		return search.runsNothing()
 	}
@@ -331,6 +335,41 @@ func (search *traversalSearch) countsArgument(argument, read *shimast.Node, guar
 		(call.Kind == shimast.KindCallExpression || analyzer.isGlobalLibrary(callee))
 
 	return analyzer.canTakeIterable(call, position) && noteCount(analyzer.guards.steps, read, guard)
+}
+
+// countsListed notes the check for an iterable in the list that apply or Reflect.apply hands on, as in
+// Reflect.apply(Array.from, Array, [list]). The function gets the elements one by one, as it does in
+// Array.from(list) (https://tc39.es/ecma262/multipage/reflection.html#sec-reflect.apply).
+func (search *traversalSearch) countsListed(argument, read *shimast.Node, guard stepGuard) bool {
+	analyzer := search.analyzer
+
+	call := withOuter(argument.Parent).Parent
+	if call.Kind != shimast.KindCallExpression {
+		return false
+	}
+
+	function := analyzer.functionPassed(call, skipOuter(call.Expression()))
+	arguments, isKnown := analyzer.argumentsPassed(call)
+	position := slices.Index(arguments, argument)
+
+	return function != nil && isKnown && position != notFound && analyzer.isIterable(read) &&
+		analyzer.isOfPlatform(function) &&
+		analyzer.canIterate(function, position) && noteCount(analyzer.guards.steps, read, guard)
+}
+
+// canIterate reports whether a form of a function of the library reads an argument with an iterator. Where
+// another form takes a list without one, as in Array.from, a value with an iterator is still read by it
+// (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.from).
+func (analyzer *Analyzer) canIterate(function *shimast.Node, position int) bool {
+	forms := shimchecker.Checker_getSignaturesOfType(
+		analyzer.checker, analyzer.checker.GetTypeAtLocation(function), shimchecker.SignatureKindCall,
+	)
+
+	return slices.ContainsFunc(forms, func(form *shimchecker.Signature) bool {
+		declared := analyzer.declaredParameter(form, position)
+
+		return declared != nil && analyzer.takesIterable(declared)
+	})
 }
 
 // canTakeIterable reports whether a function takes an argument as an iterable, or does not say what it takes.

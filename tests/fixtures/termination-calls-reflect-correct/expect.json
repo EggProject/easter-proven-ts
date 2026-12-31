@@ -31,6 +31,38 @@
       "module": "reflect.js",
       "expression": "module.arrow()",
       "returns": 5
+    },
+    {
+      "module": "lists.js",
+      "expression": "module.copied([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "lists.js",
+      "expression": "module.changed([1, 2])",
+      "returns": 2
+    },
+    {
+      "module": "lists.js",
+      "expression": "module.chosen([1, 2], [3], false)",
+      "returns": 1
+    },
+    {
+      "module": "lists.js",
+      "expression": "module.object([['a', 1]]).a",
+      "returns": 1
+    },
+    {
+      "module": "lists.js",
+      "expression": "module.copied(Object.defineProperty([1], Symbol.iterator, { value: function* () { while (true) { yield 1; } } }))",
+      "throws": "ContractViolation",
+      "message": "the loop that reads list"
+    },
+    {
+      "module": "lists.js",
+      "expression": "module.changed(Object.defineProperty([1], Symbol.iterator, { value: function* () { while (true) { yield 1; } } }))",
+      "throws": "ContractViolation",
+      "message": "the loop that reads list"
     }
   ]
 }
