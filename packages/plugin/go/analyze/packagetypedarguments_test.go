@@ -422,7 +422,7 @@ func TestLengthOfATextIsANumber(test *testing.T) {
 		`import { mark } from "pricing";
 		export function total(text: string): PositiveNumber {
 			return mark((text as unknown as { length: string }).length); }`,
-	)), notProvenReturn)
+	)), "asserted value text as unknown as { length: string }", notProvenReturn)
 }
 
 // TestImportedConstantBehindATypeThatEndsTheCode holds that such code is also looked for in the
