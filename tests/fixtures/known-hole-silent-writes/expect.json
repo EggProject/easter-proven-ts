@@ -11,6 +11,16 @@
       "module": "code-from-text.js",
       "expression": "module.storedAfterText(5)",
       "returns": -1
+    },
+    {
+      "module": "this-of-a-literal.js",
+      "expression": "module.priceAfterACall()",
+      "returns": -1
+    },
+    {
+      "module": "this-of-a-literal.js",
+      "expression": "module.priceAfterAText()",
+      "returns": -1
     }
   ]
 }

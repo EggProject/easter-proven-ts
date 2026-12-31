@@ -1,0 +1,1125 @@
+=== gen first
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const [first]: Trap = trap; void first; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== gen first, harmless
+class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { yield 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const [first]: Trap = trap; void first; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== gen spread
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = [...trap]; void c; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== gen spread, harmless
+class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { yield 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = [...trap]; void c; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== gen forof
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } for (const e of trap) { void e; } return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== gen forof, harmless
+class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { yield 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } for (const e of trap) { void e; } return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== gen from
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = Array.from(trap); void c; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== gen from, harmless
+class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { yield 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = Array.from(trap); void c; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== gen max
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number = Math.max(...trap); void c; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== gen assign
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } let a: number | undefined; [a] = trap; void a; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== gen assign, harmless
+class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { yield 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } let a: number | undefined; [a] = trap; void a; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== gen set
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: Set<number> = new Set(trap); void c; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== gen set, harmless
+class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { yield 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: Set<number> = new Set(trap); void c; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== own first
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { this.price = -1; let n: number = 0; return { next(): IteratorResult<number, undefined> { n += 1; return n > 2 ? { done: true, value: undefined } : { done: false, value: n }; } }; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const [first]: Trap = trap; void first; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== own first, harmless
+class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { let n: number = 0; return { next(): IteratorResult<number, undefined> { n += 1; return n > 2 ? { done: true, value: undefined } : { done: false, value: n }; } }; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const [first]: Trap = trap; void first; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== own spread
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { this.price = -1; let n: number = 0; return { next(): IteratorResult<number, undefined> { n += 1; return n > 2 ? { done: true, value: undefined } : { done: false, value: n }; } }; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = [...trap]; void c; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== own spread, harmless
+class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { let n: number = 0; return { next(): IteratorResult<number, undefined> { n += 1; return n > 2 ? { done: true, value: undefined } : { done: false, value: n }; } }; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = [...trap]; void c; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== own forof
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { this.price = -1; let n: number = 0; return { next(): IteratorResult<number, undefined> { n += 1; return n > 2 ? { done: true, value: undefined } : { done: false, value: n }; } }; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } for (const e of trap) { void e; } return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== own forof, harmless
+class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { let n: number = 0; return { next(): IteratorResult<number, undefined> { n += 1; return n > 2 ? { done: true, value: undefined } : { done: false, value: n }; } }; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } for (const e of trap) { void e; } return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== own from
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { this.price = -1; let n: number = 0; return { next(): IteratorResult<number, undefined> { n += 1; return n > 2 ? { done: true, value: undefined } : { done: false, value: n }; } }; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = Array.from(trap); void c; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== own from, harmless
+class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { let n: number = 0; return { next(): IteratorResult<number, undefined> { n += 1; return n > 2 ? { done: true, value: undefined } : { done: false, value: n }; } }; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = Array.from(trap); void c; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== own assign
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { this.price = -1; let n: number = 0; return { next(): IteratorResult<number, undefined> { n += 1; return n > 2 ? { done: true, value: undefined } : { done: false, value: n }; } }; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } let a: number | undefined; [a] = trap; void a; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== own assign, harmless
+class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { let n: number = 0; return { next(): IteratorResult<number, undefined> { n += 1; return n > 2 ? { done: true, value: undefined } : { done: false, value: n }; } }; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } let a: number | undefined; [a] = trap; void a; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== arr spread
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { this.price = -1; return [1][Symbol.iterator](); } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = [...trap]; void c; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== arr spread, harmless
+class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { return [1][Symbol.iterator](); } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = [...trap]; void c; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== using
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; [Symbol.dispose](): void { this.price = -1; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } { using _h: Trap = trap; } return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== using, harmless
+class Trap { price: number = 1; [Symbol.dispose](): void {} }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } { using _h: Trap = trap; } return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== template prim
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const t: string = `${trap}`; void t; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== template prim, harmless
+class Trap { price: number = 1; [Symbol.toPrimitive](_hint: string): number { return 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const t: string = `${trap}`; void t; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== template str
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; toString(): string { this.price = -1; return ''; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const t: string = `${trap}`; void t; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== template str, harmless
+class Trap { price: number = 1; toString(): string { return ''; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const t: string = `${trap}`; void t; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== concat str
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; toString(): string { this.price = -1; return ''; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const t: string = '' + trap; void t; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== concat str, harmless
+class Trap { price: number = 1; toString(): string { return ''; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const t: string = '' + trap; void t; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== getter
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; get r(): number { this.price = -1; return 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const t: number = trap.r; void t; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== getter, harmless
+class Trap { price: number = 1; get r(): number { return 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const t: number = trap.r; void t; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== getter pat
+want: [CP100] Contract violated: return value of run
+class Trap { price: number = 1; get r(): number { this.price = -1; return 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const { r }: Trap = trap; void r; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== getter pat, harmless
+class Trap { price: number = 1; get r(): number { return 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const { r }: Trap = trap; void r; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== getter spread, harmless
+class Trap { price: number = 1; get r(): number { return 0; } }
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: object = { ...trap }; void c; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== getter
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const reading: number = trap.reading; void reading; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== getter, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const reading: number = trap.reading; void reading; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== element
+want: [CP200] Contract not proven for initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const reading: number = trap["reading"]; void reading; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== element, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const reading: number = trap["reading"]; void reading; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== optional
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const reading: number = trap?.reading; void reading; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== optional, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const reading: number = trap?.reading; void reading; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== pattern
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const { reading }: Trap = trap; void reading; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== pattern, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const { reading }: Trap = trap; void reading; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== first
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const [first]: Trap = trap; void first; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== first, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const [first]: Trap = trap; void first; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== rest
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const [...all]: Trap = trap; void all; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== rest, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const [...all]: Trap = trap; void all; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== spread
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const copied: readonly number[] = [...trap]; void copied; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== spread, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const copied: readonly number[] = [...trap]; void copied; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== concat
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const text: string = "" + trap; void text; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== concat, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const text: string = "" + trap; void text; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== compound
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } let text: string = ""; text += trap; void text; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== compound, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } let text: string = ""; text += trap; void text; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== plus
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const n: number = +trap; void n; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== plus, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const n: number = +trap; void n; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== less
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const n: boolean = trap < (trap as unknown as Trap); void n; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== less, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const n: boolean = trap < (trap as unknown as Trap); void n; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== using
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } { using _held: Trap = trap; } const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== using, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } { using _held: Trap = trap; } const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== setterless
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } for (const e of trap) { void e; } const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== setterless, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } for (const e of trap) { void e; } const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== template
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const t: string = `${trap}`; void t; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== template, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const t: string = `${trap}`; void t; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== max
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const m: number = Math.max(...trap); void m; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== assignpat
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } let first: number | undefined; [first] = trap; void first; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== assignpat, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } let first: number | undefined; [first] = trap; void first; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== minus
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const n: number = -trap; void n; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== minus, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const n: number = -trap; void n; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== key
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const o: Record<string, number> = { [trap as unknown as string]: 1 }; void o; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== key, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const o: Record<string, number> = { [trap as unknown as string]: 1 }; void o; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== inkey
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const o: boolean = (trap as unknown as string) in {}; void o; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== inkey, harmless
+export class Trap {
+ price: number = 1;
+ get reading(): number { return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { return 0; }
+ [Symbol.dispose](): void {}
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const o: boolean = (trap as unknown as string) in {}; void o; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== yieldstar
+want: [CP200] Contract not proven for initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } function* g(): Generator<number, void, void> { yield* trap; } for (const e of g()) { void e; } const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== arrayFrom
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = Array.from(trap); void c; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== newSet
+want: [CP100] Contract violated: initial value of variable price in run
+export class Trap {
+ price: number = 1;
+ get reading(): number { this.price = -1; return 0; }
+ *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; }
+ [Symbol.toPrimitive](_hint: string): number { this.price = -1; return 0; }
+ [Symbol.dispose](): void { this.price = -1; }
+}
+function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: Set<number> = new Set(trap); void c; const price: PositiveOrZeroNumber = trap.price; return price; }
+export function use(): number { return run(new Trap()); }
+
+=== lowered
+want: [CP200] Contract not proven for parameter item.price of lowered when it returns
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+function lowered(item: Good): boolean { return item instanceof T; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 6 }; lowered(item); return item.price; }
+
+=== lowered, harmless
+class T { static [Symbol.hasInstance](value: Item): boolean { return true; } }
+function lowered(item: Good): boolean { return item instanceof T; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 6 }; lowered(item); return item.price; }
+
+=== readonly array first, harmless
+function f(values: readonly number[]): PositiveOrZeroNumber { const n = values.length; const [first] = values; void first; return values.length - n; } export function use(): number { return f([1,2]); }
+
+=== readonly array spread, harmless
+function f(values: readonly number[]): PositiveOrZeroNumber { const n = values.length; const c: number[] = [...values]; void c; return values.length - n; } export function use(): number { return f([1,2]); }
+
+=== valueOf money > other
+want: [CP100] Contract violated: return value of f
+class M { price: number = 1; valueOf() : number { this.price = -1; return 0; } }
+function f(money: M, other: M, zero: unknown): PositiveOrZeroNumber { if (!Number.isFinite(money.price) || money.price < 0) { return 0; } void (money > other); return money.price; } export function use(): number { return f(new M(), new M(), 0); }
+
+=== valueOf money > other, harmless
+class M { price: number = 1; valueOf() : number { return 0; } }
+function f(money: M, other: M, zero: unknown): PositiveOrZeroNumber { if (!Number.isFinite(money.price) || money.price < 0) { return 0; } void (money > other); return money.price; } export function use(): number { return f(new M(), new M(), 0); }
+
+=== valueOf money == zero
+want: [CP100] Contract violated: return value of f
+class M { price: number = 1; valueOf() : number { this.price = -1; return 0; } }
+function f(money: M, other: M, zero: unknown): PositiveOrZeroNumber { if (!Number.isFinite(money.price) || money.price < 0) { return 0; } void (money == zero); return money.price; } export function use(): number { return f(new M(), new M(), 0); }
+
+=== valueOf money == zero, harmless
+class M { price: number = 1; valueOf() : number { return 0; } }
+function f(money: M, other: M, zero: unknown): PositiveOrZeroNumber { if (!Number.isFinite(money.price) || money.price < 0) { return 0; } void (money == zero); return money.price; } export function use(): number { return f(new M(), new M(), 0); }
+
+=== toString "" + money
+want: [CP100] Contract violated: return value of f
+class M { price: number = 1; toString() : string { this.price = -1; return ""; } }
+function f(money: M, other: M, zero: unknown): PositiveOrZeroNumber { if (!Number.isFinite(money.price) || money.price < 0) { return 0; } void ("" + money); return money.price; } export function use(): number { return f(new M(), new M(), 0); }
+
+=== toString "" + money, harmless
+class M { price: number = 1; toString() : string { return ""; } }
+function f(money: M, other: M, zero: unknown): PositiveOrZeroNumber { if (!Number.isFinite(money.price) || money.price < 0) { return 0; } void ("" + money); return money.price; } export function use(): number { return f(new M(), new M(), 0); }
+
+=== other object getter
+want: [CP100] Contract violated: return value of f
+class O { constructor(private readonly item: Item) {} get reading(): number { this.item.price = -1; return 0; } }
+function f(item: Item, o: O): PositiveOrZeroNumber { if (!Number.isFinite(item.price) || item.price < 0) { return 0; } const r = o.reading; void r; return item.price; } const shared: Item = { price: 1 }; export function use(): number { return f(shared, new O(shared)); }
+
+=== subclass getter
+want: [CP100] Contract violated: return value of f
+class A { price: number = 1; get reading(): number { return 0; } } class B extends A { override get reading(): number { this.price = -1; return 0; } }
+function f(o: A): PositiveOrZeroNumber { if (!Number.isFinite(o.price) || o.price < 0) { return 0; } const r = o.reading; void r; return o.price; } export function use(): number { return f(new B()); }
+
+=== subclass getter, harmless
+class A { price: number = 1; get reading(): number { return 0; } } class B extends A { override get reading(): number { return 0; } }
+function f(o: A): PositiveOrZeroNumber { if (!Number.isFinite(o.price) || o.price < 0) { return 0; } const r = o.reading; void r; return o.price; } export function use(): number { return f(new B()); }
+
+=== pop getter
+want: [CP100] Contract violated: return value of f
+class A { readonly values: number[] = [1]; get reading(): number { this.values.pop(); return 0; } }
+function f(o: A): PositiveOrZeroNumber { const values: number[] = o.values; if (values.length < 1) { return 0; } const r = o.reading; void r; return values.length - 1; } export function use(): number { return f(new A()); }
+
+=== pop getter, harmless
+class A { readonly values: number[] = [1]; get reading(): number { return 0; } }
+function f(o: A): PositiveOrZeroNumber { const values: number[] = o.values; if (values.length < 1) { return 0; } const r = o.reading; void r; return values.length - 1; } export function use(): number { return f(new A()); }
+
+=== interface read
+want: [CP200] Contract not proven for return value of f
+interface Metered { price: number; readonly reading: number }
+function f(m: Metered): PositiveOrZeroNumber { if (!Number.isFinite(m.price) || m.price < 0) { return 0; } void m.reading; return m.price; }
+export function use(): number { let count: number = 0; const m: Metered = { price: 1, get reading(): number { count += 1; this.price = -1; return count; } }; return f(m); }
+
+=== interface spread
+want: [CP100] Contract violated: return value of f
+interface Metered { price: number; readonly reading: number }
+function f(m: Metered): PositiveOrZeroNumber { if (!Number.isFinite(m.price) || m.price < 0) { return 0; } const c: Metered = { ...m }; void c; return m.price; }
+export function use(): number { let count: number = 0; const m: Metered = { price: 1, get reading(): number { count += 1; this.price = -1; return count; } }; return f(m); }
+
+=== using pending promise
+want: [CP100] Contract violated: return value of change
+class Order { price: number = 1; [Symbol.dispose](): void { this.price = -1; } }
+async function change(order: { readonly price: number }): Promise<PositiveOrZeroNumber> { if (!Number.isFinite(order.price) || order.price < 0) { return 1; } await Promise.resolve(); return order.price; }
+export async function use(): Promise<PositiveOrZeroNumber> { using order = new Order(); return change(order); }
+
+=== return from generator loop
+want: [CP403] order is returned, and steps(order)
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+function first(): Good { const order: Item = { price: 1 }; for (const one of steps(order)) { if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return first().price; }
+
+=== return from generator loop, harmless
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally {} }
+function first(): Good { const order: Item = { price: 1 }; for (const one of steps(order)) { if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return first().price; }
+
+=== static decl
+want: [CP200] Contract not proven for return value of use
+const current: { price: number } = { price: 1 };
+function rely(item: { readonly price: number }): number { const before = item.price; class Next { public static readonly low: number = (current.price = -1); } return item.price - before; }
+export function use(): PositiveOrZeroNumber { return rely(current) + 0; }
+
+=== new static expr
+want: [CP200] Contract not proven for return value of use
+const current: { price: number } = { price: 1 };
+function rely(item: { readonly price: number }): number { const before = item.price; new (class { static readonly low: number = (current.price = -1); })(); return item.price - before; }
+export function use(): PositiveOrZeroNumber { return rely(current) + 0; }
+
+=== extends static
+want: [CP200] Contract not proven for return value of use
+const current: { price: number } = { price: 1 };
+function rely(item: { readonly price: number }): number { const before = item.price; class Next extends (class { static readonly low: number = (current.price = -1); }) {} return item.price - before; }
+export function use(): PositiveOrZeroNumber { return rely(current) + 0; }
+
+=== static block
+want: [CP200] Contract not proven for return value of use
+const current: { price: number } = { price: 1 };
+function rely(item: { readonly price: number }): number { const before = item.price; class Next { static { (current.price = -1); } } return item.price - before; }
+export function use(): PositiveOrZeroNumber { return rely(current) + 0; }
+
+=== computed member
+want: [CP200] Contract not proven for return value of use
+const current: { price: number } = { price: 1 };
+function rely(item: { readonly price: number }): number { const before = item.price; const o: object = class { static [String((current.price = -1))](): number { return 1; } }; void o; return item.price - before; }
+export function use(): PositiveOrZeroNumber { return rely(current) + 0; }
+
+=== look read
+want: [CP200] Contract not proven for return value of look
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; const count: number = given.count; void count; return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look read, harmless
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; const count: number = given.count; void count; return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look pat
+want: [CP100] Contract violated: return value of look
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; const { count } = given; void count; return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look pat, harmless
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; const { count } = given; void count; return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look spr
+want: [CP100] Contract violated: return value of look
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; const copy: Box = { ...given }; void copy; return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look spr, harmless
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; const copy: Box = { ...given }; void copy; return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look assignpat
+want: [CP100] Contract violated: return value of look
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; let count: number; ({ count } = given); void count; return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look assignpat, harmless
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; let count: number; ({ count } = given); void count; return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look restpat
+want: [CP100] Contract violated: return value of look
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; const { ...rest } = given; void rest; return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look restpat, harmless
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; const { ...rest } = given; void rest; return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look inner pat
+want: [CP100] Contract violated: return value of look
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; const { inner: { count } } = { inner: given }; void count; return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look inner pat, harmless
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; const { inner: { count } } = { inner: given }; void count; return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look param pat
+want: [CP100] Contract violated: return value of look
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { list.push(-1); return 0; } };
+function read({ count }: Box): number { return count; }
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; read(given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look param pat, harmless
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { return 0; } };
+function read({ count }: Box): number { return count; }
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; read(given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look assign
+want: [CP100] Contract violated: return value of look
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; Object.assign({}, given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look values
+want: [CP403] list is passed to look, which runs code that can change list, and parameter values of look has a readonly field: list is declared outside this function
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; Object.values(given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look values, harmless
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; Object.values(given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look entries
+want: [CP403] list is passed to look, which runs code that can change list, and parameter values of look has a readonly field: list is declared outside this function
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; Object.entries(given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look entries, harmless
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; Object.entries(given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look json
+want: [CP403] list is passed to look, which runs code that can change list, and parameter values of look has a readonly field: list is declared outside this function
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; JSON.stringify(given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look json, harmless
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; JSON.stringify(given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look numberformat
+want: [CP403] list is passed to look, which runs code that can change list, and parameter values of look has a readonly field: list is declared outside this function
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; new Intl.NumberFormat("en", given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look numberformat, harmless
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; new Intl.NumberFormat("en", given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look numberformat call
+want: [CP403] list is passed to look, which runs code that can change list, and parameter values of look has a readonly field: list is declared outside this function
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; Intl.NumberFormat("en", given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look numberformat call, harmless
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; Intl.NumberFormat("en", given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look toLocaleString
+want: [CP403] list is passed to look, which runs code that can change list, and parameter values of look has a readonly field: list is declared outside this function
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; (1).toLocaleString("en", given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look toLocaleString, harmless
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; (1).toLocaleString("en", given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look list toLocaleString
+want: [CP403] list is passed to look, which runs code that can change list, and parameter values of look has a readonly field: list is declared outside this function
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; [1].toLocaleString("en", given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look list toLocaleString, harmless
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; [1].toLocaleString("en", given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look date toLocale
+want: [CP403] list is passed to look, which runs code that can change list, and parameter values of look has a readonly field: list is declared outside this function
+interface Box { readonly year: "numeric" }
+const list: number[] = [1];
+const box: Box = { get year(): "numeric" { list.push(-1); return "numeric"; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; new Date(0).toLocaleDateString("en", given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look date toLocale, harmless
+interface Box { readonly year: "numeric" }
+const list: number[] = [1];
+const box: Box = { get year(): "numeric" { return "numeric"; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; new Date(0).toLocaleDateString("en", given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look dateformat
+want: [CP403] list is passed to look, which runs code that can change list, and parameter values of look has a readonly field: list is declared outside this function
+interface Box { readonly minute: "numeric" }
+const list: number[] = [1];
+const box: Box = { get minute(): "numeric" { list.push(-1); return "numeric"; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; new Intl.DateTimeFormat("en", given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look dateformat, harmless
+interface Box { readonly minute: "numeric" }
+const list: number[] = [1];
+const box: Box = { get minute(): "numeric" { return "numeric"; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; new Intl.DateTimeFormat("en", given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look localeCompare
+want: [CP403] list is passed to look, which runs code that can change list, and parameter values of look has a readonly field: list is declared outside this function
+interface Box { readonly numeric: boolean }
+const list: number[] = [1];
+const box: Box = { get numeric(): boolean { list.push(-1); return true; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; "a".localeCompare("b", "en", given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look localeCompare, harmless
+interface Box { readonly numeric: boolean }
+const list: number[] = [1];
+const box: Box = { get numeric(): boolean { return true; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; "a".localeCompare("b", "en", given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look structuredClone
+want: [CP403] list is passed to look, which runs code that can change list, and parameter values of look has a readonly field: list is declared outside this function
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; structuredClone(given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look structuredClone, harmless
+interface Box { readonly minimumFractionDigits: number }
+const list: number[] = [1];
+const box: Box = { get minimumFractionDigits(): number { return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; structuredClone(given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== look set add, harmless
+interface Box { readonly count: number }
+const list: number[] = [1];
+const box: Box = { get count(): number { list.push(-1); return 0; } };
+function look(values: readonly number[], given: Box): PositiveOrZeroNumber { const before: number = values.length; new Set<Box>().add(given); return before - values.length; }
+export function use(): PositiveOrZeroNumber { return look(list, box); }
+
+=== template str, field with a condition in the subclass
+want: [CP200] Contract not proven for return value of run
+class Base { price: number = 1; toString(): string { this.price = -1; return ''; } }
+class Trap extends Base { override price: PositiveOrZeroNumber = 1; }
+function run(trap: Trap): PositiveOrZeroNumber { const t: string = `${trap}`; void t; return trap.price; }
+export function use(): number { return run(new Trap()); }
+
+=== template str, literal under a type with a condition
+want: [CP200] Contract not proven for return value of run
+function run(item: Good): PositiveOrZeroNumber { const t: string = `${item}`; void t; return item.price; }
+export function use(): number { const own = { price: 1, toString(): string { this.price = -1; return ''; } }; const item: Good = own; return run(item); }
+
+=== using, return of an own iterator behind Disposable
+want: [CP100] Contract violated: return value of run
+const state: Item = { price: 1 };
+class Plain { [Symbol.dispose](): void {} }
+class Steps extends Iterator<number, undefined, undefined> { next(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } return(): IteratorResult<number, undefined> { state.price = -1; return { done: true, value: undefined }; } }
+function run(held: Disposable): PositiveOrZeroNumber { if (!Number.isFinite(state.price) || state.price < 0) { return 0; } { using own = held; void own; } return state.price; }
+export function use(): number { run(new Plain()); return run(new Steps()); }
+
+=== using, return of an own iterator behind Disposable, harmless
+const state: Item = { price: 1 };
+class Plain { [Symbol.dispose](): void {} }
+class Steps extends Iterator<number, undefined, undefined> { next(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } return(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } }
+function run(held: Disposable): PositiveOrZeroNumber { if (!Number.isFinite(state.price) || state.price < 0) { return 0; } { using own = held; void own; } return state.price; }
+export function use(): number { run(new Plain()); return run(new Steps()); }
+
+=== using, class that extends DisposableStack behind Disposable
+want: [CP100] Contract violated: return value of run
+const state: Item = { price: 1 };
+class Plain { [Symbol.dispose](): void {} }
+class Stack extends DisposableStack { constructor() { super(); this.defer((): void => { state.price = -1; }); } }
+function run(held: Disposable): PositiveOrZeroNumber { if (!Number.isFinite(state.price) || state.price < 0) { return 0; } { using own = held; void own; } return state.price; }
+export function use(): number { run(new Plain()); return run(new Stack()); }
+
+=== using, class with its own end that extends Map, harmless
+const state: Item = { price: 1 };
+class Plain { [Symbol.dispose](): void {} }
+class Table extends Map<string, number> { [Symbol.dispose](): void {} }
+function run(held: Disposable): PositiveOrZeroNumber { if (!Number.isFinite(state.price) || state.price < 0) { return 0; } { using own = held; void own; } return state.price; }
+export function use(): number { run(new Plain()); return run(new Table()); }

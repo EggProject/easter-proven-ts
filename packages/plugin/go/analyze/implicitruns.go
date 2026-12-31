@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -257,30 +259,222 @@ func (prover *prover) implicitRun(node *shimast.Node) {
 
 func (prover *prover) runsImplicitly(node *shimast.Node, run implicitRun) {
 	disturbed := prover.analyzer.disturbedByRun(run)
-	if disturbed.changesNothing() {
+	if disturbed.changesNothing() && !disturbed.throws {
 		return
-	}
-
-	var effects *functionEffects
-
-	if run.act == readsMember {
-		if name, known := prover.analyzer.accessedName(run.value); known {
-			effects = prover.analyzer.accessorEffects(run.value, name, getterMember)
-		}
 	}
 
 	if node.Kind == shimast.KindForOfStatement || node.Kind == shimast.KindForInStatement {
 		node = node.Expression()
 	}
 
-	prover.obligateBorrowedDuring(node, nodeText(prover.file, node), effects)
+	prover.obligateBorrowedDuring(node, nodeText(prover.file, node), prover.analyzer.effectsOfRun(run))
 
-	if run.act == readsMember {
+	switch {
+	case disturbed.changesNothing():
+	case run.act == readsMember:
 		// A getter that the object has from its prototype gets the object itself.
 		prover.startsRun(prover.epoch, prover.runOfImplicit(run))
-	} else {
+	default:
 		prover.runsElsewhere(prover.runOfImplicit(run))
 	}
+}
+
+// effectsOfRun is what the getters under a name do that an act reads, or nil for another act.
+func (analyzer *Analyzer) effectsOfRun(run implicitRun) *functionEffects {
+	if run.act != readsMember {
+		return nil
+	}
+
+	name, known := analyzer.accessedName(run.value)
+	if !known {
+		return nil
+	}
+
+	return analyzer.accessorEffects(run.value, name, getterMember)
+}
+
+// testedInstance gives the left side of an instanceof expression to Symbol.hasInstance of the right
+// side, like a call. The type of the right side does not show every function that can stand there,
+// so each one of the project that changes its argument counts.
+func (prover *prover) testedInstance(expression *shimast.BinaryExpression, tested value) {
+	analyzer := prover.analyzer
+	if expression.OperatorToken.Kind != shimast.KindInstanceOfKeyword || !analyzer.ownership {
+		return
+	}
+
+	shown := analyzer.resolvedDeclaration(expression.AsNode())
+	prover.obligateTested(expression, shown, tested)
+
+	for _, member := range analyzer.testersOf(expression.Right) {
+		if tester := testerOf(member); tester != shown {
+			prover.obligateTested(expression, tester, tested)
+		}
+
+		prover.exposeTested(member, tested)
+	}
+}
+
+// testersOf are the askingTesters that can test for a class. For a class of the library that is a
+// trap of a Proxy, or a function that the project can put into an object of the library. For a class
+// of the project whose bases are known it is every one but the members of the other classes.
+func (analyzer *Analyzer) testersOf(class *shimast.Node) []memberFunction {
+	testers := analyzer.askingTesters()
+
+	own, known := analyzer.knownLine(class)
+	if !known {
+		return testers
+	}
+
+	index := analyzer.memberIndex()
+
+	return slices.DeleteFunc(slices.Clone(testers), func(member memberFunction) bool {
+		return testerOf(member) != nil && !index.reachesLibrary(member) &&
+			(len(own) == settings.EmptyLength || isMemberOfOther(member, own))
+	})
+}
+
+// knownLine are the classes of the project from the one that an expression names to its last base:
+// none for a class of the library. It is not known when another class can stand in one of these
+// places, because instanceof finds Symbol.hasInstance of a base too.
+func (analyzer *Analyzer) knownLine(class *shimast.Node) ([]*shimast.Node, bool) {
+	var line []*shimast.Node
+
+	for class != nil && !analyzer.namesLibraryClass(analyzer.standsFor(class)) {
+		own := analyzer.projectClass(class)
+		if own == nil || slices.Contains(line, own) || hasDecorator(own) || analyzer.canGetPrototype(own) {
+			return nil, false
+		}
+
+		line = append(line, own)
+		class = extendedBy(own)
+	}
+
+	return line, true
+}
+
+// canGetPrototype reports whether a write under a name that is not known, which can be __proto__,
+// can give a class another prototype.
+func (analyzer *Analyzer) canGetPrototype(class *shimast.Node) bool {
+	return slices.ContainsFunc(analyzer.memberIndex().functions[memberKey{name: anyName, kind: calledMember}],
+		func(member memberFunction) bool { return member.unnamed && analyzer.canBeWrittenInto(member, class) })
+}
+
+// isMemberOfOther reports whether a function is written into a class as its member that is none of
+// some classes. One that the project puts into an object later is none, whatever it is written in.
+func isMemberOfOther(member memberFunction, classes []*shimast.Node) bool {
+	other := classOfMember(member.declaration)
+
+	return other != nil && !slices.Contains(classes, other) &&
+		member.into == nil && member.object == nil && !member.written
+}
+
+// askingTesters are the functions behind Symbol.hasInstance that do more with a value than to read
+// it, or that ask it for a condition. They are the same for every test.
+func (analyzer *Analyzer) askingTesters() []memberFunction {
+	index := analyzer.memberIndex()
+	if index.testers == nil {
+		index.testers = slices.DeleteFunc(slices.Clone(analyzer.instanceTests()), func(member memberFunction) bool {
+			return !analyzer.keepsTested(member) && !analyzer.hasConditions(analyzer.askedShape(testerOf(member)))
+		})
+	}
+
+	return index.testers
+}
+
+// testerOf is the function whose first parameter gets the tested value, or nil. The first
+// parameter of a trap is the target of the Proxy.
+func testerOf(member memberFunction) *shimast.Node {
+	if member.trap {
+		return nil
+	}
+
+	return member.declaration
+}
+
+// exposeTested gives a tested value to one function that can test it, when that does not only read.
+func (prover *prover) exposeTested(member memberFunction, tested value) {
+	if prover.analyzer.keepsTested(member) {
+		prover.exposeTo(prover.analyzer.testedShape(testerOf(member)), tested)
+	}
+}
+
+// resolvedDeclaration is the declaration that TypeScript finds for what an expression calls, or nil.
+func (analyzer *Analyzer) resolvedDeclaration(node *shimast.Node) *shimast.Node {
+	signature := analyzer.checker.GetResolvedSignature(node)
+	if signature == nil {
+		return nil
+	}
+
+	return signature.Declaration()
+}
+
+// keepsTested reports whether a function that instanceof runs does more with the value that it
+// tests than to read it.
+func (analyzer *Analyzer) keepsTested(member memberFunction) bool {
+	disturbed := analyzer.effectsBehind(member).disturbed
+	given := disturbed.at(settings.FirstElement)
+
+	return given.changed || given.held || given.asserted
+}
+
+// obligateTested records the obligation that a tested value has the type of the parameter.
+func (prover *prover) obligateTested(expression *shimast.BinaryExpression, declaration *shimast.Node, tested value) {
+	if declaration == nil || !prover.analyzer.isProjectFile(sourceFileOf(declaration)) ||
+		!hasParameter(declaration) {
+		return
+	}
+
+	asked := prover.analyzer.askedShape(declaration)
+	if prover.analyzer.asksNothing(declaration, asked) {
+		return
+	}
+
+	name := declarationName(argumentParameters(declaration)[settings.FirstElement])
+	prover.obligateParts(asked, tested, place{
+		node: expression.Left,
+		target: target(argumentPrefix+name, ofCallee+nodeText(prover.file, expression.Right)+"[Symbol.hasInstance]",
+			passesPrefix+name, equalsText),
+		path: "", condition: nil, optional: false, written: false,
+	})
+}
+
+// hasParameter reports whether a function gets an argument.
+func hasParameter(declaration *shimast.Node) bool {
+	return shimast.IsFunctionLike(declaration) && len(argumentParameters(declaration)) > settings.EmptyLength
+}
+
+// askedShape is the type that a function asks of the value that instanceof tests. A type parameter
+// asks for its constraint, because the body knows no more of it.
+func (analyzer *Analyzer) askedShape(declaration *shimast.Node) *shape {
+	if declaration == nil || !hasParameter(declaration) ||
+		argumentParameters(declaration)[settings.FirstElement].Type() == nil {
+		return anythingShape()
+	}
+
+	return analyzer.argumentShape(argumentParameters(declaration)[settings.FirstElement])
+}
+
+// asksNothing reports whether the type that a function with a type parameter asks has no condition.
+func (analyzer *Analyzer) asksNothing(declaration *shimast.Node, asked *shape) bool {
+	typeNode := argumentParameters(declaration)[settings.FirstElement].Type()
+
+	return typeNode != nil && analyzer.isOpen(typeNode) && !analyzer.hasConditions(asked)
+}
+
+// testedShape is the type under which a function gets the value that instanceof tests. One that
+// nobody knows, or whose type arguments are not known, gets anything.
+func (analyzer *Analyzer) testedShape(declaration *shimast.Node) *shape {
+	asked := analyzer.askedShape(declaration)
+	if declaration == nil || !hasParameter(declaration) {
+		return asked
+	}
+
+	typeNode := argumentParameters(declaration)[settings.FirstElement].Type()
+	if typeNode != nil && analyzer.isOpen(typeNode) {
+		return newShape(shapeUnsupported, nodeText(sourceFileOf(typeNode), typeNode))
+	}
+
+	return asked
 }
 
 // implicitName evaluates a computed name, which is converted to a key before the
