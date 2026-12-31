@@ -15,14 +15,14 @@ const CHECKED = "check:one";
 /**
  * Reads lines of strace.
  * @param {readonly string[]} lines - The lines of one process, which starts in the folder /work.
- * @returns {{ readonly found: Set<string>, readonly listed: Set<string>, readonly missing: Set<string>, readonly opened: Set<string> }} The paths.
+ * @returns {{ readonly found: Set<string>, readonly listed: Set<string>, readonly missing: Set<string> }} The paths.
  */
 const accessesOf = (lines) => {
   /**
    * The paths of the lines.
-   * @type {{ readonly found: Set<string>, readonly listed: Set<string>, readonly missing: Set<string>, readonly opened: Set<string> }}
+   * @type {{ readonly found: Set<string>, readonly listed: Set<string>, readonly missing: Set<string> }}
    */
-  const accesses = { found: new Set(), listed: new Set(), missing: new Set(), opened: new Set() };
+  const accesses = { found: new Set(), listed: new Set(), missing: new Set() };
   let current = FOLDER;
   for (const line of lines) {
     current = addCall(line, current, accesses);
@@ -69,14 +69,16 @@ const absolute = (names) => new Set(names.map((name) => path.join(REPOSITORY_ROO
 
 /**
  * What a task used, when these paths of the repository were accessed.
- * @param {Partial<Record<"found" | "listed" | "missing" | "opened", readonly string[]>>} paths - The paths from the root.
+ * @param {Partial<Record<"found" | "listed" | "missing", readonly string[]>>} paths - The paths from the root.
  * @returns {ReturnType<typeof usedBy>} What it used.
  */
-const used = ({ found = [], listed = [], missing = [], opened = [] }) => {
-  const [asked, folders, absent, read] = [found, listed, missing, opened].map((names) =>
-    absolute(names),
-  );
-  return usedBy({ found: asked, listed: folders, missing: absent, opened: read }, { files, links });
+const used = ({ found = [], listed = [], missing = [] }) => {
+  const accesses = {
+    found: absolute(found),
+    listed: absolute(listed),
+    missing: absolute(missing),
+  };
+  return usedBy(accesses, { files, links });
 };
 
 await test("the lines of strace name what a process opened, asked for, listed and did not find", () => {
@@ -104,7 +106,6 @@ await test("the lines of strace name what a process opened, asked for, listed an
   );
   assert.deepEqual(accesses.listed, new Set(["/work/folder"]));
   assert.deepEqual(accesses.missing, new Set(["/work/gone.txt"]));
-  assert.deepEqual(accesses.opened, new Set(["/work/place.txt", "/work/real.txt"]));
 });
 
 await test("a relative path begins in the folder that the process works in", () => {
@@ -183,8 +184,9 @@ await test("only what a change of the repository can touch counts", () => {
 await test("a file of our own package counts by its source, not by the link of npm to it", () => {
   const { files: read } = usedBy(
     {
-      ...accessesOf([]),
       found: absolute(["node_modules/@scope/own/index.js", "node_modules/@scope/other/index.js"]),
+      listed: new Set(),
+      missing: new Set(),
     },
     { files: [...files, "packages/own/index.js"], links },
   );
@@ -211,16 +213,6 @@ await test("a task has to state every file that it reads, looks for or would fin
     [{ listed: ["tests"] }, ["tests/"]],
     // It found the folder in the list of the one above, as a program does that walks through all of them.
     [{ found: ["tests"], listed: ["", "tests"] }, []],
-    // The program ttsc looks for the name of a file or a folder in the other case, to learn whether the file system tells them apart.
-    [{ found: ["docs/b.md"], listed: ["docs"], missing: ["docs/B.MD"] }, []],
-    [{ listed: [""], missing: ["DOCS"] }, []],
-    // It never opens the file, so another program read this one.
-    [
-      { found: ["docs/b.md"], listed: ["docs"], missing: ["docs/B.MD"], opened: ["docs/b.md"] },
-      ["docs/b.md", "docs/a-new-file.md"],
-    ],
-    // Nobody listed the folder, so this program knows the name, and looks for the file.
-    [{ found: ["docs/b.md"], missing: ["docs/B.MD"] }, ["docs/b.md", "docs/B.MD"]],
     // Turborepo counts the lock file itself.
     [{ missing: ["package-lock.json"] }, []],
     // What npm and Turborepo write is in no change.

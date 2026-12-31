@@ -8,13 +8,13 @@ import path from "node:path";
 import { runCaptured } from "./child-process.mjs";
 
 /**
- * Absolute paths that a command opened or asked for, folders whose content it listed, paths where it found nothing, and what of the first it opened.
- * @typedef {{ readonly found: ReadonlySet<string>, readonly listed: ReadonlySet<string>, readonly missing: ReadonlySet<string>, readonly opened: ReadonlySet<string> }} Accesses
+ * Absolute paths that a command opened or asked for, folders whose content it listed, and paths where it found nothing.
+ * @typedef {{ readonly found: ReadonlySet<string>, readonly listed: ReadonlySet<string>, readonly missing: ReadonlySet<string> }} Accesses
  */
 
 /**
  * The accesses while they are collected.
- * @typedef {{ readonly found: Pick<Set<string>, "add">, readonly listed: Pick<Set<string>, "add">, readonly missing: Pick<Set<string>, "add">, readonly opened: Pick<Set<string>, "add"> }} CollectedAccesses
+ * @typedef {{ readonly found: Pick<Set<string>, "add">, readonly listed: Pick<Set<string>, "add">, readonly missing: Pick<Set<string>, "add" | "delete"> }} CollectedAccesses
  */
 
 /**
@@ -45,6 +45,7 @@ const CURRENT_FOLDER = "(AT_FDCWD<";
 const OCTAL_BYTE = /\\(?<digits>[0-7]{1,3})/gu;
 const OCTAL = 8;
 const NOTHING_THERE = new Set(["ENOENT", "ENOTDIR"]);
+const LETTER = /[a-z]/giu;
 
 /**
  * Decodes a path that strace wrote.
@@ -56,6 +57,31 @@ const decodePath = (text) => {
     String.fromCodePoint(Number.parseInt(digits, OCTAL)),
   );
   return Buffer.from(bytes, "latin1").toString("utf8");
+};
+
+/**
+ * A path whose last name has every small letter as a capital one, and every capital one as a small one.
+ * @param {string} location - The path.
+ * @returns {string} The other path.
+ */
+const withOtherLetters = (location) => {
+  const name = path.basename(location).replaceAll(LETTER, (letter) => {
+    const small = letter.toLowerCase();
+    return letter === small ? letter.toUpperCase() : small;
+  });
+  return path.join(path.dirname(location), name);
+};
+
+/**
+ * Whether a call only asks whether the file system tells capital letters from small ones, as ttsc does in every folder with a file that a result rests on: it takes any name of the folder, finds nothing under the name with the other letters, and asks for the name itself. Neither the file nor what it holds changes the answer. A program that also opens the file adds it with that call.
+ * @param {Call} call - The call.
+ * @param {string} asked - The absolute path that it names.
+ * @param {CollectedAccesses} accesses - The accesses so far, from which the path with the other letters goes.
+ * @returns {boolean} True when it asks nothing else.
+ */
+const isQuestionForLetters = ({ error = "", opened = "" }, asked, { missing }) => {
+  const other = withOtherLetters(asked);
+  return error === "" && opened === "" && other !== asked && missing.delete(other);
 };
 
 /**
@@ -73,11 +99,9 @@ const addPath = ({ error = "", opened = "" }, asked, accesses) => {
     accesses.missing.add(asked);
   }
   // What is no file has a name such as pipe:[1] or anon_inode:[eventfd].
-  if (!path.isAbsolute(opened)) {
-    return;
+  if (path.isAbsolute(opened)) {
+    accesses.found.add(decodePath(opened));
   }
-  accesses.found.add(decodePath(opened));
-  accesses.opened.add(decodePath(opened));
 };
 
 /**
@@ -126,7 +150,7 @@ const addCall = (line, current, accesses) => {
     accesses.listed.add(folder);
   }
   const asked = path.resolve(folder === "" ? current : folder, decodePath(file));
-  if (file !== "") {
+  if (file !== "" && !isQuestionForLetters(call, asked, accesses)) {
     addPath(call, asked, accesses);
   }
   return folderAfter(line, call, { asked, current });
@@ -143,7 +167,7 @@ const readTrace = async (directory, started) => {
    * The accesses of every process.
    * @type {Readonly<Record<keyof Accesses, Set<string>>>}
    */
-  const accesses = { found: new Set(), listed: new Set(), missing: new Set(), opened: new Set() };
+  const accesses = { found: new Set(), listed: new Set(), missing: new Set() };
   const files = await opendir(directory);
   // One after the other: a command that starts thousands of processes leaves more files than a process may have open.
   for await (const { name } of files) {

@@ -26,8 +26,8 @@ import { repositoryFiles } from "./repository-files.mjs";
  */
 
 /**
- * What a task used of the repository: files by their path from its root, the folders that it listed, those that it listed or asked for, paths where it looked for a file and found none, and what it opened.
- * @typedef {{ readonly files: ReadonlySet<string>, readonly folders: ReadonlySet<string>, readonly reached: ReadonlySet<string>, readonly missing: ReadonlySet<string>, readonly opened: ReadonlySet<string> }} Used
+ * What a task used of the repository: files by their path from its root, the folders that it listed, those that it listed or asked for, and paths where it looked for a file and found none.
+ * @typedef {{ readonly files: ReadonlySet<string>, readonly folders: ReadonlySet<string>, readonly reached: ReadonlySet<string>, readonly missing: ReadonlySet<string> }} Used
  */
 
 const FAILURE = 1;
@@ -66,46 +66,12 @@ const ancestorsOf = (file) => {
 };
 
 /**
- * Whether a step listed the folder of a file.
- * @param {string} file - The file.
- * @param {ReadonlySet<string>} folders - The folders that the step listed; the root is empty.
- * @returns {boolean} True when it did.
- */
-const isListed = (file, folders) => folders.has(path.dirname(`/${file}`).slice("/".length));
-
-/**
- * A name with its small letters as capital ones and the other way round, as ttsc writes it.
- * @param {string} name - The name.
- * @returns {string} The other spelling.
- */
-const otherCase = (name) => {
-  return name.replaceAll(/[a-z]/giu, (letter) => {
-    const small = letter.toLowerCase();
-    return letter === small ? letter.toUpperCase() : small;
-  });
-};
-
-/**
- * The questions by which ttsc learns whether a file system tells small letters from capital ones: it lists a folder, looks for one of its names in the other case, and asks for the name itself when it finds nothing. Which name it takes depends on the order in which the computer lists the folder, and what the file holds changes nothing. It never opens the file, so one that the task opened counts.
- * @param {Pick<Used, "folders" | "missing" | "opened">} used - The folders that the task listed, where it found nothing, and what it opened.
- * @param {ReadonlySet<string>} known - The files and the folders of the repository.
- * @returns {Set<string>} Both spellings of each name, or only the other one of a file that the task opened.
- */
-const caseQuestions = ({ folders, missing, opened }, known) => {
-  const spellings = [...missing]
-    .filter((file) => isListed(file, folders))
-    .map((file) => [file, path.join(path.dirname(file), otherCase(path.basename(file)))])
-    .filter(([, name = ""]) => known.has(name));
-  return new Set(spellings.flat().filter((name) => !opened.has(name)));
-};
-
-/**
  * Sorts the accesses of a step by what they mean for the repository.
  * @param {import("./system-calls.mjs").Accesses} accesses - The accesses.
  * @param {{ readonly files: readonly string[], readonly links: Links }} repository - The files of the repository and the links to our own packages.
  * @returns {Used} What the step used.
  */
-const usedBy = ({ found, listed, missing, opened }, { files, links }) => {
+const usedBy = ({ found, listed, missing }, { files, links }) => {
   /**
    * Turns absolute paths into paths of the repository.
    * @param {ReadonlySet<string>} locations - The absolute paths.
@@ -127,10 +93,17 @@ const usedBy = ({ found, listed, missing, opened }, { files, links }) => {
     files: new Set(asked.filter((file) => known.has(file))),
     folders: listedFolders,
     missing: new Set(possible),
-    opened: new Set(inRepository(opened)),
     reached: listedFolders.union(new Set(asked.filter((folder) => folders.has(folder)))),
   };
 };
+
+/**
+ * Whether a step listed the folder of a file.
+ * @param {string} file - The file.
+ * @param {ReadonlySet<string>} folders - The folders that the step listed; the root is empty.
+ * @returns {boolean} True when it did.
+ */
+const isListed = (file, folders) => folders.has(path.dirname(`/${file}`).slice("/".length));
 
 /**
  * The folders that a step asked for by their name although it states no file in them. When such a folder goes, the step can fail, as for a link to it, and nothing selects the step. One that it found in the list of the folder above goes from that list too.
@@ -157,15 +130,10 @@ const foldersNotStated = ({ folders, reached }, files, isUnnoticed) => {
  */
 const notStated = ({ files: stated, name, patterns }, used, known) => {
   const exceptions = READ_WITHOUT_EFFECT.filter((one) => one.task?.test(name) ?? true);
-  const questions = caseQuestions(
-    used,
-    new Set(known.flatMap((file) => [file, ...ancestorsOf(file)])),
-  );
-  const read = used.files.difference(questions);
-  const possible = [...read]
+  const possible = [...used.files]
     .filter((file) => !NAMED_FILES.has(path.extname(file)) && isListed(file, used.folders))
     .map((file) => path.join(path.dirname(file), `${ADDED_FILE}${path.extname(file)}`));
-  const absent = used.missing.difference(questions).union(new Set(possible));
+  const absent = used.missing.union(new Set(possible));
   const starts = patterns
     .flat()
     .map((pattern) => LITERAL_START.exec(pattern)?.[EMPTY_LENGTH] ?? "");
@@ -187,7 +155,7 @@ const notStated = ({ files: stated, name, patterns }, used, known) => {
     return !isCounted && exceptions.every((exception) => !exception.file.test(file));
   };
   return [
-    ...[...read.union(absent)].filter((file) => isUnnoticed(file)),
+    ...[...used.files.union(absent)].filter((file) => isUnnoticed(file)),
     ...foldersNotStated(used, known, isUnnoticed).filter((folder) => !isOnTheWay(folder)),
   ];
 };
