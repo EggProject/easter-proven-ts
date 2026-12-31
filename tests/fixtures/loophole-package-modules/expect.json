@@ -21,6 +21,12 @@
         "contains": ["own/price-tools.mjs is JavaScript that this import runs"]
       },
       {
+        "code": "CP200",
+        "file": "nearer/stored.ts",
+        "line": 3,
+        "contains": ["\"paths\" of tsconfig.json leads to a file of the package"]
+      },
+      {
         "code": "CP900",
         "file": "src/browser-field.ts",
         "line": 1,

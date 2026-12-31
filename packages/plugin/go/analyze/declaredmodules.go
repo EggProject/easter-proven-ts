@@ -306,7 +306,7 @@ func (analyzer *Analyzer) unreadMessage(unread importedPlace, found foundModule)
 // readInPlace says what TypeScript reads in place of the module that runs.
 func (analyzer *Analyzer) readInPlace(found foundModule) string {
 	if found.name == "" {
-		return "the declaration of a module with this name in its place"
+		return "the declaration of a module with this name, or none, in its place"
 	}
 
 	return analyzer.relativePath(realPath(analyzer.program, string(found.name))) +

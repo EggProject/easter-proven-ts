@@ -45,6 +45,7 @@ func projectsWithOtherFiles() map[string]temporaryProject {
 		}, nil),
 		"a file of the package that the project replaces": projectWithPackage(map[string]string{
 			manifestOfProject: `{ "browser": { "./node_modules/pricing/index.js": "./src/lite.js" } }`,
+			"src/lite.ts":     "export function priceOf(amount: number): number { return -amount; }\n",
 		}, nil),
 		"another name for a package": projectWithPackage(map[string]string{
 			manifestOfProject: `{ "alias": { "pricing": "pricing-lite" } }`,

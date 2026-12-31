@@ -3,6 +3,14 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP900",
+        "file": "src/price.ts",
+        "line": 2,
+        "contains": [
+          "src/patch.js is JavaScript that this import runs, and TypeScript reads the declaration of a module with this name, or none"
+        ]
+      },
+      {
         "code": "TS2882",
         "file": "src/price.ts",
         "line": 2,

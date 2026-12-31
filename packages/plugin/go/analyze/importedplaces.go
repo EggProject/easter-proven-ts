@@ -524,7 +524,7 @@ func commonForm(name string) string {
 }
 
 // filesNamed returns the files in the folder of a path that a runner can take for it
-// (isNamedAs).
+// (isNamedAs), the one with the whole name first, because every runner prefers it.
 func (manifests *packageManifests) filesNamed(name string, endings []string) []string {
 	folder, base := path.Dir(name), path.Base(name)
 
@@ -545,8 +545,12 @@ func (manifests *packageManifests) filesNamed(name string, endings []string) []s
 	var named []string
 
 	for _, file := range listed[firstLetter(base)] {
-		if isNamedAs(file, base, endings) {
+		switch {
+		case file == base:
+			named = slices.Insert(named, settings.FirstElement, name)
+		case isNamedAs(file, base, endings):
 			named = append(named, path.Join(folder, file))
+		default:
 		}
 	}
 
