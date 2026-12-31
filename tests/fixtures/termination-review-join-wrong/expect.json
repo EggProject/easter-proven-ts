@@ -155,22 +155,6 @@
         "contains": ["End not proven for the recursion make -> make."]
       },
       {
-        "code": "CP100",
-        "file": "src/static-block-store.ts",
-        "line": 5,
-        "contains": [
-          "Contract violated: value assigned to Limits.lowest in class static block can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
-        ]
-      },
-      {
-        "code": "CP100",
-        "file": "src/static-block-this.ts",
-        "line": 5,
-        "contains": [
-          "Contract violated: value assigned to this.lowest in class static block can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
-        ]
-      },
-      {
         "code": "CP200",
         "file": "src/static-block-traversal.ts",
         "line": 4,

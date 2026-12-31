@@ -516,7 +516,7 @@ func (analyzer *Analyzer) Run() *Result {
 		edits := analyzer.editsOf(file, written)
 		analyzer.checkForeignContracts(file)
 		analyzer.checkModuleOwnership(file)
-		analyzer.proveStatements(file, moduleTopLevel, file.AsNode(), file.AsNode())
+		analyzer.proveStatements(file, moduleTopLevel, file.AsNode(), file.Statements.Nodes)
 		analyzer.visit(edits, file, file.AsNode())
 		analyzer.warnAwaits(file)
 
@@ -568,7 +568,7 @@ func (analyzer *Analyzer) visit(edits *fileEdits, file *shimast.SourceFile, node
 		analyzer.function(edits, file, node)
 	case node.Kind == shimast.KindClassStaticBlockDeclaration:
 		block := node.AsClassStaticBlockDeclaration().Body
-		analyzer.proveStatements(file, "class static block", block, block)
+		analyzer.proveStatements(file, "class static block", block, block.AsBlock().Statements.Nodes)
 	case node.Kind == shimast.KindPropertyDeclaration && node.Initializer() != nil:
 		analyzer.proveInitializer(file, node)
 	case isClass(node):
