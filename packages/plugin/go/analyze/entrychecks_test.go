@@ -34,28 +34,28 @@ func TestADefaultValueThatRunsCodeStandsBehindTheChecks(test *testing.T) {
 	test.Parallel()
 
 	for value, isChecked := range map[string]bool{
-		`"tea"`:                          false,
-		"`tea`":                          false,
-		"-1":                             false,
-		"true":                           false,
-		"/tea/":                          false,
-		"(null)":                         false,
-		"fixed":                          false,
-		"(fixed as unknown)":             false,
-		"(): number => make()":           false,
-		"[1, , [fixed]]":                 false,
-		`{ "a": 1, fixed }`:              false,
-		"[make()]":                       true,
-		"[...several]":                   true,
-		"{ a: make() }":                  true,
-		"{ [make()]: 1 }":                true,
-		"{ ...held }":                    true,
-		"-make()":                        true,
-		"make()":                         true,
-		"held.price":                     true,
-		"`${make()}`":                    true,
-		"(fixed > 1 ? make() : fixed)":   true,
-		"class { static made = make() }": true,
+		`"tea"`:                              false,
+		"`tea`":                              false,
+		"-1":                                 false,
+		"true":                               false,
+		"/tea/":                              false,
+		"(null)":                             false,
+		"fixed":                              false,
+		"(fixed as unknown)":                 false,
+		"(): number => make()":               false,
+		"[1, , [fixed]]":                     false,
+		`{ "a": 1, fixed }`:                  false,
+		"[make()]":                           true,
+		"[...several]":                       true,
+		"{ a: make() }":                      true,
+		"{ [make()]: 1 }":                    true,
+		"{ ...held }":                        true,
+		"-make()":                            true,
+		"make()":                             true,
+		"held.price":                         true,
+		"`${make()}`":                        true,
+		"(fixed > 1 ? make() : fixed)":       true,
+		"class Own { static made = make() }": true,
 	} {
 		test.Run(value, func(test *testing.T) {
 			test.Parallel()
@@ -74,15 +74,18 @@ export function used(price: number, kept: unknown = ` + value + `): boolean { re
 	}
 }
 
-// TestAKeyThatIsANameStaysAsItIsWritten verifies that a computed key that a declaration file repeats gets
-// no check, and one that calls a function gets it.
+// TestAKeyThatIsANameStaysAsItIsWritten verifies that a computed key that is a name gets no check, and one
+// that reads a member, which can have a getter, or calls a function gets it.
 func TestAKeyThatIsANameStaysAsItIsWritten(test *testing.T) {
 	test.Parallel()
 
-	for key, isChecked := range map[string]bool{"name": false, "Keys.Price": false, "named(price)": true} {
+	for key, isChecked := range map[string]bool{
+		"name": false, "(name)": false, "Keys.Price": true, `Keys["Price"]`: true, "Keys[named(price)]": true,
+		"named(price)": true,
+	} {
 		source := `
 const name = "price";
-enum Keys { Price = "price" }
+enum Keys { Price = "price", price = "price" }
 function named(from: number): "price" { return from > 0 ? "price" : "price"; }
 export function used(price: number, { [` + key + `]: kept }: { readonly price: number }): number {
   return name === Keys.Price || named(1) === name ? kept : price;
@@ -135,6 +138,44 @@ func TestAFieldStandsBehindTheChecksOfTheProperties(test *testing.T) {
 			test.Parallel()
 
 			if checksBefore(test, one.options, one.class, "this.keep()") != one.isChecked {
+				test.Errorf("want checks before the field: %t", one.isChecked)
+			}
+		})
+	}
+}
+
+// TestADecoratorMovesAPrivateField verifies that a private field of a class without a public value gets
+// the checks exactly where a decorator makes TypeScript move it into the constructor.
+func TestADecoratorMovesAPrivateField(test *testing.T) {
+	test.Parallel()
+
+	const (
+		moved   = `,"useDefineForClassFields":false`
+		legacy  = moved + `,"experimentalDecorators":true`
+		start   = "class Made { @kept "
+		method  = "made(): number { return 1; } "
+		private = "readonly #kept: number = this.keep(); "
+		unset   = "two?: number; "
+	)
+
+	for name, one := range map[string]struct {
+		options, class string
+		isChecked      bool
+	}{
+		"decorated method":     {options: moved, class: start + method + private, isChecked: true},
+		"field before a field": {options: moved, class: start + private + unset, isChecked: true},
+		"static method":        {options: moved, class: start + "static " + method + private, isChecked: false},
+		"class":                {options: moved, class: "@kept class Made { " + private, isChecked: false},
+		"private field":        {options: moved, class: start + private, isChecked: false},
+		"not the standard":     {options: legacy, class: start + method + private, isChecked: false},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			source := "function kept(...given: readonly unknown[]): void { given; } " + one.class +
+				"constructor(readonly price: number) {} keep(): number { return this.price; } " +
+				"read(): number { return this.#kept; } } export const made: Made = new Made(1);"
+			if checksBefore(test, one.options, source, "this.keep()") != one.isChecked {
 				test.Errorf("want checks before the field: %t", one.isChecked)
 			}
 		})

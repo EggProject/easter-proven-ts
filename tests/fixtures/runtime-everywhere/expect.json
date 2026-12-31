@@ -243,6 +243,11 @@
       "module": "before-the-body.js",
       "returns": 3,
       "expression": "module.optionalBefore({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "kind, count 0",
+      "expression": "module.withClass({ last: 0, count: 0 })"
     }
   ]
 }

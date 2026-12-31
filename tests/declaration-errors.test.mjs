@@ -1,7 +1,7 @@
 // TypeScript finds an error of a declaration file only while it makes the file, or with noEmit. ttsc check makes none, so the plugin has to ask for these errors: it must report every one that ttsc check reports without the plugin.
 import { NODE_MODULES_PATH, PLUGIN_CACHE_PATH, PROJECT_NAME } from "#scripts/settings.mjs";
 import { hasCrash, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
@@ -112,7 +112,7 @@ const writeProject = async (directory, { files, options, plugins }) => {
  * Runs ttsc in a new project.
  * @param {readonly string[]} command - The command and its options.
  * @param {Project} project - The project.
- * @returns {Promise<{ readonly status: number, readonly output: string, readonly places: readonly string[] }>} The exit code, what ttsc prints, and the place and the code of each error.
+ * @returns {Promise<{ readonly declaration: string, readonly status: number, readonly output: string, readonly places: readonly string[] }>} The declaration file of the main file, empty when there is none, the exit code, what ttsc prints, and the place and the code of each error.
  */
 const resultOf = async (command, project) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-declaration-`));
@@ -131,7 +131,10 @@ const resultOf = async (command, project) => {
       .matchAll(header)
       .map(([, file, line, column, code]) => `${file}:${line}:${column} - error ${code}`)
       .toArray();
-    return { output, places, status };
+    const declaration = await readFile(path.join(directory, "src/main.d.ts"), "utf8").catch(
+      () => "",
+    );
+    return { declaration, output, places, status };
   } finally {
     await rm(directory, { force: true, recursive: true });
   }
@@ -225,4 +228,20 @@ await test("ttsc build reports a file that it cannot write beside them", async (
   });
   assert.deepEqual(places, UNNAMED_TYPES);
   assert.match(output, /error TS5033: Could not write file '[^']*main\.js'/u);
+});
+
+await test("a declaration file repeats a computed key without the check before it", async () => {
+  const text = `export function keyOf(price: number): "price" { return price > 0 ? "price" : "price"; }
+export function priceOf(count: number, { [keyOf(count)]: kept }: { readonly price: number }): number { return count > 0 ? kept : count; }
+export class Priced { constructor(count: number, { [keyOf(1)]: kept }: { readonly price: number }) { priceOf(count, { price: kept }); } }
+`;
+  const project = { files: { ...FILES, "src/main.ts": text }, options: { declaration: true } };
+  const withoutPlugin = await resultOf(["build", "--emit"], { ...project, plugins: [] });
+  const { declaration, output, status } = await resultOf(["build", "--emit"], {
+    ...project,
+    plugins: PLUGINS,
+  });
+  assert.equal(status, 0, output);
+  assert.match(declaration, /\[keyOf\(count\)\]: kept/u);
+  assert.equal(declaration, withoutPlugin.declaration);
 });

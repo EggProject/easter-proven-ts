@@ -17,13 +17,18 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// edit inserts text at position. Of two edits at the same position, the text of
-// the one with the smaller sequence stands first.
+// edit inserts text at position. Of two edits at the same position, the text of the one with the
+// larger opening stands first, and of two with the same opening the one with the smaller sequence.
 type edit struct {
 	text     string
 	position int
+	// opening is where the expression starts that the text closes, or opensNothing.
+	opening  int
 	sequence int
 }
+
+// opensNothing is the opening of a text that closes no check.
+const opensNothing = -1
 
 // fileEdits collects the runtime checks for one source file.
 type fileEdits struct {
@@ -54,6 +59,8 @@ type fileEdits struct {
 	checksCase bool
 	// visits is set when a helper checks a recursive type.
 	visits bool
+	// hasCheckedKey is set when a check stands in a computed key of a parameter.
+	hasCheckedKey bool
 }
 
 func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
@@ -77,22 +84,29 @@ func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
 		checksPatterns: false,
 		checksCase:     false,
 		visits:         false,
+		hasCheckedKey:  false,
 		recursions:     map[*shape]recursion{},
 		classes:        map[string]bool{},
 	}
 }
 
 func (edits *fileEdits) insert(position int, text string) {
-	edits.edits = append(edits.edits, edit{position: position, text: text, sequence: len(edits.edits)})
+	edits.edits = append(edits.edits, edit{
+		position: position, text: text, opening: opensNothing, sequence: len(edits.edits),
+	})
 }
 
-// insertClosing inserts the text that closes a check, before every closing text
-// inserted earlier at the same position. Two checked expressions that end at the
-// same position lie one inside the other, and visit reaches the function around
-// the other one first, so the later text belongs to the inner check, which has to
-// be closed first.
-func (edits *fileEdits) insertClosing(position int, text string) {
-	edits.edits = append(edits.edits, edit{position: position, text: text, sequence: -len(edits.edits)})
+// insertClosing inserts the text that closes the check of an expression. Two checked expressions
+// that end at the same position lie one inside the other, and the one that starts later is the inner
+// one, which has to be closed first. The order of the insertions does not say which one that is: visit
+// reaches a function in the initial value of a field before a constructor that stands after it.
+func (edits *fileEdits) insertClosing(expression *shimast.Node, text string) {
+	edits.edits = append(edits.edits, edit{
+		position: expression.End(),
+		text:     text,
+		opening:  skipTrivia(edits.file.Text(), expression.Pos()),
+		sequence: len(edits.edits),
+	})
 }
 
 // javaScriptString renders text as a JavaScript string literal. TypeScript keeps
@@ -247,14 +261,14 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 	if checker := edits.checkerName(returns.shape); checker != "" {
 		edits.insert(start, prefix.String()+edits.exitHelper(returns)+"((")
 		location := analyzer.location(edits.file, body)
-		edits.insertClosing(body.End(), "), "+edits.returnCheckArguments(checker, name, location)+"))")
+		edits.insertClosing(body, "), "+edits.returnCheckArguments(checker, name, location)+"))")
 
 		return
 	}
 
 	if len(entry) > settings.EmptyLength {
 		edits.insert(start, prefix.String()+settings.OpenParenthesis)
-		edits.insertClosing(body.End(), "))")
+		edits.insertClosing(body, "))")
 	}
 }
 
@@ -316,7 +330,7 @@ func (analyzer *Analyzer) wrapReturn(
 	checker := edits.checkerName(returns.shape)
 	edits.insert(start, edits.exitHelper(returns)+"((")
 	edits.insertClosing(
-		expression.End(),
+		expression,
 		"), "+edits.returnCheckArguments(
 			checker,
 			name,
@@ -369,7 +383,11 @@ func (edits *fileEdits) render() string {
 	}
 
 	slices.SortFunc(edits.edits, func(first, second edit) int {
-		return cmp.Or(cmp.Compare(first.position, second.position), cmp.Compare(first.sequence, second.sequence))
+		return cmp.Or(
+			cmp.Compare(first.position, second.position),
+			cmp.Compare(second.opening, first.opening),
+			cmp.Compare(first.sequence, second.sequence),
+		)
 	})
 
 	text := edits.file.Text()

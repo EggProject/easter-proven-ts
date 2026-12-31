@@ -142,3 +142,16 @@ export function computedKey(
 ): number {
   return kept;
 }
+
+// A class without a name has the name of its parameter.
+interface Named {
+  readonly name: string;
+}
+export function withClass(
+  registry: Registry,
+  kind: Named = class {
+    static readonly made: PositiveInteger = counted({ last: 0, count: 0 });
+  },
+): string {
+  return `${kind.name}, count ${registry.count}`;
+}

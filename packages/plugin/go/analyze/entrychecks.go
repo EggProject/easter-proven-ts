@@ -65,8 +65,7 @@ func (walk *entryWalk) bind(declaration *shimast.Node) {
 		return
 	}
 
-	walk.checkBefore(calledKey(declaration.PropertyNameOrName()))
-	walk.checkBefore(declaration.Initializer())
+	walk.checkBefore(declaration)
 
 	if call, checked := walk.ofNames[name]; checked {
 		walk.checks = append(walk.checks, call)
@@ -79,32 +78,18 @@ func (walk *entryWalk) bind(declaration *shimast.Node) {
 	}
 }
 
-// checkBefore lets the checks so far run before an expression among the parameters. The start of the
-// body repeats them, because a default value runs only when its argument is missing.
-func (walk *entryWalk) checkBefore(expression *shimast.Node) {
-	if expression != nil && !runsNoCode(expression) {
-		walk.edits.runBefore(expression, walk.checks)
-	}
-}
-
-// calledKey returns the expression of a computed key, and nil for a key that is a name or a member such
-// as Keys.price. Such a key hands on no value of a parameter, and a declaration file repeats it, where a
-// check would name an unknown function.
-func calledKey(key *shimast.Node) *shimast.Node {
-	if key.Kind != shimast.KindComputedPropertyName {
-		return nil
+// checkBefore lets the checks so far run before the computed key and the default value of a declaration.
+// The start of the body repeats them, because a default value runs only when its argument is missing.
+func (walk *entryWalk) checkBefore(declaration *shimast.Node) {
+	key := declaration.PropertyNameOrName()
+	if key.Kind == shimast.KindComputedPropertyName && !runsNoCode(key.Expression()) {
+		walk.edits.runBefore(key.Expression(), walk.checks)
+		walk.edits.hasCheckedKey = walk.edits.hasCheckedKey || len(walk.checks) > settings.EmptyLength
 	}
 
-	owner := key.Expression()
-	for owner.Kind == shimast.KindPropertyAccessExpression {
-		owner = owner.Expression()
+	if value := declaration.Initializer(); value != nil && !runsNoCode(value) {
+		walk.edits.runBeforeValue(declaration, walk.checks)
 	}
-
-	if owner.Kind == shimast.KindIdentifier {
-		return nil
-	}
-
-	return key.Expression()
 }
 
 // runBefore puts checks before an expression, in a comma expression that has its value.
@@ -117,7 +102,44 @@ func (edits *fileEdits) runBefore(expression *shimast.Node, checks []string) {
 		skipTrivia(edits.file.Text(), expression.Pos()),
 		settings.OpenParenthesis+strings.Join(checks, argumentSeparator)+argumentSeparator+settings.OpenParenthesis,
 	)
-	edits.insertClosing(expression.End(), "))")
+	edits.insertClosing(expression, "))")
+}
+
+// runBeforeValue puts checks before the default value or the initial value of a declaration. A class or a
+// function without a name takes the name of the declaration, but not in a comma expression
+// (https://tc39.es/ecma262/#sec-runtime-semantics-namedevaluation), so there it is the value of a
+// property with this name.
+func (edits *fileEdits) runBeforeValue(declaration *shimast.Node, checks []string) {
+	value := declaration.Initializer()
+
+	if len(checks) == settings.EmptyLength || isPattern(declaration.Name()) || !takesName(skipOuter(value)) {
+		edits.runBefore(value, checks)
+
+		return
+	}
+
+	key := nodeText(edits.file, declaration.Name())
+	if declaration.Name().Kind != shimast.KindComputedPropertyName {
+		key = "[" + javaScriptString(declaration.Name().Text()) + "]"
+	}
+
+	edits.insert(
+		skipTrivia(edits.file.Text(), value.Pos()),
+		settings.OpenParenthesis+strings.Join(checks, argumentSeparator)+argumentSeparator+"{ "+key+": ",
+	)
+	edits.insertClosing(value, " }"+key+settings.CloseParenthesis)
+}
+
+// takesName reports whether an expression is a class or a function without a name of its own.
+func takesName(expression *shimast.Node) bool {
+	switch expression.Kind {
+	case shimast.KindArrowFunction:
+		return true
+	case shimast.KindClassExpression, shimast.KindFunctionExpression:
+		return expression.Name() == nil
+	default:
+		return false
+	}
 }
 
 // entryCheck renders the check of the value expression text of a parameter whose declared type has a
@@ -164,12 +186,63 @@ func (analyzer *Analyzer) checkBeforeFields(edits *fileEdits, functionNode *shim
 
 	fields := analyzer.movedFields(functionNode.Parent)
 
-	first := slices.IndexFunc(fields, func(field *shimast.Node) bool { return !runsNoCode(field.Initializer()) })
+	first := slices.IndexFunc(fields, func(field *shimast.Node) bool {
+		// The function that a decorator returns runs with the initial value, and gets the object.
+		return analyzer.hasStandardDecorator(field) || !runsNoCode(field.Initializer())
+	})
 	if first == notFound {
 		return
 	}
 
-	edits.runBefore(fields[first].Initializer(), analyzer.propertyChecks(edits, functionNode, name))
+	field, checks := fields[first], analyzer.propertyChecks(edits, functionNode, name)
+
+	switch {
+	case field.Initializer() == nil:
+		edits.runAsValue(field, checks)
+	case analyzer.targetHasFields() || analyzer.hasStandardDecorator(field):
+		// Here TypeScript itself moves a class without a name to a place that gives it none.
+		edits.runBefore(field.Initializer(), checks)
+	default:
+		edits.runBeforeValue(field, checks)
+	}
+}
+
+// targetHasFields reports whether the JavaScript of the target has fields of its own: the default of
+// useDefineForClassFields says it.
+func (analyzer *Analyzer) targetHasFields() bool {
+	var target shimcore.CompilerOptions
+
+	target.Target = analyzer.program.TSProgram.Options().Target
+
+	return target.GetUseDefineForClassFields()
+}
+
+// runAsValue puts checks into the initial value of a field without one. The function of a decorator gets
+// undefined for such a field, which stays its value.
+func (edits *fileEdits) runAsValue(field *shimast.Node, checks []string) {
+	if len(checks) == settings.EmptyLength {
+		return
+	}
+
+	end := field.Name().End()
+
+	if postfix := field.PostfixToken(); postfix != nil {
+		// A field with an exclamation mark cannot have an initial value.
+		if postfix.Kind == shimast.KindExclamationToken {
+			edits.insert(postfix.End()-len("!"), "/*")
+			edits.insert(postfix.End(), "*/")
+		}
+
+		end = postfix.End()
+	}
+
+	if field.Type() != nil {
+		end = field.Type().End()
+	}
+
+	edits.insert(
+		end, " = "+settings.OpenParenthesis+strings.Join(checks, argumentSeparator)+argumentSeparator+"void 0)",
+	)
 }
 
 // propertyChecks renders the checks of the parameter properties of a constructor, on the fields.
@@ -191,29 +264,68 @@ func (analyzer *Analyzer) propertyChecks(edits *fileEdits, constructor *shimast.
 	return checks
 }
 
-// movedFields returns the fields with an initial value that TypeScript moves into the constructor of a
+// movedFields returns the fields with an initial value or a decorator that TypeScript moves into the constructor of a
 // class, behind the parameter properties. From the first target with fields of its own on, the fields
 // leave the class only together with a public one, and otherwise run before these properties have their
 // values (https://github.com/microsoft/TypeScript/issues/54206).
 func (analyzer *Analyzer) movedFields(class *shimast.Node) []*shimast.Node {
-	options := analyzer.program.TSProgram.Options()
-	if options.GetEmitStandardClassFields() {
+	if analyzer.program.TSProgram.Options().GetEmitStandardClassFields() {
 		return nil
 	}
 
 	fields := slices.DeleteFunc(slices.Clone(class.Members()), func(member *shimast.Node) bool {
-		return member.Kind != shimast.KindPropertyDeclaration || isStatic(member) || member.Initializer() == nil
+		return member.Kind != shimast.KindPropertyDeclaration ||
+			member.ModifierFlags()&modifiersWithoutObject != noFlags ||
+			member.Initializer() == nil && !analyzer.hasStandardDecorator(member)
 	})
 
-	// The default of useDefineForClassFields says whether the target has fields of its own.
-	var target shimcore.CompilerOptions
-
-	target.Target = options.Target
-	if target.GetUseDefineForClassFields() && !slices.ContainsFunc(fields, isPublicField) {
+	if analyzer.targetHasFields() && !analyzer.givesPublicValue(class) {
 		return nil
 	}
 
 	return fields
+}
+
+// modifiersWithoutObject are those of the members that an emitted object does not hold.
+const modifiersWithoutObject = shimast.ModifierFlagsStatic | shimast.ModifierFlagsAmbient |
+	shimast.ModifierFlagsAbstract
+
+// givesPublicValue reports whether the emitted class with a parameter property has a public field with
+// an initial value. TypeScript writes what a decorator of the standard asked for into the initial value
+// of the next field, also of one that is written without a value: what the decorators of the methods
+// asked for into the first field, the parameter property, and that of a field into the one after it
+// (https://github.com/microsoft/typescript-go/blob/main/internal/transformers/estransforms/esdecorator.go).
+func (analyzer *Analyzer) givesPublicValue(class *shimast.Node) bool {
+	members := slices.DeleteFunc(slices.Clone(class.Members()), func(member *shimast.Node) bool {
+		return member.ModifierFlags()&modifiersWithoutObject != noFlags
+	})
+	fields := slices.DeleteFunc(slices.Clone(members), func(member *shimast.Node) bool {
+		return member.Kind != shimast.KindPropertyDeclaration
+	})
+
+	isMethodRewritten := slices.ContainsFunc(members, func(member *shimast.Node) bool {
+		return member.Kind != shimast.KindPropertyDeclaration && analyzer.hasStandardDecorator(member)
+	})
+	if isMethodRewritten {
+		return true
+	}
+
+	isWaiting := false
+
+	return slices.ContainsFunc(fields, func(field *shimast.Node) bool {
+		isRewritten := analyzer.hasStandardDecorator(field)
+		hasValue := field.Initializer() != nil || isRewritten || isWaiting
+		isWaiting = isRewritten
+
+		return hasValue && isPublicField(field)
+	})
+}
+
+// hasStandardDecorator reports whether a decorator of the standard stands on a member itself, and not only
+// on its class. With experimentalDecorators the decorators run when the class is made, before any object.
+func (analyzer *Analyzer) hasStandardDecorator(member *shimast.Node) bool {
+	return member.ModifierFlags()&shimast.ModifierFlagsDecorator != noFlags &&
+		!analyzer.program.TSProgram.Options().ExperimentalDecorators.IsTrue()
 }
 
 // isPublicField reports whether a field is neither one with a #name nor an accessor.
