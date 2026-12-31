@@ -442,6 +442,8 @@ func (analyzer *Analyzer) collectionNames(current *shimchecker.Type) []string {
 
 // collectionName is collectionNames for a type that is no union.
 func (analyzer *Analyzer) collectionName(part *shimchecker.Type) string {
+	part = analyzer.collectionPart(part)
+
 	switch analyzer.collectionOf(part) {
 	case listCollection:
 		return arrayTypeName

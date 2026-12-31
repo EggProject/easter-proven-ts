@@ -699,15 +699,65 @@ func (found *structures) recursionEndsVisited(part *recursivePart) bool {
 		return false
 	}
 
-	walk := found.newVisitedWalk(nil, part.codes)
-	if walk.waits() {
+	known := found.recursionVisited(part)
+	ends := found.visitsOnce(part, known)
+
+	if known.proof.walk.questions <= settings.VisitedQuestionLimit {
+		return ends
+	}
+
+	// The questions of the pieces before count too, so a piece that comes behind them gets its own.
+	found.visited = nil
+
+	return found.visitsOnce(part, found.recursionVisited(part))
+}
+
+// visitedRecursion is what is known about the insertions in a strongly connected part of the call graph. A
+// recursion with many reported calls is judged again after each of them, and what a place pays depends
+// only on the code that runs meanwhile, which is the same for every piece of the part.
+type visitedRecursion struct {
+	part  *recursivePart
+	proof *visitedProof
+	// paid remembers for the place of a call whether isPaid holds.
+	paid map[*shimast.Node]bool
+	// isGenerator says that a code of the piece makes a generator.
+	isGenerator bool
+}
+
+// recursionVisited is what is known for the part around some codes. Only the last one is kept.
+func (found *structures) recursionVisited(part *recursivePart) *visitedRecursion {
+	whole := commonPart(found.analyzer.recursion.graph, part.codes)
+	isGenerator := slices.ContainsFunc(part.codes, makesGenerator)
+
+	if known := found.visited; known != nil && whole != nil && known.part == whole && known.isGenerator == isGenerator {
+		return known
+	}
+
+	found.visited = &visitedRecursion{
+		part: whole, proof: newVisitedProof(found.newVisitedWalk(nil, part.codes)), paid: map[*shimast.Node]bool{},
+		isGenerator: isGenerator,
+	}
+
+	return found.visited
+}
+
+// visitsOnce is recursionEndsVisited with what is known already.
+func (found *structures) visitsOnce(part *recursivePart, known *visitedRecursion) bool {
+	if known.proof.walk.waits() {
 		return false
 	}
 
-	proof, runs := newVisitedProof(walk), found.runsOf(part)
+	runs := found.runsOf(part)
 	calling := partsAround(runs)
 	unpaid := slices.DeleteFunc(slices.Clone(runs), func(run graphRun) bool {
-		return proof.isPaid(run.site, map[*shimast.Node]bool{}) || proof.isPaidInside(run, calling)
+		// A place can run many codes, and it pays for each of them in the same way.
+		isPaid, isKnown := known.paid[run.site]
+		if !isKnown {
+			isPaid = known.proof.isPaid(run.site, map[*shimast.Node]bool{})
+			known.paid[run.site] = isPaid
+		}
+
+		return isPaid || known.proof.isPaidInside(run, calling)
 	})
 
 	return len(unpaid) < len(runs) && !hasCircle(unpaid)

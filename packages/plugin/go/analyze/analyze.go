@@ -435,7 +435,7 @@ func newObjectAnswers() objectAnswers {
 		preserved:      map[shapePair]bool{},
 		importCircles:  importCircles{},
 		openBreaks:     map[objectPair]bool{},
-		entities:       &entityNumbers{last: settings.EmptyLength},
+		entities:       &entityNumbers{last: map[entityKind]int{}},
 	}
 }
 

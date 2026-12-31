@@ -82,9 +82,32 @@ func (found *structures) runsBefore(value, place, function *shimast.Node) bool {
 		return value.Pos() < place.Pos() || !isMadeInEveryRound(value, place)
 	}
 
-	return around != nil && found.analyzer.recursion.graph.reaches(function, func(code *shimast.Node) bool {
-		return code == around
-	})
+	return around != nil && found.givingRunBy(function)[around]
+}
+
+// givingRunBy are the functions that give a value to code from outside, of those that a function runs.
+// Every walk in the function asks for each of these values, so the answer for all of them is kept: with
+// one search of the graph for each value, 1,000 files needed 38,000 searches.
+func (found *structures) givingRunBy(function *shimast.Node) map[*shimast.Node]bool {
+	index := found.partsIndex()
+
+	giving, isKnown := index.givingRunBy[function]
+	if isKnown {
+		return giving
+	}
+
+	giving = map[*shimast.Node]bool{}
+	reached := found.reachedBy([]*shimast.Node{function})
+
+	for _, value := range found.givenOutside() {
+		if around := outerFunction(value); reached[around] {
+			giving[around] = true
+		}
+	}
+
+	index.givingRunBy[function] = giving
+
+	return giving
 }
 
 // reachesOutside reports whether the call around an argument can run code from outside.

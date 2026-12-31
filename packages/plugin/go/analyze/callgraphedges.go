@@ -17,6 +17,8 @@ type runIndex struct {
 	// where somebody asks for them.
 	sharedCallers map[*shimast.Node][]sharedRun
 	sharedSites   map[*shimast.Node][]sharedRun
+	// places are those of the shared edges to each code.
+	places map[*shimast.Node][]*shimast.Node
 	// foundCallers and foundSites remember the answers.
 	foundCallers map[*shimast.Node][]graphRun
 	foundSites   map[*shimast.Node][]graphRun
@@ -27,6 +29,7 @@ func newRunIndex(graph *callGraph, leaveOut func(run graphRun) bool) *runIndex {
 	index := &runIndex{
 		graph: graph, callers: map[*shimast.Node][]graphRun{}, sites: map[*shimast.Node][]graphRun{},
 		sharedCallers: map[*shimast.Node][]sharedRun{}, sharedSites: map[*shimast.Node][]sharedRun{},
+		places:       map[*shimast.Node][]*shimast.Node{},
 		foundCallers: map[*shimast.Node][]graphRun{}, foundSites: map[*shimast.Node][]graphRun{},
 	}
 
@@ -44,7 +47,19 @@ func newRunIndex(graph *callGraph, leaveOut func(run graphRun) bool) *runIndex {
 		}
 	}
 
+	index.notePlaces()
+
 	return index
+}
+
+// notePlaces notes for each code the places of the shared edges to it. A look at every place for each code
+// grew with the square of the program.
+func (index *runIndex) notePlaces() {
+	for place, group := range index.graph.places {
+		for _, code := range group.codes {
+			index.places[code] = append(index.places[code], place)
+		}
+	}
 }
 
 // callersOf are the edges that run a code.
@@ -55,11 +70,9 @@ func (index *runIndex) callersOf(code *shimast.Node) []graphRun {
 
 	runs := slices.Clone(index.callers[code])
 
-	for place, group := range index.graph.places {
-		if group.known[code] {
-			for _, shared := range index.sharedCallers[place] {
-				runs = append(runs, index.graph.edge(shared, code))
-			}
+	for _, place := range index.places[code] {
+		for _, shared := range index.sharedCallers[place] {
+			runs = append(runs, index.graph.edge(shared, code))
 		}
 	}
 

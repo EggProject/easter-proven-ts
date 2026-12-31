@@ -138,11 +138,9 @@ type standingKey struct {
 func (flow *programFlow) eachStanding(
 	values *valueCell, stated []*shimchecker.Type, name string, watch func(held *entity),
 ) {
-	flow.each(values, func(value *entity) {
-		if value.kind == outsideEntity {
-			for _, current := range stated {
-				flow.eachOrGroup(flow.standingFor(current, name), watch)
-			}
+	flow.eachOutside(values, func(*entity) {
+		for _, current := range stated {
+			flow.eachOrGroup(flow.standingFor(current, name), watch)
 		}
 	})
 }

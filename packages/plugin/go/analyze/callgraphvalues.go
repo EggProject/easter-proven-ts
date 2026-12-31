@@ -100,11 +100,16 @@ type valueCell struct {
 	// the cell can be, or nil.
 	source *shimast.Node
 	// settled is the group of the first entities, as many as known says (settleGroups).
-	settled  *entity
+	settled *entity
+	// repeats is the cell whose first entities are the ones of this cell, in the same order, or nil. The two
+	// share the memory for them (include).
+	repeats  *valueCell
 	holds    entitySet
 	inOrder  []*entity
 	watchers []cellWatcher
-	known    int
+	// later are the cells that get every entity, while there is none.
+	later []*valueCell
+	known int
 	// number stands for the cell in the inclusions, or is 0 when it has none.
 	number     int
 	queued     bool
@@ -136,7 +141,7 @@ type cellMove struct {
 
 func newCell() *valueCell {
 	return &valueCell{
-		holds: entitySet{words: nil}, inOrder: nil, watchers: nil, source: nil, settled: nil,
+		holds: entitySet{words: nil}, inOrder: nil, watchers: nil, later: nil, repeats: nil, source: nil, settled: nil,
 		number: settings.EmptyLength, queued: false, known: settings.EmptyLength, isSettling: false, isSettled: false,
 	}
 }
@@ -167,15 +172,26 @@ func (flow *programFlow) put(cell *valueCell, held *entity) {
 		return
 	}
 
-	cell.inOrder = append(cell.inOrder, held)
+	cell.inOrder, cell.repeats = append(cell.inOrder, held), nil
+	flow.grown(cell)
+}
+
+// grown makes sure that everybody hears of the new entities of a cell.
+func (flow *programFlow) grown(cell *valueCell) {
 	flow.queue(cell)
+
+	later := cell.later
+	cell.later = nil
+
+	for _, into := range later {
+		flow.move(cell, into)
+	}
 }
 
 // number gives an entity a number when it has none yet.
 func (flow *programFlow) number(held *entity) {
 	if held.number == settings.EmptyLength {
-		flow.graph.analyzer.entities.last++
-		held.number = flow.graph.analyzer.entities.last
+		held.number = flow.graph.analyzer.entities.next(held.kind)
 	}
 }
 
@@ -248,6 +264,21 @@ func (cell *valueCell) expanded() []*entity {
 	return tree.inOrder
 }
 
+// holdsAny reports whether a cell holds an entity that a condition accepts, also in the groups that were not
+// seen before. It stops at the first one.
+func (cell *valueCell) holdsAny(seen map[*entity]bool, accepts func(held *entity) bool) bool {
+	return slices.ContainsFunc(cell.inOrder, func(held *entity) bool {
+		if held.kind != groupEntity {
+			return accepts(held)
+		}
+
+		isSeen := seen[held]
+		seen[held] = true
+
+		return !isSeen && held.held.cell.holdsAny(seen, accepts)
+	})
+}
+
 // queue notes that a cell has watchers that do not know all of its entities.
 func (flow *programFlow) queue(cell *valueCell) {
 	if !cell.queued {
@@ -256,9 +287,16 @@ func (flow *programFlow) queue(cell *valueCell) {
 	}
 }
 
-// move makes everything that from holds, now or later, a value of into.
+// move makes everything that from holds, now or later, a value of into. Four of five inclusions of a
+// program lead out of a cell that never holds anything, and such a cell only notes where they lead.
 func (flow *programFlow) move(from, into *valueCell) {
 	if from == into || into == flow.ignored {
+		return
+	}
+
+	if flow.given == nil && len(from.inOrder) == settings.EmptyLength {
+		from.later = append(from.later, into)
+
 		return
 	}
 
@@ -337,10 +375,28 @@ func (flow *programFlow) tellNext(cell *valueCell, index int) bool {
 
 // include tells an inclusion of the entities that are new. Most often the other cell has all of them
 // already, from other places.
+//
+// Many cells get all that they hold from one other cell, such as the parameters through which a list goes
+// from function to function. Such a cell takes the list of the entities as it is: with a copy in each cell,
+// 1,000 files held 15 million entities, and 300 files one million. So sets that are the same are stored once
+// (https://opus.lib.uts.edu.au/bitstream/10453/157578/2/sas21.pdf).
 func (flow *programFlow) include(cell *valueCell, index int, into *valueCell) {
 	watcher := &cell.watchers[index]
-	fresh := cell.inOrder[watcher.told:]
+	known := watcher.told
+	fresh := cell.inOrder[known:]
 	watcher.told = len(cell.inOrder)
+
+	if len(fresh) == settings.EmptyLength {
+		return
+	}
+
+	if into.isRepeatOf(cell, known) {
+		into.repeats, into.inOrder = cell, slices.Clip(cell.inOrder)
+		into.holds.words = append(into.holds.words[:settings.EmptyLength], cell.holds.words...)
+		flow.grown(into)
+
+		return
+	}
 
 	if len(fresh) > singleMember && into.holds.hasAll(&cell.holds) {
 		return
@@ -349,6 +405,12 @@ func (flow *programFlow) include(cell *valueCell, index int, into *valueCell) {
 	for _, held := range fresh {
 		flow.put(into, held)
 	}
+}
+
+// isRepeatOf reports whether a cell holds the first entities of another one, as many as known says, and
+// nothing else.
+func (cell *valueCell) isRepeatOf(source *valueCell, known int) bool {
+	return len(cell.inOrder) == known && (known == settings.EmptyLength || cell.repeats == source)
 }
 
 // member is the cell of a named member of an entity.

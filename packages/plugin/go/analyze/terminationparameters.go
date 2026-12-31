@@ -356,10 +356,19 @@ func (analyzer *Analyzer) ownMethod(callee *shimast.Node) *shimast.Node {
 
 // keepsCode reports whether a declaration is a method with code that nothing replaces.
 func (analyzer *Analyzer) keepsCode(declaration *shimast.Node) bool {
-	return declaration.Kind == shimast.KindMethodDeclaration && isCode(declaration) &&
-		analyzer.everyNaming(declaration.Name(), func(node *shimast.Node) bool {
+	if declaration.Kind != shimast.KindMethodDeclaration || !isCode(declaration) {
+		return false
+	}
+
+	keeps, isKnown := analyzer.keptCode[declaration]
+	if !isKnown {
+		keeps = analyzer.everyNaming(declaration.Name(), func(node *shimast.Node) bool {
 			return !givesMember(node) || !analyzer.canStandFor(node, declaration)
 		})
+		analyzer.keptCode[declaration] = keeps
+	}
+
+	return keeps
 }
 
 // isPrivateMember reports whether only the class of a member can name it.

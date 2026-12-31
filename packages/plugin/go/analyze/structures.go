@@ -36,6 +36,12 @@ type structures struct {
 	edges *runIndex
 	// cycles remembers which values were found to have no cycle.
 	cycles map[cycleQuestion]*obstacle
+	// reached is the last answer of reachedBy for a recursion.
+	reached reachedCodes
+	// visited is the last answer of recursionVisited.
+	visited *visitedRecursion
+	// states remembers what each call of a recursion does with the parameters (statesOf).
+	states map[graphRun][]stateChange
 	// shared remembers the variables that alone hold a list.
 	shared map[*shimast.Symbol]*variableList
 	// filled remembers what the variables with a list get after their declaration.
@@ -84,7 +90,8 @@ func newStructures(analyzer *Analyzer) *structures {
 		analyzer: analyzer, index: nil, stores: nil, openSites: nil,
 		codeParts: map[*shimast.Node]*codePart{}, unchanged: map[string]*partChanges{},
 		edges:  nil,
-		cycles: map[cycleQuestion]*obstacle{}, filled: map[*shimast.Symbol]*filledContents{},
+		cycles: map[cycleQuestion]*obstacle{}, reached: reachedCodes{part: nil, codes: nil},
+		visited: nil, states: map[graphRun][]stateChange{}, filled: map[*shimast.Symbol]*filledContents{},
 		literals: map[*shimast.Symbol]*shimast.Node{},
 		results:  map[*shimast.Node]helperPath{}, puts: map[*shimast.Node]helperPath{},
 		shared: map[*shimast.Symbol]*variableList{}, asked: nil, known: map[string]*structureObligation{},

@@ -342,12 +342,16 @@ func (analyzer *Analyzer) namedVariable(identifier *shimast.Node) *shimast.Symbo
 		return nil
 	}
 
-	symbol := analyzer.checker.GetSymbolAtLocation(identifier)
-	if symbol == nil {
-		return nil
+	variable, isKnown := analyzer.variables[identifier]
+	if !isKnown {
+		if symbol := analyzer.checker.GetSymbolAtLocation(identifier); symbol != nil {
+			variable = analyzer.checker.SkipAlias(symbol)
+		}
+
+		analyzer.variables[identifier] = variable
 	}
 
-	return analyzer.checker.SkipAlias(symbol)
+	return variable
 }
 
 // makesCollection reports whether an expression makes a new array, Set or Map

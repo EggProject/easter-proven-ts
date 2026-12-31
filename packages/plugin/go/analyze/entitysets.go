@@ -15,9 +15,17 @@ type entitySet struct {
 	words []entityWord
 }
 
-// entityNumbers says which numbers the entities have already.
+// entityNumbers says which numbers the entities have already. Each kind has a range of its own. When the
+// groups and the functions stood between the objects, most words of a set of objects had one or two bits.
 type entityNumbers struct {
-	last int
+	last map[entityKind]int
+}
+
+// next is a new number for an entity of a kind.
+func (numbers *entityNumbers) next(kind entityKind) int {
+	numbers.last[kind]++
+
+	return int(kind)<<bitsOfKindRange + numbers.last[kind]
 }
 
 // entityWord has the numbers from its place on, each as one bit.
@@ -26,10 +34,12 @@ type entityWord struct {
 	bits  uint64
 }
 
-// The bits of a word, and the bytes of a number.
+// The bits of a word, the bytes of a number, and the size of a range.
 const (
 	bitsOfWord    = 64
 	bytesOfNumber = 8
+	// bitsOfKindRange are the bits for the numbers of one kind.
+	bitsOfKindRange = 40
 )
 
 // wordOf is the word that has only one number.

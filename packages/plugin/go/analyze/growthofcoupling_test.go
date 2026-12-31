@@ -31,6 +31,18 @@ func coupledPrograms() []growingProgram {
 			end: "",
 		},
 		{
+			name: "a chain of functions that hand on a sorted copy", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "interface Order { readonly name: string; readonly price: number }\n" +
+				"export function joined0(orders: readonly Order[]): number { return orders.length; }\n",
+			step: "export function joined#(orders: readonly Order[]): number {\n" +
+				"  const result: Record<string, number> = {};\n" +
+				"  for (const order of orders) { result[order.name] = order.price; }\n" +
+				"  const sorted = [...orders].sort((left: Order, right: Order): number => " +
+				"right.price - left.price);\n" +
+				"  return Object.values(result).length + joined#-(sorted);\n}\n",
+			end: "",
+		},
+		{
 			name: "a traversal that calls a chain of functions", steps: settings.GrowthStepsOfCheapestPrograms,
 			start: "interface Way { readonly name: string }\n" +
 				"function call0(values: number[], way: Way, count: number): number {\n" +

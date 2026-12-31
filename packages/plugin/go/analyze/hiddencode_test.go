@@ -9,6 +9,13 @@ func TestHiddenTraversals(test *testing.T) {
 	expectPrograms(test, "hidden-traversals.txt")
 }
 
+// TestCollectionsOfSeveralKinds verifies that forEach of a Set or a Map is judged whatever else its type says:
+// it can be undefined, a list or a class of the project, or have further fields.
+func TestCollectionsOfSeveralKinds(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "collections-of-several-kinds.txt")
+}
+
 // TestRegularExpressionMembers verifies that the end of a class that extends RegExp takes in what the library
 // runs of it: flags reads eight fields, and split and matchAll make a new object of the class.
 func TestRegularExpressionMembers(test *testing.T) {
