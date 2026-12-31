@@ -750,7 +750,7 @@ func (analyzer *Analyzer) isKnownArgument(argument *shimast.Node, isWalked bool)
 		return analyzer.iteratesKnown(argument.Expression())
 	}
 
-	return !isWalked || !analyzer.isReadArgument(argument, "") || analyzer.iteratesKnown(argument)
+	return !isWalked || !analyzer.isReadArgument(argument) || analyzer.iteratesKnown(argument)
 }
 
 // iteratesKnown reports whether taking the elements of a value runs no code of the project.

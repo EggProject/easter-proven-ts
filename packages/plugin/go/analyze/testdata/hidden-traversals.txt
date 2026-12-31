@@ -1,0 +1,244 @@
+=== endless method of the prototype
+want: [CP200] End not proven for the call
+function* make(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+export function f(): void {
+  const g: Generator<number, undefined, undefined> = make();
+  void Iterator.prototype.toArray.call(g);
+}
+
+=== endless own method
+want: [CP200] End not proven for the call
+function* make(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+export function f(): void {
+  const g: Generator<number, undefined, undefined> = make();
+  void g.toArray.call(g);
+}
+
+=== endless Reflect apply
+want: [CP200] End not proven for the call
+function* make(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+export function f(): void {
+  const g: Generator<number, undefined, undefined> = make();
+  void Reflect.apply(g.toArray, g, []);
+}
+
+=== endless bound and called
+want: [CP200] End not proven for the call
+function* make(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+export function f(): void {
+  const g: Generator<number, undefined, undefined> = make();
+  void g.toArray.bind(g)();
+}
+
+=== endless bound in a constant
+want: [CP200] End not proven for the call
+function* make(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+export function f(): void {
+  const g: Generator<number, undefined, undefined> = make();
+  const all: () => number[] = g.toArray.bind(g);
+  void all();
+}
+
+=== endless forEach through apply
+want: [CP200] End not proven for the call
+function* make(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+export function f(): void {
+  const g: Generator<number, undefined, undefined> = make();
+  void Iterator.prototype.forEach.apply(g, [(): void => {}]);
+}
+
+=== endless method behind an assertion
+want: [CP200] End not proven for the call
+function* make(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+export function f(): void {
+  const g: Generator<number, undefined, undefined> = make();
+  void (g.toArray as () => number[])();
+}
+
+=== endless method that forEach runs
+want: [CP200] End not proven for the call
+function* make(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+export function f(): void {
+  const g: Generator<number, undefined, undefined> = make();
+  void [1].forEach(g.toArray, g);
+}
+
+=== endless drop
+want: [CP200] End not proven for the call
+function* make(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+export function f(): void {
+  const g: Generator<number, undefined, undefined> = make();
+  void Iterator.prototype.drop.call(g, 5).next();
+}
+
+=== endless filter
+want: [CP200] End not proven for the call
+function* make(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+export function f(): void {
+  const g: Generator<number, undefined, undefined> = make();
+  void Iterator.prototype.filter.call(g, (): boolean => false).next();
+}
+
+=== endless method in a pattern
+want: [CP200] End not proven for the call
+function* make(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+export function f(): void {
+  const { toArray } = make();
+  void toArray.call(make());
+}
+
+=== take of an endless one
+function* make(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+export function f(): void {
+  const g: Generator<number, undefined, undefined> = make();
+  void Iterator.prototype.toArray.call(g.take(3));
+}
+
+=== list bound in a constant
+export function f(): void {
+  const g: IteratorObject<number, undefined, unknown> = [1, 2].values();
+  const all: () => number[] = g.toArray.bind(g);
+  void all();
+}
+
+=== list with the method of the prototype
+export function f(): void {
+  const g: IteratorObject<number, undefined, unknown> = [1, 2].values();
+  void Iterator.prototype.toArray.call(g);
+}
+
+=== list with its own method
+export function f(): void {
+  const g: IteratorObject<number, undefined, unknown> = [1, 2].values();
+  void g.toArray.call(g);
+}
+
+=== list without a name
+export function f(): void {
+  void Iterator.prototype.toArray.call([1, 2].values());
+}
+
+=== list with a function
+export function f(): void {
+  void Iterator.prototype.some.call([1, 2].values(), (n: unknown): boolean => n === 1);
+}
+
+=== list through Reflect apply
+export function f(): void {
+  const g: ArrayIterator<number> = [1, 2].values();
+  void Reflect.apply(g.toArray, g, []);
+}
+
+=== endless keys in the method of the prototype
+want: [CP200] End not proven for the call
+function* ones(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+const like: ReadonlySetLike<number> = { size: 3, has: (): boolean => true, keys: (): Iterator<number> => ones() };
+export function f(): void {
+  const set: Set<number> = new Set([1]);
+  void Set.prototype.union.call(set, like);
+}
+
+=== endless keys in its own method
+want: [CP200] End not proven for the call
+function* ones(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+const like: ReadonlySetLike<number> = { size: 3, has: (): boolean => true, keys: (): Iterator<number> => ones() };
+export function f(): void {
+  const set: Set<number> = new Set([1]);
+  void set.union.call(set, like);
+}
+
+=== endless keys through Reflect apply
+want: [CP200] End not proven for the call
+function* ones(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+const like: ReadonlySetLike<number> = { size: 3, has: (): boolean => true, keys: (): Iterator<number> => ones() };
+export function f(): void {
+  const set: Set<number> = new Set([1]);
+  void Reflect.apply(set.union, set, [like]);
+}
+
+=== endless keys in a bound method
+want: [CP200] End not proven for the call
+function* ones(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+const like: ReadonlySetLike<number> = { size: 3, has: (): boolean => true, keys: (): Iterator<number> => ones() };
+export function f(): void {
+  const set: Set<number> = new Set([1]);
+  void set.union.bind(set)(like);
+}
+
+=== endless keys in a bound constant
+want: [CP200] End not proven for the call
+function* ones(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+const like: ReadonlySetLike<number> = { size: 3, has: (): boolean => true, keys: (): Iterator<number> => ones() };
+export function f(): void {
+  const set: Set<number> = new Set([1]);
+  const join: (l: ReadonlySetLike<number>) => Set<number> = set.union.bind(set);
+  void join(like);
+}

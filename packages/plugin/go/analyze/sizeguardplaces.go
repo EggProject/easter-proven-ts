@@ -315,7 +315,7 @@ func (search *traversalSearch) countsArgument(argument, read *shimast.Node, guar
 	callee := skipOuter(call.Expression())
 	name := accessedName(callee)
 
-	if name != nil && slices.Contains(setComparisons(), name.Text()) {
+	if analyzer.readsKeys(call, position) {
 		analyzer.guards.comparisons[argument] = true
 
 		return true
@@ -330,7 +330,14 @@ func (search *traversalSearch) countsArgument(argument, read *shimast.Node, guar
 	guard.isCopied = search.runsNothing() && !analyzer.isLazyCall(call, name) &&
 		(call.Kind == shimast.KindCallExpression || analyzer.isGlobalLibrary(callee))
 
-	return noteCount(analyzer.guards.steps, read, guard)
+	return analyzer.canTakeIterable(call, position) && noteCount(analyzer.guards.steps, read, guard)
+}
+
+// canTakeIterable reports whether a function takes an argument as an iterable, or does not say what it takes.
+func (analyzer *Analyzer) canTakeIterable(call *shimast.Node, position int) bool {
+	declared := analyzer.declaredParameter(analyzer.checker.GetResolvedSignature(call), position)
+
+	return declared == nil || analyzer.takesIterable(declared)
 }
 
 // readsByLength reports whether a function of the library reads an argument by its length
@@ -342,7 +349,16 @@ func (analyzer *Analyzer) readsByLength(call, name *shimast.Node, position int) 
 
 	declared := analyzer.declaredParameter(analyzer.checker.GetResolvedSignature(call), position)
 
-	return declared != nil && !analyzer.takesIterable(declared)
+	return declared != nil && !analyzer.takesIterable(declared) &&
+		analyzer.checker.GetPropertyOfType(declared, lengthProperty) != nil
+}
+
+// readsKeys reports whether a function of the library reads the keys of an argument, as the methods that
+// compare sets do: its parameter has the method keys and no iterator.
+func (analyzer *Analyzer) readsKeys(call *shimast.Node, position int) bool {
+	declared := analyzer.declaredParameter(analyzer.checker.GetResolvedSignature(call), position)
+
+	return declared != nil && !analyzer.takesIterable(declared) && analyzer.hasMethod(declared, keysMethod)
 }
 
 // isLazyCall reports whether a call returns an iterator that reads its argument later.
