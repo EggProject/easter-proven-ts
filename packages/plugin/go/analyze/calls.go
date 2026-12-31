@@ -174,7 +174,11 @@ func (prover *prover) changedByCall(node *shimast.Node, effects *functionEffects
 	}
 
 	prover.exposeLentParts(lent)
-	prover.runsElsewhere(prover.runOfCallbacks(node))
+
+	run := prover.runOfCallbacks(node)
+	run.isElsewhere = !prover.changesOwnList(node)
+	prover.startsRun(prover.epoch, run)
+
 	prover.lend(lent)
 }
 

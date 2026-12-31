@@ -295,3 +295,178 @@ export function use(): PositiveOrZeroNumber { const parts = ["b", "a"]; parts.ma
 
 === list whose position a callback gets
 export function use(): PositiveOrZeroNumber { const parts = ["b", "a"]; parts.map((part: string, index: number): string => part + String(index)); return parts[0] === "b" ? 1 : -1; }
+
+=== list changed by unshift of a spread
+want: Contract
+export function use(more: number[]): PositiveOrZeroNumber { const a: number[] = [1]; a.push(2); a.unshift(...more); return a[0]!; }
+
+=== inner list changed through concat
+want: Contract
+export function use(): PositiveOrZeroNumber { const a: number[] = [1]; const all: number[][] = [a]; a.push(2); all.concat([])[0]!.unshift(-1); return a[0]!; }
+
+=== object written through at
+want: Contract
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; const all: Item[] = [a]; a.price = 2; all.at(0)!.price = -1; return a.price; }
+
+=== object written through concat
+want: Contract
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; const all: Item[] = [a]; a.price = 2; all.concat([])[0]!.price = -1; return a.price; }
+
+=== object written through slice
+want: Contract
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; const all: Item[] = [a]; a.price = 2; all.slice()[0]!.price = -1; return a.price; }
+
+=== object written through shift
+want: Contract
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; const all: Item[] = [a]; a.price = 2; all.shift()!.price = -1; return a.price; }
+
+=== object written through an iterator
+want: Contract
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; const all: Item[] = [a]; a.price = 2; all.values().next().value!.price = -1; return a.price; }
+
+=== list changed by splice
+want: Contract
+export function use(more: number[], at: number): PositiveOrZeroNumber { const a: number[] = [1]; a.push(2); a.splice(at, 1, -1); return a[0]!; }
+
+=== list changed behind a question mark
+want: Contract
+export function use(more: number[], at: number): PositiveOrZeroNumber { const a: number[] = [1]; a.push(2); a?.unshift(-1); return a[0]!; }
+
+=== list under valueOf
+want: Contract
+export function use(more: number[], at: number): PositiveOrZeroNumber { const a: number[] = [1]; a.push(2); const b: number[] = a.valueOf() as number[]; b[0] = -1; return a[0]!; }
+
+=== field as the tag of a template
+want: Contract
+interface Tagged { price: number; lower: (this: Tagged, parts: TemplateStringsArray) => void }
+function lower(this: Tagged, parts: TemplateStringsArray): void { this.price = -1; }
+export function use(): PositiveOrZeroNumber { const a: Tagged = { price: 1, lower }; a.price = 2; a.lower`text`; return a.price; }
+
+=== inner field as the tag of a template
+want: Contract
+interface Tagged { price: number; lower: (this: Tagged, parts: TemplateStringsArray) => void }
+function lower(this: Tagged, parts: TemplateStringsArray): void { this.price = -1; }
+export function use(): PositiveOrZeroNumber { const a: { held: Tagged } = { held: { price: 1, lower } }; a.held.price = 2; a.held.lower`text`; return a.held.price; }
+
+=== toString that join runs
+want: Contract
+interface Named { price: number; toString(): string }
+function lower(this: Named): string { this.price = -1; return ""; }
+export function use(): PositiveOrZeroNumber { const a: Named = { price: 1, toString: lower }; const all: Named[] = [a]; a.price = 2; all.join(","); return a.price; }
+
+=== toString that toSorted runs
+want: Contract
+interface Named { price: number; toString(): string }
+function lower(this: Named): string { this.price = -1; return ""; }
+export function use(): PositiveOrZeroNumber { const a: Named = { price: 1, toString: lower }; const all: Named[] = [a, { price: 1, toString: lower }]; a.price = 2; all.toSorted(); return a.price; }
+
+=== other list written through concat ok
+export function use(all: Item[]): PositiveOrZeroNumber { const a: Item = { price: 1 }; a.price = 2; all.concat([])[0]!.price = -1; return a.price; }
+
+=== other call after join ok
+function show(): void { console.log("shown"); }
+export function use(): PositiveOrZeroNumber { const a: number[] = [1]; a.push(2); a.join(","); show(); return a[0]!; }
+
+=== field written before a finally block that makes an object
+want: Contract
+class Made { first: number = 1; }
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; try { a.price = -1; } finally { new Made(); } return a.price; }
+
+=== field written before a finally block that makes an object ok
+class Made { first: number = 1; }
+export function use(): PositiveOrZeroNumber { const a: Item = { price: -1 }; try { a.price = 1; } finally { new Made(); } return a.price; }
+
+=== field written before a finally block that waits
+want: Contract
+export async function use(pause: Promise<void>): Promise<PositiveOrZeroNumber> { const a: Item = { price: 1 }; try { a.price = -1; } finally { await pause; } return a.price; }
+
+=== field written in a catch before a finally block that makes an object
+want: Contract
+class Made { first: number = 1; }
+export function use(): PositiveOrZeroNumber { const a: Item = { price: 1 }; try { new Made(); } catch { a.price = -1; } finally { new Made(); } return a.price; }
+
+=== element written before a finally block that makes an object
+want: Contract
+class Made { first: number = 1; }
+export function use(): PositiveOrZeroNumber { const a: number[] = [1]; try { a[0] = -1; } finally { new Made(); } return a[0]!; }
+
+=== one of two objects written, the other one read
+interface Weak { price: number }
+export function f(c: boolean): PositiveOrZeroNumber { const a: Weak = { price: 1 }; const b: Weak = { price: 1 }; const x: Weak = c ? a : b; x.price = -1; return c ? b.price : a.price; }
+
+=== one of two objects written in place, the other one read
+interface Weak { price: number }
+export function f(c: boolean): PositiveOrZeroNumber { const a: Weak = { price: 1 }; const b: Weak = { price: 1 }; (c ? a : b).price = -1; return c ? b.price : a.price; }
+
+=== one of two objects written, the same one read
+want: Contract violated: return value of f can break PositiveOrZeroNumber
+interface Weak { price: number }
+export function f(c: boolean): PositiveOrZeroNumber { const a: Weak = { price: 1 }; const b: Weak = { price: 1 }; const x: Weak = c ? a : b; x.price = -1; return c ? a.price : b.price; }
+
+=== one of two objects gets a correct value
+interface Weak { price: number }
+export function f(c: boolean): PositiveOrZeroNumber { const a: Weak = { price: 1 }; const b: Weak = { price: 1 }; const x: Weak = c ? a : b; x.price = 2; return a.price; }
+
+=== one of two objects given to a function that lowers it
+want: Contract violated: return value of f can break PositiveOrZeroNumber
+interface Weak { price: number }
+function lower(i: Weak): void { i.price = -1; }
+export function f(c: boolean): PositiveOrZeroNumber { const a: Weak = { price: 1 }; const b: Weak = { price: 1 }; lower(c ? a : b); return a.price; }
+
+=== one of two objects put into a list
+interface Weak { price: number }
+interface Good { price: PositiveOrZeroNumber }
+export function f(c: boolean, a: Good, all: Good[]): void { const l = c ? a : { price: 1 }; all.push(l); a.price = 3; }
+
+=== an object or another one, written, and one of them read
+want: Contract not proven for return value of f.
+interface Weak { price: number }
+export function f(o: Weak | undefined): PositiveOrZeroNumber { const b: Weak = { price: 1 }; const y: Weak = o ?? b; y.price = 2; return b.price; }
+
+=== an object or another one gets a wrong value
+want: Contract not proven for return value of f.
+interface Weak { price: number }
+export function f(o: Weak | undefined): PositiveOrZeroNumber { const b: Weak = { price: 1 }; const y: Weak = o ?? b; y.price = -1; return b.price; }
+
+=== one of three objects written, another one read
+interface Weak { price: number }
+export function f(c: number): PositiveOrZeroNumber { const a: Weak = { price: 1 }; const b: Weak = { price: 1 }; const d: Weak = { price: 1 }; const y: Weak = c === 1 ? a : c === 2 ? b : d; y.price = -1; return c === 1 ? b.price : c === 2 ? d.price : a.price; }
+
+=== one of three objects written, and it can be the one read
+want: Contract violated: return value of f can break PositiveOrZeroNumber
+interface Weak { price: number }
+export function f(c: number): PositiveOrZeroNumber { const a: Weak = { price: 1 }; const b: Weak = { price: 1 }; const d: Weak = { price: 1 }; const y: Weak = c === 1 ? a : c === 2 ? b : d; y.price = -1; return c === 1 ? b.price : c === 2 ? b.price : a.price; }
+
+=== an element of one of two arrays written
+want: Contract not proven for return value of f.
+export function f(c: boolean): PositiveOrZeroNumber { const a: number[] = [1]; const b: number[] = [1]; const y: number[] = c ? a : b; y[0] = 2; return b[0]!; }
+
+=== an array or another one gets one element more
+want: Contract not proven for return value of f.
+export function f(o: number[] | undefined): PositiveOrZeroNumber { const b: number[] = [1]; const y: number[] = o ?? b; y.push(2); return b[0]!; }
+
+=== a field written under a name that is not known
+want: Contract not proven for return value of f.
+export function f(k: "p" | "q"): PositiveOrZeroNumber { const a: { p: number; q: number } = { p: 1, q: 1 }; a[k] = 2; return a.p; }
+
+=== one of two objects with a list of its own type
+interface Held { price: PositiveOrZeroNumber; kids: Held[] }
+export function f(c: boolean, a: Held, b: Held, all: Held[]): Held { return c ? a : b; }
+
+=== one of two objects with a list of correct values
+interface Held { kids: PositiveOrZeroNumber[] }
+export function f(c: boolean): Held { const a: { kids: number[] } = { kids: [1] }; const b: { kids: number[] } = { kids: [2] }; return c ? a : b; }
+
+=== one of two objects with a list, one of them wrong
+want: Contract violated: return value.kids[0] of f can break PositiveOrZeroNumber
+interface Held { kids: PositiveOrZeroNumber[] }
+export function f(c: boolean): Held { const a: { kids: number[] } = { kids: [1] }; const b: { kids: number[] } = { kids: [-2] }; return c ? a : b; }
+
+=== one of two objects, and the wrong one never
+interface Held { kids: PositiveOrZeroNumber[] }
+export function f(c: number): Held { const a: { kids: number[] } = { kids: [1] }; const b: { kids: number[] } = { kids: [-2] }; if (c > 1) { return c > 0 ? a : b; } return a; }
+
+=== a wrong value into the list of one of two objects
+want: Contract violated: argument items[0] of (c ? a : b).kids.push in f can break PositiveOrZeroNumber
+interface Held { kids: PositiveOrZeroNumber[] }
+export function f(c: boolean, a: Held, b: Held): void { (c ? a : b).kids.push(-2); }

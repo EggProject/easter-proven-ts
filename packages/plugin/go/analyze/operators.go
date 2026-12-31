@@ -120,6 +120,8 @@ func (prover *prover) assignChosen(assigned *shimast.Node, given, stored value) 
 	} else {
 		prover.setOutside(symbol, stored)
 	}
+
+	prover.recordVariableWrite(symbol, assigned.Text())
 }
 
 // keepsCaptured is keepsWritten for a name that a function around this one declares: what is
@@ -617,7 +619,8 @@ func (prover *prover) conditional(node *shimast.Node) value {
 	prover.joinPaths(condition, trueEnd, prover.here())
 	prover.path = path
 
-	if whenTrue.isScalar() && whenFalse.isScalar() && whenTrue.term.Sort == whenFalse.term.Sort {
+	if whenTrue.isScalar() && whenFalse.isScalar() && whenTrue.term.Sort == whenFalse.term.Sort ||
+		whenTrue.object != nil && whenFalse.object != nil {
 		return mergeValue(condition, whenTrue, whenFalse)
 	}
 

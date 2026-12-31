@@ -226,8 +226,9 @@ func (prover *prover) executeFinally(statement *shimast.TryStatement, start path
 		return true
 	}
 
+	// The finally block ran after what the try and the catch block wrote.
 	prover.continueFrom(after)
-	prover.forgetSince(start.epoch, newest)
+	prover.forgetSince(after.epoch, newest)
 	prover.havoc(statement.FinallyBlock, "assigned in a finally block")
 
 	return false

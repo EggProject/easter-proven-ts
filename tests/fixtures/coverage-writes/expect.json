@@ -398,6 +398,12 @@
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for return value of changedWrong"],
+        "file": "src/element-at-an-unknown-index.ts",
+        "line": 20
+      },
+      {
+        "code": "CP200",
         "contains": ["Contract not proven for return value of changed"],
         "file": "src/exponent-assignment.ts",
         "line": 6
@@ -467,6 +473,12 @@
         "contains": ["Contract not proven for return value of changed"],
         "file": "src/frozen-object-write.ts",
         "line": 6
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of changedWrong"],
+        "file": "src/getter-after-a-write.ts",
+        "line": 23
       },
       {
         "code": "CP200",

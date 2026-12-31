@@ -238,3 +238,142 @@ export function pattern(all: Set<PositiveOrZeroNumber>): void { const { add } = 
 export function inserted(all: Map<string, PositiveOrZeroNumber>): void { all.getOrInsert.call(all, "tea", -1); }
 export function plain(all: Map<string, number>): void { all.set.call(all, "tea", -1); }
 export function right(all: Map<string, PositiveOrZeroNumber>): void { all.set("tea", 1)["set"]("mint", 2); console.log(typeof all.set, all.size); }
+
+=== setter in a list
+want: Contract not proven for
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer): Item[] { return [o]; }
+
+=== setter in a tuple
+want: Contract not proven for
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer): [number, Item] { return [1, o]; }
+
+=== setter in a spread list
+want: Contract not proven for
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer[]): Item[] { return [...o]; }
+
+=== setter pushed
+want: Contract not proven for
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer, all: Item[]): void { all.push(o); }
+
+=== setter pushed from a spread list
+want: Contract not proven for
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer[], all: Item[]): void { all.push(...o); }
+
+=== setter in a map
+want: Contract not proven for
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer, all: Map<string, Item>): void { all.set("a", o); }
+
+=== setter in a new set
+want: Contract not proven for
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer): Set<Item> { return new Set<Item>([o]); }
+
+=== setter in a new set of a list
+want: Contract not proven for
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer[]): Set<Item> { return new Set<Item>(o); }
+
+=== setter of an intersection
+want: Contract not proven for
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer & { count: number }): Item { return o; }
+
+=== setter in a list ok
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer): Offer[] { return [o]; }
+
+=== setter pushed ok
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer, all: Offer[]): void { all.push(o); }
+
+=== setter under an intersection ok
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+export function f(o: Offer): Item & Offer { return o; }
+
+=== a set of a literal under a weaker type
+want: Contract not proven for initial value of variable l in f.
+interface Weak { price: number }
+export function f(p: PositiveOrZeroNumber): number { const b = { get price(): number { return p; }, set price(v: PositiveOrZeroNumber) { p = v; } }; const l: Weak = b; l.price = -1; return p; }
+
+=== a static set under a weaker type
+want: Contract not proven for initial value of variable l in f.
+interface Weak { price: number }
+let p: PositiveOrZeroNumber = 1;
+class S { static get price(): number { return p; } static set price(v: PositiveOrZeroNumber) { p = v; } }
+export function f(): void { const l: Weak = S; l.price = -1; }
+
+=== a static set that takes every number
+interface Weak { price: number }
+let p: PositiveOrZeroNumber = 1;
+class S { static get price(): number { return p; } static set price(v: number) { p = v >= 0 ? 1 : 0; } }
+export function f(): void { const l: Weak = S; l.price = -1; }
+
+=== a static set under a type that only reads
+interface Weak { price: number }
+interface Look { readonly price: number }
+let p: PositiveOrZeroNumber = 1;
+class S { static get price(): number { return p; } static set price(v: PositiveOrZeroNumber) { p = v; } }
+export function f(): number { const l: Look = S; return l.price; }
+
+=== a set of a literal inside another one
+want: Contract not proven for initial value of variable l in f.
+interface Weak { price: number }
+let p: PositiveOrZeroNumber = 1;
+const b = { held: { get price(): number { return p; }, set price(v: PositiveOrZeroNumber) { p = v; } } };
+export function f(): void { const l: { held: Weak } = b; l.held.price = -1; }
+
+=== a set of a literal in an array
+want: Contract not proven for initial value of variable all in f.
+interface Weak { price: number }
+export function f(p: PositiveOrZeroNumber): number { const b = { get price(): number { return p; }, set price(v: PositiveOrZeroNumber) { p = v; } }; const all: Weak[] = [b]; return all.length; }
+
+=== a set of a literal in a tuple
+want: Contract not proven for initial value of variable all in f.
+interface Weak { price: number }
+export function f(p: PositiveOrZeroNumber): number { const b = { get price(): number { return p; }, set price(v: PositiveOrZeroNumber) { p = v; } }; const all: [number, Weak] = [1, b]; return all.length; }
+
+=== a set of a literal under a type that asks for it
+interface Weak { price: number }
+let p: PositiveOrZeroNumber = 1;
+interface Asks { get price(): number; set price(v: PositiveOrZeroNumber) }
+const b = { get price(): number { return p; }, set price(v: PositiveOrZeroNumber) { p = v; } };
+export function f(): void { const l: Asks = b; l.price = 2; b.price = 3; const n: { readonly price: number } = b; console.log(n.price); }
+
+=== an object of a Map changed under a weaker name
+want: Contract not proven for value n of a collection.price of f when it returns.
+interface Weak { price: number }
+interface Good { price: PositiveOrZeroNumber }
+export function f(m: Map<string, Good>): void { const n: Good = { price: 1 }; m.set("a", n); const l: Weak = n; l.price = -1; }
+
+=== an object of a Set changed under a weaker name
+want: Contract not proven for value n of a collection.price of f when it returns.
+interface Weak { price: number }
+interface Good { price: PositiveOrZeroNumber }
+export function f(m: Set<Good>): void { const n: Good = { price: 1 }; m.add(n); const l: Weak = n; l.price = -1; }
+
+=== an object of a Set changed under an earlier name
+want: Contract not proven for value n of a collection.price of f when it returns.
+interface Weak { price: number }
+interface Good { price: PositiveOrZeroNumber }
+export function f(m: Set<Good>): void { const n: Good = { price: 1 }; const l: Weak = n; m.add(n); l.price = -1; }
+
+=== an object of a Set changed under its own type
+interface Weak { price: number }
+interface Good { price: PositiveOrZeroNumber }
+export function f(m: Set<Good>): void { const n: Good = { price: 1 }; m.add(n); n.price = 2; }
+
+=== an object of a Set that nobody changes
+interface Weak { price: number }
+interface Good { price: PositiveOrZeroNumber }
+export function f(m: Set<Good>): void { const n: Weak = { price: 1 }; m.add(n); }
+
+=== an array of a Set changed under a weaker name
+want: Contract not proven for value n of a collection of f when it returns.
+interface Weak { price: number }
+export function f(m: Set<PositiveOrZeroNumber[]>): void { const n: PositiveOrZeroNumber[] = [1]; m.add(n); const l: number[] = n; l.push(-1); }

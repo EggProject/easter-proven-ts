@@ -37,6 +37,57 @@ func (prover *prover) unrolledCounterexample(current *loop, obligation *obligati
 	return ""
 }
 
+// questionWithout asks an obligation for a run that does not reach a loop, or is nil when
+// every way to the obligation leads through the loop.
+func (prover *prover) questionWithout(current *loop, obligation *obligation) *question {
+	reached := len(current.entryPath)
+	if len(obligation.path) >= reached && slices.Equal(obligation.path[:reached], current.entryPath) {
+		return nil
+	}
+
+	asked := prover.questionOf(obligation)
+	asked.path = appendTerm(obligation.path, smt.Not(smt.And(current.entryPath...)))
+
+	return asked
+}
+
+// holdsWithout reports whether an obligation is proven for every run that does not reach a loop.
+func (prover *prover) holdsWithout(current *loop, obligation *obligation) bool {
+	asked := prover.questionWithout(current, obligation)
+	if asked == nil {
+		return true
+	}
+
+	result, solveError := prover.decide(asked)
+
+	return solveError == nil && result.Status == smt.Proved
+}
+
+// loopCounterexample is the counterexample of a run that does not reach a loop, or else the
+// one of a run that goes through it, or "".
+func (prover *prover) loopCounterexample(current *loop, obligation *obligation, tried *loopDecision) string {
+	if skipped := prover.skippedCounterexample(current, obligation); skipped != "" {
+		return skipped
+	}
+
+	return prover.unrolledCounterexample(current, obligation, tried)
+}
+
+// skippedCounterexample is the counterexample of a run that does not reach a loop, or "".
+func (prover *prover) skippedCounterexample(current *loop, obligation *obligation) string {
+	asked := prover.questionWithout(current, obligation)
+	if asked == nil || prover.dependsOnOther(current, asked) {
+		return ""
+	}
+
+	found := prover.counterexampleOf(asked, obligation)
+	if found == "" {
+		return ""
+	}
+
+	return "without the " + current.kind + " at " + current.location + ": " + found
+}
+
 // counterexampleAfter is the counterexample after a number of iterations, or "", and
 // whether this number is left out (triedIterations).
 func (prover *prover) counterexampleAfter(current *loop, obligation *obligation, iterations int) (string, bool) {

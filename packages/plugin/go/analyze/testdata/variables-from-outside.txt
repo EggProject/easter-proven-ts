@@ -658,7 +658,6 @@ export function use(): () => PositiveOrZeroNumber { let count: PositiveOrZeroNum
 
 === toggle objects refused
 want: Contract not proven for value assigned to items[] in use
-want: Contract not proven for return value of (anonymous function)
 let items: { n: PositiveOrZeroNumber; done: boolean }[] = [];
 export function use(at: number): void { items = items.map((one: { n: PositiveOrZeroNumber; done: boolean }, index: number): { n: PositiveOrZeroNumber; done: boolean } => index === at ? { ...one, done: true } : { ...one }); }
 
@@ -1024,3 +1023,32 @@ export async function use(list: Promise<number>[]): Promise<void> { if (kept >= 
 let kept: PositiveOrZeroNumber = 1;
 interface Box { amountHeld: number }
 export function use(box: Box): void { if (kept >= 1) { box.amountHeld = 3; kept -= 1; } }
+
+=== written only in a loop that may not run
+want: Contract not proven for return value of use
+let kept: number = 1;
+export function use(times: number): PositiveOrZeroNumber { kept = -1; for (let i: number = 0; i < times; i += 1) { kept = 5; } return kept; }
+
+=== written only in a while that may not run
+want: Contract not proven for return value of use
+let kept: number = 1;
+export function use(times: number): PositiveOrZeroNumber { kept = -1; while (times > 0) { times -= 1; kept = 5; } return kept; }
+
+=== written only in a for of that may not run
+want: Contract not proven for return value of use
+let kept: number = 1;
+export function use(list: readonly number[]): PositiveOrZeroNumber { kept = -1; for (const n of list) { kept = 5; } return kept; }
+
+=== written only in a forEach that may not run
+want: Contract not proven for return value of use
+let kept: number = 1;
+export function use(list: readonly number[]): PositiveOrZeroNumber { kept = -1; list.forEach((n: number): void => { kept = 5; }); return kept; }
+
+=== written only in an inner loop that may not run
+want: Contract not proven for return value of use
+let kept: number = 1;
+export function use(times: number): PositiveOrZeroNumber { kept = -1; for (let i: number = 0; i < times; i += 1) { for (let j: number = 0; j < i; j += 1) { kept = 5; } } return kept; }
+
+=== written in a loop with its type ok
+let kept: PositiveOrZeroNumber = 1;
+export function use(times: number): PositiveOrZeroNumber { for (let i: number = 0; i < times; i += 1) { kept = 5; } return kept; }

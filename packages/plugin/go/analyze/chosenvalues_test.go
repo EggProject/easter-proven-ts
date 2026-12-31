@@ -243,6 +243,13 @@ func TestCounterexamplesOfLoops(test *testing.T) {
 	expectPrograms(test, "counterexamples-of-loops.txt")
 }
 
+// TestLoopsThatAreNotReached verifies that the invariant of a loop says nothing about a
+// run that takes another path, and nothing at all when no run reaches the loop.
+func TestLoopsThatAreNotReached(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "loops-that-are-not-reached.txt")
+}
+
 // TestAPassOfALoopSeesWhatTheOneBeforeChanged verifies that an object that the
 // end of a loop changes through a weaker type is not proven at the start of it.
 func TestAPassOfALoopSeesWhatTheOneBeforeChanged(test *testing.T) {

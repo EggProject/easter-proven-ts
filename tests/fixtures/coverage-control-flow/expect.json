@@ -292,6 +292,12 @@
       },
       {
         "code": "CP100",
+        "contains": ["Contract violated: return value of lastOfWrong"],
+        "file": "src/loop-on-one-path.ts",
+        "line": 21
+      },
+      {
+        "code": "CP100",
         "file": "src/loop-target-write.ts",
         "line": 29,
         "contains": ["Contract violated: return value of intoAVariableWrong"]
@@ -379,6 +385,12 @@
         "file": "src/nullish-coalescing.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of orZero"]
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of storedWrong"],
+        "file": "src/object-made-in-finally.ts",
+        "line": 26
       },
       {
         "code": "CP100",

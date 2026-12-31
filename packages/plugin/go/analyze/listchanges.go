@@ -11,7 +11,8 @@ import (
 )
 
 // listChange is a write of an element, or a call of a method of the library that changes an
-// array. derive gives what the array has afterwards from what it had before.
+// array. derive gives what the array has afterwards from what it had before, or is nil when only
+// the type of the array says it.
 type listChange struct {
 	list   *arrayHandle
 	derive func(earlier *earlierList) listContents
@@ -96,15 +97,20 @@ func (prover *prover) followedSnapshot(handle *arrayHandle) *arraySnapshot {
 func (prover *prover) snapshotAfterChange(handle *arrayHandle, change *epochChange) *arraySnapshot {
 	earlier := prover.earlierList(handle, change.before)
 
-	if change.list.list.identity == handle.identity {
+	if isSame := change.list.list.identity == handle.identity; isSame && change.list.derive != nil {
 		contents := change.list.derive(earlier)
 
 		return prover.snapshotWith(handle, &contents)
 	}
 
-	if earlier.snapshot.literal && change.list.list.snapshot.literal {
+	if change.list.list.identity != handle.identity && earlier.snapshot.literal &&
+		change.list.list.snapshot.literal {
 		// Two array literals are two arrays.
 		return earlier.snapshot
+	}
+
+	if change.list.derive == nil && change.list.list.identity == handle.identity {
+		return nil
 	}
 
 	return prover.doubtedSnapshot(handle)
@@ -132,7 +138,7 @@ func (prover *prover) doubtedSnapshot(handle *arrayHandle) *arraySnapshot {
 // canBeList reports whether the written object can be an array under a type with only this
 // field: { length: number }.
 func (write *fieldWrite) canBeList() bool {
-	return isListPart(write.name) && !isPlainLiteral(write.object)
+	return write.object != nil && isListPart(write.name) && !isPlainLiteral(write.object)
 }
 
 // isListPart reports whether a name is that of the length or of an element of an array.
@@ -250,12 +256,16 @@ func (prover *prover) partsOf(values []value) []arrayPart {
 	return parts
 }
 
-// elementWritten is the change that values[index] = stored makes, or nil when it is not known
-// which element it writes.
+// elementWritten is the change that values[index] = stored makes, or nil when the key can be the
+// name of a member. An index that is not known writes one of the elements, and no other object.
 func (prover *prover) elementWritten(list *arrayHandle, index, stored value) *listChange {
-	position, found := literalIndex(index)
-	if !index.isScalar() || !found || !prover.analyzer.ownership {
+	if !index.isScalar() || index.term.Sort != smt.Float || !prover.analyzer.ownership {
 		return nil
+	}
+
+	position, found := literalIndex(index)
+	if !found {
+		return &listChange{list: list, derive: nil}
 	}
 
 	return &listChange{list: list, derive: func(earlier *earlierList) listContents {

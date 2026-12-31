@@ -670,13 +670,13 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 	}
 
 	element := prover.changedElement(callee, receiver)
-	if element == nil || !prover.analyzer.hasConditions(element) {
+	if element == nil {
 		return
 	}
 
 	for index := added.first; index < added.end; index++ {
 		position := "items[" + strconv.Itoa(index-added.first) + "]"
-		prover.obligateAdded(element, receiver, arguments[index], place{
+		where := place{
 			node: node.Arguments()[index],
 			target: target(
 				argumentPrefix+position, ofCallee+nodeText(prover.file, callee), passesPrefix+position, equalsText),
@@ -684,7 +684,13 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 			condition: nil,
 			optional:  false,
 			written:   receiver.array == nil,
-		})
+		}
+
+		if prover.analyzer.hasConditions(element) {
+			prover.obligateAdded(element, receiver, arguments[index], where)
+		} else {
+			prover.obligateAddedSetters(element, arguments[index], where)
+		}
 	}
 }
 
@@ -801,6 +807,8 @@ func (prover *prover) obligateAdded(element *shape, receiver, argument value, wh
 	}
 
 	if (receiver.array == nil || isSpreadList) && prover.keepsWritten(element, where.node, argument) {
+		prover.obligateAddedSetters(element, argument, where)
+
 		return
 	}
 

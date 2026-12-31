@@ -117,8 +117,25 @@ func (prover *prover) obligateStored(
 			prover.obligateComputed(contents[index], argument, where)
 		default:
 			prover.obligateHeld(contents[index], arguments[index], where)
+			prover.followHeld(contents[index], argument, arguments[index])
 		}
 	}
+}
+
+// followHeld follows an object that a collection holds until the function returns: another name
+// of the object with a weaker type can change it there. Nothing else shows the collection, so an
+// object of the type that it asks for stands for what it holds.
+func (prover *prover) followHeld(content *shape, argument *shimast.Node, stored value) {
+	inner, _ := optionalInner(content)
+	if holdsNoObject(inner) || !prover.analyzer.hasConditions(inner) {
+		return
+	}
+
+	label := "value " + nodeText(prover.file, argument) + " of a collection"
+	held := shapedObject(inner, label)
+
+	prover.heldByWeaker(inner, stored, held.identity)
+	prover.recordBorrowed(label, inner, objectOf(held))
 }
 
 // obligateUnseen records it for values that nobody knows.
@@ -144,6 +161,8 @@ func (prover *prover) obligateComputed(content *shape, function *shimast.Node, w
 func (prover *prover) obligateHeld(content *shape, stored value, where place) {
 	if !prover.analyzer.hasConditions(content) || !isSpread(where.node) &&
 		(prover.keepsWritten(content, where.node, stored) || prover.keepsType(content, where.node, &stored)) {
+		prover.obligateAddedSetters(content, stored, where)
+
 		return
 	}
 
@@ -189,10 +208,16 @@ func (prover *prover) obligateFirstContents(node, declaration *shimast.Node, arg
 	}
 
 	for _, contents := range contentsOf(prover.analyzer.collectionShape(made, name)) {
-		if slices.ContainsFunc(contents, prover.analyzer.hasConditions) {
+		if prover.analyzer.asksFor(contents) {
 			prover.obligateList(node, list, given, contents)
 		}
 	}
+}
+
+// asksFor reports whether what a collection gets has to be looked at: its types have conditions,
+// or a set of an object can ask for more than they do.
+func (analyzer *Analyzer) asksFor(contents []*shape) bool {
+	return analyzer.asksInSetters || analyzer.hasUntypedSetters() || slices.ContainsFunc(contents, analyzer.hasConditions)
 }
 
 // madeCollection is the node with the type arguments of a collection that is made: new Map(...),
@@ -218,6 +243,8 @@ func (prover *prover) obligateList(node, list *shimast.Node, given value, conten
 		given.array == nil {
 		if !prover.holdsContents(list, contents) {
 			prover.obligateUnseen(contents, where)
+		} else if len(contents) == singleMember {
+			prover.obligateSetters(newShape(shapeArray, contents[elementMember].name, contents...), given, where)
 		}
 
 		return

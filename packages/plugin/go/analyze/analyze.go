@@ -87,9 +87,16 @@ type Result struct {
 
 // strangerAnswers is what is known about functions that nobody can name.
 type strangerAnswers struct {
+	// untypedSetters is whether a set with a condition stands in an object literal or is static,
+	// or nil until somebody asks (hasUntypedSetters).
+	untypedSetters *bool
 	// writtenNames are the names under which the project writes fields, or nil until somebody
 	// asks (writesName).
 	writtenNames map[string]bool
+	// getterReads remembers what the getters under a name read (readsOfGetters).
+	getterReads map[string]*getterReads
+	// everyGetterReads is what all getters read, or nil until somebody asks (isReadByGetter).
+	everyGetterReads *getterReads
 	// fieldVariables are the variables that the project writes as fields, or nil until somebody
 	// asks for them.
 	fieldVariables *fieldVariables
@@ -389,7 +396,10 @@ func newResolvedTypes() resolvedTypes {
 
 func newStrangerAnswers() strangerAnswers {
 	return strangerAnswers{
+		untypedSetters:    nil,
 		writtenNames:      nil,
+		getterReads:       map[string]*getterReads{},
+		everyGetterReads:  nil,
 		fieldVariables:    nil,
 		strangeParameters: nil,
 		strangeWrites:     map[strangeWrite]bool{},

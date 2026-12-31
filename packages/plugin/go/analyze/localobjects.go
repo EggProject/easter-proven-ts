@@ -172,10 +172,40 @@ func (analyzer *Analyzer) namesOfObject(first holderName) ([]holderName, bool) {
 	return names, true
 }
 
-// namesLocal reports whether an expression is a variable that can hold an object literal that
-// only variables name, or a member of one. No other expression gives such an object.
-func (prover *prover) namesLocal(expression *shimast.Node) bool {
+// calledHolderOf is holderOf that also goes through the calls of methods: list.at(0) gives a
+// part of the list (partRead).
+func calledHolderOf(expression *shimast.Node) *shimast.Node {
 	holder := holderOf(expression)
+	for holder.Kind == shimast.KindCallExpression {
+		called := skipOuter(holder.Expression())
+		if !isMemberAccess(called) {
+			break
+		}
+
+		holder = holderOf(called)
+	}
+
+	return holder
+}
+
+// changesOwnList reports whether a call runs a method that changes an array which only variables
+// of the function name.
+func (prover *prover) changesOwnList(call *shimast.Node) bool {
+	callee := calleeOf(call)
+	if call.Kind != shimast.KindCallExpression || !isMemberAccess(callee) {
+		return false
+	}
+
+	name, known := prover.analyzer.accessedName(callee)
+
+	return (!known || slices.Contains(arrayWriters(), name)) && prover.namesLocal(callee.Expression())
+}
+
+// namesLocal reports whether an expression is a variable that can hold an object literal that
+// only variables name, or a member of one, also through a method. No other expression gives such
+// an object.
+func (prover *prover) namesLocal(expression *shimast.Node) bool {
+	holder := calledHolderOf(expression)
 	if holder.Kind != shimast.KindIdentifier {
 		return false
 	}
@@ -285,14 +315,13 @@ func (analyzer *Analyzer) nextRead(read *shimast.Node) (*shimast.Node, bool) {
 		return nil, true
 	}
 
-	called := outside(member)
-
-	call := called.Parent
-	if call == nil || call.Kind != shimast.KindCallExpression || call.Expression() != called {
+	call := callOf(member)
+	if call == nil || call.Kind == shimast.KindNewExpression {
 		return member, true
 	}
 
-	if !analyzer.givesNoName(read) || slices.ContainsFunc(call.Arguments(), analyzer.isCallable) {
+	if call.Kind != shimast.KindCallExpression || !analyzer.givesNoName(read) ||
+		slices.ContainsFunc(call.Arguments(), analyzer.isCallable) {
 		return nil, false
 	}
 

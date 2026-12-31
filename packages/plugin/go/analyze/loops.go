@@ -119,8 +119,11 @@ type loopSpecification struct {
 	entered int
 }
 
-// startLoopEpoch starts a new epoch for a loop that can change an object.
+// startLoopEpoch starts a new epoch for a loop that can change an object. What is known about the
+// variables outside the function ends, too: an iteration can write them, or none can have run.
 func (prover *prover) startLoopEpoch(specification *loopSpecification) {
+	prover.forgetOutside()
+
 	if specification.changes {
 		prover.startsRun(specification.entered, specification.run)
 	}
@@ -185,8 +188,6 @@ func waits(code *shimast.Node) bool {
 func (prover *prover) runLoop(specification *loopSpecification) {
 	specification.changes = prover.analyzer.canChange(specification.node)
 	specification.entered, specification.run = prover.epoch, prover.runOf(specification.node)
-
-	prover.forgetOutside()
 
 	loopsBefore, readByIndex := len(prover.loops), prover.readByIndex
 

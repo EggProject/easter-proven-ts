@@ -66,18 +66,29 @@ func (prover *prover) runSince(newest int) codeRun {
 	run := codeRun{isSeen: true, lists: false, isDoubtful: false, isElsewhere: true}
 
 	for epoch := newest + followingEpoch; epoch <= prover.newestEpoch; epoch++ {
-		switch change := prover.changes[epoch]; {
-		case change == nil:
+		change := prover.changes[epoch]
+		if change == nil {
 			return unseenRun()
-		case change.run != nil:
-			run = run.joined(*change.run)
-		default:
-			run.isElsewhere = run.isElsewhere && change.joined != nil
-			run.lists = run.lists || change.list != nil || change.write != nil && change.write.canBeList()
 		}
+
+		run = run.joined(change.asRun())
 	}
 
 	return run
+}
+
+// asRun is what a change is as a part of code that ran.
+func (change *epochChange) asRun() codeRun {
+	if change.run != nil {
+		return *change.run
+	}
+
+	return codeRun{
+		isSeen: true, isDoubtful: false,
+		lists: change.list != nil || change.write != nil && change.write.canBeList(),
+		// The end of two branches and a write of a variable change no object.
+		isElsewhere: change.joined != nil || change.write != nil && change.write.object == nil,
+	}
 }
 
 // keepsList reports whether an array has the elements it had before the code ran.
@@ -411,9 +422,12 @@ func (prover *prover) runOfMethod(callee *shimast.Node, name string) codeRun {
 		return unseenRun()
 	}
 
+	lists := slices.Contains(arrayWriters(), name) && !prover.madeHere(callee.Expression())
+
 	return codeRun{
-		isSeen: true, lists: slices.Contains(arrayWriters(), name) && !prover.madeHere(callee.Expression()),
-		isDoubtful: false, isElsewhere: false,
+		// Nobody knows whether an unknown array is one that is read later.
+		isSeen: true, lists: lists, isDoubtful: lists && prover.value(callee.Expression()).array == nil,
+		isElsewhere: false,
 	}
 }
 
@@ -524,17 +538,40 @@ func (analyzer *Analyzer) memberGivesNoName(member *shimast.Node) bool {
 	// itself has the methods whose result is the array.
 	itself := []string{sortMethod, reverseMethod, fillMethod, copyWithinMethod}
 
-	called := outside(member)
+	call := callOf(member)
 
-	call := called.Parent
-	if call == nil || call.Kind != shimast.KindCallExpression || call.Expression() != called {
+	switch {
+	case call == nil || call.Kind == shimast.KindNewExpression:
 		return true
+	case call.Kind == shimast.KindTaggedTemplateExpression:
+		// The tag gets the object as its this: item.tag`text`.
+		return false
+	default:
 	}
 
 	name, known := analyzer.accessedName(member)
 
 	return known && (!slices.Contains(itself, name) || call.Parent.Kind == shimast.KindExpressionStatement) &&
-		analyzer.declaredInStandardLibrary(call) && all(call.Arguments(), analyzer.takesNoList)
+		analyzer.declaredInStandardLibrary(call) && analyzer.keepsReceiver(call, member, name) &&
+		all(call.Arguments(), analyzer.takesNoList)
+}
+
+// keepsReceiver reports whether a method of the library gives its object, or a part of it, to no
+// function of the project. A method of Object can be hidden by one that a field holds, and
+// valueOf gives back the object. The text of a list comes from the toString of its elements.
+func (analyzer *Analyzer) keepsReceiver(call, member *shimast.Node, name string) bool {
+	declaration := analyzer.checker.GetResolvedSignature(call).Declaration()
+	disturbed := analyzer.disturbedByMethod(member, name)
+
+	return standardFunctionOf(declaration).owner != objectTypeName && disturbed.changesNothing() &&
+		(!slices.Contains(textMakers(), name) ||
+			!analyzer.libraryRuns([]*shimast.Node{member.Expression()}, convertedMember))
+}
+
+// textMakers are the methods of an array that make a text of its elements, sorting without a
+// function to compare them, too (ECMAScript, SortCompare).
+func textMakers() []string {
+	return []string{joinMethod, convertMethod, localeTextMethod, sortMethod, toSortedMethod}
 }
 
 // takesNoList reports whether an argument of a method of an array is no function that can get

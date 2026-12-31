@@ -164,3 +164,54 @@ want: Contract violated: return value of last
 type Thing = { price: number };
 class Emptying { public readonly shelf: Thing = { price: 5 }; public *[Symbol.iterator](): Generator<number> { this.shelf.price = -1; yield 1; } }
 export function last(shelves: readonly Thing[]): PositiveOrZeroNumber { let found = 0; for (const s of shelves) { found = s.price; } return found; }
+
+=== getter after a write of the field that it reads
+want: Contract
+class Offer { cost: number = 1; other: number = 1; set price(next: number) { this.cost = next; } get price(): number { return this.cost; } }
+export function use(a: Offer): PositiveOrZeroNumber { if (!(a.price >= 0) || a.price > 9) { return 1; } a.cost = -1; return a.price; }
+
+=== getter after a write of another field ok
+class Offer { cost: number = 1; other: number = 1; set price(next: number) { this.cost = next; } get price(): number { return this.cost; } }
+export function use(a: Offer): PositiveOrZeroNumber { if (!(a.price >= 0) || a.price > 9) { return 1; } a.other = -1; return a.price; }
+
+=== getter after a change of the list that it reads
+want: Contract
+interface Listed { counts: number[]; readonly last: number }
+class Kept implements Listed { counts: number[] = [1]; get last(): number { return this.counts.at(-1) ?? 1; } }
+export function use(a: Kept): PositiveOrZeroNumber { if (!(a.last >= 0) || a.last > 9) { return 1; } a.counts.push(-1); return a.last; }
+
+=== getter after a write of the variable that it reads
+want: Contract
+let cost: number = 1;
+let other: number = 1;
+class Offer { get price(): number { return cost; } }
+export function use(a: Offer): PositiveOrZeroNumber { if (!(a.price >= 0) || a.price > 9) { return 1; } cost = -1; return a.price; }
+
+=== getter after a write of another variable ok
+let cost: number = 1;
+let other: number = 1;
+class Offer { get price(): number { return cost; } }
+export function use(a: Offer): PositiveOrZeroNumber { if (!(a.price >= 0) || a.price > 9) { return 1; } other = -1; return a.price; }
+
+=== getter after a write of the field that a getter behind it reads
+want: Contract
+class Offer { cost: number = 1; get inner(): number { return this.cost; } get price(): number { return this.inner; } }
+export function use(a: Offer): PositiveOrZeroNumber { if (!(a.price >= 0) || a.price > 9) { return 1; } a.cost = -1; return a.price; }
+
+=== getter after a write of the variable that a function in it reads
+want: Contract
+let cost: number = 1;
+function read(): number { return cost; }
+class Offer { get price(): number { return read(); } }
+export function use(a: Offer): PositiveOrZeroNumber { if (!(a.price >= 0) || a.price > 9) { return 1; } cost = -1; return a.price; }
+
+=== getter that calls a function after a write of a local variable ok
+function read(): number { return 1; }
+class Offer { get price(): number { return read(); } }
+export function use(a: Offer): PositiveOrZeroNumber { let count: number = 1; if (!(a.price >= 0) || a.price > 9) { return 1; } count = 2; return a.price * count; }
+
+=== getter after a write of a variable that a Proxy reads
+want: Contract
+let cost: number = 1;
+const offer: Item = new Proxy({ price: 1 }, { get(): number { return cost; } });
+export function use(): PositiveOrZeroNumber { const a: Item = offer; if (!(a.price >= 0) || a.price > 9) { return 1; } cost = -1; return a.price; }

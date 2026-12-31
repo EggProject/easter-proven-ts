@@ -813,6 +813,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument item.price of run in use"],
+        "file": "src/closure-then-assigned.ts",
+        "line": 20
+      },
+      {
         "code": "CP403",
         "file": "src/closure-then-assigned.ts",
         "line": 20,
@@ -3855,6 +3861,12 @@
         "file": "src/shorthand-stored.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument item.price of run in use"],
+        "file": "src/shorthand-stored.ts",
+        "line": 21
       },
       {
         "code": "CP403",

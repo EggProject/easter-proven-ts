@@ -253,3 +253,51 @@ export function f(): number { const [price]: readonly PositiveOrZeroNumber[] = [
 === pattern default
 want: Contract violated: default value of variable price in f
 export function f(): number { const { price = -1 }: { readonly price?: PositiveOrZeroNumber } = {}; return price; }
+
+=== element at an unknown index ok
+export function use(at: number, item: Item, all: number[]): PositiveOrZeroNumber { if (!(item.price >= 0 && item.price < 9)) { return 1; } all[at] = -1; return item.price; }
+
+=== element at an unknown index beside an inner object ok
+export function use(at: number): PositiveOrZeroNumber { const a: { held: Item } = { held: { price: 1 } }; const all: Item[] = [{ price: 1 }]; all[at] = { price: 2 }; return a.held.price; }
+
+=== element at an unknown index of the same list
+want: Contract
+export function use(at: number): PositiveOrZeroNumber { const all: number[] = [1]; all[at] = -1; return all[0]!; }
+
+=== element at an unknown index of a second name
+want: Contract
+export function use(at: number): PositiveOrZeroNumber { const all: number[] = [1]; const same: number[] = all; same[at] = -1; return all[0]!; }
+
+=== element at an unknown index of another parameter
+want: Contract
+export function use(at: number, all: number[], same: number[]): PositiveOrZeroNumber { const first: number = all[0] ?? 1; if (!(first >= 0 && first < 9)) { return 1; } same[at] = -1; return all[0] ?? 1; }
+
+=== a wrong value through a name that a branch chose
+want: Contract violated: value assigned to x.price in run
+type C = { price: PositiveOrZeroNumber };
+export function run(c: boolean, p: C, q: C): number { let x: C = p; if (c) { x = q; } x.price = -5; return p.price + q.price; }
+
+=== a wrong value through a name that a condition chose
+want: Contract violated: value assigned to x.price in run
+type C = { price: PositiveOrZeroNumber };
+export function run(c: boolean, p: C, q: C): number { const x: C = c ? p : q; x.price = -5; return p.price + q.price; }
+
+=== a wrong value into a literal of one of two branches
+want: Contract violated: value assigned to x.price in run
+type C = { price: PositiveOrZeroNumber };
+export function run(c: boolean): number { let kept: C; if (c) { kept = { price: 1 }; } else { kept = { price: 2 }; } const x: C = kept; x.price = -5; return kept.price; }
+
+=== a wrong value into one of two literals
+want: Contract violated: value assigned to x.price in run
+type C = { price: PositiveOrZeroNumber };
+export function run(c: boolean): number { const p: C = { price: 1 }; const q: C = { price: 1 }; let x: C = p; if (c) { x = q; } x.price = -5; return p.price + q.price; }
+
+=== a wrong value into the object of one of two assignments
+want: Contract violated: value assigned to z.price in run
+interface Checked { price: PositiveOrZeroNumber }
+export function run(flag: boolean): PositiveOrZeroNumber { let kept: Checked; const z = (flag ? (kept = { price: 1 }) : (kept = { price: 2 })); z.price = -5; return kept.price; }
+
+=== a wrong value into the object that both branches gave
+want: Contract violated: value assigned to z.price in run
+interface Checked { price: PositiveOrZeroNumber }
+export function run(flag: boolean): PositiveOrZeroNumber { let kept: Checked; let z; if (flag) { z = (kept = { price: 1 }); } else { z = (kept = { price: 2 }); } z.price = -5; return kept.price; }

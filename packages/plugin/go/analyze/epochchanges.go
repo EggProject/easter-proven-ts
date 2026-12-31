@@ -24,8 +24,9 @@ type epochChange struct {
 	before int
 }
 
-// fieldWrite is a write of a field. aliases are the conditions, one for each object asked
-// for, under which it is the written one.
+// fieldWrite is a write of a field, or of a variable when it has no object: that changes no
+// field, only what a getter gives that reads the variable (changesGetter). aliases are the
+// conditions, one for each object asked for, under which it is the written one.
 type fieldWrite struct {
 	object  *objectValue
 	aliases map[*identity]smt.Term
@@ -104,6 +105,20 @@ func (prover *prover) recordWrite(before int, object *objectValue, name string, 
 	}
 }
 
+// recordVariableWrite notes a write of a variable that a getter of the project can read: not one
+// that only the function which declares it names.
+func (prover *prover) recordVariableWrite(symbol *shimast.Symbol, variable string) {
+	if _, isInside := prover.analyzer.usesInOwnFunction(symbol); isInside {
+		return
+	}
+
+	if prover.analyzer.ownership && prover.analyzer.isReadByGetter(variable) {
+		before := prover.epoch
+		prover.nextOwnEpoch()
+		prover.recordWrite(before, nil, variable, unknownValue())
+	}
+}
+
 // isFollowedWrite reports whether a write of a field stores the value and does nothing else.
 // A setter can stand behind the name, one of the project or one of the platform: the value
 // of an HTMLInputElement is not always what was written. A literal has only fields.
@@ -135,12 +150,14 @@ func (prover *prover) forgetsOutside(assigned *shimast.Node) {
 	}
 }
 
-// noteSetter notes that a write in the current epoch can have run a setter, of the project or
-// of the platform. It gets the written object, and no other one of this function.
-func (prover *prover) noteSetter(before int, assigned *shimast.Node, name string) {
+// noteUnknownWrite notes a write that can have run a setter, of the project or of the platform, or
+// of which the object or the name is not known. It changes no object of this function that the
+// expression cannot name. Nobody knows whether it changed what is read later, so a disproof does
+// not rely on that.
+func (prover *prover) noteUnknownWrite(before int, assigned *shimast.Node) {
 	if prover.analyzer.ownership {
 		run := unseenRun()
-		run.isDoubtful = prover.analyzer.accessorEffects(assigned, name, setterMember) != nil
+		run.isDoubtful = true
 		run.isElsewhere = !prover.namesLocal(assigned.Expression())
 		prover.changes[prover.epoch] = &epochChange{write: nil, list: nil, joined: nil, run: &run, before: before}
 	}
@@ -315,7 +332,9 @@ func (reading *fieldReading) afterWrite(epoch int, change *epochChange) value {
 	switch {
 	case change.list != nil && isListPart(reading.name):
 		return reading.standard(epoch)
-	case change.write == nil || change.write.name != reading.name:
+	case reading.runsGetter && reading.prover.analyzer.changesGetter(reading.name, change):
+		return reading.doubtful(epoch)
+	case change.write == nil || change.write.object == nil || change.write.name != reading.name:
 		return reading.in(change.before)
 	case reading.runsGetter:
 		return reading.doubtful(epoch)
@@ -356,7 +375,8 @@ func (reading *fieldReading) isWrittenBefore(epoch int) bool {
 		switch {
 		case change == nil, change.run != nil && !reading.prover.outlasts(reading.object, reading.name, *change.run):
 			return false
-		case change.joined != nil, change.write != nil && change.write.name == reading.name:
+		case change.joined != nil,
+			change.write != nil && change.write.object != nil && change.write.name == reading.name:
 			return true
 		default:
 			epoch = change.before
@@ -412,7 +432,7 @@ func (reading *fieldReading) joined(epoch int, joined *joinedEpochs) value {
 
 // written is the field after a write of a field with its name: the stored value when the
 // object is the written one, and the value before when it is another one. Where that is not
-// known, the field has the value of its type, which is equal to one of the two.
+// known, it is one of the two.
 func (reading *fieldReading) written(epoch int, change *epochChange) value {
 	write := change.write
 	same := reading.prover.isWritten(write, reading.object)
@@ -427,16 +447,14 @@ func (reading *fieldReading) written(epoch int, change *epochChange) value {
 	default:
 	}
 
-	read, before := reading.standard(epoch), reading.in(change.before)
-	if !haveOneSort(read, before) || !haveOneSort(read, write.stored) {
-		return read
+	// It is no new value with the type of the field: one that is wrong would contradict the type, and
+	// a contradiction proves everything, also the write itself.
+	before := reading.in(change.before)
+	if !haveOneSort(before, write.stored) {
+		return reading.standard(epoch)
 	}
 
-	reading.prover.assume([]smt.Term{
-		equalWhen(same, read, write.stored), equalWhen(smt.Not(same), read, before),
-	}, reading.object.label+"."+reading.name+": the value before the write, or the written one")
-
-	return read
+	return mergeValue(same, write.stored, before)
 }
 
 // haveOneSort reports whether two values are both a number, both a string or both a boolean.
@@ -444,12 +462,31 @@ func haveOneSort(first, second value) bool {
 	return first.isScalar() && second.isScalar() && first.term.Sort == second.term.Sort
 }
 
-// equalWhen says that a value is another one when a condition holds.
-func equalWhen(condition smt.Term, read, other value) smt.Term {
-	return implies(condition, smt.And(
-		smt.Equal(absentTerm(read), absentTerm(other)),
-		implies(smt.Not(absentTerm(read)), smt.Equal(read.term, other.term)),
-	))
+// when is the condition under which something holds for an object, where conditions can choose it
+// from several ones: holds says it for each of them.
+func (object *objectValue) when(holds func(choice *objectValue) smt.Term) smt.Term {
+	conditions := map[*objectValue]smt.Term{}
+
+	var conditionOf func(chosen *objectValue) smt.Term
+
+	conditionOf = func(chosen *objectValue) smt.Term {
+		if known, found := conditions[chosen]; found {
+			return known
+		}
+
+		var condition smt.Term
+		if merged := chosen.merged; merged != nil {
+			condition = smt.IfThenElse(merged.condition, conditionOf(merged.whenTrue), conditionOf(merged.whenFalse))
+		} else {
+			condition = holds(chosen)
+		}
+
+		conditions[chosen] = condition
+
+		return condition
+	}
+
+	return conditionOf(object)
 }
 
 // isWritten is the condition under which an object is the one that a write changed.
@@ -458,26 +495,7 @@ func (prover *prover) isWritten(write *fieldWrite, object *objectValue) smt.Term
 		return known
 	}
 
-	conditions := map[*objectValue]smt.Term{}
-
-	var conditionOf func(written *objectValue) smt.Term
-
-	conditionOf = func(written *objectValue) smt.Term {
-		if known, found := conditions[written]; found {
-			return known
-		}
-
-		same := prover.isSameObject(written, object)
-		if merged := written.merged; merged != nil {
-			same = smt.IfThenElse(merged.condition, conditionOf(merged.whenTrue), conditionOf(merged.whenFalse))
-		}
-
-		conditions[written] = same
-
-		return same
-	}
-
-	same := conditionOf(write.object)
+	same := write.object.when(func(written *objectValue) smt.Term { return prover.isSameObject(written, object) })
 	write.aliases[object.identity] = same
 
 	return same
@@ -498,7 +516,6 @@ func (prover *prover) isSameObject(written, read *objectValue) smt.Term {
 
 // writeOf is what notes a write of a member in the epoch after it, given the epoch before.
 func (prover *prover) writeOf(assigned *shimast.Node, stored value) func(before int) {
-	nothing := func(int) {}
 	object := prover.value(assigned.Expression())
 
 	if assigned.Kind == shimast.KindElementAccessExpression && object.array != nil {
@@ -509,12 +526,8 @@ func (prover *prover) writeOf(assigned *shimast.Node, stored value) func(before 
 	}
 
 	name, found := prover.nameWritten(assigned)
-	if !found {
-		return nothing
-	}
-
-	if !prover.isFollowedWrite(assigned, object.object, name) {
-		return func(before int) { prover.noteSetter(before, assigned, name) }
+	if !found || !prover.isFollowedWrite(assigned, object.object, name) {
+		return func(before int) { prover.noteUnknownWrite(before, assigned) }
 	}
 
 	held := prover.stored(stored)
