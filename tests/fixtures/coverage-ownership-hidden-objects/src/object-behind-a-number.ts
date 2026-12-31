@@ -25,3 +25,7 @@ export function keptPrice(): number {
 export function text(value: unknown): string {
   return value as string;
 }
+
+export function lowered(value: string): void {
+  (value as unknown as Loose).price = -1;
+}

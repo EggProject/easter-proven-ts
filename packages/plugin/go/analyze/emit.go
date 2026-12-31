@@ -57,7 +57,7 @@ type fileEdits struct {
 }
 
 func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
-	sum := sha256.Sum256([]byte(file.FileName()))
+	sum := sha256.Sum256([]byte(analyzer.relativeName(file)))
 
 	return &fileEdits{
 		analyzer: analyzer,

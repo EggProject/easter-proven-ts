@@ -22,7 +22,7 @@ const entriesName = "entries"
 const oneModule = 1
 
 // helperDefinition matches the generated name of a check helper: the prefix,
-// the hash of the file name and the name of the checked type, or of a shared
+// the hash of the path in the project and the name of the checked type, or of a shared
 // helper.
 var helperDefinition = regexp.MustCompile(
 	`^__easterProvenTs_[0-9a-f]{8}_(PositiveOrZeroNumber|PositiveInteger|NonEmptyString|Percent|number|` +
@@ -142,6 +142,21 @@ export async function resolved(price: PositiveOrZeroNumber): Promise<PositiveOrZ
 		if !isNumber(token) && !isAllowedWord(token) {
 			test.Errorf("emitted helper identifier %q is not an allowed full word", token)
 		}
+	}
+}
+
+// TestTheOutputDoesNotDependOnTheFolder builds one source in two folders: the names of the
+// helpers are made from the path inside the project, so the output is the same.
+func TestTheOutputDoesNotDependOnTheFolder(test *testing.T) {
+	test.Parallel()
+
+	const source = `
+export function total(price: PositiveOrZeroNumber): PositiveOrZeroNumber { return price; }
+`
+
+	first, second := emittedModule(test, source), emittedModule(test, source)
+	if !strings.Contains(first, helperMarker) || first != second {
+		test.Errorf("the output differs between two folders:\n%s\n%s", first, second)
 	}
 }
 

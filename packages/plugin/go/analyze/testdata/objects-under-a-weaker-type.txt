@@ -208,3 +208,66 @@ export function deep({ shelf: { chosen } }: { shelf: Shelf }): void { chosen.pri
 export function inTuple([{ chosen }]: [Shelf]): void { chosen.price = -1; }
 export function either({ chosen }: Shelf | Other): void { chosen.price = -1; }
 export function read({ chosen }: Shelf): number { return chosen.price; }
+=== an optional field that is written with undefined
+interface Offer { price?: PositiveOrZeroNumber }
+export function clear(offer: Offer): void { offer.price = undefined; }
+export function clearByName(offer: Offer): void { offer["price"] = undefined; }
+export function set(offer: Offer, value: PositiveOrZeroNumber | undefined): PositiveOrZeroNumber { offer.price = value; return offer.price === undefined ? 0 : offer.price; }
+=== undefined that is written through a type with an optional field
+want: Contract not proven for return value of second
+want: Contract not proven for return value of held
+want: Contract not proven for return value of chosen
+interface Weak { price?: PositiveOrZeroNumber }
+interface Holder { inner: Weak }
+export function second(item: Good): PositiveOrZeroNumber { const other: Weak = item; other.price = undefined; return item.price; }
+export function held(item: Good): PositiveOrZeroNumber { const holder: Holder = { inner: item }; holder.inner.price = undefined; return item.price; }
+export function chosen(item: Good, spare: Weak, flag: boolean): PositiveOrZeroNumber { const other = flag ? item : spare; other.price = undefined; return item.price; }
+=== undefined that is written through a type with undefined in a union
+want: Contract not proven for return value of second
+want: Contract not proven for return value of held
+want: Contract not proven for return value of chosen
+interface Weak { price: PositiveOrZeroNumber | undefined }
+interface Holder { inner: Weak }
+export function second(item: Good): PositiveOrZeroNumber { const other: Weak = item; other.price = undefined; return item.price; }
+export function held(item: Good): PositiveOrZeroNumber { const holder: Holder = { inner: item }; holder.inner.price = undefined; return item.price; }
+export function chosen(item: Good, spare: Weak, flag: boolean): PositiveOrZeroNumber { const other = flag ? item : spare; other.price = undefined; return item.price; }
+=== an object behind the type of a text that a later function changes
+want: Contract not proven for asserted value value as unknown as Item in change
+interface Named { text: string }
+interface Box { text: Item | string }
+const saved: Item[] = [];
+function change(value: string): void { (value as unknown as Item).price = 2; }
+export function run(): void { const item: Item = { price: 1 }; const box: Box = { text: item }; const { text } = box as unknown as Named; setTimeout((): void => { change(text); }, 0); saved.push(item); }
+=== a part of an object that is a text by its type
+want: Contract not proven for asserted value named as unknown as { text: Item } in change
+interface Named { text: string }
+export function change(named: Named): void { (named as unknown as { text: Item }).text.price = 2; }
+=== an element and a type parameter that are texts by their type
+want: Contract not proven for asserted value names as unknown as Item[] in change
+want: Contract not proven for asserted value name as unknown as Item in generic
+export function change(names: string[]): void { for (const one of names as unknown as Item[]) { one.price = 2; } }
+export function generic<Text extends string>(name: Text): void { (name as unknown as Item).price = 2; }
+=== a text under the type unknown that gets the type of an object
+want: Contract not proven for asserted value hidden as Item in change
+export function change(text: string): void { const hidden: unknown = text; (hidden as Item).price = 2; }
+=== assertions that uncover no object
+type Name = string & { readonly brand: "Name" };
+export function named(value: string): number { return (value as unknown as Name).length; }
+export function measured(value: string): number { const one: unknown = value; return (one as { length: number }).length; }
+export function parsed(text: string): number { return (JSON.parse(text) as Item).price; }
+export function given(value: unknown): number { return (value as Item).price; }
+export function either(value: string | Item): number { return (value as Item).price; }
+export function empty(): boolean { const none = null as unknown as Item | null; return none === null; }
+export function keyed(item: { text: string }): number { return (item as unknown as Record<string, string>)["text"]?.length ?? 0; }
+=== an object of a class that any and unknown hide behind an array
+want: Contract not proven for asserted value hidden in anyList
+want: Contract not proven for asserted value hidden as number[] in unknownList
+want: Contract not proven for asserted value hidden in anyText
+class Late { forEach(callback: (value: number) => void): void { setTimeout((): void => { callback(1); }, 0); } }
+export function anyList(): number { const hidden: any = new Late(); const list: number[] = hidden; return list.length; }
+export function unknownList(): number { const hidden: unknown = new Late(); const list = hidden as number[]; return list.length; }
+export function anyText(): string { const item: Item = { price: 1 }; const hidden: any = item; const text: string = hidden; return text; }
+=== a value of the type any that can be what it is declared as
+export function parsed(text: string): number { const list: number[] = JSON.parse(text); return list.length; }
+export function list(): number { const hidden: any = [1, 2]; const numbers: number[] = hidden; return numbers.length; }
+export function text(): string { const hidden: any = "a"; const name: string = hidden; return name; }
