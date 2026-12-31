@@ -256,13 +256,22 @@ func (analyzer *Analyzer) namesPackageClass(made *shimast.Node) bool {
 // isGlobalVariable reports whether every file can name a variable without an import: it
 // is declared at the top level of a file that is no module, or in declare global.
 func isGlobalVariable(variable *shimast.Node) bool {
-	around := variable.Parent.Parent.Parent
+	return isGlobalScope(variable.Parent.Parent.Parent)
+}
+
+// isGlobalScope reports whether every file can name what stands in a file or in a block.
+func isGlobalScope(around *shimast.Node) bool {
 	if around.Kind == shimast.KindSourceFile {
 		return around.AsSourceFile().ExternalModuleIndicator == nil
 	}
 
-	return around.Kind == shimast.KindModuleBlock &&
-		around.Parent.AsModuleDeclaration().Keyword == shimast.KindGlobalKeyword
+	return isGlobalBlock(around)
+}
+
+// isGlobalBlock reports whether a node is the block of declare global.
+func isGlobalBlock(node *shimast.Node) bool {
+	return node.Kind == shimast.KindModuleBlock &&
+		node.Parent.AsModuleDeclaration().Keyword == shimast.KindGlobalKeyword
 }
 
 // namesLibraryClass reports whether an expression always stands for a class of the
@@ -327,7 +336,7 @@ func (walker *ownershipWalker) initializers(class *shimast.Node) {
 
 // outsideCall handles a call of a package or of a function the plugin cannot
 // resolve: nothing is known about its body, so it may change and store every
-// value of the project it gets.
+// value of the project it gets, and run its getters.
 func (walker *ownershipWalker) outsideCall(node *shimast.Node) {
 	walker.unanalysedCall()
 
@@ -337,6 +346,13 @@ func (walker *ownershipWalker) outsideCall(node *shimast.Node) {
 		if argument != nil {
 			lent = append(lent, walker.lentOutside(argument, "argument "+strconv.Itoa(index+singleArgument)))
 		}
+	}
+
+	// Code that is not visible can read every field of what it gets. This goes
+	// first, because the message names the last move, and that is the one of the call.
+	for _, argument := range walker.analyzer.givenObjects(node) {
+		getters := walker.analyzer.everyAccessor(walker.analyzer.checker.GetTypeAtLocation(argument), getterMember)
+		walker.implicitly(argument, getters, nodeText(walker.file, calleeOf(node)))
 	}
 
 	for index := range lent {
@@ -673,8 +689,7 @@ func (walker *ownershipWalker) storedArguments(node, callee *shimast.Node, metho
 func (analyzer *Analyzer) declaredInStandardLibrary(node *shimast.Node) bool {
 	signature := analyzer.checker.GetResolvedSignature(node)
 
-	return signature != nil && signature.Declaration() != nil &&
-		isStandardLibraryFile(sourceFileOf(signature.Declaration()))
+	return signature != nil && signature.Declaration() != nil && isStandardDeclaration(signature.Declaration())
 }
 
 // isArrayMethodCall reports whether a call calls a method of an array that

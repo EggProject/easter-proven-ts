@@ -55,22 +55,22 @@ func (walker *ownershipWalker) unnamedAccess(access *shimast.Node, kind memberKi
 // object they belong to, like a call of them. what names in messages what runs
 // them.
 func (walker *ownershipWalker) implicitly(object *shimast.Node, functions []memberFunction, what string) {
-	walker.implicitlyHeld(object, walker.containerHolders(object), functions, what)
+	walker.implicitlyHeld(object, walker.containerHolders(object), walker.analyzer.effectsBehindAll(functions), what)
 }
 
 func (walker *ownershipWalker) implicitlyHeld(
-	node *shimast.Node, holders []*holder, functions []memberFunction, what string,
+	node *shimast.Node, holders []*holder, ran []*functionEffects, what string,
 ) {
 	// What they do besides using the object counts for whoever runs this code.
-	for _, member := range functions {
-		walker.runs(walker.analyzer.effectsBehind(member))
+	for _, effects := range ran {
+		walker.runs(effects)
 	}
 
-	if len(functions) == settings.EmptyLength || len(holders) == settings.EmptyLength {
+	if len(ran) == settings.EmptyLength || len(holders) == settings.EmptyLength {
 		return
 	}
 
-	effect := walker.analyzer.implicitEffect(functions)
+	effect := implicitEffect(ran)
 	// The object a getter returns, or a part of it, is what the expression gives.
 	effect.kept = effect.escaped
 
@@ -243,6 +243,7 @@ func (walker *ownershipWalker) iterated(value *shimast.Node) {
 
 	walker.implicitly(value, walker.analyzer.iterationFunctions(value),
 		"the iterator of "+nodeText(walker.file, value))
+	walker.stepped(value, value)
 }
 
 // iterationRuns reports whether iterating a value can run code of the
@@ -254,12 +255,12 @@ func (analyzer *Analyzer) iterationRuns(value *shimast.Node) bool {
 }
 
 // disturbedByIteration is what the iterator of a value does. The type of a
-// value that has no iterator of the library does not show which one it has: it
-// can be a generator, whose functions stand under no name.
+// value that has no iterator of the library does not show which one it has, so
+// each iterator and each generator of the project counts.
 func (analyzer *Analyzer) disturbedByIteration(value *shimast.Node) disturbance {
 	if !analyzer.iteratesOutside(analyzer.checker.GetTypeAtLocation(value)) && !analyzer.madeByIterable(value) ||
-		analyzer.canBeObject(value) && analyzer.memberIndex().disguised && analyzer.memberIndex().generates {
-		return anyDisturbance()
+		analyzer.canBeObject(value) && analyzer.memberIndex().disguised {
+		return analyzer.disturbedByUnknownIterator([]*shimast.Node{value})
 	}
 
 	if analyzer.stepsThroughArray(value) {
@@ -376,8 +377,12 @@ func (walker *ownershipWalker) destructured(pattern *shimast.Node, holders []*ho
 		walker.unanalysedCall()
 	}
 
-	walker.implicitlyHeld(pattern, holders, walker.analyzer.patternMembers(pattern),
+	walker.implicitlyHeld(pattern, holders, walker.analyzer.effectsBehindAll(walker.analyzer.patternMembers(pattern)),
 		"what "+nodeText(walker.file, pattern)+" reads")
+
+	if effect := walker.analyzer.effectOfPattern(pattern); effect.changed {
+		walker.steppedWith(pattern, walker.anyGenerator(pattern, effect, holders))
+	}
 }
 
 // patternRuns reports whether reading a value into a pattern can run code of
@@ -410,9 +415,9 @@ func (analyzer *Analyzer) assignedPatternRuns(pattern *shimast.Node) bool {
 		return analyzer.iterationRuns(value)
 	}
 
-	disturbed := analyzer.disturbedByIterator([]*shimast.Node{pattern})
+	disturbed := analyzer.disturbedByUnknownIterator([]*shimast.Node{pattern})
 
-	return analyzer.memberIndex().generates || !disturbed.changesNothing()
+	return analyzer.hidesAnyRunner() || !disturbed.changesNothing()
 }
 
 // nameConverts reports whether a computed name, { [key]: value }, runs code of
@@ -455,9 +460,11 @@ func (walker *ownershipWalker) disposedNames(list *shimast.Node) []*shimast.Node
 	var names []*shimast.Node
 
 	for _, declaration := range list.AsVariableDeclarationList().Declarations.Nodes {
-		effect := walker.analyzer.implicitEffect(walker.analyzer.disposingFunctions(declaration.Name()))
-		if effect.escaped != nil || effect.changed || effect.thrown {
-			names = append(names, declaration.Name())
+		name := declaration.Name()
+
+		effect := implicitEffect(walker.analyzer.closingEffects(name))
+		if effect.escaped != nil || effect.changed || effect.thrown || walker.analyzer.closesGenerator(name) {
+			names = append(names, name)
 		}
 	}
 
@@ -483,12 +490,32 @@ func (walker *ownershipWalker) disposal(statement *shimast.Node) *lastCode {
 		}
 
 		for _, name := range names {
-			walker.implicitly(name, walker.analyzer.disposingFunctions(name),
-				"the end of the block of "+nodeText(walker.file, name))
+			walker.disposed(name)
 		}
 
 		return false
 	}}
+}
+
+// disposed applies what the end of a block does with the value of a using declaration under a name.
+func (walker *ownershipWalker) disposed(name *shimast.Node) {
+	walker.implicitlyHeld(name, walker.containerHolders(name), walker.analyzer.closingEffects(name),
+		"the end of the block of "+nodeText(walker.file, name))
+
+	if walker.analyzer.closesGenerator(name) {
+		walker.stepped(name, name)
+	}
+}
+
+// disposalRuns reports whether the end of the block of a using declaration can run code that
+// changes something.
+func (analyzer *Analyzer) disposalRuns(list *shimast.Node) bool {
+	return isAwaitUsing(list) ||
+		slices.ContainsFunc(list.AsVariableDeclarationList().Declarations.Nodes, func(declaration *shimast.Node) bool {
+			disturbed := analyzer.disturbedByDisposal(declaration.Name())
+
+			return !disturbed.changesNothing()
+		})
 }
 
 // blockOfUsing is the block or the loop at whose end a using declaration runs
@@ -516,16 +543,27 @@ func (prover *prover) disposeList(list *shimast.Node) {
 		return
 	}
 
-	if isAwaitUsing(list) {
-		prover.obligateBorrowedAt(list, diagnostic.WhenItAwaits)
-	}
+	disturbed := noDisturbance()
 
 	for _, declaration := range slices.Backward(list.AsVariableDeclarationList().Declarations.Nodes) {
-		prover.obligateBorrowedDuring(declaration, "the end of the block of "+
-			nodeText(prover.file, declaration.Name()), nil)
+		disposed := prover.analyzer.disturbedByDisposal(declaration.Name())
+		disturbed = disturbed.joined(&disposed)
+
+		if disposed.throws || !disposed.changesNothing() {
+			prover.obligateBorrowedDuring(declaration, "the end of the block of "+
+				nodeText(prover.file, declaration.Name()), nil)
+		}
 	}
 
-	prover.nextEpoch()
+	switch {
+	case isAwaitUsing(list):
+		// Every function can run while the block waits.
+		prover.obligateBorrowedAt(list, diagnostic.WhenItAwaits)
+		prover.nextEpoch()
+	case !disturbed.changesNothing():
+		prover.nextEpoch()
+	default:
+	}
 }
 
 // yieldExpression walks yield value: the code that runs through the generator

@@ -1,0 +1,109 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP401",
+        "file": "src/object-closed-by-using.ts",
+        "line": 29,
+        "contains": [
+          "item is used after it was moved into parameter value of Lowering at src/object-closed-by-using.ts:26, which stores it at src/object-closed-by-using.ts:10."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-closed-by-using.ts",
+        "line": 29,
+        "contains": ["Contract not proven for return value of closedWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/steps-of-an-iterator.ts",
+        "line": 25,
+        "contains": [
+          "Contract not proven for parameter item.price of steppedWrong when it calls loweringSteps(item)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/steps-of-an-iterator.ts",
+        "line": 25,
+        "contains": [
+          "Contract not proven for parameter item.price of steppedWrong when it calls loweringSteps."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/steps-of-an-iterator.ts",
+        "line": 30,
+        "contains": [
+          "Contract not proven for parameter item.price of steppedWrong when it returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/steps-of-an-iterator.ts",
+        "line": 30,
+        "contains": ["Contract not proven for return value of steppedWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/steps-of-an-iterator.ts",
+        "line": 36,
+        "contains": ["Contract not proven for return value.price of leftEarlyWrong."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/steps-of-an-iterator.ts",
+        "line": 36,
+        "contains": [
+          "item is returned, and loweringAtTheEnd(item) at src/steps-of-an-iterator.ts:34, which runs after that, can change it in a way the type of the result does not allow."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/steps-of-an-iterator.ts",
+        "line": 42,
+        "contains": [
+          "Contract violated: parameter item.price of takenApartWrong when it calls [first] can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/steps-of-an-iterator.ts",
+        "line": 42,
+        "contains": [
+          "Contract not proven for parameter item.price of takenApartWrong when it calls [first]."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/steps-of-an-iterator.ts",
+        "line": 43,
+        "contains": [
+          "Contract not proven for parameter item.price of takenApartWrong when it returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/steps-of-an-iterator.ts",
+        "line": 43,
+        "contains": ["Contract not proven for return value of takenApartWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/test-of-an-instance.ts",
+        "line": 20,
+        "contains": ["Contract not proven for parameter item.price of testedWrong when it returns."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/test-of-an-instance.ts",
+        "line": 23,
+        "contains": [
+          "Contract violated: argument value.price of Strict[Symbol.hasInstance] in givenWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      }
+    ]
+  }
+}

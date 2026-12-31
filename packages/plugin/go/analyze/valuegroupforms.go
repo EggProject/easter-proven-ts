@@ -182,8 +182,12 @@ func (reader *groupReader) declarationList(node *shimast.Node) {
 			value = declaration.Name()
 		}
 
-		reader.unseen(reader.groupOf(value))
-		reader.implicitly(reader.groupOf(value), reader.analyzer.disposingFunctions(value))
+		group := reader.groupOf(value)
+		if reader.analyzer.disposalRuns(node) {
+			reader.unseen(group)
+		}
+
+		reader.ran(group, reader.analyzer.disposalEffects(value))
 	}
 }
 
@@ -349,8 +353,13 @@ func (reader *groupReader) elementOf(value *shimast.Node) *valueGroup {
 // implicitly applies what functions that run without a call do with the
 // object they belong to.
 func (reader *groupReader) implicitly(object *valueGroup, functions []memberFunction) {
+	reader.ran(object, reader.analyzer.effectsBehindAll(functions))
+}
+
+// ran is implicitly for the effects of the functions.
+func (reader *groupReader) ran(object *valueGroup, ran []*functionEffects) {
 	if object != nil {
-		reader.applied(object, reader.analyzer.implicitEffect(functions))
+		reader.applied(object, implicitEffect(ran))
 	}
 }
 
@@ -680,17 +689,13 @@ func (reader *groupReader) suspend(node *shimast.Node) {
 }
 
 func (reader *groupReader) yield(node *shimast.Node) {
-	reader.yields, reader.throws = true, true
+	reader.throws = true
 	reader.others = reader.others || functionAround(node) != reader.scope
 
 	if yielded := node.AsYieldExpression().Expression; yielded != nil {
 		if group := reader.groupOf(yielded); group != nil {
 			group.hold()
 			reader.copied(group, reader.resultGroup(functionAround(node)))
-		}
-
-		if node.AsYieldExpression().AsteriskToken != nil {
-			reader.unseen(reader.groupOf(yielded))
 		}
 	}
 }
