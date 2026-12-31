@@ -129,6 +129,14 @@ func sharingPrograms() []growingProgram {
 
 	return []growingProgram{
 		{
+			name:  "an interface that extends the one before in two ways",
+			steps: settings.ManyDoublingSteps,
+			start: "interface Step0 extends Error { readonly price: number }\n",
+			step: "interface Left# extends Step#- {}\ninterface Right# extends Step#- {}\n" +
+				"interface Step# extends Left#, Right# {}\n",
+			end: "export function same(step: Step#): Step# { return step; }\n",
+		},
+		{
 			name: "an object with an enum that holds the one before twice", steps: settings.ManyDoublingSteps,
 			start: "enum Level { Low = 1, High = 2 }\ninterface Given0 { readonly level: Level }\n" +
 				"interface Asked0 { readonly level: Level }\n",
