@@ -203,7 +203,7 @@ func isOfPackageIn(name, folder string) bool {
 func (reader *loadReader) readFile(name string) {
 	place := shimtspath.RootedFilePathFromNormalized(name)
 
-	text, exists := reader.analyzer.program.TSProgram.Host().FS().ReadFile(place)
+	text, exists := reader.analyzer.program.FS.ReadFile(place)
 	if !exists || !reader.analyzer.packages.rests(name, text) {
 		reader.addUnknown(reader.analyzer.relativePath(name))
 

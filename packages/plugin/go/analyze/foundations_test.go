@@ -660,50 +660,11 @@ func TestListFilesOnlyHidesNoError(test *testing.T) {
 func TestContentMapperHidesNoError(test *testing.T) {
 	test.Parallel()
 
-	const mapper = `
-let received = Buffer.alloc(0);
-const resultOf = (method, parameters) => {
-  if (method === "initialize") return { positionEncoding: "utf-16", diagnosticSource: "shop" };
-  if (method === "openProject") return { configIdentity: "" };
-  if (method !== "transform") return {};
-  const everything = [0, 0, 0, parameters.content.length, 0];
-  return {
-    text: parameters.content, extension: ".ts", mappings: [],
-    diagnosticDirectives: { unusedExpectDirectiveDiagnostics: [], directives: [everything] },
-  };
-};
-process.stdin.on("data", (chunk) => {
-  received = Buffer.concat([received, chunk]);
-  for (;;) {
-    const end = received.indexOf("\r\n\r\n");
-    if (end < 0) return;
-    const start = end + 4;
-    const length = Number(/Content-Length: (\d+)/i.exec(received.subarray(0, end).toString())[1]);
-    if (received.length < start + length) return;
-    const message = JSON.parse(received.subarray(start, start + length).toString());
-    received = received.subarray(start + length);
-    if (message.id === undefined) continue;
-    const result = resultOf(message.method, message.params);
-    const answer = JSON.stringify({ jsonrpc: "2.0", id: message.id, result });
-    process.stdout.write("Content-Length: " + Buffer.byteLength(answer) + "\r\n\r\n" + answer);
-  }
-});
-`
-
-	description, encodeError := json.Marshal(map[string]any{
-		"name": "mapper", "version": "1.0.0",
-		"typescript": map[string]any{"contentMapper": map[string]any{
-			"exec": []string{testenvironment.Node(test), "mapper.js"}, "extensions": []string{".shop"},
-		}},
-	})
-	if encodeError != nil {
-		test.Fatal(encodeError)
-	}
-
+	mapper := testenvironment.ContentMapper(test)
 	project := temporaryProject{
 		files: map[string]string{
-			"mapper/package.json": string(description),
-			"mapper/mapper.js":    mapper,
+			"mapper/package.json": mapper[settings.PackageFile],
+			"mapper/mapper.js":    mapper["mapper.js"],
 			"src/count.shop":      "export const count: number = \"\";\n",
 			mainFile:              "import { count } from \"./count.shop\";\nexport const total: number = count;\n",
 		},

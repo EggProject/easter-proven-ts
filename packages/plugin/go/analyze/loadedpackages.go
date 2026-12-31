@@ -280,5 +280,5 @@ func foundPath(original, resolved shimtspath.RootedFilePath) shimtspath.RootedFi
 // realPath returns the path of a file or folder without links. The file system
 // of the program remembers it.
 func realPath(program *driver.Program, name string) string {
-	return program.TSProgram.Host().FS().Realpath(shimtspath.RootedPath(name)).AsString()
+	return program.FS.Realpath(shimtspath.RootedPath(name)).AsString()
 }
