@@ -165,9 +165,11 @@ type memberIndex struct {
 	// concealedIn remembers which types can have a concealed function by a copy (canGetConcealed).
 	concealedIn map[*shimchecker.Type]bool
 	// replacedGlobals remembers which names of the global object can hold a function of the project
-	// (replacesGlobal), and fillsGlobal says whether a copy can bring a concealed one there.
-	replacedGlobals map[string]bool
-	fillsGlobal     func() bool
+	// (replacesGlobal), fillsGlobal says whether a copy can bring a concealed one there, and
+	// copiesIntoGlobal whether one can bring any other there.
+	replacedGlobals  map[string]bool
+	fillsGlobal      func() bool
+	copiesIntoGlobal func() bool
 	// kinds are the same functions by what runs them.
 	kinds map[memberKind][]memberFunction
 	// reached are the transfers that can bring a concealed function into another object, and
@@ -782,9 +784,10 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		fillsLibrary: sync.OnceValue(analyzer.fillsLibrary),
 		concealed:    nil, taking: map[*shimast.Node]bool{}, concealedFor: map[concealedRun]bool{},
 		concealedIn: map[*shimchecker.Type]bool{}, replacedGlobals: map[string]bool{},
-		fillsGlobal: sync.OnceValue(analyzer.fillsGlobal),
-		owners:      map[string][]*shimast.Node{},
-		complete:    false, copies: false, retargets: false, rebasings: nil, rebased: map[*shimast.Node]bool{},
+		fillsGlobal:      sync.OnceValue(analyzer.fillsGlobal),
+		copiesIntoGlobal: sync.OnceValue(analyzer.copiesIntoGlobal),
+		owners:           map[string][]*shimast.Node{},
+		complete:         false, copies: false, retargets: false, rebasings: nil, rebased: map[*shimast.Node]bool{},
 		writtenInto: map[string][]memberFunction{},
 		callsHidden: sync.OnceValue(analyzer.hidesFunctions),
 		foreign:     sync.OnceValue(analyzer.collectForeign), behindClass: map[foreignKey][]memberFunction{},

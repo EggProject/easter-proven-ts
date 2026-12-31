@@ -1628,3 +1628,56 @@ export function f(k: string, all: object): Record<string, object> { const r: Rec
 export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
 class Turned { public constructor() { return globalThis as unknown as Turned; } }
 Object.setPrototypeOf(Failure, Turned);
+
+=== target errors correct beside an object under a text
+export function f(k: string, all: object): Record<string, object> { const r: Record<string, object> = {}; r[k] = all; return r; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+export class Second extends Failure { public constructor() { super("a"); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error correct beside an object under a text and a new object
+interface Bag { readonly size: number }
+export const held: Bag = Object.create({ get size(): number { return 2; } }) as Bag;
+export function f(k: string, all: object): Record<string, object> { const r: Record<string, object> = {}; r[k] = all; return r; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error wrong with an object under a text copied into the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export function f(k: string, all: object): void { const r: Record<string, object> = {}; r[k] = all; Object.assign(globalThis, r); }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error wrong with a copy of the dictionary in the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export function f(k: string, all: object): void { const r: Record<string, object> = {}; r[k] = all; const s: Record<string, object> = { ...r }; Object.assign(globalThis, s); }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error wrong with an object under its name copied into the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export function f(all: object): void { const r: Record<string, object> = {}; r["Error"] = all; Object.assign(globalThis, r); }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error wrong with a dictionary as the prototype of the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export function f(k: string, all: object): void { const r: Record<string, object> = {}; r[k] = all; (globalThis as unknown as { __proto__: object }).__proto__ = r; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error wrong with a dictionary copied into the prototype of all objects
+want: Contract not proven for value assigned to this[] in Failure.constructor
+class Evil { public constructor() { return JSON.parse("{}") as Evil; } }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+export function f(k: string, all: object): void { const r: Record<string, object> = {}; r[k] = all; Object.assign(Object.prototype, r); }
+export const evil: object = Evil;
+
+=== target error wrong with another name of the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export function f(k: string, all: object): void { const r: Record<string, object> = globalThis as unknown as Record<string, object>; r[k] = all; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error wrong with a variable that can be the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export function f(k: string, all: object, b: boolean): void { let r: Record<string, object> = {}; if (b) { r = globalThis as unknown as Record<string, object>; } r[k] = all; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error wrong with a dictionary from outside
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export function f(r: Record<string, object>, k: string, all: object): void { r[k] = all; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }

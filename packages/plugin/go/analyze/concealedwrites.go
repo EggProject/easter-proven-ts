@@ -417,28 +417,48 @@ func (analyzer *Analyzer) globalObjectTypes() []*shimchecker.Type {
 // replacesGlobal reports whether the project can put a function under a name into the global
 // object. Unlike another object of its type, that one is never made by Object.create: it is
 // created before any code runs (https://tc39.es/ecma262/multipage/global-object.html#sec-global-object),
-// so a concealed function comes into it only by a write or a copy into an object that exists.
+// so a function comes into it only by a write or a copy into an object that exists.
 func (analyzer *Analyzer) replacesGlobal(name string) bool {
 	index := analyzer.memberIndex()
 
 	replaced, found := index.replacedGlobals[name]
 	if !found {
-		replaced = slices.ContainsFunc(analyzer.runMembers(memberKey{name: name, kind: placedMember}),
-			func(member memberFunction) bool {
-				return !member.isConcealed() || member.placed || index.fillsGlobal() ||
-					analyzer.isSeenAsGlobal(member.into)
-			})
+		replaced = slices.ContainsFunc(
+			analyzer.runMembers(memberKey{name: name, kind: placedMember}), analyzer.canBeInGlobal)
 		index.replacedGlobals[name] = replaced
 	}
 
 	return replaced
 }
 
+// canBeInGlobal is replacesGlobal for one function. A literal, a class or a namespace of the project
+// is not the global object, so what is written into one of them needs a copy to come there.
+func (analyzer *Analyzer) canBeInGlobal(member memberFunction) bool {
+	index := analyzer.memberIndex()
+
+	switch {
+	case member.placed:
+		return true
+	case member.isConcealed():
+		return index.fillsGlobal() || member.object == nil && analyzer.isSeenAsGlobal(member.into)
+	default:
+		return member.object == nil || index.copiesIntoGlobal()
+	}
+}
+
 // fillsGlobal reports whether a copy can bring a concealed function into the global object.
 func (analyzer *Analyzer) fillsGlobal() bool {
-	return slices.ContainsFunc(analyzer.memberIndex().reached(), func(current transfer) bool {
-		return !current.makes && !analyzer.makesInstance(current.instance) && analyzer.isSeenAsGlobal(current.to)
-	})
+	return slices.ContainsFunc(analyzer.memberIndex().reached(), analyzer.isIntoGlobal)
+}
+
+// copiesIntoGlobal is fillsGlobal for the members of any object.
+func (analyzer *Analyzer) copiesIntoGlobal() bool {
+	return slices.ContainsFunc(analyzer.memberIndex().transfers, analyzer.isIntoGlobal)
+}
+
+// isIntoGlobal reports whether the object that a transfer changes can be the global object.
+func (analyzer *Analyzer) isIntoGlobal(current transfer) bool {
+	return !current.makes && !analyzer.makesInstance(current.instance) && analyzer.isSeenAsGlobal(current.to)
 }
 
 // isSeenAsGlobal reports whether an object of a type can be the global object (isSeenAs).
