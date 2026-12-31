@@ -155,7 +155,8 @@ func (prover *prover) arrayOfTexts(label string, texts []smt.Term, limit float64
 	}
 
 	return arrayOf(&arrayHandle{
-		element: nil, given: nil, label: label, mutable: false, isInner: false, epoch: prover.epoch, fresh: true,
+		element: nil, given: nil, label: label, mutable: false, isInner: false, undecided: "",
+		epoch: prover.epoch, fresh: true,
 		identity: madeIdentity(),
 		split:    &splitResult{hasGroup: false},
 		snapshot: &arraySnapshot{
@@ -186,7 +187,8 @@ func (prover *prover) arrayOfParts(
 	label string, length smt.Term, result *splitResult, partAt func(position int) (value, []smt.Term, bool),
 ) value {
 	handle := &arrayHandle{
-		element: nil, given: nil, label: label, mutable: false, isInner: false, epoch: prover.epoch, fresh: true,
+		element: nil, given: nil, label: label, mutable: false, isInner: false, undecided: "",
+		epoch: prover.epoch, fresh: true,
 		identity: madeIdentity(),
 		split:    result,
 		snapshot: &arraySnapshot{

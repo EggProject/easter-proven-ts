@@ -140,8 +140,8 @@ func fieldNamed(fields []*field, name string) *field {
 // the condition of its declared type; a readonly field read again is the same
 // value, and a mutable field is the same value until a call or a write.
 func (prover *prover) readField(object *objectValue, name string, node *shimast.Node) value {
-	if object.unordered {
-		return prover.unordered(prover.orderedField(object, name, node), object.label+"."+name)
+	if object.undecided != "" {
+		return prover.undecided(prover.orderedField(object, name, node), object.label+"."+name, object.undecided)
 	}
 
 	return prover.orderedField(object, name, node)
@@ -205,7 +205,7 @@ func (reading *mergedReading) fieldOf(object *objectValue) value {
 
 	var current value
 
-	if object.merged == nil || object.unordered {
+	if object.merged == nil || object.undecided != "" {
 		current = reading.prover.readField(object, reading.name, reading.node)
 	} else {
 		current = reading.fieldOfChoice(object)
@@ -617,31 +617,34 @@ func (prover *prover) bindArrayElement(element *shimast.Node, position int, init
 
 // bindObjectElement binds one element of an object destructuring pattern.
 func (prover *prover) bindObjectElement(element *shimast.Node, object *objectValue) {
-	binding := element.AsBindingElement()
-
-	name := element.Name()
-	if binding.DotDotDotToken != nil || binding.Initializer != nil || name == nil ||
-		name.Kind != shimast.KindIdentifier {
-		prover.bindUnknownPattern(element)
-
-		return
-	}
-
-	property := name
-	if binding.PropertyName != nil {
-		property = binding.PropertyName
-	}
-
-	fieldNameText, named := prover.analyzer.propertyName(property)
+	field, named := prover.analyzer.takenField(element)
 	if !named {
 		prover.bindUnknownPattern(element)
 
 		return
 	}
 
-	if symbol := prover.symbolOf(name); symbol != nil {
-		prover.state.set(symbol, prover.readField(object, fieldNameText, name))
+	if symbol := prover.symbolOf(element.Name()); symbol != nil {
+		prover.state.set(symbol, prover.readField(object, field, element.Name()))
 	}
+}
+
+// takenField is the field that an element of an object pattern gives a name to, and false for a
+// rest, a default value, a pattern in the pattern or a computed key that is not known.
+func (analyzer *Analyzer) takenField(element *shimast.Node) (string, bool) {
+	binding := element.AsBindingElement()
+
+	name := element.Name()
+	if binding.DotDotDotToken != nil || binding.Initializer != nil || name == nil ||
+		name.Kind != shimast.KindIdentifier {
+		return "", false
+	}
+
+	if binding.PropertyName != nil {
+		return analyzer.propertyName(binding.PropertyName)
+	}
+
+	return analyzer.propertyName(name)
 }
 
 // literalPropertyName returns a property name written as an identifier, a

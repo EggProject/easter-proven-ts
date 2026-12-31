@@ -231,9 +231,9 @@ func isPattern(name *shimast.Node) bool {
 		(name.Kind == shimast.KindObjectBindingPattern || name.Kind == shimast.KindArrayBindingPattern)
 }
 
-// destructuredShape is the declared type of what a destructured parameter
-// takes apart: a default value takes the place of undefined.
-func (analyzer *Analyzer) destructuredShape(parameter *shimast.Node) *shape {
+// receivedShape is the type of what a parameter holds when the body starts: a
+// default value takes the place of undefined.
+func (analyzer *Analyzer) receivedShape(parameter *shimast.Node) *shape {
 	declared := analyzer.shapeOf(parameter.Type())
 	if parameter.Initializer() != nil {
 		return analyzer.defaultedShape(declared, parameter.Initializer())
@@ -264,7 +264,7 @@ func mayBeUndefined(current *shimchecker.Type) bool {
 
 // patternChecks renders the checks of the names of a destructured parameter.
 func (analyzer *Analyzer) patternChecks(edits *fileEdits, parameter *shimast.Node, functionText string) []string {
-	names, _ := analyzer.patternNames(parameter.Name(), analyzer.destructuredShape(parameter))
+	names, _ := analyzer.patternNames(parameter.Name(), analyzer.receivedShape(parameter))
 	location := analyzer.location(edits.file, parameter)
 
 	var checks []string
@@ -296,7 +296,7 @@ func (analyzer *Analyzer) patternChecks(edits *fileEdits, parameter *shimast.Nod
 // obligations of the default values.
 func (prover *prover) bindParameterPattern(parameter *shimast.Node) {
 	declaration := parameter.AsParameterDeclaration()
-	declared := prover.analyzer.destructuredShape(parameter)
+	declared := prover.analyzer.receivedShape(parameter)
 	prover.obligateDefault(declaration.Initializer, declared, parameterStep+declarationName(parameter))
 
 	// The default values follow with the names that they stand in for.
@@ -347,14 +347,8 @@ func (prover *prover) borrowPattern(pattern *shimast.Node, declared *shape) {
 
 // assumeBound gives a name of a destructured parameter what its check proves.
 func (prover *prover) assumeBound(bound patternName, text string) {
-	part := bound.declared
-	if bound.isMissable {
-		part = optionalShape(part)
-	}
-
-	symbol := prover.symbolOf(bound.name)
-	if inner, _ := optionalInner(part); symbol == nil || prover.analyzer.showsNothing(inner) ||
-		inner.kind == shapeScalar && inner.contract.DefinitionError != nil {
+	symbol, part := prover.symbolOf(bound.name), prover.analyzer.checkedPart(bound)
+	if symbol == nil || part == nil {
 		return
 	}
 
@@ -364,4 +358,19 @@ func (prover *prover) assumeBound(bound patternName, text string) {
 	prover.escape(text, assumed)
 	prover.observeValue(text, assumed)
 	prover.recordBorrowed(parameterStep+text, part, assumed)
+}
+
+// checkedPart is the declared type of a name in a pattern, or nil when a check of it proves nothing.
+func (analyzer *Analyzer) checkedPart(bound patternName) *shape {
+	part := bound.declared
+	if bound.isMissable {
+		part = optionalShape(part)
+	}
+
+	if inner, _ := optionalInner(part); analyzer.showsNothing(inner) ||
+		inner.kind == shapeScalar && inner.contract.DefinitionError != nil {
+		return nil
+	}
+
+	return part
 }

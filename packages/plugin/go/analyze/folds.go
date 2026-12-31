@@ -44,8 +44,8 @@ func (prover *prover) libraryMethodCall(node, callee *shimast.Node, receiver val
 
 // foldCallback returns the callback of reduce or reduceRight when the prover
 // runs the call as a loop: a function or arrow expression, not async and not
-// a generator, whose parameters are the accumulator and the element named by
-// identifiers. It returns nil otherwise.
+// a generator, whose parameters are the accumulator, which has a name, and the
+// element. It returns nil otherwise.
 func foldCallback(node *shimast.Node) *shimast.Node {
 	if len(node.Arguments()) == settings.EmptyLength {
 		return nil
@@ -53,7 +53,8 @@ func foldCallback(node *shimast.Node) *shimast.Node {
 
 	callback := skipOuter(node.Arguments()[settings.FirstElement])
 	if !isFunctionExpression(callback) || len(callback.Parameters()) != foldParameters ||
-		!hasIdentifierParameters(callback) || getsAllArguments(callback) || !isPlainFunction(callback) {
+		isPattern(callback.Parameters()[settings.FirstElement].Name()) || getsAllArguments(callback) ||
+		!isPlainFunction(callback) {
 		return nil
 	}
 
@@ -196,14 +197,14 @@ func (prover *prover) foldIteration(callback *shimast.Node, receiver value, labe
 	}
 
 	prover.bindElementParameter(parameters[singleArgument], receiver, label, method)
-	prover.state.set(symbol, prover.foldResult(callback))
+	prover.state.set(symbol, prover.foldResult(callback, method))
 }
 
 // foldResult is the result of a reduce callback: its expression evaluated
 // with the parameters bound, or a value of its declared return type. The
 // obligations inside the callback are proven when it is analysed as a
 // function of its own.
-func (prover *prover) foldResult(callback *shimast.Node) value {
+func (prover *prover) foldResult(callback *shimast.Node, method string) value {
 	if result := callbackResult(callback); result != nil {
 		obligations := len(prover.obligations)
 		inlined := prover.value(result)
@@ -212,8 +213,12 @@ func (prover *prover) foldResult(callback *shimast.Node) value {
 		return inlined
 	}
 
-	return prover.assumeFresh(prover.callbackReturnShape(callback), nodeText(prover.file, callback)+" (its result)",
-		callback)
+	text := "result of the " + method + " callback"
+	declared := prover.callbackReturnShape(callback)
+	result, facts := prover.undecidedResult(declared, text, callback)
+	prover.assume(facts, text+": "+shapeLabel(declared))
+
+	return result
 }
 
 // permutation is values.toSorted(comparator) and values.sort(comparator):
@@ -247,7 +252,7 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 	prover.sortingRan(node, callee, receiver, method)
 
 	result := &arrayHandle{
-		element: nil, given: givenElement(source), label: label, mutable: false, isInner: false,
+		element: nil, given: givenElement(source), label: label, mutable: false, isInner: false, undecided: "",
 		epoch: prover.epoch, fresh: true,
 		identity: madeIdentity(), split: groupsOf(source),
 		snapshot: &arraySnapshot{
@@ -306,28 +311,9 @@ func (prover *prover) equalUnknown(current value, reason, label string) value {
 const unorderedReason = " (its position after the array changed is not modelled)"
 
 // unordered is a value read from an array after a change, such as sorting, which a disproof must not
-// rely on, because the position it was read from is not modelled: a number,
-// string or boolean is a new unanalysed constant equal to it (so its facts
-// still hold), the fields of an object are read the same way, and an array
-// is not analysed.
+// rely on, because the position it was read from is not modelled.
 func (prover *prover) unordered(current value, label string) value {
-	switch {
-	case current.isScalar():
-		return prover.equalUnknown(current, label+unorderedReason, label+": an element of the changed array")
-	case current.object != nil:
-		copied := *current.object
-		copied.unordered = true
-		current.object = &copied
-
-		return current
-	case current.array != nil:
-		unknown := prover.unknownArray(label)
-		unknown.snapshot = prover.unknownSnapshotBecause(label, unorderedReason, unorderedReason)
-
-		return arrayOf(unknown)
-	default:
-		return current
-	}
+	return prover.undecided(current, label, unorderedReason)
 }
 
 // comparatorParameters is the number of parameters of a sort comparator.

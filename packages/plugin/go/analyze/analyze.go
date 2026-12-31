@@ -752,7 +752,7 @@ func (analyzer *Analyzer) unsupportedParameterPart(file *shimast.SourceFile, par
 		return part
 	}
 
-	if _, known := analyzer.patternNames(parameter.Name(), analyzer.destructuredShape(parameter)); known {
+	if _, known := analyzer.patternNames(parameter.Name(), analyzer.receivedShape(parameter)); known {
 		return nil
 	}
 

@@ -7,3 +7,11 @@ export function withDefault(amount: PositiveOrZeroNumber = 0): PositiveOrZeroNum
 export function withDefaultWrong(amount: PositiveOrZeroNumber = -1): PositiveOrZeroNumber {
   return amount;
 }
+
+export function withUndefined(amount: PositiveOrZeroNumber | undefined = 0): PositiveOrZeroNumber {
+  return amount;
+}
+
+export function withUndefinedWrong(amount: PositiveOrZeroNumber | undefined = 0): PositiveOrZeroNumber {
+  return amount - 1;
+}

@@ -382,7 +382,7 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 	switch {
 	case name == nil || parameter.Type() == nil:
 		prover.standsIn(parameter.Initializer())
-		prover.runPattern(name, prover.standsIn)
+		prover.runPattern(name, func(standard *shimast.Node) { prover.standsIn(standard) })
 	case isPattern(name):
 		prover.bindParameterPattern(parameter)
 	case name.Kind == shimast.KindIdentifier:
@@ -410,8 +410,9 @@ func (prover *prover) bindNamedParameter(parameter, name *shimast.Node) {
 		return
 	}
 
+	received := prover.analyzer.receivedShape(parameter)
 	prover.declared[symbol] = declared
-	prover.state.set(symbol, prover.assumeFresh(declared, name.Text(), name))
+	prover.state.set(symbol, prover.assumeFresh(received, name.Text(), name))
 	prover.escape(name.Text(), prover.state.at(symbol))
 	prover.observeValue(name.Text(), prover.state.at(symbol))
 	prover.recordBorrowed("parameter "+name.Text(), declared, prover.state.at(symbol))
@@ -446,13 +447,14 @@ func (prover *prover) recordBorrowed(name string, declared *shape, bound value) 
 }
 
 // obligateDefault records the obligations of the default value of a parameter,
-// or of a name in a pattern.
-func (prover *prover) obligateDefault(fallback *shimast.Node, declared *shape, name string) {
+// or of a name in a pattern, and returns this value.
+func (prover *prover) obligateDefault(fallback *shimast.Node, declared *shape, name string) value {
 	if fallback == nil {
-		return
+		return unknownValue()
 	}
 
-	prover.obligateShape(declared, prover.value(fallback), place{
+	standard := prover.value(fallback)
+	prover.obligateShape(declared, standard, place{
 		node:      fallback,
 		target:    target("default value of "+name, "", "defaults to", ""),
 		path:      "",
@@ -461,6 +463,8 @@ func (prover *prover) obligateDefault(fallback *shimast.Node, declared *shape, n
 		written:   false,
 	})
 	prover.havoc(fallback, defaultLeftOut)
+
+	return standard
 }
 
 func (prover *prover) symbolOf(identifier *shimast.Node) *shimast.Symbol {

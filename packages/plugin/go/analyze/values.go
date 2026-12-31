@@ -106,6 +106,9 @@ type objectValue struct {
 	identity *identity
 	// label names the object in messages: item, cart.items[].
 	label string
+	// undecided is why a disproof must not rely on the fields of the object, as
+	// for an element of a sorted array, or "".
+	undecided string
 	// literal holds the fields of an object literal, in order.
 	literal []objectField
 	// epoch is when a mutable object literal was created; its fields are not
@@ -122,9 +125,6 @@ type objectValue struct {
 	// isInner marks an object literal that is written in another literal: this value is the
 	// only one of it, until a variable gets the outer one (typeParts).
 	isInner bool
-	// unordered marks an element of a sorted array, whose fields a disproof
-	// must not rely on.
-	unordered bool
 }
 
 // objectField is a field of an object literal.
@@ -246,7 +246,7 @@ func literalObject(fields []objectField, label string, epoch int) *objectValue {
 	return &objectValue{
 		isLiteral: true, literal: fields, hides: false, shape: nil, merged: nil,
 		cache: map[string][]cachedField{}, label: label,
-		epoch: epoch, mutable: false, isInner: false, identity: madeIdentity(), unordered: false,
+		epoch: epoch, mutable: false, isInner: false, identity: madeIdentity(), undecided: "",
 	}
 }
 
@@ -254,7 +254,7 @@ func shapedObject(declared *shape, label string) *objectValue {
 	return &objectValue{
 		shape: declared, label: label, isLiteral: false, hides: false, literal: nil, merged: nil,
 		cache: map[string][]cachedField{},
-		epoch: noEpoch, mutable: false, isInner: false, identity: newIdentity(), unordered: false,
+		epoch: noEpoch, mutable: false, isInner: false, identity: newIdentity(), undecided: "",
 	}
 }
 
@@ -277,10 +277,12 @@ type arrayHandle struct {
 	identity *identity
 	// split is set for the result of split, and for an array that holds its
 	// parts.
-	split   *splitResult
-	label   string
-	epoch   int
-	mutable bool
+	split *splitResult
+	label string
+	// undecided is that of objectValue, for the length and the elements.
+	undecided string
+	epoch     int
+	mutable   bool
 	// isInner is that of objectValue, for an array.
 	isInner bool
 	// fresh marks a new array no other reference points to yet: an array
