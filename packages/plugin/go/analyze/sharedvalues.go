@@ -84,6 +84,8 @@ type givenValues struct {
 	// returned is what other code gives to a function that it got: everything that the
 	// program has handed out.
 	returned *entity
+	// asked are the calls of hasAsked.
+	asked map[outsideCall]bool
 	// meetings remembers canShare, sets the numbers of the sets in it by their entities, and numbers
 	// the same by the part of a cell.
 	meetings map[setMeeting]bool
@@ -131,6 +133,7 @@ func (flow *programFlow) followGiven() {
 		meetings:    map[setMeeting]bool{},
 		sets:        map[string]int{},
 		numbers:     map[partOfCell]int{},
+		asked:       map[outsideCall]bool{},
 		contents:    map[*entity]*valueCell{},
 		handed:      map[*valueCell]*valueCell{},
 		answers:     newEntity(outsideEntity, nil),

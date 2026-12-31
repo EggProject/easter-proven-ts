@@ -92,8 +92,11 @@ func (flow *programFlow) treeOf(value *valueCell) *valueTree {
 	tree := &valueTree{holds: map[*entity]bool{}, inOrder: nil}
 	tree.add(value)
 
+	// An owner gives the same to each entity that has its members, so one visit in the whole tree is enough.
+	seen := map[*entity]bool{}
+
 	for index := settings.FirstElement; index < len(tree.inOrder); index++ {
-		flow.eachOwner(tree.inOrder[index], map[*entity]bool{}, func(owner *entity) {
+		flow.eachOwner(tree.inOrder[index], seen, func(owner *entity) {
 			tree.add(owner.every)
 			tree.add(owner.getters)
 		})

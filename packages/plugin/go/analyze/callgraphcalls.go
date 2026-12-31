@@ -854,11 +854,46 @@ func (flow *programFlow) runFound(site *shimast.Node, member *hiddenMember, run 
 	})
 }
 
+// outsideCall is a call of a function from outside of the program that no source shows.
+type outsideCall struct {
+	site              *shimast.Node
+	receivers, result *valueCell
+	// first and count are the arguments, as the caller made the list.
+	first **valueCell
+	count int
+}
+
+func newOutsideCall(site *shimast.Node, receivers *valueCell, arguments []*valueCell, result *valueCell) outsideCall {
+	call := outsideCall{site: site, receivers: receivers, result: result, first: nil, count: len(arguments)}
+	if call.count > settings.EmptyLength {
+		call.first = &arguments[settings.FirstElement]
+	}
+
+	return call
+}
+
+// hasAsked reports whether the search for shared objects has followed such a call before. It gives the
+// same values away and gets the same answer for every function from outside, and there are as many of
+// these as ways to a value from outside.
+func (flow *programFlow) hasAsked(call outsideCall) bool {
+	if flow.given == nil || flow.given.asked[call] {
+		return flow.given != nil
+	}
+
+	flow.given.asked[call] = true
+
+	return false
+}
+
 // runHidden runs a function at a place that does not call it by its arguments: an
 // accessor, a callback of the library, a conversion.
 func (flow *programFlow) runHidden(
 	site *shimast.Node, target *entity, receivers *valueCell, arguments []*valueCell, result *valueCell,
 ) {
+	if target.kind == outsideEntity && flow.hasAsked(newOutsideCall(site, receivers, arguments, result)) {
+		return
+	}
+
 	call := flow.newCall(site, receivers, result)
 	call.arguments = arguments
 

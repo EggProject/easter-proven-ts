@@ -2,6 +2,8 @@ package analyze
 
 import (
 	"fmt"
+	"runtime/debug"
+	"runtime/metrics"
 	"strconv"
 	"strings"
 	"testing"
@@ -174,4 +176,73 @@ func TestSetsOfObjectsAreComparedOnce(test *testing.T) {
 		test.Errorf("%d functions compare %d pairs of sets, and %d compare %d",
 			smallProgram, small, largeProgram, large)
 	}
+}
+
+// A program with a Proxy has thousands of ways to a value from outside, and each of them can be the function
+// that a place runs without a call in the source. All of them do the same there. Before, the arguments
+// were given away again for each one.
+func TestAPlaceRunsTheCodeFromOutsideOnce(test *testing.T) {
+	test.Parallel()
+
+	flow := loaded(test, "export function own(): void {}\n").givenFlow()
+	site, receivers, arguments := flow.graph.analyzer.functionNamed("own"), newCell(), []*valueCell{newCell()}
+	before := len(flow.events.waiting)
+
+	for range largeProgram {
+		flow.runHidden(site, newEntity(outsideEntity, nil), receivers, arguments, flow.ignored)
+	}
+
+	once := len(arguments) + singleMember
+	if handed := len(flow.events.waiting) - before; handed != once {
+		test.Errorf("the place gives %d values away, and not %d", handed, once)
+	}
+}
+
+// The tree of a value visits each entity with members once. Before, it visited all parents of an entity
+// again for each one that has them.
+//
+//nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
+func TestATreeVisitsEachParentOnce(test *testing.T) {
+	const (
+		// chainOfTest is how many parents the small tree has, and the large one has twice as many.
+		chainOfTest = 400
+		twice       = 2
+	)
+
+	flow := loaded(test, "export function own(): void {}\n").givenFlow()
+	visit := func(depth int) uint64 {
+		value, held := newCell(), newEntity(objectEntity, nil)
+		flow.put(value, held)
+
+		for range depth {
+			parent := newEntity(objectEntity, nil)
+			flow.put(held.parents, parent)
+			flow.put(value, parent)
+			held = parent
+		}
+
+		before := allocatedBytes()
+
+		flow.treeOf(value)
+
+		return allocatedBytes() - before
+	}
+
+	visit(smallProgram)
+
+	small, large := visit(chainOfTest), visit(chainOfTest*twice)
+	if large > small*settings.LargestTestGrowthPerDoubling {
+		test.Errorf("%d parents take %d bytes, and twice as many %d", chainOfTest, small, large)
+	}
+}
+
+// allocatedBytes is the memory that the process has allocated so far. The allocator counts small objects
+// only when the garbage collector runs.
+func allocatedBytes() uint64 {
+	debug.FreeOSMemory()
+
+	samples := []metrics.Sample{{Name: "/gc/heap/allocs:bytes", Value: metrics.Value{}}}
+	metrics.Read(samples)
+
+	return samples[settings.FirstElement].Value.Uint64()
 }
