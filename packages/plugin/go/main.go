@@ -57,6 +57,9 @@ const (
 // noErrors is the number of errors of a program without one.
 const noErrors = 0
 
+// sourceMapExtension ends the name of the source map of a file.
+const sourceMapExtension = ".map"
+
 func main() { os.Exit(run(os.Args[argumentsStart:])) }
 
 // failureLog writes the messages of the sidecar to the standard error stream,
@@ -479,21 +482,51 @@ func emit(commandFlags flags, analysed *driver.Program, files *readOnceFiles, re
 	defer closeProgram(rewritten)
 
 	_, emitDiagnostics, emitError := rewritten.EmitAllRaw(nil)
+	if code := emitted(commandFlags, analysed, emitDiagnostics, emitError); code != exitSuccess {
+		return code
+	}
+
+	for _, file := range result.CheckedKeys {
+		_, emitDiagnostics, emitError = analysed.EmitFile(nil, file, writeDeclaration)
+		if code := emitted(commandFlags, analysed, emitDiagnostics, emitError); code != exitSuccess {
+			return code
+		}
+	}
+
+	return exitSuccess
+}
+
+// emitted reports what an emit found, and returns the exit code for it.
+func emitted(commandFlags flags, analysed *driver.Program, found []driver.Diagnostic, emitError error) int {
 	if emitError != nil {
 		failureLog().Printf("emit failed: %v", emitError)
 
 		return exitInternalFailure
 	}
 
-	if len(emitDiagnostics) > settings.EmptyLength {
-		driver.WritePrettyDiagnostics(
-			os.Stderr, asEmitted(analysed, emitDiagnostics), commandFlags.workingDirectory,
-		)
+	if len(found) > settings.EmptyLength {
+		driver.WritePrettyDiagnostics(os.Stderr, asEmitted(analysed, found), commandFlags.workingDirectory)
 
 		return exitErrors
 	}
 
 	return exitSuccess
+}
+
+// writeDeclaration writes only declaration files and their source maps. For a file with a check in a
+// computed key of a parameter they come from the source without the checks, because a declaration file
+// repeats the key and does not declare the function of the check.
+func writeDeclaration(name shimtspath.RootedFilePath, text string, _ *shimcompiler.WriteFileData) error {
+	if !shimtspath.IsDeclarationFileName(strings.TrimSuffix(string(name), sourceMapExtension)) {
+		return nil
+	}
+
+	writeError := driver.DefaultWriteFile(string(name), text)
+	if writeError != nil {
+		return fmt.Errorf("write %s: %w", name, writeError)
+	}
+
+	return nil
 }
 
 // hostInput is what ttsc asks of a file outside of the project that a result rests on.

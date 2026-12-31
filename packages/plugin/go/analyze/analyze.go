@@ -80,7 +80,9 @@ type Result struct {
 	// rests on it, because the program only reads files.
 	PackagesError error
 	// Files are the analysed files.
-	Files       []*shimast.SourceFile
+	Files []*shimast.SourceFile
+	// CheckedKeys are the files with a check in a computed key, which a declaration file repeats.
+	CheckedKeys []*shimast.SourceFile
 	Diagnostics []driver.Diagnostic
 	Proved      int
 }
@@ -468,10 +470,26 @@ func (analyzer *Analyzer) WithoutRuntimeChecks() *Analyzer {
 	return analyzer
 }
 
+// take keeps the text of a file with runtime checks.
+func (result *Result) take(edits *fileEdits) {
+	if len(edits.edits) > settings.EmptyLength {
+		result.Rewritten[string(edits.file.FileName())] = edits.render()
+	}
+
+	if edits.hasCheckedKey {
+		result.CheckedKeys = append(result.CheckedKeys, edits.file)
+	}
+}
+
 // Run analyses every project file.
 func (analyzer *Analyzer) Run() *Result {
 	result := &Result{
-		Rewritten: map[string]string{}, Files: nil, Diagnostics: nil, Proved: noneProved, PackageFiles: nil,
+		Rewritten:     map[string]string{},
+		Files:         nil,
+		CheckedKeys:   nil,
+		Diagnostics:   nil,
+		Proved:        noneProved,
+		PackageFiles:  nil,
 		PackagesError: nil,
 	}
 
@@ -502,9 +520,7 @@ func (analyzer *Analyzer) Run() *Result {
 		analyzer.proveStatements(file, moduleTopLevel, file.AsNode(), file.Statements.Nodes)
 		analyzer.visit(edits, file, file.AsNode())
 
-		if len(edits.edits) > settings.EmptyLength {
-			result.Rewritten[string(file.FileName())] = edits.render()
-		}
+		result.take(edits)
 	}
 
 	analyzer.restsOnResolution()
