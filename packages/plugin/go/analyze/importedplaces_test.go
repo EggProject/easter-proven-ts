@@ -3,8 +3,15 @@ package analyze_test
 import (
 	"maps"
 	"path"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/samchon/ttsc/packages/ttsc/driver"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // These tests hold that an import whose types come from an installed package never runs a
@@ -342,6 +349,32 @@ func TestReferencedConfigurationOfOtherFiles(test *testing.T) {
 			options: nil, want: []string{runsInstead(ownScript, typesOfShop)},
 		},
 	})
+}
+
+// The adapter of a bundler can check the project with other options than those that stand in its
+// tsconfig.json, from a file in another folder. The bundler still reads the one of the project
+// (https://rolldown.rs/reference/InputOptions.tsconfig).
+func TestConfigurationWithReplacedOptions(test *testing.T) {
+	test.Parallel()
+
+	project := projectOfInstalledShop(map[string]string{ownScript: wrongModule})
+	project.options = map[string]any{pathsOption: map[string]any{shopPackage: []string{ownLowestPath + ".mjs"}}}
+
+	directory, generated := writeProject(test, project), test.TempDir()
+	generatedFile := filepath.Join(generated, settings.ConfigurationFile)
+
+	var options driver.LoadProgramOptions
+
+	options.SemanticConfigPath = filepath.Join(directory, settings.ConfigurationFile)
+
+	writeFile(test, generatedFile, "{ \"extends\": \""+filepath.ToSlash(options.SemanticConfigPath)+
+		"\", \"compilerOptions\": { \"paths\": {} } }")
+
+	messages, _ := runConfigured(
+		test, directory, generatedFile, &options, nil,
+		&smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit},
+	)
+	expectMessages(test, messages, runsInstead(ownScript, typesOfShop))
 }
 
 // An address in an import names no file in the folder of "baseUrl".

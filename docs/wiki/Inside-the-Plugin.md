@@ -54,7 +54,7 @@ flowchart TD
 
 ### A `tsconfig.json` outside of the project
 
-With [`resolve.alias`](https://vite.dev/config/shared-options.html#resolve-alias) of Vite, or with the option `compilerOptions` of the adapter, the adapter of ttsc [writes a `tsconfig.json`](https://github.com/samchon/ttsc/blob/v0.41.2/packages/unplugin/src/core/transform/tsconfig/createTransformTsconfig.ts) into a temporary folder. It extends that of the project and adds the paths of the alias. The plugin gets it as `--tsconfig`, and ttsc names the project in two environment variables:
+With [`resolve.alias`](https://vite.dev/config/shared-options.html#resolve-alias) of Vite, or with the option `compilerOptions` of the adapter, the adapter of ttsc [writes a `tsconfig.json`](https://github.com/samchon/ttsc/blob/v0.41.2/packages/unplugin/src/core/transform/tsconfig/createTransformTsconfig.ts) into a temporary folder. It extends that of the project and adds the paths of the alias, but [none for a regular expression, a relative path or the name of a package](https://github.com/samchon/ttsc/blob/v0.41.2/packages/unplugin/src/core/transform/alias/createAliasPaths.ts). The plugin gets it as `--tsconfig`, and ttsc names the project in two environment variables:
 
 ```mermaid
 flowchart TD
@@ -67,6 +67,7 @@ flowchart TD
 
 - **Never take the folder of `--tsconfig` for that of the project.** z3 was looked for there, and the build ended with `CP900`. TypeScript looked for the packages of [`types`](https://www.typescriptlang.org/tsconfig/types.html) there, and the build ended with `TS2688`.
 - **ttsc reads neither variable by itself for a plugin with a program of its own.** `loadProgram` and `analyzeProgram` in [main.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go) do it, for the analysed program and for the one that is written. The program for the JavaScript of packages has a configuration of its own and gets neither.
+- **The options of the written file do not replace those that a bundler reads.** The program has the options of the written file under the name of the `tsconfig.json` of the project, and Rolldown [reads that file itself](https://rolldown.rs/reference/InputOptions.tsconfig). `optionsAbove` in [nearerconfigurations.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/nearerconfigurations.go) therefore follows the options that stand in it too, such as `paths` (`TestConfigurationWithReplacedOptions`).
 - `TestAGeneratedConfigurationStandsForThatOfTheProject` in [main_internal_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main_internal_test.go) holds both, and the example [vanilla-vite](https://github.com/EggProject/easter-proven-ts/blob/main/examples/vanilla-vite/vite.config.ts) builds with an alias.
 
 ## The parts
