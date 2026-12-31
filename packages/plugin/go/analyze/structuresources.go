@@ -161,7 +161,7 @@ func (sources *handedParts) and(others *handedParts) *handedParts {
 
 // elementsOf are the elements of a list.
 func (found *structures) elementsOf(list *shimast.Node) *handedParts {
-	if !found.isPlainArray(list) {
+	if !found.isPlainArray(list) && found.madeSet(found.analyzer.variableOf(list)) == nil {
 		return unknownElements(list)
 	}
 

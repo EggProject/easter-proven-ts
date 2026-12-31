@@ -433,7 +433,7 @@ func (search *stepSearch) ofName(symbol *shimast.Symbol) *structuralPath {
 
 	switch {
 	case search.found.holdsList(symbol):
-		return search.ofList(symbol, func() *structuralPath { return search.ofDeclaration(declaration) })
+		return search.ofList(symbol, func() *structuralPath { return search.ofFirst(declaration) })
 	case search.found.getsOtherValues(symbol):
 		return nil
 	default:

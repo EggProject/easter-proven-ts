@@ -872,6 +872,13 @@ func iteratedPart(node *shimast.Node) *shimast.Node {
 		return node.Expression()
 	}
 
+	// The pattern in const [key] = map.keys() has the type of an iterator, and only its value shows
+	// that it is the one of the library.
+	if node.Kind == shimast.KindArrayBindingPattern && node.Parent.Kind == shimast.KindVariableDeclaration &&
+		node.Parent.Initializer() != nil {
+		return node.Parent.Initializer()
+	}
+
 	return node
 }
 

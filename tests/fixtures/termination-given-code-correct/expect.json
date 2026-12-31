@@ -392,6 +392,41 @@
       "module": "count-outside-taken-n6-stopped.js",
       "expression": "module.f(globalThis.a = [1], () => { globalThis.a.push(1); })",
       "throws": "ContractViolation"
+    },
+    {
+      "module": "count-nothing-beside-list.js",
+      "expression": "module.f([{ value: 1, children: [{ value: 2, children: [] }] }, { value: 1, children: [] }], () => {})",
+      "returns": 11
+    },
+    {
+      "module": "count-outside-nothing-index.js",
+      "expression": "module.f([undefined, { value: 1, children: [{ value: 2, children: [] }] }, undefined, undefined, { value: 1, children: [{ value: 2, children: [] }] }, undefined], () => { })",
+      "returns": 8
+    },
+    {
+      "module": "count-outside-nothing-index-stopped.js",
+      "expression": "module.f(globalThis.a = [undefined], () => { globalThis.a.push(undefined); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "count-outside-nothing-place.js",
+      "expression": "module.f([undefined, { value: 1, children: [{ value: 2, children: [] }] }, undefined, undefined, { value: 1, children: [{ value: 2, children: [] }] }, undefined], () => { })",
+      "returns": 8
+    },
+    {
+      "module": "count-outside-nothing-place-stopped.js",
+      "expression": "module.f(globalThis.a = [undefined], () => { globalThis.a.push(undefined); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "count-outside-nothing-pop.js",
+      "expression": "module.f([undefined, { value: 1, children: [{ value: 2, children: [] }] }, undefined, undefined, { value: 1, children: [{ value: 2, children: [] }] }, undefined], () => { })",
+      "returns": 8
+    },
+    {
+      "module": "count-outside-nothing-pop-stopped.js",
+      "expression": "module.f(globalThis.a = [undefined], () => { globalThis.a.push(undefined); })",
+      "throws": "ContractViolation"
     }
   ]
 }

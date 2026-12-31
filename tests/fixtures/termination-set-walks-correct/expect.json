@@ -1,0 +1,61 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "cycle-stopped.js",
+      "expression": "(() => { const t = { value: 1, children: [] }; t.children.push(t); return module.walk(t); })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "deleted.js",
+      "expression": "module.walk({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [{ value: 4, children: [] }] }] })",
+      "returns": 10
+    },
+    {
+      "module": "filled.js",
+      "expression": "module.walk({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [{ value: 4, children: [] }] }] })",
+      "returns": 10
+    },
+    {
+      "module": "grows-left.js",
+      "expression": "module.walk({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [{ value: 4, children: [] }] }] })",
+      "returns": 10
+    },
+    {
+      "module": "has.js",
+      "expression": "module.walk({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [{ value: 4, children: [] }] }] })",
+      "returns": 10
+    },
+    {
+      "module": "made.js",
+      "expression": "module.walk({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [{ value: 4, children: [] }] }] })",
+      "returns": 10
+    },
+    {
+      "module": "stack-loop.js",
+      "expression": "module.walk({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [{ value: 4, children: [] }] }] })",
+      "returns": 10
+    },
+    {
+      "module": "stack-twice.js",
+      "expression": "module.walk({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [{ value: 4, children: [] }] }] })",
+      "returns": 27
+    },
+    {
+      "module": "stack.js",
+      "expression": "module.walk({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [{ value: 4, children: [] }] }] })",
+      "returns": 10
+    },
+    {
+      "module": "tree-made.js",
+      "expression": "module.run()",
+      "returns": 6
+    }
+  ]
+}

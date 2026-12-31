@@ -101,6 +101,36 @@
       "module": "collection-plain.js",
       "expression": "module.f([1, 2, 1])",
       "returns": 2
+    },
+    {
+      "module": "first-keys-adds-stopped.js",
+      "expression": "(() => { const all = new Map([[1, 1]]); module.f(all, (key) => { all.set(key + 1, 1); }); })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "first-generator-reads.js",
+      "expression": "module.f([1, 2])",
+      "returns": 5
+    },
+    {
+      "module": "first-keys-callback.js",
+      "expression": "(() => { const all = new Map([[1, 1], [2, 2]]); module.f(all, () => {}); return all.size; })()",
+      "returns": 0
+    },
+    {
+      "module": "first-keys-set.js",
+      "expression": "module.f(new Set([1, 2]))",
+      "returns": 2
+    },
+    {
+      "module": "first-keys.js",
+      "expression": "module.f(new Map([[1, 1], [2, 2]]))",
+      "returns": 2
+    },
+    {
+      "module": "first-values-set.js",
+      "expression": "module.f(new Set([1, 2]))",
+      "returns": 2
     }
   ]
 }

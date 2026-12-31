@@ -88,29 +88,9 @@
       "throws": "ContractViolation"
     },
     {
-      "module": "count-outside-nothing-index-stopped.js",
-      "expression": "module.f(globalThis.a = [undefined], () => { globalThis.a.push(undefined); })",
-      "throws": "ContractViolation"
-    },
-    {
-      "module": "count-outside-nothing-place-stopped.js",
-      "expression": "module.f(globalThis.a = [undefined], () => { globalThis.a.push(undefined); })",
-      "throws": "ContractViolation"
-    },
-    {
-      "module": "count-outside-nothing-pop-stopped.js",
-      "expression": "module.f(globalThis.a = [undefined], () => { globalThis.a.push(undefined); })",
-      "throws": "ContractViolation"
-    },
-    {
       "module": "count-nothing-beside-index.js",
       "expression": "module.f([{ value: 1, children: [{ value: 2, children: [] }] }, { value: 1, children: [{ value: 2, children: [] }] }])",
       "returns": 12
-    },
-    {
-      "module": "count-nothing-beside-list.js",
-      "expression": "module.f([{ value: 1, children: [{ value: 2, children: [] }] }, { value: 1, children: [] }], () => {})",
-      "returns": 11
     },
     {
       "module": "count-nothing-beside-place.js",
@@ -131,21 +111,6 @@
       "module": "count-nothing-taken-last.js",
       "expression": "module.f([null, { value: 1, children: [{ value: 2, children: [] }] }, null, null])",
       "returns": 5
-    },
-    {
-      "module": "count-outside-nothing-index.js",
-      "expression": "module.f([undefined, { value: 1, children: [{ value: 2, children: [] }] }, undefined, undefined, { value: 1, children: [{ value: 2, children: [] }] }, undefined], () => { })",
-      "returns": 8
-    },
-    {
-      "module": "count-outside-nothing-place.js",
-      "expression": "module.f([undefined, { value: 1, children: [{ value: 2, children: [] }] }, undefined, undefined, { value: 1, children: [{ value: 2, children: [] }] }, undefined], () => { })",
-      "returns": 8
-    },
-    {
-      "module": "count-outside-nothing-pop.js",
-      "expression": "module.f([undefined, { value: 1, children: [{ value: 2, children: [] }] }, undefined, undefined, { value: 1, children: [{ value: 2, children: [] }] }, undefined], () => { })",
-      "returns": 8
     }
   ]
 }
