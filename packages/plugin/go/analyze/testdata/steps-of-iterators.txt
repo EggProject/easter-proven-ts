@@ -658,7 +658,6 @@ function first(left: Steps, right: Steps): number { { using own = left; void own
 export function f(): number { const steps: Steps = new Steps([1]); return first(steps, steps); }
 
 === using closes a borrowed iterator of the project, harmless
-end not proven: super()
 class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: readonly number[]) { super(); } next(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } return(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } }
 function first(left: Steps, right: Steps): number { { using own = left; void own; } return right.items.length; }
 export function f(): number { const steps: Steps = new Steps([1]); return first(steps, steps); }
@@ -697,20 +696,17 @@ function first(left: Steps, right: Steps): number { left.take(1).toArray(); retu
 export function f(): number { const steps: Steps = new Steps([1]); return first(steps, steps); }
 
 === method of the library steps through a borrowed iterator of the project, harmless
-end not proven: super()
 class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: readonly number[]) { super(); } next(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } }
 function first(left: Steps, right: Steps): number { left.take(1).toArray(); return right.items.length; }
 export function f(): number { const steps: Steps = new Steps([1]); return first(steps, steps); }
 
 === method of the library steps through an array beside an iterator of the project, harmless
-end not proven: super()
 class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: number[]) { super(); } next(): IteratorResult<number, undefined> { this.items.pop(); return { done: true, value: undefined }; } }
 export function used(steps: Steps): void { steps.next(); }
 function first(left: readonly number[], right: readonly number[]): number { left.values().map((value: number): number => value).toArray(); return right.length; }
 export function f(): number { const values: number[] = [1]; return first(values, values); }
 
 === method of the library steps through a generator beside an iterator of the project, harmless
-end not proven: super()
 class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: number[]) { super(); } next(): IteratorResult<number, undefined> { this.items.pop(); return { done: true, value: undefined }; } }
 export function used(steps: Steps): void { steps.next(); }
 function* sizes(values: readonly number[]): Generator<number, void, unknown> { yield values.length; }

@@ -1114,7 +1114,6 @@ function run(held: Disposable): PositiveOrZeroNumber { if (!Number.isFinite(stat
 export function use(): number { run(new Plain()); return run(new Steps()); }
 
 === using, return of an own iterator behind Disposable, harmless
-end not proven: Iterator<number, undefined, undefined>
 const state: Item = { price: 1 };
 class Plain { [Symbol.dispose](): void {} }
 class Steps extends Iterator<number, undefined, undefined> { next(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } return(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } }

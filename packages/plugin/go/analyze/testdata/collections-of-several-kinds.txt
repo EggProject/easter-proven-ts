@@ -119,8 +119,8 @@ export function f(): number {
 === a class that extends a class that extends Array
 class One extends Array<number> {}
 class Two extends One {}
+const values: Two = new Two(1);
 export function f(): void {
-  const values: Two = new Two(1);
   values.forEach((value: number): void => { values.length = 0; });
 }
 
