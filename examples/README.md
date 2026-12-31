@@ -5,7 +5,7 @@ Complete projects that build through `@easter-proven-ts/plugin`. All of them use
 | Example        | Toolchain                                                 | How the plugin runs                                                          | Runtime checks in the output                                           |
 | -------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | `node-cli`     | plain TypeScript, Node                                    | `ttsc build --emit`                                                          | yes (`dist/*.js`)                                                      |
-| `vanilla-vite` | framework-free web page, Vite 8                           | `@ttsc/unplugin/vite` inside `vite build`, plus `ttsc check`                 | yes (bundle, verified by running it against a DOM stub)                |
+| `vanilla-vite` | framework-free web page, Vite 8, with `resolve.alias`     | `@ttsc/unplugin/vite` inside `vite build`, plus `ttsc check`                 | yes (bundle, verified by running it against a DOM stub)                |
 | `react-vite`   | React 19, Vite 8                                          | `@ttsc/unplugin/vite` inside `vite build`, plus `ttsc check`                 | yes (bundle)                                                           |
 | `nextjs`       | Next.js 16 (Turbopack), app router, backend route handler | `withTtsc` from `@ttsc/unplugin/next` inside `next build`, plus `ttsc check` | yes (server and client chunks, verified by calling the running server) |
 

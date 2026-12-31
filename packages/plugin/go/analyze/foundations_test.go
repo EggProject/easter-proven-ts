@@ -85,11 +85,23 @@ func runWithSolver(
 
 	loadOptions.TsgoArgs = arguments
 
-	program, parseDiagnostics, loadError := driver.LoadProgram(
-		directory,
-		filepath.Join(directory, settings.ConfigurationFile),
-		loadOptions,
+	return runConfigured(
+		test, directory, filepath.Join(directory, settings.ConfigurationFile), &loadOptions, exclude, solver,
 	)
+}
+
+// runConfigured is runWithSolver with the path of the configuration and the options with which
+// the program is loaded.
+func runConfigured(
+	test *testing.T,
+	directory, configurationPath string,
+	loadOptions *driver.LoadProgramOptions,
+	exclude []string,
+	solver *smt.Solver,
+) ([]string, *analyze.Result) {
+	test.Helper()
+
+	program, parseDiagnostics, loadError := driver.LoadProgram(directory, configurationPath, *loadOptions)
 	if loadError != nil {
 		test.Fatal(loadError)
 	}
