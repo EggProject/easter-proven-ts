@@ -2358,14 +2358,6 @@
         "contains": ["End not proven for the call new Set<number>([0]).forEach(...) in program."]
       },
       {
-        "code": "CP200",
-        "file": "src/runs-state-of-set.ts",
-        "line": 18,
-        "contains": [
-          "End not proven for the recursion (anonymous function) -> (anonymous function)."
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/runs-state-of-set.ts",
         "line": 19,

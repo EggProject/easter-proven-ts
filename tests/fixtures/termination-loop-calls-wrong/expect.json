@@ -410,7 +410,7 @@
         "line": 6,
         "contains": [
           "End not proven for the for...of over items in itemsPutIn.",
-          "groups.get at src/items-put-in.ts:7 can add an element to items during the traversal, and every added element is read too"
+          "list.push(item) at src/items-put-in.ts:8 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {
@@ -711,7 +711,7 @@
         "line": 6,
         "contains": [
           "End not proven for the for...of over items in otherListBehindGet.",
-          "groups.get at src/other-list-behind-get.ts:7 can add an element to items during the traversal, and every added element is read too"
+          "item.name at src/other-list-behind-get.ts:7 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {
