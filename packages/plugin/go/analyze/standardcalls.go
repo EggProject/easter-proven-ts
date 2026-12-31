@@ -342,9 +342,7 @@ func (analyzer *Analyzer) standardRunsOf(node *shimast.Node, function standardFu
 	for _, argument := range argumentsOf(node) {
 		if argument != nil && !isSpread(argument) && !analyzer.isCallable(argument) {
 			runs = append(runs, standardRun{
-				object: argument, functions: slices.Concat(
-					analyzer.runForArgument(argument, node, function), analyzer.optionAccessors(argument),
-				),
+				object: argument, functions: analyzer.runForArgument(argument, node, function),
 			})
 		}
 	}
@@ -373,32 +371,6 @@ func (analyzer *Analyzer) settersOf(node *shimast.Node, function standardFunctio
 	}
 
 	return runs
-}
-
-// optionAccessors are the getters that a function of the standard library runs when it reads its
-// options, as new Intl.NumberFormat("en", { get style() { ... } }) does (https://tc39.es/ecma262/#sec-getstringoption).
-// The type of such a parameter has members that may all be missing.
-func (analyzer *Analyzer) optionAccessors(argument *shimast.Node) []memberFunction {
-	wanted := analyzer.checker.GetContextualType(argument, noFlags)
-	if wanted == nil || !analyzer.hasAccessors(analyzer.checker.GetTypeAtLocation(argument)) {
-		return nil
-	}
-
-	options := analyzer.checker.GetPropertiesOfType(analyzer.checker.GetNonNullableType(wanted))
-	if slices.ContainsFunc(options, func(option *shimast.Symbol) bool {
-		return option.Flags()&shimast.SymbolFlagsOptional == noFlags
-	}) {
-		return nil
-	}
-
-	var functions []memberFunction
-
-	for _, option := range options {
-		getter := memberKey{name: option.Name(), kind: getterMember}
-		functions = append(functions, analyzer.memberIndex().under(getter)...)
-	}
-
-	return functions
 }
 
 // runForArgument are the functions that a function of the standard library can
