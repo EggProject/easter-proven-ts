@@ -241,10 +241,10 @@ func codeOfRound(statement *shimast.Node) []*shimast.Node {
 	return []*shimast.Node{loop.Initializer, loop.Statement}
 }
 
-// waitsForInput reports whether a statement is a for await over anything but what a
+// waitsForInput reports whether a statement is a for await over anything but a list or what a
 // generator of the project gives: its input can be endless, and the rules for loops
-// say so. A generator of the project is read like in a for...of, except that other
-// code runs between two elements.
+// say so. A list and a generator of the project are read like in a for...of, except that other
+// code runs between two elements (https://tc39.es/ecma262/#sec-createasyncfromsynciterator).
 func (analyzer *Analyzer) waitsForInput(statement *shimast.Node) bool {
 	if !isForAwait(statement) {
 		return false
@@ -252,7 +252,8 @@ func (analyzer *Analyzer) waitsForInput(statement *shimast.Node) bool {
 
 	iterable := skipOuter(statement.Expression())
 
-	return iterable.Kind != shimast.KindCallExpression || analyzer.calledGenerator(iterable) == nil
+	return !analyzer.isAlwaysList(analyzer.checker.GetTypeAtLocation(statement.Expression())) &&
+		(iterable.Kind != shimast.KindCallExpression || analyzer.calledGenerator(iterable) == nil)
 }
 
 // leavesFirstRound reports whether the body of a loop never comes to a second

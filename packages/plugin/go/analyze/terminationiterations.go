@@ -60,8 +60,7 @@ func (prover *prover) endOfElements(loop, iterated *shimast.Node) loopEnd {
 	}
 }
 
-// endsAsTraversal reports whether the traversal of a loop is judged and proven to end. A for await
-// over a list is not judged there: what adds to the list between two of its elements is unknown.
+// endsAsTraversal reports whether the traversal of a loop is judged and proven to end.
 func (prover *prover) endsAsTraversal(loop *shimast.Node) bool {
 	return len(prover.analyzer.traversalsOf(prover.file, loop)) > settings.EmptyLength &&
 		prover.reasonOfTraversal(loop) == ""

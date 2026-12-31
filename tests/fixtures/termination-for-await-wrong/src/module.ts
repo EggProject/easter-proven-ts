@@ -1,0 +1,1 @@
+const items: number[] = [1]; async function add(): Promise<void> { items.push(1); } export async function f(): Promise<number> { let n = 0; for await (const item of items) { void add(); n += item; } return n; }

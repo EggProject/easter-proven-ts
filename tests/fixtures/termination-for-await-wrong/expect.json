@@ -1,0 +1,46 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "file": "src/module.ts",
+        "line": 1,
+        "contains": ["Not proven that f goes on after this await."],
+        "severity": "warning"
+      },
+      {
+        "code": "CP200",
+        "file": "src/module.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over items in f."]
+      },
+      {
+        "code": "CP201",
+        "file": "src/own-push.ts",
+        "line": 1,
+        "contains": ["Not proven that f goes on after this await."],
+        "severity": "warning"
+      },
+      {
+        "code": "CP200",
+        "file": "src/own-push.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over items in f."]
+      },
+      {
+        "code": "CP201",
+        "file": "src/push.ts",
+        "line": 1,
+        "contains": ["Not proven that f goes on after this await."],
+        "severity": "warning"
+      },
+      {
+        "code": "CP200",
+        "file": "src/push.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over items in f."]
+      }
+    ]
+  }
+}

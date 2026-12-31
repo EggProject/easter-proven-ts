@@ -179,6 +179,8 @@
     "tests/fixtures/termination-cycles-wrong",
     "tests/fixtures/termination-decorator-elsewhere",
     "tests/fixtures/termination-decorator-replaced-math",
+    "tests/fixtures/termination-for-await-correct",
+    "tests/fixtures/termination-for-await-wrong",
     "tests/fixtures/termination-generators-proven",
     "tests/fixtures/termination-generators-recursive-correct",
     "tests/fixtures/termination-generators-recursive-wrong",

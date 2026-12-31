@@ -46,7 +46,7 @@
         "code": "CP200",
         "file": "src/awa-01-growing-list.ts",
         "line": 4,
-        "contains": ["Contract not proven for end of the for...of loop in f."]
+        "contains": ["End not proven for the for...of over all in f."]
       },
       {
         "code": "CP201",
@@ -59,7 +59,7 @@
         "code": "CP200",
         "file": "src/awa-02-growing-parameter.ts",
         "line": 3,
-        "contains": ["Contract not proven for end of the for...of loop in f."]
+        "contains": ["End not proven for the for...of over all in f."]
       },
       {
         "code": "CP201",

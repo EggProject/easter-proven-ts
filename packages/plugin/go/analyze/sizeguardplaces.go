@@ -243,7 +243,8 @@ func (search *traversalSearch) countsPlace(read *shimast.Node, guard stepGuard) 
 // countsRounds notes the check for the iterable of a for...of statement.
 func (search *traversalSearch) countsRounds(place, read *shimast.Node, guard stepGuard) bool {
 	loop := place.Parent
-	if loop.Expression() != place || isForAwait(loop) {
+	if loop.Expression() != place ||
+		isForAwait(loop) && !search.analyzer.isAlwaysList(search.analyzer.checker.GetTypeAtLocation(place)) {
 		return false
 	}
 
