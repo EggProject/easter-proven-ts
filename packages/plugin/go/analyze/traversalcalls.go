@@ -409,35 +409,65 @@ func (analyzer *Analyzer) derivedTraversal(file *shimast.SourceFile, call, calle
 func (analyzer *Analyzer) receiverTraversal(file *shimast.SourceFile, call, callee *shimast.Node) []*traversal {
 	receiver := callee.Expression()
 	current := analyzer.checker.GetTypeAtLocation(receiver)
-	kind := analyzer.collectionOf(current)
 
-	if !analyzer.readsReceiver(callee, kind, current) {
+	if !analyzer.readsReceiver(callee, current) {
 		return nil
 	}
 
 	read := traversalOf(receiver, receiver, callText(file, call))
 	read.whole, read.code = call, call.Arguments()
 
-	if kind == keyedCollection {
+	if slices.Contains(analyzer.collectionsOf(current), keyedCollection) {
 		analyzer.addCallback(read, call.Arguments(), current)
 	}
 
 	return []*traversal{read}
 }
 
-// readsReceiver reports whether a method reads its object, whose type and kind are given, to the end.
-func (analyzer *Analyzer) readsReceiver(callee *shimast.Node, kind collection, current *shimchecker.Type) bool {
-	name, isNameOrText := analyzer.accessedName(callee)
-
-	switch {
-	case analyzer.holdsPageCollection(current):
-		return name == forEachMethod && !analyzer.hasPlaces(current)
-	case kind == noCollection:
-		return (!isNameOrText || !takesOneStep(name)) && analyzer.isIterable(callee.Expression()) &&
-			analyzer.hasMethod(current, nextName)
-	default:
-		return kind == keyedCollection && name == forEachMethod
+// readsReceiver reports whether a method reads its object, whose type is given, to the end. An iterator has the
+// method next. Of everything else only forEach reads on while the callback runs.
+func (analyzer *Analyzer) readsReceiver(callee *shimast.Node, current *shimchecker.Type) bool {
+	if !analyzer.isIterable(callee.Expression()) {
+		return false
 	}
+
+	name, isNameOrText := analyzer.accessedName(callee)
+	if analyzer.hasMethod(current, nextName) {
+		return !isNameOrText || !takesOneStep(name)
+	}
+
+	return (name == forEachMethod || !isNameOrText && analyzer.canNameForEach(callee)) &&
+		!analyzer.hasPlaces(current) && analyzer.readsWhileCalling(current)
+}
+
+// canNameForEach reports whether a key in brackets that is no single name can be the one of forEach.
+func (analyzer *Analyzer) canNameForEach(callee *shimast.Node) bool {
+	names, areKnown := analyzer.namesOfKey(callee.AsElementAccessExpression().ArgumentExpression)
+
+	return !areKnown || names[forEachMethod]
+}
+
+// readsWhileCalling reports whether forEach of a type can read an element that its callback adds. The one of a
+// list and of a typed array asks for the length once
+// (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.foreach). The interface that
+// declares the method says which one it is, also for a class of the project that extends the one of the
+// library, for a value that can be undefined and for one of several kinds.
+func (analyzer *Analyzer) readsWhileCalling(current *shimchecker.Type) bool {
+	if current.Flags()&shimchecker.TypeFlagsTypeParameter != noFlags {
+		current = analyzer.checker.GetBaseConstraintOfType(current)
+	}
+
+	return current != nil && slices.ContainsFunc(presentMembers(current), func(member *shimchecker.Type) bool {
+		method := analyzer.checker.GetPropertyOfType(member, forEachMethod)
+
+		return method != nil && slices.ContainsFunc(method.Declarations(), func(declaration *shimast.Node) bool {
+			owner := declaration.Parent.Symbol()
+			kind := collectionOfLibrary(owner)
+
+			return kind != listCollection && kind != fixedCollection &&
+				!slices.Contains([]string{arrayTypeName, readonlyArrayTypeName}, owner.Name())
+		})
+	})
 }
 
 // addCallback adds what the function that forEach of a Set or a Map runs gets: the element,

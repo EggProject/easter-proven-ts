@@ -374,9 +374,13 @@ func (analyzer *Analyzer) collectionOf(current *shimchecker.Type) collection {
 		current = analyzer.checker.GetBaseConstraintOfType(current)
 	}
 
-	switch {
-	case current == nil:
+	if current == nil {
 		return noCollection
+	}
+
+	current = analyzer.collectionPart(current)
+
+	switch {
 	case current.Flags()&shimchecker.TypeFlagsStringLike != noFlags:
 		return fixedCollection
 	case analyzer.isArrayLike(current):
@@ -388,6 +392,20 @@ func (analyzer *Analyzer) collectionOf(current *shimchecker.Type) collection {
 	}
 
 	return analyzer.collectionOfPage(current)
+}
+
+// collectionPart is the collection in an intersection such as Set<number> & Named, or the type itself: a value
+// of the intersection is a value of every part.
+func (analyzer *Analyzer) collectionPart(current *shimchecker.Type) *shimchecker.Type {
+	if current.Flags()&shimchecker.TypeFlagsIntersection != noFlags {
+		for _, part := range current.Types() {
+			if analyzer.collectionOf(part) != noCollection {
+				return part
+			}
+		}
+	}
+
+	return current
 }
 
 // collectionOfLibrary is collectionOf for the name of a type.
