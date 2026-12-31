@@ -141,12 +141,10 @@ func (analyzer *Analyzer) isMethodReplaced(name string) bool {
 // nothing in this one, new cannot run an arrow function, and Object.assign writes the
 // member, too.
 func (analyzer *Analyzer) isReplacedIn(name string, holder *shimast.Node) bool {
-	index := analyzer.memberIndex()
-	if analyzer.isCopied(name, holder) {
+	index, current := analyzer.memberIndex(), analyzer.typeOfObject(holder)
+	if analyzer.isCopied(name, holder) || analyzer.getsConcealed(current, analyzer.objectAt(holder)) {
 		return true
 	}
-
-	current := analyzer.typeOfObject(holder)
 
 	return index.replacedIn(name, func(member memberFunction) bool {
 		return (member.declaration == nil || member.declaration.Kind != shimast.KindArrowFunction) &&

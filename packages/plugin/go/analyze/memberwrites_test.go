@@ -174,6 +174,14 @@ func TestObjectThatGetsMembersOfAnother(test *testing.T) {
 			"class Kinds extends Base { public static override Low: new () => object = Low; }\n"+
 			"function put(key: string): void { (Base as any)[key] = hidden; }\nput(\"Low\");\n"+
 			"delete (Kinds as any).Low;\n", makesLowOfKinds)},
+		{name: "a copy of a literal that hides a class", want: wrong, source: madeWhileRead(raisingClass+
+			raisingUnderAName+lowClass+"const Kinds = { Low: Low };\n"+
+			"function put(key: string): void { Object.assign(Kinds, { [key]: hidden }); }\nput(\"Low\");\n",
+			makesLowOfKinds)},
+		{name: "a copy of the literal into another object", want: nil, source: madeWhileRead(raisingClass+
+			raisingUnderAName+lowClass+"const Kinds = { Low: Low };\nconst Others = { Lowest: Low };\n"+
+			"function put(key: string): void { Object.assign(Others, { [key]: hidden }); }\nput(\"Low\");\n",
+			makesLowOfKinds)},
 	})
 }
 
