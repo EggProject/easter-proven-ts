@@ -450,6 +450,16 @@ want: [CP200] End not proven for
 function run(): void { const made: Node = document.implementation.createDocument("http://www.w3.org/1999/xhtml", "html:script").firstChild!; document.body.append(made); made.textContent = 'window.dispatchEvent(new Event("go"))'; }
 export function f(): void { window.addEventListener('go', run); run(); }
 
+=== copy of a script of the page
+want: [CP200] End not proven for
+function run(): void { const made: Node = document.querySelector("script")!.cloneNode(); made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }
+
+=== copy of a script for another document
+want: [CP200] End not proven for
+function run(): void { const made: Node = document.importNode(document.scripts[0]!); made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }
+
 === click of own elements behind functions of the library
 want: [CP200] End not proven for the recursion (anonymous function) -> click -> (anonymous function)
 let press: () => void = (): void => {};

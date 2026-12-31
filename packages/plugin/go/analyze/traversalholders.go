@@ -308,7 +308,7 @@ func (analyzer *Analyzer) isAssignedAnywhere(symbol *shimast.Symbol) bool {
 		analyzer.assigned[symbol] = assigned
 	}
 
-	return assigned
+	return assigned || analyzer.isRewritten(symbol)
 }
 
 // assignsAgain reports whether a mention is a declaration with var that can give its variable a

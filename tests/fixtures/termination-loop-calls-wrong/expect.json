@@ -1246,6 +1246,36 @@
         "file": "src/recursive-method.ts",
         "line": 7,
         "contains": ["End not proven for the recursion Node1.walk -> Node1.walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-through-the-module.ts",
+        "line": 18,
+        "contains": ["End not proven for the for...of over list in callsByName."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-through-the-module.ts",
+        "line": 24,
+        "contains": ["End not proven for the for...of over list in callsByAssignment."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-through-the-module.ts",
+        "line": 30,
+        "contains": ["End not proven for the for...of over list in callsByDefinition."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-through-the-module.ts",
+        "line": 36,
+        "contains": ["End not proven for the for...of over list in callsByCopy."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-under-a-key.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over list in callsByKey."]
       }
     ]
   }

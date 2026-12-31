@@ -66,6 +66,9 @@ type callGraph struct {
 	turning map[*shimast.Node]bool
 	// defined are the classes of the own elements.
 	defined []*shimast.Node
+	// rewritten are the functions and classes of a module to which the program gives another value through
+	// the object of the module (rewriteMember).
+	rewritten map[*shimast.Symbol]bool
 	// undecided are in the order in which they were found.
 	undecided []undecidedCall
 }
@@ -178,7 +181,7 @@ func newEmptyGraph(analyzer *Analyzer) *callGraph {
 		places: map[*shimast.Node]*sharedRuns{}, calls: map[*shimast.Node]*placeCalls{}, listed: nil, methods: nil,
 		once:    map[*shimast.Node]*shimast.Node{},
 		leaving: map[*shimast.Node]bool{}, removals: map[*shimast.Node]bool{}, defined: nil,
-		makers: map[*shimast.Node]bool{}, turning: map[*shimast.Node]bool{},
+		rewritten: map[*shimast.Symbol]bool{}, makers: map[*shimast.Node]bool{}, turning: map[*shimast.Node]bool{},
 		makes: map[*shimast.Node][]func(class *shimast.Node) ([]*shimast.Node, bool){},
 	}
 }

@@ -451,7 +451,45 @@ func (flow *programFlow) exportMembers(symbol *shimast.Symbol, module *entity) {
 		module.members[nameOfKey(exported.Name())] = member
 		flow.move(member, module.every)
 		flow.symbolValue(target.ValueDeclaration(), target, member)
+		flow.rewriteMember(module, nameOfKey(exported.Name()), target)
 	}
+}
+
+// rewriteMember gives a variable what the program writes to the object of its module in a form that does not
+// name it: under a name that is not known, or with Object.assign. By the standard a write to the object of
+// a module throws
+// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-module-namespace-exotic-objects),
+// but in JavaScript for CommonJS every import reads the member of this object, also under its own name
+// (https://www.typescriptlang.org/docs/handbook/modules/reference.html#commonjs).
+func (flow *programFlow) rewriteMember(module *entity, name string, symbol *shimast.Symbol) {
+	member := module.members[name]
+	flow.move(flow.member(module, anyMember), member)
+
+	use := flow.newUse(symbol.ValueDeclaration(), flow.only(module), member)
+	use.name, use.named, use.hidden = name, true, true
+
+	flow.each(module.copies, func(copied *entity) { flow.read(copied, use) })
+
+	flow.each(member, func(held *entity) {
+		if !isValueOf(symbol, held) {
+			flow.graph.rewritten[symbol] = true
+		}
+	})
+}
+
+// isValueOf reports whether an entity is the function, the class or the namespace that a symbol declares, or
+// the function or the class with which its variable begins.
+func isValueOf(symbol *shimast.Symbol, held *entity) bool {
+	return slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+		return held.node == declaration || declaration.Kind == shimast.KindVariableDeclaration &&
+			declaration.Initializer() != nil && held.node == skipOuter(declaration.Initializer())
+	})
+}
+
+// isRewritten reports whether the program gives a function or a class another value through the object of its
+// module. The call graph then shows what its name can stand for.
+func (analyzer *Analyzer) isRewritten(symbol *shimast.Symbol) bool {
+	return analyzer.recursion != nil && analyzer.recursion.graph.rewritten[symbol]
 }
 
 // metaProperty is import.meta, which the platform gives, or new.target: the class that is

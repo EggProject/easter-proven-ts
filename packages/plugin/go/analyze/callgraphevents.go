@@ -567,12 +567,41 @@ func (flow *programFlow) makeForPage(run *libraryRun) {
 	case givesNoName(method):
 	case strings.Contains(method, "Attribute"):
 		flow.makeAttribute(run, position)
-	case strings.HasPrefix(method, "create") && !flow.namesNoScript(run, method, position):
+	case strings.HasPrefix(method, "create") && !flow.namesNoScript(run, method, position),
+		flow.graph.analyzer.copiesScript(run.call.site, method):
 		flow.events.makesScripts = true
 		flow.move(flow.events.every, flow.events.scripts)
 		flow.move(flow.events.scripts, flow.events.inserted)
 	default:
 	}
+}
+
+// copiesScript reports whether a call copies an element whose type is that of a script. The copy of a script
+// that had no text has not run either, so it runs the text that the program gives it
+// (https://html.spec.whatwg.org/multipage/scripting.html#script-processing-model).
+func (analyzer *Analyzer) copiesScript(site *shimast.Node, method string) bool {
+	if site.Kind != shimast.KindCallExpression {
+		return false
+	}
+
+	copied := skipOuter(site.Expression())
+
+	switch {
+	case method == "importNode" && len(site.Arguments()) > settings.EmptyLength:
+		copied = site.Arguments()[settings.FirstArgument]
+	case method == cloningMethod && isMemberAccess(copied):
+		copied = copied.Expression()
+	default:
+		return false
+	}
+
+	return slices.ContainsFunc(presentMembers(analyzer.checker.GetTypeAtLocation(copied)), analyzer.isScript)
+}
+
+// isScript reports whether a type is that of a script in HTML or in SVG.
+func (analyzer *Analyzer) isScript(element *shimchecker.Type) bool {
+	return element.Symbol() != nil && element.Symbol().Name() == "SVGScriptElement" ||
+		analyzer.checker.GetPropertyOfType(element, "noModule") != nil
 }
 
 // documentMaker makes a document with an element that has the given name
@@ -645,8 +674,7 @@ func (analyzer *Analyzer) isInertElement(site *shimast.Node, name string) bool {
 	elements := analyzer.elementsNamed(site, name)
 
 	return len(elements) > settings.EmptyLength && all(elements, func(element *shimchecker.Type) bool {
-		return element.Symbol() != nil && element.Symbol().Name() != "SVGScriptElement" &&
-			analyzer.checker.GetPropertyOfType(element, "noModule") == nil
+		return element.Symbol() != nil && !analyzer.isScript(element)
 	})
 }
 

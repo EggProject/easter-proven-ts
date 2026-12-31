@@ -1450,7 +1450,7 @@ func (analyzer *Analyzer) functionValue(node *shimast.Node) *shimast.Node {
 // declaration, or a constant that a function is written into.
 func (analyzer *Analyzer) functionOfSymbol(symbol *shimast.Symbol) *shimast.Node {
 	symbol = analyzer.withoutAlias(symbol)
-	if symbol == nil || symbol.ValueDeclaration() == nil {
+	if symbol == nil || symbol.ValueDeclaration() == nil || analyzer.isRewritten(symbol) {
 		return nil
 	}
 

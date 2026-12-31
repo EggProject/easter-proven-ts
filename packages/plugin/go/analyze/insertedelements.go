@@ -10,6 +10,9 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
+// cloningMethod copies a node (https://dom.spec.whatwg.org/#dom-node-clonenode).
+const cloningMethod = "cloneNode"
+
 // foundElements are the own elements that some expressions can be.
 type foundElements struct {
 	// names are the names of the elements that are made there, and classes their classes.
@@ -292,7 +295,7 @@ func (search *elementSearch) call(call *shimast.Node) {
 		search.named(arguments, name.Text())
 	case appendingChild, insertingBefore, removingChild, "replaceChild":
 		search.eachOf(arguments, search.nodeOrList)
-	case "cloneNode":
+	case cloningMethod:
 		search.copied(callee.Expression())
 	case "importNode":
 		search.eachOf(arguments[:min(len(arguments), singleArgument)], search.copied)

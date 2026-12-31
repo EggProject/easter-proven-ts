@@ -361,6 +361,10 @@ export function f(): void { const found = document.getElementsByTagName("p"); fo
 function run(): void { const made: Node = document.implementation.createDocument("http://www.w3.org/2000/svg", "svg", null).documentElement; made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
 export function f(): void { window.addEventListener('go', run); run(); }
 
+=== copy of a paragraph of the page
+function run(): void { const made: Node = document.querySelector("p")!.cloneNode(); made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }
+
 === own element of a new document
 function run(): void { const made: Node = document.implementation.createDocument(null, "root").documentElement; made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
 export function f(): void { window.addEventListener('go', run); run(); }

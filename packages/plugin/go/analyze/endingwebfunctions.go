@@ -105,7 +105,7 @@ func elementWriters() []endingGroup {
 		{documentTypeName, document + documentPart, "createElement createElementNS", makes},
 		{documentTypeName, document + documentPart, "adoptNode importNode", keeps.standingApart()},
 		{nodeName, document + nodePart, "appendChild insertBefore replaceChild", inserts},
-		{nodeName, document + nodePart, "cloneNode", keeps},
+		{nodeName, document + nodePart, cloningMethod, keeps},
 		{nodeName, document + nodePart, "normalize removeChild", texts},
 		{parentTypeName, document + "parentnode-", "append prepend replaceChildren", inserts},
 		{"ChildNode", document + "childnode-", "after before replaceWith", inserts},
