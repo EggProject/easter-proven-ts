@@ -1,13 +1,18 @@
 package analyze
 
 import (
+	"encoding/json"
+	"maps"
 	"path"
+	"reflect"
 	"slices"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimcore "github.com/microsoft/typescript-go/shim/core"
 	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // A declaration file such as styles.d.css.ts describes a file that is no
@@ -51,7 +56,7 @@ func (analyzer *Analyzer) loadsOnly(importing *shimast.SourceFile, found foundMo
 	reader := &placeReader{
 		analyzer: analyzer, files: analyzer.projectFiles, importing: importing,
 		isData:       func(name string) bool { return slices.Contains(right, name) },
-		readsPackage: false, read: "", projects: projects, endings: analyzer.endingsOf(importing),
+		readsPackage: false, read: "", isOther: false, projects: projects, endings: analyzer.endingsOf(importing),
 	}
 	places := reader.places(found.specifier)
 
@@ -114,7 +119,8 @@ func (analyzer *Analyzer) placesInConfiguration(options *shimcore.CompilerOption
 
 	if base := baseOf(options); base != "" {
 		bases = append(bases, base)
-		places = append(places, shimtspath.ResolvePath(base, specifier))
+
+		places = append(places, inFolder(base, specifier)...)
 	}
 
 	if options.Paths == nil {
@@ -124,11 +130,47 @@ func (analyzer *Analyzer) placesInConfiguration(options *shimcore.CompilerOption
 	match := matchPaths(slices.Collect(options.Paths.Keys()), specifier)
 	for _, target := range options.Paths.GetOrZero(match.key) {
 		for _, base := range bases {
-			places = append(places, shimtspath.ResolvePath(base, strings.ReplaceAll(target, anyText, match.text)))
+			places = append(places, inFolder(base, strings.ReplaceAll(target, anyText, match.text))...)
 		}
 	}
 
 	return places
+}
+
+// inFolder returns the path that a name has in a folder, or none for an address such as
+// https://shop.example/a.js, which names no file there.
+func inFolder(folder, name string) []string {
+	if strings.Contains(name, "://") {
+		return nil
+	}
+
+	return []string{shimtspath.ResolvePath(folder, name)}
+}
+
+// leadsAway reports whether "paths" or "baseUrl" can lead the name of a package to other files:
+// the "paths" of the project that is checked always, and a configuration that only a bundler
+// reads when something stands there, because the bundler goes on to the package otherwise.
+func (analyzer *Analyzer) leadsAway(importing *shimast.SourceFile, specifier string) bool {
+	checked := optionsOf(analyzer.program, importing)
+	if len(analyzer.placesInConfiguration(checked, specifier)) > settings.EmptyLength {
+		return true
+	}
+
+	reader := &placeReader{
+		analyzer: analyzer, files: analyzer.projectFiles, importing: importing,
+		isData: func(string) bool { return false }, readsPackage: true, read: "", isOther: false,
+		projects: []outputFolders{outputFoldersOf(analyzer.program, importing)}, endings: analyzer.endingsOf(importing),
+	}
+
+	return slices.ContainsFunc(analyzer.placesInPaths(importing, specifier), func(place string) bool {
+		if reader.placeAt(place, false).kind != emptyPlace {
+			return true
+		}
+
+		analyzer.projectFiles.manifests.restsOnEmpty(place)
+
+		return false
+	})
 }
 
 // describedFile returns the file that a declaration file belongs to when it is
@@ -185,4 +227,38 @@ func (analyzer *Analyzer) sameInRoots(importing *shimast.SourceFile, fileName st
 	}
 
 	return names
+}
+
+// hasTypesOf reports whether the values of one file with JSON have the types that TypeScript
+// takes from another one. What is no strict JSON has other values in some tools.
+func (analyzer *Analyzer) hasTypesOf(name, read string) bool {
+	files := analyzer.program.TSProgram.Host().FS()
+
+	var value, shape any
+
+	text, _ := files.ReadFile(shimtspath.RootedFilePathFromNormalized(name))
+	textOfShape, _ := files.ReadFile(shimtspath.RootedFilePathFromNormalized(read))
+
+	return json.Unmarshal([]byte(text), &value) == nil && json.Unmarshal([]byte(textOfShape), &shape) == nil &&
+		fitsShape(value, shape)
+}
+
+// fitsShape reports whether a value of JSON has the type that TypeScript gives another one:
+// the same kind, for an object the same keys, and for each element of a list the type of some
+// element of the other list.
+func fitsShape(value, shape any) bool {
+	switch shape := shape.(type) {
+	case map[string]any:
+		members, isObject := value.(map[string]any)
+
+		return isObject && maps.EqualFunc(members, shape, fitsShape)
+	case []any:
+		elements, isList := value.([]any)
+
+		return isList && !slices.ContainsFunc(elements, func(element any) bool {
+			return !slices.ContainsFunc(shape, func(one any) bool { return fitsShape(element, one) })
+		})
+	default:
+		return reflect.TypeOf(value) == reflect.TypeOf(shape)
+	}
 }

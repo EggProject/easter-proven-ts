@@ -439,11 +439,11 @@ func TestEntryThatNamesNoJavaScript(test *testing.T) {
 		},
 		"JSON in place of JavaScript": {
 			files: map[string]string{jsonFile: "{ \"count\": \"none\" }\n"}, target: besideManifest + jsonFile,
-			want: []string{jsonFile + " is JSON to which this import can lead, and TypeScript reads " + typesOfShop},
+			want: []string{jsonFile + isOtherJSON + typesOfShop},
 		},
 		"JSON without its extension": {
 			files: map[string]string{jsonFile: "{}\n"}, target: "./src/shop",
-			want: []string{jsonFile + " is JSON to which this import can lead, and TypeScript reads " + typesOfShop},
+			want: []string{jsonFile + isOtherJSON + typesOfShop},
 		},
 		"native code": {
 			files: map[string]string{nativeFile: ""}, target: besideManifest + nativeFile,
@@ -468,16 +468,69 @@ func TestEntryThatNamesNoJavaScript(test *testing.T) {
 	withAndWithoutLinkNames(test, project, runsInstead(patchFile, typesOfShop))
 }
 
+// JSON of the project, and that of an installed package for which it can stand.
+const (
+	ownJSON       = "src/a.json"
+	isOtherJSON   = " is JSON to which this import can lead, and TypeScript reads "
+	installedJSON = "node_modules/shop/a.json"
+	entryOfJSON   = "{ \"imports\": { \"#a.json\": { \"development\": \"./src/a.json\", " +
+		"\"default\": \"shop/a.json\" } } }"
+)
+
 // JSON of the project can stand for that of an installed package.
 func TestEntryThatNamesJSON(test *testing.T) {
 	test.Parallel()
 
 	withAndWithoutLinkNames(test, projectWithEntry(map[string]string{
-		"src/a.json": "{ \"count\": 2 }\n", "node_modules/shop/a.json": "{ \"count\": 3 }\n",
-		mainFile: "import * as data from \"#a.json\";\nvoid data;\nexport {};\n",
-		projectManifest: "{ \"imports\": { \"#a.json\": { \"development\": \"./src/a.json\", " +
-			"\"default\": \"shop/a.json\" } } }",
+		ownJSON: "{ \"count\": 2 }\n", installedJSON: "{ \"count\": 3 }\n",
+		mainFile:        "import * as data from \"#a.json\";\nvoid data;\nexport {};\n",
+		projectManifest: entryOfJSON,
 	}, ""))
+}
+
+// Its values have to have the types of that one.
+func TestEntryThatNamesOtherJSON(test *testing.T) {
+	test.Parallel()
+
+	const installed = "{ \"count\": 3, \"sizes\": [1, \"wide\", { \"size\": 1 }] }"
+
+	refused := []string{ownJSON + isOtherJSON + installedJSON}
+
+	for name, one := range map[string]struct {
+		text string
+		want []string
+	}{
+		"the same types":     {text: "{ \"sizes\": [\"narrow\", { \"size\": 2 }], \"count\": -2 }", want: nil},
+		"a text":             {text: "{ \"count\": \"wrong\", \"sizes\": [] }", want: refused},
+		"no value":           {text: "{ \"count\": null, \"sizes\": [] }", want: refused},
+		"no list":            {text: "{ \"count\": 2, \"sizes\": 2 }", want: refused},
+		"another element":    {text: "{ \"count\": 2, \"sizes\": [true] }", want: refused},
+		"without a key":      {text: "{ \"count\": 2 }", want: refused},
+		"another key":        {text: "{ \"count\": 2, \"size\": [] }", want: refused},
+		"what is not strict": {text: "{ \"count\": 2, \"sizes\": [], }", want: refused},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			withAndWithoutLinkNames(test, projectWithEntry(map[string]string{
+				ownJSON: one.text, installedJSON: installed,
+				mainFile:        "import data from \"#a.json\";\nexport const count: number = data.count;\n",
+				projectManifest: entryOfJSON,
+			}, ""), one.want...)
+		})
+	}
+}
+
+// What a file with JSON holds proves no condition, because another one can be in its place.
+func TestJSONProvesNoCondition(test *testing.T) {
+	test.Parallel()
+
+	withAndWithoutLinkNames(test, projectWithEntry(map[string]string{
+		ownJSON: "{ \"count\": -2 }", installedJSON: "{ \"count\": 3 }",
+		mainFile: "import type { PositiveNumber } from \"@easter-proven-ts/types\";\n" +
+			"import data from \"#a.json\";\nexport function count(): PositiveNumber { return data.count; }\n",
+		projectManifest: entryOfJSON,
+	}, ""), "Contract not proven for return value of count")
 }
 
 // An entry can name one stylesheet of the project and one of an installed package.

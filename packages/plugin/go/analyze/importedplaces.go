@@ -84,6 +84,8 @@ type placeReader struct {
 	// readsPackage says that TypeScript takes the types from an installed package, whose
 	// real folder is read. The folder is "" for types that a package declares by a name.
 	readsPackage bool
+	// isOther is that of foundModule.
+	isOther bool
 }
 
 // places returns every place to which a specifier can lead.
@@ -146,6 +148,13 @@ func (reader *placeReader) modulesNamed(around string, named *importedModule) ([
 
 	manifests := reader.files.manifests
 	entries := manifests.fields(around)["imports"]
+
+	if !hasEntryFor(entries, named.name) {
+		// Every runner that asks the package.json stops here. "paths" can still lead to a file.
+		return nil, []importedPlace{{
+			path: path.Join(around, settings.PackageFile), name: "", kind: emptyPlace, isNamed: false, isPackage: false,
+		}}
+	}
 
 	targets := manifests.targetsOf(around, entries, named.name)
 	if len(targets) == settings.EmptyLength || isMatchedInTwoWays(entries, named.name) {
@@ -259,11 +268,27 @@ func (reader *placeReader) placesInFolder(folder string, module *importedModule)
 		return []importedPlace{reader.placeAt(inPackage, true)}
 	case !reader.readsPackage:
 		return reader.placesInPackage(folder, module)
+	case reader.isOther && reader.files.isOwnFolder(realPath(reader.files.program, folder)) &&
+		!reader.isOwnPackage(folder):
+		return reader.otherPlacesInPackage(folder, module)
 	case !reader.isOwnPackage(folder):
 		return []importedPlace{{path: folder, name: "", kind: installedPlace, isNamed: false, isPackage: true}}
 	default:
 		return []importedPlace{reader.placeOfOwnPackage(folder, module)}
 	}
+}
+
+// otherPlacesInPackage returns the places of a module in the package of the project that
+// TypeScript reads for another module. Where no file stands nothing runs.
+func (reader *placeReader) otherPlacesInPackage(folder string, module *importedModule) []importedPlace {
+	fields := reader.files.manifests.fields(folder)
+	if hasExports(fields) && !hasEntryFor(fields[exportsField], entryOf(module.inPackage)) {
+		return nil
+	}
+
+	return slices.DeleteFunc(reader.placesInPackage(folder, module), func(place importedPlace) bool {
+		return place.kind == emptyPlace
+	})
 }
 
 // filesBeside returns the files of the project that stand in a folder node_modules with
@@ -273,7 +298,7 @@ func (reader *placeReader) filesBeside(folder string) []importedPlace {
 	var places []importedPlace
 
 	for _, name := range reader.files.manifests.filesNamed(folder, reader.endings) {
-		if reader.kindOfFile(name, false) == unknownPlace {
+		if reader.isUnread(name) {
 			places = append(places, unknownAt(name, false))
 		}
 	}
@@ -314,8 +339,8 @@ func (reader *placeReader) placesInPackage(folder string, module *importedModule
 	default:
 	}
 
-	targets := manifests.targetsOf(folder, fields["exports"], entryOf(module.inPackage))
-	if len(targets) == settings.EmptyLength || isMatchedInTwoWays(fields["exports"], entryOf(module.inPackage)) {
+	targets := manifests.targetsOf(folder, fields[exportsField], entryOf(module.inPackage))
+	if len(targets) == settings.EmptyLength || isMatchedInTwoWays(fields[exportsField], entryOf(module.inPackage)) {
 		return []importedPlace{unknownAt(folder, true)}
 	}
 
@@ -407,11 +432,12 @@ func (reader *placeReader) kindsAt(name string) importedPlace {
 	}
 
 	if folderExists(reader.files.program, name) {
-		if !reader.isReadFolder(name) {
-			return unknownAt(name, false)
+		inFolder := reader.placeOfFolder(name)
+		if inFolder.kind == unknownPlace {
+			return inFolder
 		}
 
-		place.kind = moreThanData(place.kind, analysedPlace)
+		place.kind = moreThanData(place.kind, inFolder.kind)
 	}
 
 	return place
@@ -446,19 +472,44 @@ func (reader *placeReader) kindOfFile(name string, isPlace bool) placeKind {
 	}
 }
 
-// isReadFolder reports whether a folder at a place holds no module that nobody reads:
-// no package.json, whose fields could name any file, and only analysed index files.
-func (reader *placeReader) isReadFolder(folder string) bool {
-	if !reader.files.isOwnFolder(realPath(reader.files.program, folder)) {
-		return true
+// placeOfFolder says what a folder at a place holds. A package.json, whose fields could name
+// any file, is not known, and neither is an index file that nobody reads. Runners take
+// index.json last, and in a folder without any index they find nothing.
+func (reader *placeReader) placeOfFolder(folder string) importedPlace {
+	program := reader.files.program
+	place := importedPlace{path: folder, name: "", kind: emptyPlace, isNamed: false, isPackage: false}
+
+	if !reader.files.isOwnFolder(realPath(program, folder)) {
+		place.kind = installedPlace
+
+		return place
 	}
 
 	files := reader.files.manifests.filesNamed(path.Join(folder, indexName), reader.endings)
+	if fileExists(program, path.Join(folder, settings.PackageFile)) || slices.ContainsFunc(files, reader.isUnread) {
+		return unknownAt(folder, false)
+	}
 
-	return !fileExists(reader.files.program, path.Join(folder, settings.PackageFile)) &&
-		!slices.ContainsFunc(files, func(name string) bool {
-			return reader.kindOfFile(name, false) == unknownPlace
-		})
+	json := path.Join(folder, indexName+jsonExtension)
+
+	switch {
+	case slices.ContainsFunc(files, func(name string) bool { return reader.kindOfFile(name, false) != emptyPlace }):
+		place.kind = analysedPlace
+	case fileExists(program, json):
+		place.path, place.kind = json, reader.kindOfFile(json, true)
+	case !reader.readsPackage:
+		// Data has the name of a folder here, so the folder is in its way.
+		return unknownAt(folder, false)
+	default:
+	}
+
+	return place
+}
+
+// isUnread reports whether a runner can take a file for a name without its extension while
+// nobody has read it.
+func (reader *placeReader) isUnread(name string) bool {
+	return reader.kindOfFile(name, false) == unknownPlace
 }
 
 // neverRuns reports whether no program runs a file with this name when an import names

@@ -22,6 +22,8 @@ import (
 // (https://nodejs.org/api/modules.html#all-together).
 
 const (
+	// exportsField is the field of a package.json with the files that a package gives away.
+	exportsField = "exports"
 	// anyText is the part of a key in "exports", "imports" and "paths" that
 	// stands for any text.
 	anyText = "*"
@@ -168,6 +170,8 @@ type packageManifests struct {
 	listed     map[string]map[rune][]string
 	replacing  map[string][]replacement
 	unreadable map[string]string
+	// empty are the places outside of a package where a file would run in place of the package.
+	empty map[string]bool
 	// absent are the files that were looked for and are not there. TypeScript looks for
 	// several at the same time.
 	absent *sync.Map
@@ -179,7 +183,7 @@ func newPackageManifests(program *driver.Program) *packageManifests {
 		choosing: map[string]bool{},
 		searched: map[*shimast.SourceFile][]string{}, installed: map[string][]string{},
 		listed: map[string]map[rune][]string{}, replacing: map[string][]replacement{},
-		unreadable: map[string]string{}, absent: &sync.Map{},
+		unreadable: map[string]string{}, empty: map[string]bool{}, absent: &sync.Map{},
 	}
 }
 
@@ -191,6 +195,18 @@ func (manifests *packageManifests) hasFile(name string) bool {
 	}
 
 	return exists
+}
+
+// restsOnEmpty notes that nothing stands at a place, because a file that comes later can run.
+func (manifests *packageManifests) restsOnEmpty(place string) {
+	manifests.empty[place] = true
+
+	for _, name := range []string{place, path.Join(place, indexName)} {
+		manifests.loadedFile(name)
+		manifests.filesWithExtensions(name)
+	}
+
+	manifests.hasFile(path.Join(place, settings.PackageFile))
 }
 
 // loadedFile returns the file that "require" loads for a path, or "":
@@ -268,7 +284,7 @@ func (manifests *packageManifests) readManifest(folder string) map[string]any {
 // hasExports reports whether Node.js follows the field "exports" of a
 // package.json. It passes over a value of another kind, such as false.
 func hasExports(fields map[string]any) bool {
-	switch fields["exports"].(type) {
+	switch fields[exportsField].(type) {
 	case string, []any, *orderedEntries:
 		return true
 	default:
@@ -288,6 +304,9 @@ type importedModule struct {
 	// and lib/price for @market/shop/lib/price.
 	packageName string
 	inPackage   string
+	// followed are the keys of "alias" whose rest of a name was added on the way to the module,
+	// each of them once, so that a key which leads to itself comes to an end.
+	followed string
 	// isEntry says that an entry of "imports" names it.
 	isEntry bool
 	// isConfigured says that "paths" or "baseUrl" leads to its path.
@@ -299,7 +318,7 @@ type importedModule struct {
 func newImportedModule(folder, specifier string) *importedModule {
 	module := &importedModule{
 		name: specifier, folder: folder, path: "", packageName: "", inPackage: "", isEntry: false,
-		isConfigured: false,
+		isConfigured: false, followed: "",
 	}
 	specifier = strings.ReplaceAll(specifier, "\\", separator)
 
@@ -489,6 +508,16 @@ func isMatchedInTwoWays(entries any, name string) bool {
 	return slices.ContainsFunc(mapped.keys, func(key string) bool {
 		return strings.HasSuffix(key, separator) && strings.HasPrefix(name, key)
 	}) || slices.ContainsFunc(matchPatterns(mapped.keys, name), func(match keyMatch) bool { return match.text == "" })
+}
+
+// hasEntryFor reports whether some program can follow a key of "imports" for a name.
+func hasEntryFor(entries any, name string) bool {
+	mapped, isMap := entries.(*orderedEntries)
+	if !isMap {
+		return entries != nil
+	}
+
+	return matchEntry(mapped.keys, name).key != "" || isMatchedInTwoWays(entries, name)
 }
 
 // matchPaths returns the key of "paths" that TypeScript follows for a name

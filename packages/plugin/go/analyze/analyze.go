@@ -507,6 +507,8 @@ func (analyzer *Analyzer) Run() *Result {
 		}
 	}
 
+	analyzer.restsOnResolution()
+
 	result.Diagnostics = analyzer.diagnostics
 	result.Proved = analyzer.proved
 	result.PackageFiles = analyzer.packages.digests

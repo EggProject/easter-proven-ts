@@ -102,11 +102,15 @@ func (analyzer *Analyzer) checkOtherRuntimes(file *shimast.SourceFile) {
 		return
 	}
 
-	for _, specifier := range analyzer.runtimesOf(file, known.specifier) {
-		found := known
-		found.specifier = specifier
+	others := slices.DeleteFunc(analyzer.runtimesOf(file, known.specifier), func(specifier string) bool {
+		return specifier == known.specifier
+	})
 
-		if unread := analyzer.unreadPlace(file, found); specifier != known.specifier && unread != nil {
+	for _, specifier := range others {
+		found := known
+		found.specifier, found.isOther = specifier, true
+
+		if unread := analyzer.unreadPlace(file, found); unread != nil {
 			analyzer.report(file, element, diagnostic.Configuration, analyzer.unreadMessage(*unread, found))
 
 			return
@@ -119,7 +123,7 @@ func (analyzer *Analyzer) checkOtherRuntimes(file *shimast.SourceFile) {
 func (analyzer *Analyzer) runtimeOf(file *shimast.SourceFile) (foundModule, bool) {
 	_, runtime := analyzer.program.TSProgram.GetJSXRuntimeImportSpecifier(file.PathKey())
 	if runtime == nil {
-		return foundModule{file: nil, specifier: "", name: "", path: ""}, true
+		return foundModule{file: nil, specifier: "", name: "", path: "", isOther: false}, true
 	}
 
 	known := findModule(analyzer.program, file, runtime)
@@ -162,10 +166,13 @@ func (analyzer *Analyzer) runtimesOf(file *shimast.SourceFile, known string) []s
 type askedImport struct {
 	file    *shimast.SourceFile
 	options *shimcore.CompilerOptions
-	// folders are the ones in which the search starts.
-	folders   string
-	specifier string
-	path      shimtspath.RootedFilePath
+	// folders are the ones in which the search starts, and configurations the names of those
+	// that can decide for the importing file.
+	folders        string
+	configurations string
+	specifier      string
+	path           shimtspath.RootedFilePath
+	isOther        bool
 }
 
 // unreadPlace returns the first place to which an import can lead and where something
@@ -177,9 +184,16 @@ func (analyzer *Analyzer) unreadPlace(file *shimast.SourceFile, found foundModul
 		return nil
 	}
 
+	var configurations []string
+	for _, options := range analyzer.configurationsOf(file) {
+		configurations = append(configurations, string(options.ConfigFilePath))
+	}
+
 	asked := askedImport{
-		folders:   strings.Join(analyzer.projectFiles.manifests.startFolders(file), "\x00"),
-		specifier: found.specifier, path: found.path, file: found.file, options: optionsOf(analyzer.program, file),
+		folders:        strings.Join(analyzer.projectFiles.manifests.startFolders(file), "\x00"),
+		configurations: strings.Join(configurations, "\x00"),
+		specifier:      found.specifier, path: found.path, file: found.file, options: optionsOf(analyzer.program, file),
+		isOther: found.isOther,
 	}
 
 	unread, isKnown := analyzer.projectFiles.unread[asked]
@@ -199,6 +213,9 @@ func (analyzer *Analyzer) findUnreadPlace(file *shimast.SourceFile, found foundM
 	case inPackage:
 		folder = realPath(analyzer.program, folder)
 	case found.name == "":
+		// A declaration such as declare module "*?raw" stands for a file and what a bundler makes
+		// of it, and the text behind the ? is no part of the path.
+		found.specifier, _, _ = strings.Cut(found.specifier, "?")
 	case found.file != nil && found.file.ScriptKind == shimcore.ScriptKindJSON:
 		return analyzer.loadsOnly(file, found, string(found.name)).obstacle
 	default:
@@ -208,9 +225,9 @@ func (analyzer *Analyzer) findUnreadPlace(file *shimast.SourceFile, found foundM
 	reader := &placeReader{
 		analyzer: analyzer, files: analyzer.projectFiles, importing: file,
 		isData: func(name string) bool {
-			return fileExists(analyzer.program, name) && !analyzer.canBeCode(name, found.file)
+			return fileExists(analyzer.program, name) && !analyzer.canBeCode(name, found)
 		},
-		readsPackage: true, read: folder,
+		readsPackage: true, read: folder, isOther: found.isOther,
 		projects: []outputFolders{outputFoldersOf(analyzer.program, file)}, endings: analyzer.endingsOf(file),
 	}
 	places := reader.places(found.specifier)
@@ -224,21 +241,27 @@ func (analyzer *Analyzer) findUnreadPlace(file *shimast.SourceFile, found foundM
 }
 
 // canBeCode reports whether a file that an import loads can be code, while
-// TypeScript reads another file. JSON is never code, but in the place of a module
-// that is no JSON it has other values than the types say. Node.js runs a file with
+// TypeScript reads another file. JSON is never code, but its values have the types
+// that TypeScript reads only in the place of JSON of the same shape. Node.js runs a file with
 // an unknown extension as JavaScript, so another file counts as data only when
-// TypeScript reads the declaration of data in a file with the same extension.
-func (analyzer *Analyzer) canBeCode(name string, read *shimast.SourceFile) bool {
+// TypeScript reads the declaration of data in a file with the same extension. Without a
+// file, as for declare module "*.css", the import itself has to name a file of this kind.
+func (analyzer *Analyzer) canBeCode(name string, found foundModule) bool {
 	if canBeScript(name) {
 		return true
 	}
 
-	extension := path.Ext(name)
-	if extension == jsonExtension && (read == nil || read.ScriptKind == shimcore.ScriptKindJSON) {
-		return false
+	extension, read := path.Ext(name), found.file
+
+	switch {
+	case read == nil:
+		return path.Ext(found.specifier) != extension || !neverRuns(name)
+	case extension == jsonExtension && read.ScriptKind == shimcore.ScriptKindJSON:
+		return !analyzer.hasTypesOf(name, string(read.FileName()))
+	default:
 	}
 
-	return read == nil || path.Ext(describedName(read)) != extension || !analyzer.declaresOnlyData(read)
+	return path.Ext(describedName(read)) != extension || !analyzer.declaresOnlyData(read)
 }
 
 // unreadJavaScript is the message about an import that runs JavaScript of the
@@ -289,10 +312,11 @@ func (analyzer *Analyzer) unreadMessage(unread importedPlace, found foundModule)
 		repair = "let it name one file that the project has, with its extension"
 	case path.Base(place) == settings.PackageFile:
 		name = analyzer.relativePath(place) + " leads this import to a place that programs read in different ways"
-		repair = "write strict JSON, one entry with the whole name of the import, and no false in its place"
+		repair = "write strict JSON, one entry with the whole name of the import, and neither false nor a global " +
+			"variable in its place"
 	case path.Ext(place) == jsonExtension:
 		name = analyzer.relativePath(place) + " is JSON to which this import can lead"
-		repair = "let every condition lead to JSON, or write the module in TypeScript"
+		repair = repairOfJSON(found)
 	case !canBeScript(place):
 		name = analyzer.relativePath(place) + " is a file that a program can run as JavaScript"
 		repair = "write it in TypeScript, or let every condition lead to a file of this kind with declared data"
@@ -303,14 +327,27 @@ func (analyzer *Analyzer) unreadMessage(unread importedPlace, found foundModule)
 		"; the proofs rely on its checks, so " + repair
 }
 
+// repairOfJSON is what helps when an import can lead to JSON that TypeScript does not read.
+func repairOfJSON(found foundModule) string {
+	if found.file != nil && found.file.ScriptKind == shimcore.ScriptKindJSON {
+		return "give both files the same keys and values of the same kinds, or let every condition lead to one file"
+	}
+
+	return "let every condition lead to JSON, or write the module in TypeScript"
+}
+
 // readInPlace says what TypeScript reads in place of the module that runs.
 func (analyzer *Analyzer) readInPlace(found foundModule) string {
 	if found.name == "" {
 		return "the declaration of a module with this name, or none, in its place"
 	}
 
-	return analyzer.relativePath(realPath(analyzer.program, string(found.name))) +
-		" in its place, a file of another package"
+	read := analyzer.relativePath(realPath(analyzer.program, string(found.name))) + " in its place"
+	if analyzer.projectFiles.isOwnModule(found) {
+		return read
+	}
+
+	return read + ", a file of another package"
 }
 
 // nameOfRunner returns the name under which a runner has a module of its own while an import of

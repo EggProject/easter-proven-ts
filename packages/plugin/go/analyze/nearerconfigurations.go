@@ -23,7 +23,26 @@ import (
 type nearerConfigurations struct {
 	files *configurationFiles
 	// known holds them by the folder in which the search starts.
-	known map[string][]*shimcore.CompilerOptions
+	known map[string][]*nearerConfiguration
+	// deciding holds the result of configurationsOf.
+	deciding map[*shimast.SourceFile][]*shimcore.CompilerOptions
+}
+
+// nearerConfiguration is one of these configurations.
+type nearerConfiguration struct {
+	parsed *shimtsoptions.ParsedCommandLine
+	// isReferenced says that it was found under "references" of another one.
+	isReferenced bool
+}
+
+// countsFor reports whether the configuration can decide for a file: one under "references" only
+// for the files that it can include, and for those in its folder.
+func (configuration *nearerConfiguration) countsFor(name string) bool {
+	options := configuration.parsed.CompilerOptions()
+
+	return !configuration.isReferenced ||
+		configuration.parsed.PossiblyMatchesFileName(shimtspath.RootedFilePathFromNormalized(name)) ||
+		isInFolder(name, path.Dir(string(options.ConfigFilePath)))
 }
 
 // configurationFiles is a file system that shows no content of a folder, so that nobody looks
@@ -57,12 +76,12 @@ func (*configurationFiles) GetAccessibleEntries(shimtspath.RootedDirectoryPath) 
 func newNearerConfigurations(files shimvfs.FS) *nearerConfigurations {
 	return &nearerConfigurations{
 		files: &configurationFiles{FS: files, read: map[string]string{}, absent: map[string]bool{}},
-		known: map[string][]*shimcore.CompilerOptions{},
+		known: map[string][]*nearerConfiguration{}, deciding: map[*shimast.SourceFile][]*shimcore.CompilerOptions{},
 	}
 }
 
-// above returns the options of the configurations in a folder and above it.
-func (configurations *nearerConfigurations) above(folder string) []*shimcore.CompilerOptions {
+// above returns the configurations in a folder and above it.
+func (configurations *nearerConfigurations) above(folder string) []*nearerConfiguration {
 	found, isKnown := configurations.known[folder]
 	if isKnown {
 		return found
@@ -72,7 +91,7 @@ func (configurations *nearerConfigurations) above(folder string) []*shimcore.Com
 
 	for _, name := range settings.ConfigurationFiles() {
 		found = append(found, configurations.read(
-			shimtspath.RootedFilePathFromNormalized(path.Join(folder, name)), seen,
+			shimtspath.RootedFilePathFromNormalized(path.Join(folder, name)), false, seen,
 		)...)
 	}
 
@@ -85,11 +104,12 @@ func (configurations *nearerConfigurations) above(folder string) []*shimcore.Com
 	return found
 }
 
-// read returns the options of one configuration and of those under its "references".
+// read returns one configuration and those under its "references".
 func (configurations *nearerConfigurations) read(
 	name shimtspath.RootedFilePath,
+	isReferenced bool,
 	seen map[shimtspath.RootedFilePath]bool,
-) []*shimcore.CompilerOptions {
+) []*nearerConfiguration {
 	if seen[name] {
 		return nil
 	}
@@ -107,27 +127,52 @@ func (configurations *nearerConfigurations) read(
 		return nil
 	}
 
-	options := []*shimcore.CompilerOptions{parsed.CompilerOptions()}
+	found := []*nearerConfiguration{{parsed: parsed, isReferenced: isReferenced}}
 	for _, referenced := range parsed.ResolvedProjectReferencePaths() {
-		options = append(options, configurations.read(referenced, seen)...)
+		found = append(found, configurations.read(referenced, true, seen)...)
 	}
 
-	return options
+	return found
 }
 
 // configurationsOf returns the options that can decide where the imports of a file lead: those
 // of the project that is checked first, then the ones that only a bundler reads.
 func (analyzer *Analyzer) configurationsOf(importing *shimast.SourceFile) []*shimcore.CompilerOptions {
 	files := analyzer.projectFiles
+	if known, isKnown := files.configurations.deciding[importing]; isKnown {
+		return known
+	}
 
-	checked := optionsOf(analyzer.program, importing)
-	found := []*shimcore.CompilerOptions{checked}
+	found := []*shimcore.CompilerOptions{optionsOf(analyzer.program, importing)}
 
 	for _, folder := range files.manifests.startFolders(importing) {
-		for _, options := range files.configurations.above(folder) {
-			if options.ConfigFilePath != checked.ConfigFilePath && !slices.Contains(found, options) {
-				found = append(found, options)
-			}
+		found = append(found, analyzer.optionsAbove(folder, importing, found)...)
+	}
+
+	files.configurations.deciding[importing] = found
+
+	return found
+}
+
+// optionsAbove returns the options of the configurations above a folder that count for a file,
+// without the known ones and those of the project that is checked.
+func (analyzer *Analyzer) optionsAbove(
+	folder string,
+	importing *shimast.SourceFile,
+	known []*shimcore.CompilerOptions,
+) []*shimcore.CompilerOptions {
+	var found []*shimcore.CompilerOptions
+
+	name := string(importing.FileName())
+	actual := realPath(analyzer.program, name)
+	checked := optionsOf(analyzer.program, importing)
+
+	for _, nearer := range analyzer.projectFiles.configurations.above(folder) {
+		options := nearer.parsed.CompilerOptions()
+		isKnown := options.ConfigFilePath == checked.ConfigFilePath || slices.Contains(known, options)
+
+		if !isKnown && (nearer.countsFor(name) || nearer.countsFor(actual)) {
+			found = append(found, options)
 		}
 	}
 

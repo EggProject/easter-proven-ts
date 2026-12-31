@@ -2,6 +2,8 @@ package analyze_test
 
 import (
 	"maps"
+	"path"
+	"strings"
 	"testing"
 )
 
@@ -11,12 +13,18 @@ import (
 // import every one of these programs passed without a message.
 
 const (
-	ownLowest     = "own/lowest"
-	ownScript     = ownLowest + ".mjs"
-	wrongModule   = "export const count = \"wrong\";\n"
-	unreadModule  = "[CP900] "
-	nearerFile    = "src/tsconfig.json"
-	browserFields = "{ \"browser\": "
+	ownLowest    = "own/lowest"
+	ownScript    = ownLowest + ".mjs"
+	wrongModule  = "export const count = \"wrong\";\n"
+	unreadModule = "[CP900] "
+	nearerFile   = "src/tsconfig.json"
+	// configurationForJavaScript is the configuration for JavaScript beside the sources.
+	configurationForJavaScript = "src/jsconfig.json"
+	browserFields              = "{ \"browser\": "
+	noFields                   = "{}"
+	leadsInTwoWays             = "package.json leads this import to a place that programs read in different ways"
+	// pathsToScript leads the package shop to a file of the project.
+	pathsToScript = "{ \"compilerOptions\": { \"paths\": { \"shop\": [\"../own/lowest.mjs\"] } } }"
 	ownLowestPath = "./" + ownLowest
 )
 
@@ -81,6 +89,8 @@ func TestEntryThatOnlySomeRunnersFind(test *testing.T) {
 		"another form of an accent":    {target: "./own/\u00e1r", file: "own/a\u0301r.js", found: ""},
 		"a field of a folder":          {target: "./own", file: "own/package.json", found: "own"},
 		"a file of a folder":           {target: "./own/", file: "own/index.mjs", found: "own"},
+		"JSON of a folder":             {target: ownLowestPath, file: "own/lowest/index.json", found: ""},
+		"a folder without a module":    {target: ownLowestPath, file: "own/lowest/read.md", found: ownLowest},
 		"a file beside a source":       {target: "./src/price", file: "src/price.mjs", found: ""},
 		"a path out of a package":      {target: "shop/../../own/lowest", file: ownScript, found: ""},
 	} {
@@ -174,13 +184,20 @@ func TestFieldThatReplacesAModule(test *testing.T) {
 		"a field nobody has seen": {manifest: "{ \"unknown\": { \"shop\": \"./src/patch.js\" } }", want: reported},
 		"nothing": {
 			manifest: browserFields + "{ \"shop\": false } }",
-			want:     []string{"package.json leads this import to a place that programs read in different ways"},
+			want:     []string{leadsInTwoWays},
 		},
 		"a file that is not there": {
 			manifest: browserFields + "{ \"shop\": \"./src/no.js\" } }", want: []string{notShown("src/no.js")},
 		},
 		"another module":     {manifest: browserFields + "{ \"other\": \"./src/patch.js\" } }", want: nil},
 		"another file of it": {manifest: browserFields + "{ \"shop/other\": \"./src/patch.js\" } }", want: nil},
+		"an address": {
+			manifest: browserFields + "{ \"shop\": \"https://shop.example/index.js\" } }", want: []string{unreadModule},
+		},
+		"a global variable": {
+			manifest: "{ \"alias\": { \"shop\": { \"global\": \"Shop\" } } }",
+			want:     []string{leadsInTwoWays},
+		},
 		"a version": {
 			manifest: "{ \"dependencies\": { \"shop\": \"file:./own/shop\" }, \"catalog\": { \"shop\": \"^1.0.0\" }, " +
 				"\"other\": { \"shop\": \"workspace:^\" } }", want: nil,
@@ -194,9 +211,50 @@ func TestFieldThatReplacesAModule(test *testing.T) {
 	projects["a package.json above the nearest"] = placedProject{
 		files: map[string]string{
 			projectManifest:    browserFields + "{ \"shop\": \"./src/patch.js\" } }",
-			"src/package.json": "{}", patchFile: patch,
+			"src/package.json": noFields, patchFile: patch,
 		},
 		options: nil, want: reported,
+	}
+
+	expectPlaces(test, projects)
+}
+
+// In "alias" of Parcel the key of a package counts for each path in it, and a key can be a
+// pattern (https://parceljs.org/features/dependency-resolution/#aliases).
+func TestAliasOfAPathInAPackage(test *testing.T) {
+	test.Parallel()
+
+	const (
+		typesOfPrice = "node_modules/@types/shop/price.d.ts"
+		ownPrice     = "own/shop/price.js"
+	)
+
+	reported := []string{runsInstead(ownPrice, typesOfPrice)}
+	notRead := []string{leadsInTwoWays}
+
+	projects := map[string]placedProject{}
+
+	for name, one := range map[string]struct {
+		alias string
+		want  []string
+	}{
+		"of the package":          {alias: "\"shop\": \"./own/shop\"", want: reported},
+		"by a pattern":            {alias: "\"shop/*\": \"./own/shop/$1\"", want: reported},
+		"by one that is not read": {alias: "\"shop/{price,size}\": \"./own/shop/$1\"", want: notRead},
+		"by nothing":              {alias: "\"shop\": false", want: notRead},
+		"by a pattern of nothing": {alias: "\"shop/*\": false", want: notRead},
+		"behind another package":  {alias: "\"shop\": \"b\", \"b\": \"./own/shop\"", want: reported},
+		"in itself":               {alias: "\"shop\": \"shop/lib\"", want: nil},
+		"of another package":      {alias: "\"shops\": \"./own/shop\", \"other/*\": \"./own/shop/$1\"", want: nil},
+	} {
+		projects[name] = placedProject{
+			files: map[string]string{
+				projectManifest: "{ \"alias\": { " + one.alias + " } }", ownPrice: patch,
+				typesOfPrice: countOfShop, "node_modules/shop/price.js": rightCount,
+				mainFile: "import * as price from \"shop/price\";\nexport const tools: unknown = price;\n",
+			},
+			options: nil, want: one.want,
+		}
 	}
 
 	expectPlaces(test, projects)
@@ -207,20 +265,18 @@ func TestFieldThatReplacesAModule(test *testing.T) {
 func TestNearerConfiguration(test *testing.T) {
 	test.Parallel()
 
-	const paths = "{ \"compilerOptions\": { \"paths\": { \"shop\": [\"../own/lowest.mjs\"] } } }"
-
 	reported := []string{runsInstead(ownScript, typesOfShop)}
 
 	projects := map[string]placedProject{}
 
 	for name, files := range map[string]map[string]string{
-		"with paths":     {nearerFile: paths},
-		"with a comment": {nearerFile: "// paths\n" + paths},
-		"for JavaScript": {"src/jsconfig.json": paths},
+		"with paths":     {nearerFile: pathsToScript},
+		"with a comment": {nearerFile: "// paths\n" + pathsToScript},
+		"for JavaScript": {configurationForJavaScript: pathsToScript},
 		"with references": {
-			nearerFile: "{ \"files\": [], \"references\": [{ \"path\": \"./b.json\" }] }", "src/b.json": paths,
+			nearerFile: "{ \"files\": [], \"references\": [{ \"path\": \"./b.json\" }] }", "src/b.json": pathsToScript,
 		},
-		"with extends": {nearerFile: "{ \"extends\": \"./b.json\" }", "src/b.json": paths},
+		"with extends": {nearerFile: "{ \"extends\": \"./b.json\" }", "src/b.json": pathsToScript},
 		"with paths from baseUrl": {
 			nearerFile: "{ \"compilerOptions\": { \"baseUrl\": \"../own\", \"paths\": { \"shop\": [\"lowest\"] } } }",
 		},
@@ -263,6 +319,69 @@ func TestNearerConfiguration(test *testing.T) {
 	expectPlaces(test, projects)
 }
 
+// A configuration under "references" decides only for the files that it includes
+// (https://rolldown.rs/reference/InputOptions.tsconfig).
+func TestReferencedConfigurationOfOtherFiles(test *testing.T) {
+	test.Parallel()
+
+	const (
+		references = "{ \"files\": [], \"references\": [{ \"path\": \"../other\" }] }"
+		other      = "other/tsconfig.json"
+	)
+
+	expectPlaces(test, map[string]placedProject{
+		"of other files": {
+			files:   map[string]string{nearerFile: references, other: pathsToScript, ownScript: wrongModule},
+			options: nil, want: nil,
+		},
+		"that includes the file": {
+			files: map[string]string{
+				nearerFile: references, ownScript: wrongModule,
+				other: "{ \"include\": [\"../src\"], " + strings.TrimPrefix(pathsToScript, "{ "),
+			},
+			options: nil, want: []string{runsInstead(ownScript, typesOfShop)},
+		},
+	})
+}
+
+// An address in an import names no file in the folder of "baseUrl".
+func TestAddressBesideBaseUrl(test *testing.T) {
+	test.Parallel()
+
+	const (
+		specifier   = "\"https://shop.example/index.js\""
+		declaration = "src/address.d.ts"
+	)
+
+	expectMessages(test, analyzeProject(test, temporaryProject{
+		files: map[string]string{
+			nearerFile:  "{ \"compilerOptions\": { \"baseUrl\": \".\", \"paths\": { \"*\": [\"*\"] } } }",
+			declaration: "declare module " + specifier + ";\n", mainFile: "import " + specifier + ";\nexport {};\n",
+		},
+		links: nil, options: nil, roots: []string{mainFile, declaration}, exclude: nil,
+	}))
+}
+
+// A bundler that keeps results asks again when a file changes on which the check of an import
+// rests, or when one appears that was not there.
+func TestCheckOfAnImportRestsOnFiles(test *testing.T) {
+	test.Parallel()
+
+	project := projectOfInstalledShop(map[string]string{
+		projectManifest: noFields, configurationForJavaScript: noFields,
+	})
+	directory := writeProject(test, project)
+	_, result := runFolder(test, directory, nil)
+
+	for name, isThere := range map[string]bool{
+		projectManifest: true, configurationForJavaScript: true, nearerFile: false, "src/package.json": false,
+	} {
+		if digest, isNoted := result.PackageFiles[path.Join(directory, name)]; !isNoted || (digest != "") != isThere {
+			test.Errorf("%s is not noted: %v", name, result.PackageFiles)
+		}
+	}
+}
+
 // "require" and bundlers take a file with the name of a package before its folder.
 func TestFileBesideAPackage(test *testing.T) {
 	test.Parallel()
@@ -285,7 +404,10 @@ func TestFieldThatReplacesADeclaredModule(test *testing.T) {
 		"by a file": {field: "{ \"files\": \"./src/patch.js\" }", want: []string{
 			patchFile + " is JavaScript that this import runs, and TypeScript reads the declaration of a module",
 		}},
-		"by nothing": {field: "{}", want: nil},
+		"by nothing": {field: noFields, want: nil},
+		"by JSON": {field: "{ \"files\": \"./src/patch.json\" }", want: []string{
+			"src/patch.json is JSON to which this import can lead, and TypeScript reads the declaration of a module",
+		}},
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
@@ -294,11 +416,84 @@ func TestFieldThatReplacesADeclaredModule(test *testing.T) {
 				files: map[string]string{
 					"node_modules/@types/host/index.d.ts": "declare module \"files\" { " +
 						"export const count: number; }\n",
-					projectManifest: browserFields + one.field + " }", patchFile: patch,
+					projectManifest: browserFields + one.field + " }", patchFile: patch, "src/patch.json": noFields,
 					mainFile: "import * as files from \"files\";\nexport const tools: unknown = files;\n",
 				},
 				links: nil, options: map[string]any{"types": []string{"host"}}, roots: []string{mainFile}, exclude: nil,
 			}, one.want...)
+		})
+	}
+}
+
+// A declaration such as declare module "*.css" stands for files of data, and an alias of
+// tsconfig.json, a package of the workspace or a ? behind the name leads to them. The same name
+// for JavaScript of the project stays refused.
+func TestAliasOfDataThatIsDeclaredByAPattern(test *testing.T) {
+	test.Parallel()
+
+	const (
+		style       = "app.css"
+		noModule    = ";\nexport {};\n"
+		ownStyles   = "own/styles"
+		declaration = "src/kinds.d.ts"
+	)
+
+	for name, one := range map[string]struct {
+		specifier string
+		want      []string
+	}{
+		"a file of styles":            {specifier: "@/" + style, want: nil},
+		"text of a stylesheet":        {specifier: "@/" + style + "?raw", want: nil},
+		"a stylesheet of the project": {specifier: "styles/" + style, want: nil},
+		"a file of a package":         {specifier: "shop/index.js?raw", want: nil},
+		"JavaScript": {specifier: "@/patch.js?raw", want: []string{
+			patchFile + " is JavaScript that this import runs",
+		}},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := projectOfInstalledShop(map[string]string{
+				"src/" + style: "", ownStyles + "/" + style: "", ownStyles + manifestFile: "{ \"name\": \"styles\" }",
+				patchFile: patch, declaration: "declare module \"*.css\";\ndeclare module \"*?raw\";\n",
+				mainFile: "import \"" + one.specifier + "\"" + noModule,
+			})
+			project.links = map[string]string{"node_modules/styles": ownStyles}
+			project.roots = append(project.roots, declaration)
+			project.options = pathsToData(placesInSource)
+
+			withAndWithoutLinkNames(test, project, one.want...)
+		})
+	}
+}
+
+// "paths" can lead a name such as #d.json to a file, and no package.json names it then.
+func TestPathsWithTheNameOfAnEntry(test *testing.T) {
+	test.Parallel()
+
+	for name, one := range map[string]struct {
+		manifest string
+		want     []string
+	}{
+		"without an entry": {manifest: noFields, want: nil},
+		"with another one": {manifest: "{ \"imports\": { \"#other\": \"shop\" } }", want: nil},
+		"with an entry": {
+			manifest: "{ \"imports\": { \"#d.json\": \"./src/patch.js\" } }", want: []string{unreadModule + patchFile},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := projectOfInstalledShop(map[string]string{
+				projectManifest: one.manifest, "src/d.json": "{ \"price\": 1 }", patchFile: patch,
+				mainFile: "import data from \"#d.json\";\nexport const price: number = data.price;\n",
+			})
+			project.options = map[string]any{
+				"resolveJsonModule": true, moduleOption: "esnext", "moduleResolution": "bundler",
+				pathsOption: map[string]any{"#*": []string{placesInSource}},
+			}
+
+			withAndWithoutLinkNames(test, project, one.want...)
 		})
 	}
 }
@@ -407,6 +602,68 @@ func TestOtherRuntimeOfJSX(test *testing.T) {
 				options: map[string]any{jsxOption: automaticJSX, importSourceOption: ownFolder},
 				roots:   []string{pageFile}, exclude: nil,
 			}, one.want...)
+		})
+	}
+}
+
+// The package of the project that TypeScript reads for JSX can have another file for the
+// development, and nobody has read that one.
+func TestRuntimeForTheDevelopmentInAPackageOfTheProject(test *testing.T) {
+	test.Parallel()
+
+	const (
+		script  = ownFolder + "/jsx-dev-runtime.js"
+		source  = ownFolder + "/jsx-dev-runtime.ts"
+		runtime = ownFolder + "/jsx-runtime.ts"
+		tools   = ownFolder + "/tools.js"
+		exports = "{ \"name\": \"own\", \"exports\": { \"./jsx-runtime\": \"./jsx-runtime.ts\""
+	)
+
+	for name, one := range map[string]struct {
+		files map[string]string
+		roots []string
+		want  []string
+	}{
+		"none": {files: nil, roots: nil, want: nil},
+		"JavaScript nobody reads": {
+			files: map[string]string{script: patch}, roots: nil, want: []string{unreadModule + script},
+		},
+		"a source nobody reads": {
+			files: map[string]string{source: runtimeInTypeScript}, roots: nil,
+			want: []string{source + " is TypeScript outside of the program"},
+		},
+		"a source that is read": {
+			files: map[string]string{source: runtimeInTypeScript}, roots: []string{source}, want: nil,
+		},
+		"another one of exports": {
+			files: map[string]string{
+				ownFolder + manifestFile: exports + ", \"./jsx-dev-runtime\": \"./tools.js\" } }",
+				tools:                    patch,
+			},
+			roots: nil, want: []string{unreadModule + tools},
+		},
+		"not in exports": {
+			files: map[string]string{
+				ownFolder + manifestFile: exports + " } }",
+				script:                   patch,
+			},
+			roots: nil, want: nil,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			files := map[string]string{
+				ownFolder + manifestFile: "{ \"name\": \"own\" }", runtime: runtimeInTypeScript,
+				pageFile: "export const page: string = <p />;\n",
+			}
+			maps.Copy(files, one.files)
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: files, links: map[string]string{linkedOwn: ownFolder},
+				options: map[string]any{jsxOption: automaticJSX, importSourceOption: ownFolder},
+				roots:   append([]string{pageFile}, one.roots...), exclude: nil,
+			}), one.want...)
 		})
 	}
 }

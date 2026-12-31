@@ -65,9 +65,9 @@ func (manifests *packageManifests) holds(folder, inPackage string) bool {
 		return isPlainPath(inPackage) && manifests.isFoundByAll(path.Join(folder, inPackage))
 	}
 
-	targets := manifests.targetsOf(folder, fields["exports"], entryOf(inPackage))
+	targets := manifests.targetsOf(folder, fields[exportsField], entryOf(inPackage))
 
-	return !isMatchedInTwoWays(fields["exports"], entryOf(inPackage)) &&
+	return !isMatchedInTwoWays(fields[exportsField], entryOf(inPackage)) &&
 		slices.ContainsFunc(targets, func(target string) bool {
 			return isPlainPath(target) && fileExists(manifests.program, path.Join(folder, target))
 		})

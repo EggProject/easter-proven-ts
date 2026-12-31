@@ -1,11 +1,14 @@
 // Where a traced task may differ from what turbo.json states, each with the reason. scripts/trace.mjs applies them.
-import { FIXTURES_PATH, PLUGIN_GO_PATH, REPOSITORY_ROOT } from "./settings.mjs";
+import { FIXTURES_PATH, KNOWN_HOLE_PREFIX, PLUGIN_GO_PATH, REPOSITORY_ROOT } from "./settings.mjs";
 import path from "node:path";
 
 const FIXTURES = `${path.relative(REPOSITORY_ROOT, FIXTURES_PATH)}/`;
 const PLUGIN = path.relative(REPOSITORY_ROOT, PLUGIN_GO_PATH);
 const PACKAGE_MODULES = "loophole-package-modules";
-const LINKED_BY_NAME = ["known-hole-silent-resolution-modules", "loophole-side-effect-import"];
+const LINKED_BY_NAME = [
+  `${KNOWN_HOLE_PREFIX}silent-resolution-modules`,
+  "loophole-side-effect-import",
+];
 
 /**
  * What a task reads although a change of it cannot change its result: every task, or those that the entry names.
