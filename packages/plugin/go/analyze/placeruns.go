@@ -60,7 +60,7 @@ func (flow *programFlow) noteCall(call *callFlow) {
 		flow.graph.callsAt(call.site).isOpen = true
 	}
 
-	if slices.ContainsFunc(call.receiver.expanded(), func(held *entity) bool {
+	if call.receiver.holdsAny(map[*entity]bool{}, func(held *entity) bool {
 		return !isOutside(held) && !flow.isOwnObject(held)
 	}) {
 		flow.graph.callsAt(call.site).onLibraryObject = true
@@ -89,14 +89,35 @@ type placeRun struct {
 	library []string
 }
 
+// placeAnswer is what runsAtPlace found.
+type placeAnswer struct {
+	run     placeRun
+	isKnown bool
+}
+
 // runsAtPlace is what a place runs, and whether all of it is known: no function that the
 // graph does not follow, and no value that code outside of the project gives. The method
 // of a class can be overridden there too, and an object from outside can have an accessor
 // or toJSON of its own. What such code adds is counted while the loop runs, like
 // everything that only other code can do.
 func (analyzer *Analyzer) runsAtPlace(site *shimast.Node) (placeRun, bool) {
-	if analyzer.recursion == nil || analyzer.isUndecidedCall(site) {
+	if analyzer.recursion == nil {
 		return placeRun{runs: nil, library: nil}, false
+	}
+
+	answer, found := analyzer.atPlaces[site]
+	if !found {
+		answer = analyzer.findRunsAt(site)
+		analyzer.atPlaces[site] = answer
+	}
+
+	return answer.run, answer.isKnown
+}
+
+// findRunsAt is runsAtPlace for a place that nobody has asked for yet.
+func (analyzer *Analyzer) findRunsAt(site *shimast.Node) placeAnswer {
+	if analyzer.isUndecidedCall(site) {
+		return placeAnswer{run: placeRun{runs: nil, library: nil}, isKnown: false}
 	}
 
 	library, isKnown := analyzer.libraryAtPlace(site)
@@ -110,7 +131,7 @@ func (analyzer *Analyzer) runsAtPlace(site *shimast.Node) (placeRun, bool) {
 		found.runs = analyzer.withoutElements(site, slices.Concat(found.runs, calls.turns))
 	}
 
-	return found, isKnown
+	return placeAnswer{run: found, isKnown: isKnown}
 }
 
 // graphRuns are all edges of the call graph, by their places and by what they run.
@@ -307,12 +328,16 @@ func (analyzer *Analyzer) placesNamed(text string) []*shimast.Node {
 		})
 	}
 
-	places := slices.Concat(analyzer.excludedNames.written[text], analyzer.namings.written[text])
+	names, isKnown := analyzer.placesOfText[text]
+	if isKnown {
+		return names
+	}
 
-	names := make([]*shimast.Node, settings.EmptyLength, len(places))
-	for _, place := range places {
+	for _, place := range slices.Concat(analyzer.excludedNames.written[text], analyzer.namings.written[text]) {
 		names = append(names, place.node)
 	}
+
+	analyzer.placesOfText[text] = names
 
 	return names
 }

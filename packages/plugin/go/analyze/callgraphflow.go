@@ -264,15 +264,12 @@ func (flow *programFlow) of(node *shimast.Node) *valueCell {
 		return cell
 	}
 
-	flow.eachOrGroup(all, func(held *entity) {
-		switch {
-		case held.kind == groupEntity:
-			flow.put(cell, flow.without(held, flow.exclusionsOf(node)))
-		case !flow.isExcluded(node, held):
-			flow.put(cell, held)
-		default:
-		}
-	})
+	// Most expressions leave nothing out, and an inclusion shares the memory for the entities.
+	if filter := flow.exclusionsOf(node); filter == keepsEverything() {
+		flow.move(all, cell)
+	} else {
+		flow.moveFiltered(all, cell, filter)
+	}
 
 	if follow, found := flow.kinds[node.Kind]; found {
 		follow(node, all)
@@ -393,23 +390,13 @@ func isExtensionOfFile(module *shimast.Symbol, declaration *shimast.Node) bool {
 // moveDeclared is move, but a value of a package that the place declares as a
 // number, a text or a boolean is no entity.
 func (flow *programFlow) moveDeclared(node *shimast.Node, from, into *valueCell) {
-	flow.eachOrGroup(from, func(held *entity) {
-		switch {
-		case held.kind == groupEntity && flow.graph.analyzer.isPrimitive(node):
-			filter := groupFilter{
-				outside:   false,
-				library:   false,
-				packages:  true,
-				functions: false,
-				classes:   false,
-				methods:   false,
-			}
-			flow.put(into, flow.without(held, filter))
-		case held.kind != packageEntity || !flow.graph.analyzer.isPrimitive(node):
-			flow.put(into, held)
-		default:
-		}
-	})
+	if flow.graph.analyzer.isPrimitive(node) {
+		filter := keepsEverything()
+		filter.packages = true
+		flow.moveFiltered(from, into, filter)
+	} else {
+		flow.move(from, into)
+	}
 }
 
 // declaredValue is the value that a declaration of the project itself gives.

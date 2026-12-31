@@ -604,11 +604,46 @@ func (found *structures) partOfCode(node *shimast.Node) *codePart {
 	return part
 }
 
-// reachedBy are some codes and all that they run.
+// reachedBy are some codes and all that they run. Nobody changes the answer.
+//
+// The codes of one strongly connected part reach the same, so the part answers for all of them
+// (https://www.cs.hut.fi/~enu/thesis.pdf). A recursion with many reported calls is judged again after each of
+// them, and each time that is a smaller piece of the same part. Only the last answer is kept: all of them
+// together would grow with the square of the program.
 func (found *structures) reachedBy(codes []*shimast.Node) map[*shimast.Node]bool {
-	seen := map[*shimast.Node]bool{}
+	graph := found.analyzer.recursion.graph
 
-	return reachedFrom(codes, func(code *shimast.Node) []*shimast.Node {
-		return found.analyzer.recursion.graph.newRuns(code, seen)
-	})
+	part := commonPart(graph, codes)
+	if part != nil && part == found.reached.part {
+		return found.reached.codes
+	}
+
+	seen := map[*shimast.Node]bool{}
+	reached := reachedFrom(codes, func(code *shimast.Node) []*shimast.Node { return graph.newRuns(code, seen) })
+
+	if part != nil {
+		found.reached = reachedCodes{part: part, codes: reached}
+	}
+
+	return reached
+}
+
+// reachedCodes are the codes that a strongly connected part of the call graph runs.
+type reachedCodes struct {
+	part  *recursivePart
+	codes map[*shimast.Node]bool
+}
+
+// commonPart is the strongly connected part that holds all of some codes, or nil.
+func commonPart(graph *callGraph, codes []*shimast.Node) *recursivePart {
+	if len(codes) == settings.EmptyLength {
+		return nil
+	}
+
+	part := graph.component(codes[settings.FirstElement])
+	if slices.ContainsFunc(codes, func(code *shimast.Node) bool { return graph.component(code) != part }) {
+		return nil
+	}
+
+	return part
 }

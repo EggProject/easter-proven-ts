@@ -60,6 +60,13 @@ type endAnswers struct {
 	typeTested map[*shimast.Symbol]bool
 	// excludedNames are the places of the other files with code, by their text (placesNamed).
 	excludedNames *namings
+	// placesOfText are the answers of placesNamed.
+	placesOfText map[string][]*shimast.Node
+	// keptCode are the answers of keepsCode, atPlaces those of runsAtPlace, and variables those of
+	// namedVariable.
+	keptCode  map[*shimast.Node]bool
+	atPlaces  map[*shimast.Node]placeAnswer
+	variables map[*shimast.Node]*shimast.Symbol
 	// bounds says for a write at an index whether it adds no element (staysInBounds).
 	bounds map[*shimast.Node]bool
 }
@@ -90,6 +97,10 @@ func newEndAnswers() endAnswers {
 		namings:          nil,
 		typeTested:       map[*shimast.Symbol]bool{},
 		excludedNames:    nil,
+		placesOfText:     map[string][]*shimast.Node{},
+		keptCode:         map[*shimast.Node]bool{},
+		atPlaces:         map[*shimast.Node]placeAnswer{},
+		variables:        map[*shimast.Node]*shimast.Symbol{},
 		bounds:           map[*shimast.Node]bool{},
 	}
 }

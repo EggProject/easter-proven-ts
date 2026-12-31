@@ -38,11 +38,18 @@ func endsByStates(given [][]stateChange, changesOf func() []*sizeChange) bool {
 	return alwaysFalls(changes)
 }
 
-// statesOf are the changes of the parameters at each of some calls.
+// statesOf are the changes of the parameters at each of some calls. After each call that is reported the
+// rest of a recursion is proven again, so what a call does is found once for the whole program.
 func (found *structures) statesOf(runs []graphRun) [][]stateChange {
 	given := make([][]stateChange, len(runs))
 	for index, run := range runs {
-		given[index] = found.statesGiven(run)
+		states, isKnown := found.states[run]
+		if !isKnown {
+			states = found.statesGiven(run)
+			found.states[run] = states
+		}
+
+		given[index] = states
 	}
 
 	return given

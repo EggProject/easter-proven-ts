@@ -243,8 +243,15 @@ func (flow *programFlow) readOwn(held *entity, use *memberUse) {
 
 // readParents reads the entities from which one of the program inherits.
 func (flow *programFlow) readParents(held *entity, parents *valueCell, use *memberUse) {
+	if !isClassEntity(held) {
+		// Many objects inherit from the same many ones: result[order.name] = order can write __proto__.
+		flow.eachSettled(parents, func(parent *entity) { flow.read(parent, use) })
+
+		return
+	}
+
 	flow.each(parents, func(parent *entity) {
-		if !isClassEntity(held) || !flow.lacksMember(parent, use) {
+		if !flow.lacksMember(parent, use) {
 			flow.read(parent, use)
 		}
 	})
@@ -464,11 +471,24 @@ func (flow *programFlow) readMixed(held *entity, use *memberUse) {
 		return
 	}
 
-	flow.eachOrGroup(elements, func(element *entity) {
-		if element != held {
-			flow.put(use.into, element)
-		}
-	})
+	flow.move(flow.elementsBeside(held, elements), use.into)
+}
+
+// elementsBeside are the elements of an entity without itself. All reads share them: with a look at each
+// element in every read, this was a third of the work for 1,000 files.
+func (flow *programFlow) elementsBeside(held *entity, elements *valueCell) *valueCell {
+	beside, found := flow.groups.beside[held]
+	if !found {
+		beside = newCell()
+		flow.groups.beside[held] = beside
+		flow.eachOrGroup(elements, func(element *entity) {
+			if element != held {
+				flow.put(beside, element)
+			}
+		})
+	}
+
+	return beside
 }
 
 // readingPlaceOf is what the place of a read says, or what the places that share the read say.

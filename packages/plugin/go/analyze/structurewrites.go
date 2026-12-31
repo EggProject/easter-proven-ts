@@ -30,6 +30,8 @@ type partIndex struct {
 	handed []*shimast.Node
 	// givenOutside are those of handed that code from outside gets, or nil before the first question.
 	givenOutside []*shimast.Node
+	// givingRunBy keeps, for a function, the functions around givenOutside that it runs.
+	givingRunBy map[*shimast.Node]map[*shimast.Node]bool
 	// numbered are the writes under a key of type number, which can name a field such as "0".
 	numbered []*shimast.Node
 }
@@ -51,6 +53,7 @@ func (found *structures) partsIndex() *partIndex {
 		reads: map[string][]*shimast.Node{}, writes: map[string][]*shimast.Node{}, lists: nil, general: nil,
 		renewed: map[string][]*newPart{},
 		grown:   nil, growths: nil, numbered: nil, handed: nil, givenOutside: nil,
+		givingRunBy: map[*shimast.Node]map[*shimast.Node]bool{},
 	}
 
 	for _, file := range found.analyzer.program.SourceFiles() {
