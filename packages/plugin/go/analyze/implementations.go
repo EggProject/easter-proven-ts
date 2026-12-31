@@ -27,6 +27,8 @@ const (
 	convertedMember
 	iteratorMember
 	nextMember
+	// generatorMember is a generator, whose body a step of its iterator runs.
+	generatorMember
 	elementsMember
 	readMember
 	writeMember
@@ -274,6 +276,12 @@ type memberIndex struct {
 	rebasings []rebasing
 	// transfers are the calls that copy members (concealedwrites.go).
 	transfers []transfer
+	// generators are the generators of the project.
+	generators []*shimast.Node
+	// testers are the answer of askingTesters.
+	testers []memberFunction
+	// runners are the types of what the library makes that runs functions of the project later.
+	runners []*shimchecker.Type
 	// disguised is set when an assertion hides a function, or an object of the
 	// project, under the type of an object of the library (collectDisguise).
 	disguised bool
@@ -284,8 +292,8 @@ type memberIndex struct {
 	givesErrors bool
 	// bringsFunctions is set when the project gets a function from outside.
 	bringsFunctions bool
-	// generates is set when the project has a generator.
-	generates bool
+	// hidesRunners is set when one of the runners can have a type that shows nothing.
+	hidesRunners bool
 	// sends is set when code outside the project gets an object of the project.
 	sends bool
 	// bringsAll is set when the types in searched were too many or too
@@ -743,6 +751,8 @@ func (analyzer *Analyzer) disturbanceOfMember(member memberFunction, kind member
 	switch {
 	case !kind.isRunByLibrary():
 		return effects.disturbed
+	case kind.run() == generatorMember:
+		return steppedDisturbance(effects)
 	case kind.run() == speciesMember:
 		// A constructor writes the fields of the object it makes.
 		return effects.byLibrary.withoutValues()
@@ -762,7 +772,7 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		subclasses: map[*shimast.Node][]*shimast.Node{}, bases: nil, importers: nil,
 		declared: map[*shimast.Node]map[memberKey]*shimast.Node{}, names: nil,
 		runs: map[memberKey][]memberFunction{}, inheriting: nil, holders: map[*shimast.Node]bool{},
-		disguised: false, generates: false, moves: false,
+		disguised: false, generators: nil, testers: nil, runners: nil, hidesRunners: false, moves: false,
 		transfers: nil, reached: sync.OnceValue(analyzer.collectReached),
 		fillsLibrary: sync.OnceValue(analyzer.fillsLibrary),
 		concealed:    nil, taking: map[*shimast.Node]bool{}, concealedFor: map[concealedRun]bool{},
@@ -831,8 +841,9 @@ func (analyzer *Analyzer) collectMembers(node *shimast.Node) {
 func (analyzer *Analyzer) collectUse(node *shimast.Node) {
 	switch {
 	case shimast.IsFunctionLike(node):
-		analyzer.effects.members.generates = analyzer.effects.members.generates ||
-			node.Body() != nil && isGenerator(node)
+		if index := analyzer.effects.members; node.Body() != nil && isGenerator(node) {
+			index.generators = append(index.generators, node)
+		}
 	case isClass(node):
 		analyzer.collectSubclass(node)
 		analyzer.collectInheriting(node)
@@ -852,6 +863,10 @@ func (analyzer *Analyzer) collectExpression(node *shimast.Node) {
 		analyzer.collectLibraryWrite(node, writer)
 		analyzer.collectMove(node, writer)
 		analyzer.collectGuard(node)
+
+		if analyzer.declaredInStandardLibrary(node) {
+			analyzer.collectHiddenRunner(node)
+		}
 	case shimast.KindIdentifier:
 		analyzer.collectWriterUse(node)
 	case shimast.KindThisKeyword:

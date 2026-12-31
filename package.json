@@ -52,6 +52,7 @@
     "tests/fixtures/coverage-writes",
     "tests/fixtures/coverage-writes-setters",
     "tests/fixtures/coverage-writes-between-parts",
+    "tests/fixtures/coverage-writes-without-a-call",
     "tests/fixtures/cp200-unanalysed-hypothesis",
     "tests/fixtures/cp200-unsupported",
     "tests/fixtures/declaration-file-errors",

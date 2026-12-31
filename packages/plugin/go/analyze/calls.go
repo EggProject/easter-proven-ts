@@ -213,7 +213,7 @@ func (prover *prover) projectEffects(node, declaration *shimast.Node) *functionE
 func (prover *prover) libraryWrites(
 	node, callee, declaration *shimast.Node, receiver value, arguments []value,
 ) {
-	if !isStandardLibraryFile(sourceFileOf(declaration)) {
+	if !isStandardDeclaration(declaration) {
 		return
 	}
 
@@ -434,7 +434,7 @@ func (prover *prover) obligateLent(
 	switch file := sourceFileOf(declaration); {
 	case prover.analyzer.isProjectFile(file):
 		prover.obligateArguments(declaration, calleeName, argumentNodes, arguments)
-	case isStandardLibraryFile(file) && !lent.replaced:
+	case isStandardDeclaration(declaration) && !lent.replaced:
 		// libraryWrites knows which functions of it write an object they get.
 		arguments = withoutSources(arguments)
 		prover.passingToLibrary = true
@@ -636,7 +636,7 @@ func (prover *prover) excludedPackage(declaration *shimast.Node) string {
 // declares, or "". The declaration can stand in the types of @types for it.
 func (analyzer *Analyzer) excludedPackage(declaration *shimast.Node) string {
 	file := sourceFileOf(declaration)
-	if file == nil || isStandardLibraryFile(file) {
+	if file == nil || isStandardDeclaration(declaration) {
 		return ""
 	}
 

@@ -546,10 +546,48 @@ func (analyzer *Analyzer) settlingFunctions(value *shimast.Node) []memberFunctio
 	return analyzer.implicitMembers(analyzer.checker.GetTypeAtLocation(value), calledMember, thenName)
 }
 
-// disposingFunctions run at the end of the block of a using declaration.
-func (analyzer *Analyzer) disposingFunctions(value *shimast.Node) []memberFunction {
-	return analyzer.implicitMembers(analyzer.checker.GetTypeAtLocation(value), calledMember,
-		symbolNameSign+"dispose", symbolNameSign+"asyncDispose")
+// disposalEffects are the effects of what runs at the end of the block of a using declaration. The
+// functions under a name are joined once for all blocks.
+func (analyzer *Analyzer) disposalEffects(value *shimast.Node) []*functionEffects {
+	current := analyzer.checker.GetTypeAtLocation(value)
+	if !analyzer.isReferenceType(current) {
+		return nil
+	}
+
+	var effects []*functionEffects
+
+	for _, name := range disposingNames() {
+		if key := (memberKey{name: name, kind: calledMember}); analyzer.hasMember(key) {
+			effects = append(effects, analyzer.effectsOfMember(key, nil, current, nil, nil))
+		}
+	}
+
+	return effects
+}
+
+// disturbedByDisposal is what the end of a block runs for the value of a using declaration, which
+// stands under a name or in a pattern of a loop. A value that is no object, null or undefined, runs
+// nothing.
+func (analyzer *Analyzer) disturbedByDisposal(value *shimast.Node) disturbance {
+	ran := analyzer.disposalEffects(value)
+	if analyzer.hidesRunner(value, disposingNames()) ||
+		len(ran) == settings.EmptyLength && analyzer.isReference(value) {
+		return anyDisturbance()
+	}
+
+	result := noDisturbance()
+
+	for _, effects := range ran {
+		result = result.joined(&effects.disturbed)
+	}
+
+	// The end of a block closes the iterator of a generator.
+	if analyzer.fitsGenerator(analyzer.checker.GetTypeAtLocation(value)) {
+		generated := analyzer.disturbedByGenerators()
+		result = result.joined(&generated)
+	}
+
+	return result
 }
 
 // accessorFunctions are the accessors behind a member of a value, or behind
@@ -718,13 +756,23 @@ func (analyzer *Analyzer) nameOfElement(element *shimast.Node) string {
 	return name
 }
 
+// effectsBehindAll are the effects of functions that members can run.
+func (analyzer *Analyzer) effectsBehindAll(functions []memberFunction) []*functionEffects {
+	effects := make([]*functionEffects, settings.EmptyLength, len(functions))
+	for _, member := range functions {
+		effects = append(effects, analyzer.effectsBehind(member))
+	}
+
+	return effects
+}
+
 // implicitEffect is what functions that run without a call do with the object
 // they belong to.
-func (analyzer *Analyzer) implicitEffect(functions []memberFunction) parameterEffect {
+func implicitEffect(ran []*functionEffects) parameterEffect {
 	result := noEffect()
 
-	for _, member := range functions {
-		result = result.joined(analyzer.effectsBehind(member).receiver)
+	for _, effects := range ran {
+		result = result.joined(effects.receiver)
 	}
 
 	return result

@@ -167,6 +167,14 @@ func (index *memberIndex) namedRuns(name string) map[memberKind]func() []memberF
 		nextMember: func() []memberFunction {
 			return append(index.steps(), index.getters(stepGetters()...)...)
 		},
+		generatorMember: func() []memberFunction {
+			members := make([]memberFunction, settings.EmptyLength, len(index.generators))
+			for _, generator := range index.generators {
+				members = append(members, projectMember(generator))
+			}
+
+			return members
+		},
 		elementsMember: func() []memberFunction { return append(index.numbered(), index.getters(lengthName)...) },
 		readMember:     func() []memberFunction { return slices.Clone(index.kinds[getterMember]) },
 		writeMember:    func() []memberFunction { return slices.Clone(index.kinds[setterMember]) },
@@ -425,9 +433,7 @@ func sharedInterfaces() []string {
 // library.
 func inStandardLibrary(symbol *shimast.Symbol) bool {
 	return symbol != nil && len(symbol.Declarations()) > settings.EmptyLength &&
-		all(symbol.Declarations(), func(declaration *shimast.Node) bool {
-			return isStandardLibraryFile(sourceFileOf(declaration))
-		})
+		all(symbol.Declarations(), isStandardDeclaration)
 }
 
 // holdsMembers reports whether the outermost function around a node has a

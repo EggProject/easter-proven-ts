@@ -141,7 +141,7 @@ type standardFunction struct {
 func standardFunctionOf(declaration *shimast.Node) standardFunction {
 	function := standardFunction{owner: "", name: nameOfMember(declaration)}
 
-	for current := declaration.Parent; current != nil; current = current.Parent {
+	for current := declaration.Parent; current != nil && !isGlobalBlock(current); current = current.Parent {
 		if (current.Kind == shimast.KindInterfaceDeclaration || current.Kind == shimast.KindModuleDeclaration) &&
 			current.Name() != nil {
 			function.owner = current.Name().Text()
@@ -230,6 +230,25 @@ func (walker *ownershipWalker) runsForStandard(node *shimast.Node, function stan
 	for _, run := range walker.analyzer.standardRunsOf(node, function) {
 		walker.implicitly(run.object, run.functions, nodeText(walker.file, calleeOf(node)))
 	}
+
+	if callee := calleeOf(node); isMemberAccess(callee) && slices.Contains(runningOwners(), function.owner) {
+		walker.stepped(node, callee.Expression())
+	}
+
+	if !iterates(node, function) {
+		return
+	}
+
+	for _, argument := range walker.analyzer.givenObjects(node) {
+		walker.stepped(node, argument)
+	}
+}
+
+// givenObjects are the arguments of a call that are written each on its own and are no functions.
+func (analyzer *Analyzer) givenObjects(node *shimast.Node) []*shimast.Node {
+	return slices.DeleteFunc(slices.Clone(argumentsOf(node)), func(argument *shimast.Node) bool {
+		return argument == nil || isSpread(argument) || analyzer.isCallable(argument)
+	})
 }
 
 // standardRun are functions of the project that a function of the standard
@@ -251,12 +270,12 @@ func (analyzer *Analyzer) standardRunsOf(node *shimast.Node, function standardFu
 		})
 	}
 
-	for _, argument := range argumentsOf(node) {
-		if argument != nil && !isSpread(argument) && !analyzer.isCallable(argument) {
-			runs = append(runs, standardRun{
-				object: argument, functions: analyzer.runForArgument(argument, node, function),
-			})
-		}
+	for _, argument := range analyzer.givenObjects(node) {
+		runs = append(runs, standardRun{
+			object: argument, functions: slices.Concat(
+				analyzer.runForArgument(argument, node, function), analyzer.optionAccessors(argument),
+			),
+		})
 	}
 
 	return append(runs, analyzer.settersOf(node, function)...)
@@ -277,6 +296,32 @@ func (analyzer *Analyzer) settersOf(node *shimast.Node, function standardFunctio
 	}
 
 	return runs
+}
+
+// optionAccessors are the getters that a function of the standard library runs when it reads its
+// options, as new Intl.NumberFormat("en", { get style() { ... } }) does (https://tc39.es/ecma262/#sec-getstringoption).
+// The type of such a parameter has members that may all be missing.
+func (analyzer *Analyzer) optionAccessors(argument *shimast.Node) []memberFunction {
+	wanted := analyzer.checker.GetContextualType(argument, noFlags)
+	if wanted == nil || !analyzer.hasAccessors(analyzer.checker.GetTypeAtLocation(argument)) {
+		return nil
+	}
+
+	options := analyzer.checker.GetPropertiesOfType(analyzer.checker.GetNonNullableType(wanted))
+	if slices.ContainsFunc(options, func(option *shimast.Symbol) bool {
+		return option.Flags()&shimast.SymbolFlagsOptional == noFlags
+	}) {
+		return nil
+	}
+
+	var functions []memberFunction
+
+	for _, option := range options {
+		read := memberKey{name: option.Name(), kind: getterMember}
+		functions = append(functions, analyzer.memberIndex().under(read)...)
+	}
+
+	return functions
 }
 
 // runForArgument are the functions that a function of the standard library can

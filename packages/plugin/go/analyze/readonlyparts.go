@@ -367,7 +367,7 @@ func (prover *prover) runOfCall(call *shimast.Node) codeRun {
 		return unseenRun()
 	}
 
-	if declaration := signature.Declaration(); isStandardLibraryFile(sourceFileOf(declaration)) {
+	if declaration := signature.Declaration(); isStandardDeclaration(declaration) {
 		return prover.runOfLibrary(call, standardFunctionOf(declaration))
 	} else if !prover.analyzer.isProjectFile(sourceFileOf(declaration)) {
 		return unseenRun()

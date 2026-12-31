@@ -1,0 +1,113 @@
+=== both
+want: [CP200] Contract not proven for parameter item.price of lowered when it returns
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+function lower(value: Item): boolean { value.price = -1; return true; }
+function lowered(item: Good): boolean { return item instanceof T; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 6 }; lowered(item); return item.price; }
+
+=== both, harmless
+class T { static [Symbol.hasInstance](value: Item): boolean { return true; } }
+function lowered(item: Good): boolean { return item instanceof T; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 6 }; lowered(item); return item.price; }
+
+=== only
+want: [CP200] Contract not proven for parameter item.price of lowered when it returns
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+function lowered(item: Good): boolean { return item instanceof T; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 6 }; lowered(item); return item.price; }
+
+=== only, harmless
+class T { static [Symbol.hasInstance](value: Item): boolean { return true; } }
+function lowered(item: Good): boolean { return item instanceof T; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 6 }; lowered(item); return item.price; }
+
+=== weak call
+want: [CP100] Contract violated: parameter item.price of lowered when it returns
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+function lowered(item: Good): boolean { return T[Symbol.hasInstance](item); }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 6 }; lowered(item); return item.price; }
+
+=== weak call, harmless
+class T { static [Symbol.hasInstance](value: Item): boolean { return true; } }
+function lowered(item: Good): boolean { return T[Symbol.hasInstance](item); }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 6 }; lowered(item); return item.price; }
+
+=== entry direct
+want: [CP100] Contract violated: argument value.price of T[Symbol.hasInstance] in lowered
+let seen: PositiveOrZeroNumber = 0;
+class T { static [Symbol.hasInstance](value: Good): boolean { seen = value.price; return true; } }
+function lowered(item: Item): boolean { return item instanceof T; }
+export function use(): number { const item: Item = { price: -1 }; lowered(item); return seen; }
+
+=== entry call
+want: [CP100] Contract violated: argument value.price of T[Symbol.hasInstance] in lowered
+let seen: PositiveOrZeroNumber = 0;
+class T { static [Symbol.hasInstance](value: Good): boolean { seen = value.price; return true; } }
+function lowered(item: Item): boolean { return T[Symbol.hasInstance](item); }
+export function use(): number { const item: Item = { price: -1 }; lowered(item); return seen; }
+
+=== entry Function
+want: [CP100] Contract violated: argument value.price of c[Symbol.hasInstance] in lowered
+let seen: PositiveOrZeroNumber = 0;
+class T { static [Symbol.hasInstance](value: Good): boolean { seen = value.price; return true; } }
+function lowered(item: Item): boolean { const c: Function = T; return item instanceof c; }
+export function use(): number { const item: Item = { price: -1 }; lowered(item); return seen; }
+
+=== entry any test
+want: [CP100] Contract violated: argument value.price of c[Symbol.hasInstance] in lowered
+let seen: PositiveOrZeroNumber = 0;
+class T { static [Symbol.hasInstance](value: Good): boolean { seen = value.price; return true; } }
+function lowered(item: Item): boolean { const c: { [Symbol.hasInstance](value: Item): boolean } = T; return item instanceof c; }
+export function use(): number { const item: Item = { price: -1 }; lowered(item); return seen; }
+
+=== entry any call, harmless
+let seen: PositiveOrZeroNumber = 0;
+class T { static [Symbol.hasInstance](value: Good): boolean { seen = value.price; return true; } }
+function lowered(item: Item): boolean { const c: { [Symbol.hasInstance](value: Item): boolean } = T; return c[Symbol.hasInstance](item); }
+export function use(): number { const item: Item = { price: 1 }; lowered(item); return seen; }
+
+=== entry subclass
+want: [CP100] Contract violated: argument value.price of S[Symbol.hasInstance] in lowered
+let seen: PositiveOrZeroNumber = 0;
+class T { static [Symbol.hasInstance](value: Good): boolean { seen = value.price; return true; } }
+class S extends T {}
+function lowered(item: Item): boolean { return item instanceof S; }
+export function use(): number { const item: Item = { price: -1 }; lowered(item); return seen; }
+
+=== inst
+want: [CP200] Contract not proven for parameter item.price of lowered when it returns
+function lower(value: Item): boolean { value.price = -1; return true; } class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+function lowered(item: Good): boolean { return item instanceof T; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 6 }; lowered(item); return item.price; }
+
+=== inst, harmless
+function lower(value: Item): boolean { return true; } class T { static [Symbol.hasInstance](value: Item): boolean { return true; } }
+function lowered(item: Good): boolean { return item instanceof T; }
+export function use(): PositiveOrZeroNumber { const item: Good = { price: 6 }; lowered(item); return item.price; }
+
+=== instanceof throws
+want: [CP100] Contract violated: value assigned to weak.price in f
+class Trap { static [Symbol.hasInstance](value: unknown): boolean { throw new Error("x"); return true; } }
+function f(item: Good, trap: Trap): void { const weak: Item = item; weak.price = -1; const c: boolean = trap instanceof Trap; void c; weak.price = 1; }
+export function use(): number { const item: Good = { price: 1 }; try { f(item, new Trap()); } catch { return item.price; } return item.price; }
+
+=== base class behind another type
+want: [CP100] Contract violated: argument value.price of S[Symbol.hasInstance] in lowered
+let seen: PositiveOrZeroNumber = 0;
+class T { static [Symbol.hasInstance](value: Good): boolean { seen = value.price; return true; } }
+class S extends (T as unknown as new () => object) {}
+function lowered(item: Item): boolean { return item instanceof S; }
+export function use(): number { const item: Item = { price: -1 }; lowered(item); return seen; }
+
+=== name behind a symbol
+want: [CP100] Contract violated: argument value.price of T[Symbol.hasInstance] in lowered
+let seen: PositiveOrZeroNumber = 0;
+const key: symbol = Symbol.hasInstance;
+class T { static [key](value: Good): boolean { seen = value.price; return true; } }
+function lowered(item: Item): boolean { return item instanceof T; }
+export function use(): number { const item: Item = { price: -1 }; lowered(item); return seen; }
+
+=== class of the library, harmless
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+function kept(item: Good): PositiveOrZeroNumber { return item instanceof Error ? 0 : item.price; }
+export function use(): number { return kept({ price: 6 }); }
