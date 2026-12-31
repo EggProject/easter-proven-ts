@@ -285,7 +285,8 @@ func (analyzer *Analyzer) patternChecks(
 		}
 
 		if bound.isMissable {
-			call = settings.OpenParenthesis + text + " === undefined || " + call + settings.CloseParenthesis
+			call = settings.OpenParenthesis + text + " === " + missingValue + orElse + call +
+				settings.CloseParenthesis
 		}
 
 		checks[bound.name] = call

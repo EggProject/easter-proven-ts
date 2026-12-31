@@ -30,7 +30,7 @@ const accessesOf = (lines) => {
   return accesses;
 };
 
-const files = ["docs/a.md", "docs/b.md", "scripts/a.mjs", "tests/a.test.mjs"];
+const files = ["docs/a.md", "docs/b.md", "scripts/a.mjs", "tests/a.test.mjs", "tests/fixtures/a/b"];
 const links = new Map([["node_modules/@scope/own", "packages/own"]]);
 
 /**
@@ -230,6 +230,14 @@ await test("a task has to state every file that it reads, looks for or would fin
   for (const [paths, expected] of cases) {
     assert.deepEqual(notStated(statement, used(paths), files), expected);
   }
+});
+
+await test("a fixture may ask where the link to another one leads, but reads nothing in it", () => {
+  const fixture = stating({ "check:fixtures": [] }, "check:fixtures");
+  const [folder, source] = ["tests/fixtures/a", "tests/fixtures/a/b"];
+  assert.deepEqual(notStated(fixture, used({ found: [folder] }), files), []);
+  assert.deepEqual(notStated(fixture, used({ found: [source] }), files), [source]);
+  assert.deepEqual(notStated(stating({}), used({ found: [folder] }), files), [`${folder}/`]);
 });
 
 await test("a pattern takes files in, also below a folder whose name begins with a dot, and out again", () => {

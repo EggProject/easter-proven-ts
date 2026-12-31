@@ -170,7 +170,8 @@ func (analyzer *Analyzer) entryCheck(
 	}
 
 	if parameterDeclaration.QuestionToken != nil {
-		return settings.OpenParenthesis + text + " === undefined || " + call + settings.CloseParenthesis, true
+		return settings.OpenParenthesis + text + " === " + missingValue + orElse + call +
+			settings.CloseParenthesis, true
 	}
 
 	return call, true

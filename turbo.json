@@ -77,8 +77,8 @@
         "$TURBO_ROOT$/{jsconfig,tsconfig}.json",
         "$TURBO_ROOT$/tests/{jsconfig,tsconfig}.json",
         "$TURBO_ROOT$/tests/fixtures/{jsconfig,tsconfig}.json",
-        "$TURBO_ROOT$/packages/types/*.{ts,tsx}",
-        "$TURBO_ROOT$/packages/types/index.{cjs,cts,d.mts,js,jsx,mjs,mts,node,wasm}",
+        "$TURBO_ROOT$/packages/types/*.{js,jsx,mjs,mts,ts,tsx}",
+        "$TURBO_ROOT$/packages/types/index.{cjs,cts,node,wasm}",
         "$TURBO_ROOT$/packages/types/package.json"
       ],
       "outputLogs": "new-only"
@@ -633,7 +633,8 @@
         "{.postcssrc,postcss.config}.*",
         "examples/{.postcssrc,postcss.config}",
         "examples/{.postcssrc,postcss.config}.*",
-        "packages/types/{binding.gyp,index.d.mts,internal.d.ts,internal.ts,internal.tsx,package.json}",
+        "packages/types/*.{mts,ts}",
+        "packages/types/{binding.gyp,internal.tsx,package.json}",
         "tests/{example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"

@@ -165,7 +165,7 @@
       "module": "text-in-super.js",
       "expression": "new module.Word({ *[Symbol.iterator]() { while (true) { yield \"a\"; } } })",
       "throws": "ContractViolation",
-      "message": "the value is not what its type says"
+      "message": "contract string violated at Word.constructor parameter text"
     },
     {
       "module": "counted-ways.js",
