@@ -35,7 +35,7 @@ func TestWrongArgumentsOfFunctionsWithAnInferredType(test *testing.T) {
 	test.Parallel()
 
 	expectWrongPrograms(test, map[string]reportedProgram{
-		"a number": {want: isUnfollowed(), source: useReducer + `
+		"a number": {want: isViolated(), source: useReducer + `
 const step = (state: number, action: PositiveNumber): number => state + action;
 export function wrong(): void { const [, send] = useReducer(step, 0); send(-1); }
 `},
@@ -43,7 +43,7 @@ export function wrong(): void { const [, send] = useReducer(step, 0); send(-1); 
 const step = (state: number, action: PositiveNumber | "none"): number => (action === "none" ? state : state + action);
 export function wrong(): void { const [, send] = useReducer(step, 0); send(-1); }
 `},
-		"a field of an object": {want: isUnfollowed(), source: useReducer + `
+		"a field of an object": {want: isViolated(), source: useReducer + `
 const step = (state: number, action: { by: PositiveNumber }): number => state + action.by;
 export function wrong(): void { const [, send] = useReducer(step, 0); send({ by: -1 }); }
 `},

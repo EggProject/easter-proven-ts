@@ -62,13 +62,16 @@ func (prover *prover) genericSources(
 ) ([]smt.Term, bool) {
 	var sources []smt.Term
 
+	givers := prover.analyzer.typeParametersGiving(declaration, typeParameter)
+
 	for index, parameter := range argumentParameters(declaration) {
 		parameterType := parameter.AsParameterDeclaration().Type
-		if parameterType == nil || !mentionsTypeParameter(prover.analyzer, parameterType, typeParameter) {
+		if parameterType == nil || !slices.ContainsFunc(slices.Collect(maps.Keys(givers)),
+			func(giver *shimast.Symbol) bool { return mentionsTypeParameter(prover.analyzer, parameterType, giver) }) {
 			continue
 		}
 
-		passed, known := genericArguments(prover.analyzer, declaration, parameter, typeParameter, arguments, index)
+		passed, known := genericArguments(prover.analyzer, declaration, parameter, givers, arguments, index)
 		terms, scalar := scalarTerms(passed, sort)
 
 		if !known || !scalar {
@@ -79,6 +82,44 @@ func (prover *prover) genericSources(
 	}
 
 	return sources, true
+}
+
+// typeParametersGiving are the type parameters of a declaration whose values can give one of a
+// type parameter: itself, and each one whose constraint names one of them. It is true for one
+// whose values are such values, Other extends Type, and false for one that can only hold them,
+// Other extends { value: Type }.
+func (analyzer *Analyzer) typeParametersGiving(
+	declaration *shimast.Node, typeParameter *shimast.Symbol,
+) map[*shimast.Symbol]bool {
+	givers := map[*shimast.Symbol]bool{typeParameter: true}
+
+	// Each round finds one more or is the last one.
+	for range declaration.TypeParameters() {
+		for _, parameter := range declaration.TypeParameters() {
+			constraint := parameter.AsTypeParameterDeclaration().Constraint
+			if _, found := givers[parameter.Symbol()]; !found && analyzer.namesGiver(constraint, givers) {
+				givers[parameter.Symbol()] = givers[ownTypeParameter(analyzer, declaration, constraint)]
+			}
+		}
+	}
+
+	return givers
+}
+
+// namesGiver reports whether a constraint names one of the type parameters. The name of a member,
+// as in keyof Type, is no value of the type.
+func (analyzer *Analyzer) namesGiver(constraint *shimast.Node, givers map[*shimast.Symbol]bool) bool {
+	if constraint == nil || isKeyof(constraint) {
+		return false
+	}
+
+	for giver := range givers {
+		if mentionsTypeParameter(analyzer, constraint, giver) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // scalarTerms returns the terms of values, or false when one of them is not
@@ -102,14 +143,14 @@ func scalarTerms(values []value, sort smt.Sort) ([]smt.Term, bool) {
 func genericArguments(
 	analyzer *Analyzer,
 	declaration, parameter *shimast.Node,
-	typeParameter *shimast.Symbol,
+	givers map[*shimast.Symbol]bool,
 	arguments []value,
 	index int,
 ) ([]value, bool) {
 	parameterType := parameter.AsParameterDeclaration().Type
 
 	if parameter.AsParameterDeclaration().DotDotDotToken == nil {
-		if ownTypeParameter(analyzer, declaration, parameterType) != typeParameter {
+		if !givers[ownTypeParameter(analyzer, declaration, parameterType)] {
 			return nil, false
 		}
 
@@ -121,7 +162,7 @@ func genericArguments(
 	}
 
 	if parameterType.Kind == shimast.KindArrayType &&
-		ownTypeParameter(analyzer, declaration, parameterType.AsArrayTypeNode().ElementType) == typeParameter {
+		givers[ownTypeParameter(analyzer, declaration, parameterType.AsArrayTypeNode().ElementType)] {
 		return arguments[min(index, len(arguments)):], true
 	}
 
@@ -182,13 +223,49 @@ func mentionsTypeParameter(analyzer *Analyzer, typeNode *shimast.Node, typeParam
 // every type it can be when the object has one of several types.
 func (prover *prover) argumentShape(parameter, call *shimast.Node) *shape {
 	scopes, known := prover.callScopes(call, parameter.Parent)
-	if !known && parameter.Type() != nil && prover.analyzer.projectFiles.has(sourceFileOf(parameter)) &&
-		prover.isUnexplained(call, parameter.Parent, parameter.Type()) &&
-		!prover.isObjectWithoutContract(calleeOf(call)) && !prover.asksForLiteral(parameter, call) {
+	if parameter.Type() != nil && (!known && prover.isUnexplainedArgument(parameter, call) ||
+		prover.analyzer.isOpen(parameter.Type()) && prover.analyzer.hidesTypeArguments(call)) {
 		return newShape(shapeUnsupported, nodeText(sourceFileOf(parameter), parameter.Type()))
 	}
 
 	return prover.analyzer.intersectionOf(prover.analyzer.shapesWithin(scopes, parameter.Type()))
+}
+
+// isUnexplainedArgument reports whether the type that a parameter has at a call cannot be told
+// although it can have a condition.
+func (prover *prover) isUnexplainedArgument(parameter, call *shimast.Node) bool {
+	return (prover.analyzer.projectFiles.has(sourceFileOf(parameter)) || prover.isOnUnknownResult(call)) &&
+		prover.isUnexplained(call, parameter.Parent, parameter.Type()) &&
+		!prover.isObjectWithoutContract(calleeOf(call)) && !prover.asksForLiteral(parameter, call)
+}
+
+// isOnUnknownResult reports whether a method is called on an unknown result. The library takes a
+// Type there, as push does, and nothing says its condition.
+func (prover *prover) isOnUnknownResult(call *shimast.Node) bool {
+	callee := calleeOf(call)
+
+	return isMemberAccess(callee) && prover.isUnknownResult(callee.Expression())
+}
+
+// isUnknownResult reports whether an expression is, or is a constant that holds, what a generic
+// function of the project gives, when the call does not say its type arguments in a way that is
+// followed.
+func (prover *prover) isUnknownResult(expression *shimast.Node) bool {
+	made := skipOuter(expression)
+	if made.Kind == shimast.KindIdentifier {
+		if made = constantInitializer(prover.symbolOf(made)); made == nil {
+			return false
+		}
+
+		made = skipOuter(made)
+	}
+
+	if outerAssertion(expression) != nil || !isCall(made) || prover.objectType(expression) != nil {
+		return false
+	}
+
+	return prover.analyzer.hidesTypeArguments(made) ||
+		made.Kind == shimast.KindCallExpression && prover.analyzer.projectCallee(made) != nil
 }
 
 // asksForLiteral reports whether TypeScript has worked out that a parameter takes
@@ -295,13 +372,14 @@ func (analyzer *Analyzer) withConstraintOf(
 // Map, is not proven
 // (https://github.com/EggProject/easter-proven-ts/issues/36).
 func (prover *prover) withWrittenArguments(call, callee *shimast.Node, scopes []*typeScope) []*typeScope {
-	if len(call.TypeArguments()) == settings.EmptyLength ||
-		len(callee.TypeParameters()) < len(call.TypeArguments()) ||
+	use := prover.analyzer.instantiationOf(call)
+	if len(use.TypeArguments()) == settings.EmptyLength ||
+		len(callee.TypeParameters()) < len(use.TypeArguments()) ||
 		call.Kind == shimast.KindNewExpression && !prover.analyzer.projectFiles.has(sourceFileOf(callee)) {
 		return scopes
 	}
 
-	written := prover.analyzer.scopeOfUse(call, callee)
+	written := prover.analyzer.scopeOfUse(use, callee)
 	for index := range scopes {
 		for _, parameter := range callee.TypeParameters() {
 			argument := written.parameters[parameter.Symbol()]
@@ -367,7 +445,7 @@ func (analyzer *Analyzer) scopeOfClass(use, wanted *shimast.Node, outer *typeSco
 // what it stands for. Inside of its own declaration it stands for itself.
 func (prover *prover) isUnexplained(call, callee, annotation *shimast.Node) bool {
 	return prover.namesUnexplained(call, callee, annotation) ||
-		len(call.TypeArguments()) == settings.EmptyLength && prover.hasUnexplainedConstraint(call, callee, annotation)
+		!prover.analyzer.writesTypeArguments(call) && prover.hasUnexplainedConstraint(call, callee, annotation)
 }
 
 // namesUnexplained is isUnexplained for what the annotation itself names.

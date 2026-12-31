@@ -121,19 +121,14 @@ func (prover *prover) assignKeyed(
 	access *shimast.ElementAccessExpression, object, stored value, where place,
 ) {
 	names, _ := prover.analyzer.namesOfKey(access.ArgumentExpression)
-
-	keep := func(declared *shape, optional bool) {
-		if stored.source == nil || !prover.keepsWritten(declared, stored.source, stored) {
-			prover.storeUnder(declared, object, stored, where.at("", nil, optional))
-		}
-	}
+	where.written = true
 
 	for _, declared := range prover.keyedTypes(access) {
-		keep(declared, false)
+		prover.storeUnder(declared, object, stored, where)
 	}
 
 	for _, asked := range prover.askedByObject(access.Expression, object, names) {
-		keep(asked.shape, asked.optional)
+		prover.storeUnder(asked.shape, object, stored, where.at("", nil, asked.optional))
 	}
 }
 
@@ -155,6 +150,10 @@ func (prover *prover) exposeUntyped(list *shimast.Node, changed value) {
 //
 // The names are those of the positions that are written, or nil when they are not known.
 func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHandle, names nameSet) *shape {
+	if prover.isUnknownResult(expression) {
+		return newShape(shapeUnsupported, nodeText(prover.file, expression))
+	}
+
 	declared := prover.objectType(expression)
 	if declared == nil || declared.unresolved {
 		declared = prover.declaredTypeOf(expression)
@@ -168,7 +167,17 @@ func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHand
 		return handle.element
 	}
 
-	return prover.analyzer.elementWritten(declared, names)
+	return prover.analyzer.withOwnElement(prover.analyzer.elementWritten(declared, names), handle.element)
+}
+
+// withOwnElement is what an element that is written has to be when the array has another name
+// whose type asks for more.
+func (analyzer *Analyzer) withOwnElement(written, own *shape) *shape {
+	if own == nil || written == nil || analyzer.preserves(written, own) {
+		return written
+	}
+
+	return analyzer.intersectionOf([]*shape{written, own})
 }
 
 // declaredTypeOf is the declared type of an expression that names a binding
@@ -208,6 +217,8 @@ func (prover *prover) declaredBinding(identifier *shimast.Node) *shape {
 // that a field of a known object is written to gets that field, and a target for
 // a part of split gets the part; any other one gets an unknown value of its type.
 func (prover *prover) assignPattern(pattern *shimast.Node, stored value) {
+	prover.givenByPattern(stored, pattern)
+
 	if pattern.Kind == shimast.KindArrayLiteralExpression {
 		for position, element := range pattern.Elements() {
 			if taken, known := prover.takenValue(element, position, stored); known {
@@ -675,16 +686,15 @@ func (prover *prover) obligateAdded(element *shape, receiver, argument value, wh
 		prover.exposeAdded(element, where.node, argument)
 	}
 
-	if (receiver.array == nil || isSpreadList) && prover.keepsWritten(element, where.node, argument) {
-		return
-	}
-
 	if isSpreadList {
-		prover.obligateUnknown(element, where, "the elements of "+nodeText(prover.file, where.node))
+		if !prover.keepsWritten(element, where.node, argument) {
+			prover.obligateUnknown(element, where, "the elements of "+nodeText(prover.file, where.node))
+		}
 
 		return
 	}
 
+	where.written = receiver.array == nil
 	prover.heldByWeaker(element, argument, identityOf(receiver))
 	prover.obligateShape(element, argument, where)
 }

@@ -15,17 +15,12 @@ import (
 func (prover *prover) inferredArguments(
 	call, callee *shimast.Node, parameters []*shimast.Node,
 ) map[*shimast.Symbol]*shape {
-	inference := typeInference{
-		analyzer: prover.analyzer, candidates: map[*shimast.Symbol][]*shape{}, unknown: map[*shimast.Symbol]bool{},
-		unsaid: map[*shimast.Symbol]bool{},
-	}
-	for _, parameter := range parameters {
-		inference.candidates[parameter.Symbol()] = nil
-	}
+	inference, taken := newTypeInference(prover.analyzer, parameters), newTypeInference(prover.analyzer, parameters)
+	inference.taken, taken.taken = taken, inference
 
 	for index, parameter := range argumentParameters(callee) {
 		if parameter.Type() != nil && inference.namesAny(parameter.Type()) {
-			prover.inferFrom(&inference, parameter, passedFor(call, parameter, index))
+			prover.inferFrom(inference, parameter, passedFor(call, parameter, index))
 		}
 	}
 
@@ -101,6 +96,21 @@ type typeInference struct {
 	// unsaid are the type parameters of which something passed says nothing: null for
 	// Item | null, and [].
 	unsaid map[*shimast.Symbol]bool
+	// taken is what the functions that are passed take: (item: Item) => void says Item for
+	// (value: Type) => void. TypeScript infers from it when nothing else says the type.
+	taken *typeInference
+}
+
+func newTypeInference(analyzer *Analyzer, parameters []*shimast.Node) *typeInference {
+	inference := &typeInference{
+		analyzer: analyzer, candidates: map[*shimast.Symbol][]*shape{}, unknown: map[*shimast.Symbol]bool{},
+		unsaid: map[*shimast.Symbol]bool{}, taken: nil,
+	}
+	for _, parameter := range parameters {
+		inference.candidates[parameter.Symbol()] = nil
+	}
+
+	return inference
 }
 
 // from compares the annotation of a parameter with the type of what is passed, which is
@@ -126,13 +136,24 @@ func (inference *typeInference) from(written *shimast.Node, passed *shape) bool 
 		return true
 	}
 
-	if inference.analyzer.isContractFree(passed, map[*shape]bool{}) {
+	return inference.fromValue(written, passed)
+}
+
+// fromValue is from for a value that says something about the annotation.
+func (inference *typeInference) fromValue(written *shimast.Node, passed *shape) bool {
+	isFree := inference.analyzer.isContractFree(passed, map[*shape]bool{})
+	if isFree && withoutTypeParentheses(written).Kind != shimast.KindFunctionType {
 		inference.addFree(written)
 
 		return true
 	}
 
-	return inference.fromParts(written, passed)
+	follows := inference.fromParts(written, passed)
+	if isFree && !follows {
+		inference.addFree(written)
+	}
+
+	return isFree || follows
 }
 
 // fromParts compares the parts of an annotation with those of what is passed.
@@ -291,13 +312,45 @@ func (analyzer *Analyzer) collectedLike(written *shimast.Node, passed *shape) ([
 	}
 }
 
-// fromFunction compares what a function returns. What it takes is no source of a value.
+// fromFunction compares what a function returns and what it takes.
 func (inference *typeInference) fromFunction(written *shimast.Node, passed *shape) bool {
 	return passed.kind == shapeFunction && all(functionsIn(passed), func(function *shape) bool {
+		inference.fromTaken(written, function)
+
 		result, known := inference.analyzer.resultWhenCalled(function)
 
 		return known && inference.from(written.Type(), result)
 	})
+}
+
+// fromTaken compares what a function takes. One that takes fewer arguments says nothing of the
+// others.
+func (inference *typeInference) fromTaken(written *shimast.Node, function *shape) {
+	passed, known := signatureParameters(function.signature)
+	if thisParameterOf(function.signature) != nil {
+		passed = passed[singleArgument:]
+	}
+
+	for index, parameter := range argumentParameters(written) {
+		taking := parameterAt(passed, index)
+		if !known || taking != nil {
+			inference.takenBy(parameter, taking, function)
+		}
+	}
+}
+
+// takenBy compares a parameter of an annotation with the one of a function that is passed, or nil
+// when that is not known.
+func (inference *typeInference) takenBy(parameter, taking *shimast.Node, function *shape) {
+	if parameter.Type() == nil || !inference.namesAny(parameter.Type()) {
+		return
+	}
+
+	if taking == nil || taking.Type() == nil || isRestParameter(parameter) || isRestParameter(taking) ||
+		len(function.signature.TypeParameters()) > settings.EmptyLength ||
+		!inference.taken.from(parameter.Type(), inference.analyzer.shapeWithin(function.scope, taking.Type())) {
+		inference.taken.giveUp(parameter.Type())
+	}
 }
 
 func (inference *typeInference) giveUp(written *shimast.Node) {
@@ -340,6 +393,10 @@ func (inference *typeInference) arguments() map[*shimast.Symbol]*shape {
 		case inference.unknown[symbol]:
 		case len(passed) > settings.EmptyLength:
 			inferred[symbol] = inference.analyzer.unionOf(passed)
+		case inference.taken.unknown[symbol]:
+		case len(inference.taken.candidates[symbol]) > settings.EmptyLength:
+			// What is given to all of these functions has to fit each of them.
+			inferred[symbol] = inference.analyzer.intersectionOf(inference.taken.candidates[symbol])
 		case inference.unsaid[symbol]:
 			inferred[symbol] = freeShape()
 		default:

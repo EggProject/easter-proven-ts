@@ -388,7 +388,8 @@ func (analyzer *Analyzer) mappedElements(typeNode *shimast.Node, source *shape, 
 	resolved := *source
 	resolved.members = make([]*shape, settings.EmptyLength, len(keys))
 	resolved.readonly = isModified(mapped.ReadonlyToken, source.readonly)
-	resolved.declaration = nil
+	// The elements are no longer those of the use that the list was read from.
+	resolved.declaration, resolved.use = nil, nil
 
 	for _, key := range keys {
 		resolved.members = append(resolved.members, analyzer.mappedElement(mapped, source, key))

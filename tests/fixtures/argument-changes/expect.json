@@ -4753,6 +4753,24 @@
         "contains": [
           "Contract violated: value assigned to second.price in change can break PositiveOrZeroNumber"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lie-field.ts",
+        "line": 9,
+        "contains": ["Contract not proven for asserted value item as unknown as number in f"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lie-variable.ts",
+        "line": 9,
+        "contains": ["Contract not proven for asserted value item as unknown as number in f"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/never-type.ts",
+        "line": 9,
+        "contains": ["Contract not proven for asserted value item as never in f"]
       }
     ]
   }

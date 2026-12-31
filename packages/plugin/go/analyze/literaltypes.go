@@ -327,13 +327,15 @@ func (prover *prover) writtenOver(earlier, next *field) *field {
 // collectionType is the type of a new Set or Map of the standard library that is made from
 // a list, or nil.
 func (prover *prover) collectionType(call *shimast.Node) *shape {
-	class := skipOuter(call.Expression())
+	use := prover.analyzer.instantiationOf(call)
+
+	class := skipOuter(use.Expression())
 	if class.Kind != shimast.KindIdentifier || !prover.analyzer.callsStandardLibrary(call) {
 		return nil
 	}
 
-	if len(call.TypeArguments()) > settings.EmptyLength {
-		return prover.writtenCollection(call, class.Text())
+	if len(use.TypeArguments()) > settings.EmptyLength {
+		return prover.writtenCollection(use, class.Text())
 	}
 
 	if len(call.Arguments()) != singleArgument {
