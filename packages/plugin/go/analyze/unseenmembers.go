@@ -76,12 +76,19 @@ func (analyzer *Analyzer) typeBehind(declared *shape) *shimchecker.Type {
 		return nil
 	case declared.declaration != nil &&
 		(declared.declaration.Kind == shimast.KindInterfaceDeclaration || isClass(declared.declaration)):
-		return shimchecker.Checker_getDeclaredTypeOfSymbol(analyzer.checker, declared.declaration.Symbol())
+		return analyzer.mergedType(declared.declaration)
 	case declared.written != nil:
 		return analyzer.checker.GetTypeAtLocation(declared.written)
 	default:
 		return nil
 	}
+}
+
+// mergedType is the type that a declaration makes together with the other declarations of its
+// name, also with one in another file, which the symbol of the declaration alone does not show.
+func (analyzer *Analyzer) mergedType(declaration *shimast.Node) *shimchecker.Type {
+	return shimchecker.Checker_getDeclaredTypeOfSymbol(
+		analyzer.checker, analyzer.checker.GetMergedSymbol(declaration.Symbol()))
 }
 
 // unseenField is a member that a shape leaves out as a field. The type is nil when it
