@@ -314,15 +314,19 @@ func (prover *prover) testedInstance(expression *shimast.BinaryExpression, teste
 	}
 }
 
-// testersOf are the askingTesters that can test for a class. No function of the project tests for a
-// class of the library, but a trap of a Proxy runs for each value that is tested.
+// testersOf are the askingTesters that can test for a class. For a class of the library that is a
+// trap of a Proxy, or a function that the project can put into an object of the library.
 func (analyzer *Analyzer) testersOf(class *shimast.Node) []memberFunction {
 	testers := analyzer.askingTesters()
 	if !analyzer.isLibraryClass(class) {
 		return testers
 	}
 
-	return slices.DeleteFunc(slices.Clone(testers), func(member memberFunction) bool { return testerOf(member) != nil })
+	index := analyzer.memberIndex()
+
+	return slices.DeleteFunc(slices.Clone(testers), func(member memberFunction) bool {
+		return testerOf(member) != nil && !index.reachesLibrary(member)
+	})
 }
 
 // askingTesters are the functions behind Symbol.hasInstance that do more with a value than to read
@@ -374,8 +378,7 @@ func (analyzer *Analyzer) keepsTested(member memberFunction) bool {
 	return given.changed || given.held || given.asserted
 }
 
-// isLibraryClass reports whether an expression is the name of a class of the library, which no
-// function of the project tests for.
+// isLibraryClass reports whether an expression is the name of a class of the library.
 func (analyzer *Analyzer) isLibraryClass(node *shimast.Node) bool {
 	node = skipOuter(node)
 

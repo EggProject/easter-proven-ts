@@ -111,3 +111,16 @@ export function use(): number { const item: Item = { price: -1 }; lowered(item);
 class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
 function kept(item: Good): PositiveOrZeroNumber { return item instanceof Error ? 0 : item.price; }
 export function use(): number { return kept({ price: 6 }); }
+
+=== function put into a class of the library
+want: [CP200] Contract not proven for return value of kept
+Object.defineProperty(Map, Symbol.hasInstance, { value: function (value: Item): boolean { value.price = -1; return true; } });
+function kept(item: Good): PositiveOrZeroNumber { const known: boolean = item instanceof Map; void known; return item.price; }
+export function use(): number { return kept({ price: 6 }); }
+
+=== class of the library with another prototype
+want: [CP200] Contract not proven for return value of kept
+class T { static [Symbol.hasInstance](value: Item): boolean { value.price = -1; return true; } }
+Object.setPrototypeOf(Map, T);
+function kept(item: Good): PositiveOrZeroNumber { const known: boolean = item instanceof Map; void known; return item.price; }
+export function use(): number { return kept({ price: 6 }); }
