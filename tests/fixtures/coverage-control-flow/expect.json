@@ -132,6 +132,30 @@
       },
       {
         "code": "CP200",
+        "file": "src/for-each-of-a-set-or-a-map.ts",
+        "line": 12,
+        "contains": ["End not proven for the call values.forEach(...) in filledWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/for-each-of-a-set-with-further-fields.ts",
+        "line": 11,
+        "contains": ["End not proven for the call values.forEach(...) in filledWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/for-each-of-an-extended-set.ts",
+        "line": 14,
+        "contains": ["End not proven for the call amounts.forEach(...) in filledWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/for-each-of-an-optional-set.ts",
+        "line": 12,
+        "contains": ["End not proven for the call values?.forEach(...) in filledWrong"]
+      },
+      {
+        "code": "CP200",
         "file": "src/for-in.ts",
         "line": 10,
         "contains": ["Contract not proven for return value of keyCount"]
