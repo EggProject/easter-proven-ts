@@ -80,7 +80,7 @@ type Result struct {
 	// rests on it, because the program only reads files.
 	PackagesError error
 	// Files are the analysed files.
-	Files       []*shimast.SourceFile
+	Files []*shimast.SourceFile
 	// CheckedKeys are the files with a check in a computed key, which a declaration file repeats.
 	CheckedKeys []*shimast.SourceFile
 	Diagnostics []driver.Diagnostic
