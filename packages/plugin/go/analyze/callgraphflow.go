@@ -19,8 +19,10 @@ type programFlow struct {
 	graph       *callGraph
 	expressions map[*shimast.Node]*valueCell
 	variables   map[*shimast.Symbol]*valueCell
-	functions   map[*shimast.Node]*functionCells
-	classes     map[*shimast.Node]*classFlow
+	// readings are how many places have read a variable (readVariable).
+	readings  map[*shimast.Symbol]int
+	functions map[*shimast.Node]*functionCells
+	classes   map[*shimast.Node]*classFlow
 	// subclasses are the classes whose heritage names a class of the project.
 	subclasses map[*shimast.Node][]*shimast.Node
 	// holders are the classes of the project that declare a member, by its name.
@@ -83,6 +85,8 @@ type programFlow struct {
 	calls   []*callFlow
 	// trees are the calls of functions of the library that read whole trees.
 	trees []*shimast.Node
+	// numbered is how many cells have a number (numberOf).
+	numbered int
 	// hasElementGetter says that an accessor of the project stands under an index.
 	hasElementGetter bool
 	// ownLists says that a class of the project extends a list of the library.
@@ -122,6 +126,7 @@ func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.Source
 		graph:          graph,
 		expressions:    map[*shimast.Node]*valueCell{},
 		variables:      map[*shimast.Symbol]*valueCell{},
+		readings:       map[*shimast.Symbol]int{},
 		functions:      map[*shimast.Node]*functionCells{},
 		classes:        map[*shimast.Node]*classFlow{},
 		subclasses:     map[*shimast.Node][]*shimast.Node{},
@@ -131,6 +136,7 @@ func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.Source
 		classShapes:    map[string]*standingClasses{},
 		made:           map[*shimast.Node]*entity{},
 		moves:          map[cellMove]bool{},
+		numbered:       settings.EmptyLength,
 		waiting:        nil,
 		calls:          nil,
 		patterns:       map[*shimast.Node]*valueCell{},
@@ -356,7 +362,7 @@ func (flow *programFlow) listOf(node *shimast.Node, elements *valueCell) *entity
 // symbolValue is the value of a name: what was written to the variable, and the
 // declarations of the name.
 func (flow *programFlow) symbolValue(node *shimast.Node, symbol *shimast.Symbol, into *valueCell) {
-	flow.moveDeclared(node, flow.grouped(flow.variable(symbol)), into)
+	flow.moveDeclared(node, flow.readVariable(symbol), into)
 
 	for _, declaration := range symbol.Declarations() {
 		switch {
@@ -484,6 +490,19 @@ func (flow *programFlow) deletion(node *shimast.Node, _ *valueCell) {
 		flow.writeData(operand)
 		flow.each(flow.objectOf(operand), func(held *entity) { flow.move(held.parents, held.uncovered) })
 	}
+}
+
+// readVariable is what a place that reads a variable gets. Behind the first places, the others share
+// one group for all values: a variable with many writes and many reads takes the product of
+// both otherwise. A group for every variable costs more than it saves, because the groups go into the
+// variables that get the value, and each of these looks into all of them again.
+func (flow *programFlow) readVariable(symbol *shimast.Symbol) *valueCell {
+	flow.readings[symbol]++
+	if flow.readings[symbol] <= settings.ReadingsWithoutGroup {
+		return flow.variable(symbol)
+	}
+
+	return flow.grouped(flow.variable(symbol))
 }
 
 // variable is what a variable, a parameter or an exported name holds.

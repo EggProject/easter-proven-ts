@@ -641,7 +641,7 @@ func (flow *programFlow) partGiven(held *entity, use *memberUse) {
 // whenKept runs an action when the program has handed an object of its own to other code,
 // or as soon as it does.
 func (flow *programFlow) whenKept(held *entity, act func()) {
-	if flow.given.kept.holds[held] {
+	if flow.given.kept.has(held) {
 		act()
 
 		return
@@ -724,7 +724,7 @@ func (flow *programFlow) meet(one, other *entity) bool {
 // comesBack reports whether a value from outside can be an object that the program made and
 // handed to other code.
 func (flow *programFlow) comesBack(given, own *entity) bool {
-	return given.isGiven() && (given.origin == nil || given.origin.isBack()) && flow.given.kept.holds[own]
+	return given.isGiven() && (given.origin == nil || given.origin.isBack()) && flow.given.kept.has(own)
 }
 
 // meetGiven is meet for two values that the program does not make. What other code gives

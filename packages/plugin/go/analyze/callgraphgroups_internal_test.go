@@ -1,9 +1,12 @@
 package analyze
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
 )
 
 const (
@@ -14,6 +17,8 @@ const (
 	// growthOfWork is how many times the work may grow from the one to the other. The program
 	// grows four times, and work that grows with its square takes sixteen times as much.
 	growthOfWork = 12
+	// objectsOfTest are so many that the graph makes groups of them, and groups of these groups.
+	objectsOfTest = 500
 	// measuredRuns is how often the work is measured.
 	measuredRuns = 1
 )
@@ -73,4 +78,38 @@ export function set@(store: Store@, change: State@): void {
 				name, largeProgram, large, smallProgram, small)
 		}
 	}
+}
+
+// A place that reads many objects gets them in groups, and it still reaches the method of each one. When a
+// group stood for itself in its own cell, only the first objects were looked at.
+func TestAReadOfManyObjectsReachesAll(test *testing.T) {
+	test.Parallel()
+
+	class := "class Item@ { public toString(): string { return \"@\"; } }\n"
+
+	for name, program := range map[string]string{
+		"a conversion": repeated(class+"kept.push(new Item@());\n", objectsOfTest) +
+			"export function use(): string { return String(kept); }\n",
+		"a conversion of copies": repeated(
+			class+"kept.push(Object.assign({}, new Item@()));\nkept.push(new Item@());\n", objectsOfTest,
+		) + "export function use(): string { return JSON.stringify(kept) + String(kept); }\n",
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			reached := methodsRunBy(loaded(test, "const kept: unknown[] = [];\n"+program), "use")
+			if reached != objectsOfTest {
+				test.Errorf("the function runs %d of the %d methods", reached, objectsOfTest)
+			}
+		})
+	}
+}
+
+// methodsRunBy is how many methods a function of the program can run itself.
+func methodsRunBy(analyzer *Analyzer, name string) int {
+	codes := analyzer.newCallGraph().newRuns(analyzer.functionNamed(name), map[*shimast.Node]bool{})
+
+	return len(slices.DeleteFunc(codes, func(code *shimast.Node) bool {
+		return code.Kind != shimast.KindMethodDeclaration
+	}))
 }

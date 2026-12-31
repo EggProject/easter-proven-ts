@@ -876,7 +876,7 @@ func callsSuper(site *shimast.Node) bool {
 // object that the method constructs.
 func (flow *programFlow) runBySuper(call *callFlow, behaviour endingFunction) {
 	name, _ := flow.accessedName(skipOuter(call.site.Expression()))
-	running := runByMethods()[name]
+	running := runByMethod(name)
 	behaviour.overrides = behaviour.overrides && len(running) == settings.EmptyLength && !runsNoOther()[name]
 
 	flow.each(call.receiver, func(held *entity) {
@@ -941,7 +941,7 @@ func (flow *programFlow) touchOf(site *shimast.Node, value *valueCell, behaviour
 	if !behaviour.indexed {
 		flow.touch(site, value)
 	} else if flow.touchMembers(site, value) {
-		flow.each(value, func(held *entity) { flow.elementsOf(held, value) })
+		flow.eachSettled(value, func(held *entity) { flow.elementsOf(held, value) })
 	}
 }
 

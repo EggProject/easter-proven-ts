@@ -193,6 +193,13 @@ const (
 	// LongestPackageText is how many characters a text can have that a file of a package
 	// puts together from others, before it counts as unknown. No name is as long.
 	LongestPackageText = 100_000
+	// ReadingsWithoutGroup is how many places get the values of a variable one by one in the graph of
+	// the calls. The places behind them share a group. A parameter has few places that read it. Any
+	// number from 4 to 64 takes about the same, and both ways give the same answer.
+	ReadingsWithoutGroup = 16
+	// EntitiesWithoutGroup is how many entities of a cell the graph of the calls looks at one by one. A
+	// cell with more gets them as a group that all cells with the same entities share.
+	EntitiesWithoutGroup = 16
 	// SharedMapBits is how many bits of the number of a key choose the branch at one
 	// level of a map whose copies share their parts, and SharedMapBranches the
 	// number of branches. A change copies one part of this size at every level.

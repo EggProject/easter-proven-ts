@@ -26,6 +26,8 @@ type memberUse struct {
 	name  string
 	// objects are the types of the object, or nil when they are not known.
 	objects []*shimchecker.Type
+	// place is what the read of a group takes over from the places that share it.
+	place readingPlace
 	// named is false when the name is not known: then it can be every member.
 	named bool
 	// platform says that ECMAScript or the platform declares the member, so a value
@@ -37,10 +39,21 @@ type memberUse struct {
 	hidden bool
 }
 
+// readingPlace is what the syntax and the type of a place say about its read of a member.
+type readingPlace struct {
+	// accessed is the name behind the dot of an access, or empty.
+	accessed string
+	// isPrimitive says that the type of the member is a primitive one.
+	isPrimitive bool
+	// isHidden says that the language or the library reads the member.
+	isHidden bool
+}
+
 func (*programFlow) newUse(site *shimast.Node, receivers, into *valueCell) *memberUse {
 	return &memberUse{
 		site: site, receivers: receivers, into: into, written: nil, name: "", named: false, platform: false,
 		method: false, hidden: false, found: nil, seen: map[*entity]bool{}, inherited: map[*entity]bool{}, objects: nil,
+		place: readingPlace{accessed: "", isPrimitive: false, isHidden: false},
 	}
 }
 
@@ -60,6 +73,17 @@ func (flow *programFlow) useOf(node *shimast.Node, into *valueCell) *memberUse {
 	return use
 }
 
+// readReceivers reads a member of everything that the object can hold.
+func (flow *programFlow) readReceivers(use *memberUse) {
+	read := func(held *entity) { flow.read(held, use) }
+
+	if use.named && use.name != ancestorMember {
+		flow.eachSettled(use.receivers, read)
+	} else {
+		flow.eachOrGroup(use.receivers, read)
+	}
+}
+
 // reach finds a member for a read or a write, whatever its syntax is. The value of a read is
 // what was written to the member of every entity that the object can hold, together with what
 // the declaration of the member itself gives, for an object that comes from outside.
@@ -67,7 +91,7 @@ func (flow *programFlow) reach(use *memberUse, symbol *shimast.Symbol) {
 	flow.declaredMember(symbol, use)
 
 	if use.written == nil {
-		flow.eachOrGroup(use.receivers, func(held *entity) { flow.read(held, use) })
+		flow.readReceivers(use)
 	} else {
 		flow.each(use.receivers, func(held *entity) { flow.write(held, use) })
 	}
@@ -203,8 +227,7 @@ func isClassEntity(held *entity) bool { return held.node != nil && isClass(held.
 // with the name that a use reads: then the member is one of the project, such as an abstract method.
 func (flow *programFlow) lacksMember(library *entity, use *memberUse) bool {
 	if library.kind != libraryEntity || library.node.Kind != shimast.KindConstructSignature ||
-		library.node.Type() == nil || use.site == nil || use.site.Kind != shimast.KindPropertyAccessExpression ||
-		use.site.Name().Text() != use.name {
+		library.node.Type() == nil || flow.readingPlaceOf(use).accessed != use.name {
 		return false
 	}
 
@@ -250,22 +273,42 @@ func (flow *programFlow) eachCopy(held *entity, use *memberUse) {
 	case flow.standsForMany(held) && !use.hidden:
 		flow.eachOrGroup(flow.grouped(held.copies), func(copied *entity) { flow.read(copied, use) })
 	case flow.given == nil:
-		flow.each(flow.copiedBy(held), func(copied *entity) { flow.readOwn(copied, use) })
+		flow.eachSettled(flow.copiedBy(held), func(copied *entity) { flow.readCopied(copied, use) })
 	default:
 		flow.each(held.copies, func(copied *entity) { flow.read(copied, use) })
 	}
 }
 
+// readCopied reads one of the entities of copiedBy, or a group of them: all objects that copy the same
+// many ones find the same in these.
+func (flow *programFlow) readCopied(copied *entity, use *memberUse) {
+	if copied.kind == groupEntity {
+		flow.read(copied, use)
+	} else {
+		flow.readOwn(copied, use)
+	}
+}
+
 // copiedBy holds the entities whose members an entity has through copies, and through copies of
-// copies. When Object.assign can write to every object, each one is a copy of each other one:
-// without this cell, a read walked every pair of them, and there is a read for each object.
+// copies, for one entity or for all of a group. When Object.assign can write to every object, each
+// one is a copy of each other one: without this cell, a read walked every pair of them, and there is a
+// read for each object.
 func (flow *programFlow) copiedBy(held *entity) *valueCell {
 	copied, found := flow.groups.copied[held]
 	if !found {
 		copied = newCell()
 		flow.groups.copied[held] = copied
-		flow.each(held.copies, func(inner *entity) {
-			flow.put(copied, inner)
+
+		copies := held.held.cell
+		if held.kind != groupEntity {
+			copies = flow.withoutGroups(held.copies)
+		}
+
+		flow.eachSettled(copies, func(inner *entity) {
+			if inner.kind != groupEntity {
+				flow.put(copied, inner)
+			}
+
 			flow.move(flow.copiedBy(inner), copied)
 		})
 	}
@@ -352,7 +395,7 @@ func (flow *programFlow) readMixed(held *entity, use *memberUse) {
 	}
 
 	elements := flow.member(held, elementsName)
-	if !use.named || !flow.readsPrimitive(use) {
+	if !use.named || !flow.readingPlaceOf(use).isPrimitive {
 		flow.move(elements, use.into)
 
 		return
@@ -365,10 +408,22 @@ func (flow *programFlow) readMixed(held *entity, use *memberUse) {
 	})
 }
 
-// readsPrimitive reports whether the type of a member that a use reads is a primitive one.
-func (flow *programFlow) readsPrimitive(use *memberUse) bool {
-	return use.site != nil && (isMemberAccess(use.site) || use.site.Kind == shimast.KindBindingElement) &&
-		flow.graph.analyzer.isPrimitive(use.site)
+// readingPlaceOf is what the place of a read says, or what the places that share the read say.
+func (flow *programFlow) readingPlaceOf(use *memberUse) readingPlace {
+	if use.site == nil {
+		return use.place
+	}
+
+	place := readingPlace{
+		isPrimitive: (isMemberAccess(use.site) || use.site.Kind == shimast.KindBindingElement) &&
+			flow.graph.analyzer.isPrimitive(use.site),
+		accessed: "", isHidden: use.hidden,
+	}
+	if use.site.Kind == shimast.KindPropertyAccessExpression {
+		place.accessed = use.site.Name().Text()
+	}
+
+	return place
 }
 
 // readLibrary reads a member of a value of the library. A member that the library
@@ -481,7 +536,10 @@ func (flow *programFlow) settersOf(group *entity, name string) *valueCell {
 		return flow.only(group)
 	}
 
-	key := hiddenName{owner: group, name: setterPrefix + name}
+	key := viewName{
+		hiddenName: hiddenName{owner: group, name: setterPrefix + name},
+		place:      readingPlace{accessed: "", isPrimitive: false, isHidden: false},
+	}
 	if view, found := flow.groups.views[key]; found {
 		return view.whole
 	}
@@ -508,19 +566,21 @@ func (*programFlow) inheritedBy(held *entity, use *memberUse) *valueCell {
 	return held.parents
 }
 
-// runByMethods are the members that a method of the library runs or reads of its own object,
-// by the name of the method. The first word of a row is the method.
-func runByMethods() map[string][]string {
-	running := map[string][]string{}
-
-	for _, row := range []string{
-		"toString join name message source flags", "toJSON toISOString", "catch then", "finally then", "test exec",
-	} {
-		words := strings.Fields(row)
-		running[words[settings.FirstElement]] = words[singleMember:]
+// runByMethod are the members that a method of the library runs or reads of its own object,
+// by the name of the method.
+func runByMethod(name string) []string {
+	switch name {
+	case toStringMember:
+		return []string{"join", "name", "message", "source", "flags"}
+	case toJSONMember:
+		return []string{isoStringMethod}
+	case "catch", "finally":
+		return []string{thenMethod}
+	case testMethod:
+		return []string{execMethod}
+	default:
+		return nil
 	}
-
-	return running
 }
 
 // readRunning gives a read of a method of the library also the members of the project that
@@ -531,7 +591,7 @@ func (flow *programFlow) readRunning(held *entity, use *memberUse) {
 		return
 	}
 
-	for _, name := range runByMethods()[use.name] {
+	for _, name := range runByMethod(use.name) {
 		running := *use
 		running.name, running.seen = name, map[*entity]bool{}
 		flow.read(held, &running)

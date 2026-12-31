@@ -114,6 +114,8 @@ type strangerAnswers struct {
 // objectAnswers is what is known about the objects of the project, and about each two of
 // their types.
 type objectAnswers struct {
+	// entities gives the entities of the call graph their numbers.
+	entities *entityNumbers
 	// madeObjects has the fields of every object that the project shows, nil until they are
 	// asked for, and madeWritten the lists of names in it. waitingObjects has the fields that
 	// the types can have which are not read yet, and waitingTypes these types, nil after that.
@@ -433,6 +435,7 @@ func newObjectAnswers() objectAnswers {
 		preserved:      map[shapePair]bool{},
 		importCircles:  importCircles{},
 		openBreaks:     map[objectPair]bool{},
+		entities:       &entityNumbers{last: settings.EmptyLength},
 	}
 }
 

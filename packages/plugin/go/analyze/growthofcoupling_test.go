@@ -6,6 +6,22 @@ import "github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 func coupledPrograms() []growingProgram {
 	return []growingProgram{
 		{
+			name: "a list of callbacks that every service reads", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "interface Order { readonly name: string; readonly price: number }\n" +
+				"class Store {\n  private readonly orders: Order[] = [];\n" +
+				"  private readonly listeners: ((order: Order) => void)[] = [];\n" +
+				"  public listen(listener: (order: Order) => void): void { this.listeners.push(listener); }\n" +
+				"  public add(order: Order): void {\n    this.orders.push(order);\n" +
+				"    for (const listener of this.listeners) { listener(order); }\n  }\n" +
+				"  public all(): Order[] { return this.orders; }\n}\nexport const store = new Store();\n",
+			step: "export class Service# {\n  private last: Order[] = [];\n  public start(): void {\n" +
+				"    store.listen((order: Order): void => { this.changed(order); });\n" +
+				"    store.add({ name: \"#\", price: # });\n  }\n" +
+				"  public changed(order: Order): void { this.last = [{ ...order, price: 0 }]; }\n" +
+				"  public report(): string { return JSON.stringify({ last: this.last, all: store.all() }); }\n}\n",
+			end: "",
+		},
+		{
 			name: "objects of many classes that every place can get", steps: settings.GrowthStepsOfUsualPrograms,
 			start: "",
 			step: "class Item# {\n  public name: string = \"a\";\n" +

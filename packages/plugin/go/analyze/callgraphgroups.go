@@ -95,10 +95,16 @@ type valueGroups struct {
 	// contents and elements are the members and the elements of the entities of a group.
 	contents map[*entity]*valueCell
 	elements map[*entity]*valueCell
-	views    map[hiddenName]*hiddenMember
+	views    map[viewName]*hiddenMember
+	// settled are the groups of the sets that cells hold.
+	settled map[string]*entity
+	// numbered are the entities in them, by their numbers.
+	numbered map[int]*entity
 	members  map[hiddenName]*groupMember
 	getters  map[*entity]*sharedCalls
 	handed   map[*entity]*sharedCalls
+	// settling are the cells that wait for a group in settled.
+	settling []*valueCell
 }
 
 func newValueGroups() *valueGroups {
@@ -107,7 +113,8 @@ func newValueGroups() *valueGroups {
 		plain: map[*valueCell]*valueCell{}, families: map[*entity]*valueCell{},
 		copied: map[*entity]*valueCell{}, accessors: map[*entity]*valueCell{},
 		closed: map[*entity]*entity{}, lists: map[*entity]*entity{}, contents: map[*entity]*valueCell{},
-		elements: map[*entity]*valueCell{}, views: map[hiddenName]*hiddenMember{},
+		settled: map[string]*entity{}, numbered: map[int]*entity{}, settling: nil,
+		elements: map[*entity]*valueCell{}, views: map[viewName]*hiddenMember{},
 		members: map[hiddenName]*groupMember{}, getters: map[*entity]*sharedCalls{},
 		handed: map[*entity]*sharedCalls{},
 	}
@@ -229,8 +236,8 @@ func (flow *programFlow) familyOf(held *entity) *valueCell {
 
 // eachRelative tells watch of the entities whose members an entity has too.
 func (flow *programFlow) eachRelative(held *entity, watch func(relative *entity)) {
-	flow.eachOrGroup(held.parents, watch)
-	flow.eachOrGroup(held.copies, watch)
+	flow.eachSettled(held.parents, watch)
+	flow.eachSettled(held.copies, watch)
 }
 
 // accessorsOf holds the getters of an entity, or of the entities of a group, also those that
@@ -245,7 +252,7 @@ func (flow *programFlow) accessorsOf(held *entity) *valueCell {
 	flow.groups.accessors[held] = accessors
 
 	if held.kind == groupEntity {
-		flow.each(held.held.cell, func(inner *entity) { flow.move(flow.accessorsOf(inner), accessors) })
+		flow.eachSettled(held.held.cell, func(inner *entity) { flow.move(flow.accessorsOf(inner), accessors) })
 	} else {
 		flow.move(held.getters, accessors)
 		flow.eachRelative(held, func(relative *entity) { flow.move(flow.accessorsOf(relative), accessors) })
@@ -302,10 +309,10 @@ func (flow *programFlow) listGroup(group *entity) *entity {
 			flow.put(reached, held)
 		}
 	}
-	flow.eachOrGroup(group.held.cell, add)
+	flow.eachSettled(group.held.cell, add)
 	flow.eachOrGroup(reached, func(held *entity) {
 		if flow.convertsElements(held) {
-			flow.eachOrGroup(flow.member(held, elementsName), add)
+			flow.eachSettled(flow.member(held, elementsName), add)
 		}
 	})
 
@@ -318,7 +325,7 @@ func (flow *programFlow) groupContents(group *entity) *valueCell {
 	if !found {
 		contents = newCell()
 		flow.groups.contents[group] = contents
-		flow.eachOrGroup(group.held.cell, func(held *entity) { flow.membersOf(held, contents) })
+		flow.eachSettled(group.held.cell, func(held *entity) { flow.membersOf(held, contents) })
 	}
 
 	return contents
@@ -330,10 +337,17 @@ func (flow *programFlow) groupElements(group *entity) *valueCell {
 	if !found {
 		elements = newCell()
 		flow.groups.elements[group] = elements
-		flow.eachOrGroup(group.held.cell, func(held *entity) { flow.elementsOf(held, elements) })
+		flow.eachSettled(group.held.cell, func(held *entity) { flow.elementsOf(held, elements) })
 	}
 
 	return elements
+}
+
+// viewName is a member that places read of a group.
+type viewName struct {
+	hiddenName
+
+	place readingPlace
 }
 
 // groupView is what a read of a member finds in the entities of a group: the values, the
@@ -344,7 +358,12 @@ func (flow *programFlow) groupElements(group *entity) *valueCell {
 func (flow *programFlow) groupView(group *entity, use *memberUse) *hiddenMember {
 	isMethod := flow.isMethodOfLibrary(use)
 
-	key := hiddenName{owner: group, name: use.name}
+	place := readingPlace{accessed: "", isPrimitive: false, isHidden: false}
+	if group.isSettled {
+		place = flow.readingPlaceOf(use)
+	}
+
+	key := viewName{hiddenName: hiddenName{owner: group, name: use.name}, place: place}
 	if isMethod {
 		key.name = methodPrefix + use.name
 	}
@@ -358,9 +377,9 @@ func (flow *programFlow) groupView(group *entity, use *memberUse) *hiddenMember 
 
 	inner := flow.newUse(nil, group.held.cell, view.values)
 	inner.name, inner.named, inner.found = use.name, true, view
-	inner.platform, inner.method = isMethod, isMethod
+	inner.platform, inner.method, inner.place, inner.hidden = isMethod, isMethod, place, place.isHidden
 
-	flow.each(group.held.cell, func(held *entity) { flow.read(held, inner) })
+	flow.eachSettled(group.held.cell, func(held *entity) { flow.read(held, inner) })
 
 	return view
 }
@@ -470,6 +489,16 @@ type groupMember struct {
 	functions *valueCell
 	// others are the entities whose member is no function of the project.
 	others *valueCell
+	// waiting are the groups that get the member when there is one, and isFound says that there is.
+	waiting []*groupMember
+	isFound bool
+}
+
+func newGroupMember() *groupMember {
+	return &groupMember{
+		methods: newSharedCalls(noArguments()), getters: newSharedCalls(noArguments()),
+		functions: newCell(), others: newCell(), isFound: false, waiting: nil,
+	}
 }
 
 // memberOfGroup finds such a member once for all places.
@@ -479,19 +508,16 @@ func (flow *programFlow) memberOfGroup(group *entity, name string) *groupMember 
 		return found
 	}
 
-	found := &groupMember{
-		methods: newSharedCalls(noArguments()), getters: newSharedCalls(noArguments()),
-		functions: newCell(), others: newCell(),
-	}
+	found := newGroupMember()
 	flow.groups.members[key] = found
 
-	flow.eachOrGroup(group.held.cell, func(held *entity) {
+	flow.eachSettled(group.held.cell, func(held *entity) {
 		switch held.kind {
 		case outsideEntity, libraryEntity:
 		case groupEntity:
 			flow.joinMembers(flow.memberOfGroup(held, name), found)
 		default:
-			flow.addToGroupMember(found, held, name)
+			flow.joinFound(flow.memberOfEntity(held, name), found)
 		}
 	})
 
@@ -507,11 +533,31 @@ func (flow *programFlow) joinMembers(inner, outer *groupMember) {
 	flow.move(inner.others, outer.others)
 }
 
-// addToGroupMember adds what one entity of the group has under the name.
-func (flow *programFlow) addToGroupMember(found *groupMember, held *entity, name string) {
+// joinFound is joinMembers for an entity, which most often has nothing under the name. The group
+// waits for the first thing that it has. When each group watched the members of each of its entities
+// itself, these watchers took most of the memory of the graph.
+func (flow *programFlow) joinFound(inner, outer *groupMember) {
+	if inner.isFound {
+		flow.joinMembers(inner, outer)
+	} else {
+		inner.waiting = append(inner.waiting, outer)
+	}
+}
+
+// memberOfEntity finds what one entity has under a name, once for all groups with it.
+func (flow *programFlow) memberOfEntity(held *entity, name string) *groupMember {
+	key := hiddenName{owner: held, name: name}
+	if found, isKnown := flow.groups.members[key]; isKnown {
+		return found
+	}
+
+	found := newGroupMember()
+	flow.groups.members[key] = found
 	owner, member := flow.only(held), flow.hiddenMember(held, name)
 	eachFunction := func(cell *valueCell, watch func(function *entity)) {
 		flow.each(cell, func(value *entity) {
+			flow.find(found)
+
 			if value.kind == functionEntity {
 				watch(value)
 			} else {
@@ -520,7 +566,10 @@ func (flow *programFlow) addToGroupMember(found *groupMember, held *entity, name
 		})
 	}
 
-	flow.each(member.whole, func(*entity) { flow.put(found.others, held) })
+	flow.each(member.whole, func(*entity) {
+		flow.find(found)
+		flow.put(found.others, held)
+	})
 	eachFunction(member.getters, func(getter *entity) {
 		flow.share(found.getters, getter, owner)
 		flow.takeResult(flow.newGiving(getter.node, member.values), getter)
@@ -530,6 +579,18 @@ func (flow *programFlow) addToGroupMember(found *groupMember, held *entity, name
 		flow.move(owner, flow.function(method.node).this)
 		flow.share(found.methods, method, owner)
 	})
+
+	return found
+}
+
+// find gives what an entity has under a name to the groups that wait for it.
+func (flow *programFlow) find(found *groupMember) {
+	waiting := found.waiting
+	found.isFound, found.waiting = true, nil
+
+	for _, outer := range waiting {
+		flow.joinMembers(found, outer)
+	}
 }
 
 // newGiving is a call that gives its result to a cell, for a function that runs elsewhere.
@@ -564,7 +625,7 @@ func (flow *programFlow) gettersOf(group *entity) *sharedCalls {
 
 	calls = newSharedCalls(noArguments())
 	flow.groups.getters[group] = calls
-	flow.eachOrGroup(group.held.cell, func(held *entity) {
+	flow.eachSettled(group.held.cell, func(held *entity) {
 		if held.kind == groupEntity {
 			flow.joinCalls(flow.gettersOf(held), calls)
 		} else {

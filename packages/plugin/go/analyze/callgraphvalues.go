@@ -76,8 +76,12 @@ type entity struct {
 	// held is what a groupEntity stands for.
 	held groupKey
 	kind entityKind
+	// number stands for the entity in the sets of the cells, or is 0 before the first of them has it.
+	number int
 	// runsTogether says that a call runs the functions of this group by shared edges.
 	runsTogether bool
+	// isSettled says that the group stands for the entities that a cell held at one time (settleGroups).
+	isSettled bool
 	// overrides says that its class extends a class of the library.
 	overrides bool
 	// bound says that it is a function after bind, whose first arguments are fixed.
@@ -92,33 +96,49 @@ type entity struct {
 // valueCell is a place that holds entities: an expression, a variable, a member,
 // the result of a function.
 type valueCell struct {
-	holds map[*entity]bool
 	// source is the expression or the pattern whose type says what a value from outside in
 	// the cell can be, or nil.
-	source   *shimast.Node
+	source *shimast.Node
+	// settled is the group of the first entities, as many as known says (settleGroups).
+	settled  *entity
+	holds    entitySet
 	inOrder  []*entity
-	watchers []*cellWatcher
-	queued   bool
+	watchers []cellWatcher
+	known    int
+	// number stands for the cell in the inclusions, or is 0 when it has none.
+	number     int
+	queued     bool
+	isSettling bool
+	// isSettled says that it has the entities of a settled group. They are looked at one by one: the group
+	// of this set is that group itself, and nobody would look into it.
+	isSettled bool
 }
 
 // cellWatcher is told once of every entity of a cell, in the order of arrival.
 type cellWatcher struct {
 	watch func(held *entity)
-	told  int
+	// into is the cell that gets every entity, when the watcher is an inclusion. Then watch is nil.
+	into *valueCell
+	told int
 	// takesGroups says that watch handles a group as one entity. Every other watcher is
 	// told of the entities in it.
 	takesGroups bool
+	// settles says that it gets many entities as one group (eachSettled).
+	settles bool
 	// hasLeft says that it watches the entities of the cell in another one (withoutGroups).
 	hasLeft bool
 }
 
-// cellMove is an inclusion: what one cell holds the other one holds too.
+// cellMove is an inclusion: what the cell with one number holds the other one holds too.
 type cellMove struct {
-	from, into *valueCell
+	from, into int
 }
 
 func newCell() *valueCell {
-	return &valueCell{holds: map[*entity]bool{}, inOrder: nil, watchers: nil, source: nil, queued: false}
+	return &valueCell{
+		holds: entitySet{words: nil}, inOrder: nil, watchers: nil, source: nil, settled: nil,
+		number: settings.EmptyLength, queued: false, known: settings.EmptyLength, isSettling: false, isSettled: false,
+	}
 }
 
 // typedCell is a new cell for values that have the type of an expression or of a pattern.
@@ -134,33 +154,49 @@ func newEntity(kind entityKind, node *shimast.Node) *entity {
 		node: node, members: map[string]*valueCell{}, every: newCell(), getters: newCell(), setters: newCell(),
 		parents: newCell(), uncovered: newCell(), copies: newCell(), declared: map[string]bool{},
 		settles: nil, alone: nil, origin: nil,
-		kind: kind, held: groupKey{cell: nil, filter: keepsEverything()},
-		overrides: false, runsTogether: false, bound: false, mixed: false, named: false,
+		kind: kind, held: groupKey{cell: nil, filter: keepsEverything()}, number: settings.EmptyLength,
+		isSettled: false, overrides: false, runsTogether: false, bound: false, mixed: false, named: false,
 	}
 }
 
 // put adds an entity to a cell.
 func (flow *programFlow) put(cell *valueCell, held *entity) {
-	if cell == flow.ignored || cell.holds[held] {
+	flow.number(held)
+
+	if cell == flow.ignored || !cell.holds.add(held.number) {
 		return
 	}
 
-	cell.holds[held] = true
 	cell.inOrder = append(cell.inOrder, held)
 	flow.queue(cell)
 }
 
+// number gives an entity a number when it has none yet.
+func (flow *programFlow) number(held *entity) {
+	if held.number == settings.EmptyLength {
+		flow.graph.analyzer.entities.last++
+		held.number = flow.graph.analyzer.entities.last
+	}
+}
+
+// has reports whether a cell holds an entity now, and not only in a group.
+func (cell *valueCell) has(held *entity) bool { return cell.holds.has(held.number) }
+
 // each tells watch of every entity that the cell holds or will hold, also in a group.
 func (flow *programFlow) each(cell *valueCell, watch func(held *entity)) {
-	flow.watch(cell, &cellWatcher{watch: watch, told: settings.EmptyLength, takesGroups: false, hasLeft: false})
+	flow.watch(cell, cellWatcher{
+		watch: watch, into: nil, told: settings.EmptyLength, takesGroups: false, settles: false, hasLeft: false,
+	})
 }
 
 // eachOrGroup is each for a watch that handles a group as one entity.
 func (flow *programFlow) eachOrGroup(cell *valueCell, watch func(held *entity)) {
-	flow.watch(cell, &cellWatcher{watch: watch, told: settings.EmptyLength, takesGroups: true, hasLeft: false})
+	flow.watch(cell, cellWatcher{
+		watch: watch, into: nil, told: settings.EmptyLength, takesGroups: true, settles: false, hasLeft: false,
+	})
 }
 
-func (flow *programFlow) watch(cell *valueCell, watcher *cellWatcher) {
+func (flow *programFlow) watch(cell *valueCell, watcher cellWatcher) {
 	if flow.given != nil && !flow.given.takesStep() {
 		return
 	}
@@ -169,20 +205,13 @@ func (flow *programFlow) watch(cell *valueCell, watcher *cellWatcher) {
 	flow.queue(cell)
 }
 
-// tell tells a watcher of the next entity of its cell. At the first group it goes on in the
-// cell without groups, which begins with the entities that the watcher knows.
-func (flow *programFlow) tell(watcher *cellWatcher, cell *valueCell) {
-	held := cell.inOrder[watcher.told]
-	if watcher.takesGroups || held.kind != groupEntity {
-		watcher.told++
-		watcher.watch(held)
-
-		return
-	}
-
-	watcher.hasLeft = true
-	flow.watch(flow.withoutGroups(cell), &cellWatcher{
-		watch: watcher.watch, told: watcher.told, takesGroups: false, hasLeft: false,
+// leave lets a watcher go on in the cell without groups, which begins with the entities that the
+// watcher knows.
+func (flow *programFlow) leave(cell *valueCell, index int) {
+	cell.watchers[index].hasLeft = true
+	watcher := cell.watchers[index]
+	flow.watch(flow.withoutGroups(cell), cellWatcher{
+		watch: watcher.watch, into: nil, told: watcher.told, takesGroups: false, settles: false, hasLeft: false,
 	})
 }
 
@@ -229,13 +258,29 @@ func (flow *programFlow) queue(cell *valueCell) {
 
 // move makes everything that from holds, now or later, a value of into.
 func (flow *programFlow) move(from, into *valueCell) {
-	step := cellMove{from: from, into: into}
-	if from == into || into == flow.ignored || flow.moves[step] {
+	if from == into || into == flow.ignored {
+		return
+	}
+
+	step := cellMove{from: flow.numberOf(from), into: flow.numberOf(into)}
+	if flow.moves[step] {
 		return
 	}
 
 	flow.moves[step] = true
-	flow.eachOrGroup(from, func(held *entity) { flow.put(into, held) })
+	flow.watch(from, cellWatcher{
+		watch: nil, into: into, told: settings.EmptyLength, takesGroups: true, settles: false, hasLeft: false,
+	})
+}
+
+// numberOf is the number of a cell with an inclusion.
+func (flow *programFlow) numberOf(cell *valueCell) int {
+	if cell.number == settings.EmptyLength {
+		flow.numbered++
+		cell.number = flow.numbered
+	}
+
+	return cell.number
 }
 
 // spread tells all watchers of all entities, until nothing is new.
@@ -247,15 +292,62 @@ func (flow *programFlow) spread() {
 
 		// A watcher can add watchers and entities to the cell it watches.
 		for index := settings.FirstElement; index < len(cell.watchers); index++ {
-			flow.tellAll(cell.watchers[index], cell)
+			flow.tellAll(cell, index)
+		}
+
+		if len(flow.waiting) == settings.EmptyLength {
+			flow.settleGroups()
 		}
 	}
 }
 
-// tellAll tells a watcher every entity of a cell that it does not know yet.
-func (flow *programFlow) tellAll(watcher *cellWatcher, cell *valueCell) {
-	for !watcher.hasLeft && watcher.told < len(cell.inOrder) {
-		flow.tell(watcher, cell)
+// tellAll tells a watcher every entity of a cell that it does not know yet. What it does can add
+// watchers to the same cell, so the watcher is looked up again for each entity.
+func (flow *programFlow) tellAll(cell *valueCell, index int) {
+	if into := cell.watchers[index].into; into != nil {
+		flow.include(cell, index, into)
+
+		return
+	}
+
+	for flow.tellNext(cell, index) {
+		continue
+	}
+}
+
+// tellNext tells a watcher the next entity, and reports whether it can go on.
+func (flow *programFlow) tellNext(cell *valueCell, index int) bool {
+	watcher := &cell.watchers[index]
+	if watcher.hasLeft || watcher.told == len(cell.inOrder) || flow.waitsToSettle(cell, watcher) {
+		return false
+	}
+
+	held := cell.inOrder[watcher.told]
+	if held.kind == groupEntity && !watcher.takesGroups {
+		flow.leave(cell, index)
+
+		return false
+	}
+
+	watcher.told++
+	watcher.watch(held)
+
+	return true
+}
+
+// include tells an inclusion of the entities that are new. Most often the other cell has all of them
+// already, from other places.
+func (flow *programFlow) include(cell *valueCell, index int, into *valueCell) {
+	watcher := &cell.watchers[index]
+	fresh := cell.inOrder[watcher.told:]
+	watcher.told = len(cell.inOrder)
+
+	if len(fresh) > singleMember && into.holds.hasAll(&cell.holds) {
+		return
+	}
+
+	for _, held := range fresh {
+		flow.put(into, held)
 	}
 }
 

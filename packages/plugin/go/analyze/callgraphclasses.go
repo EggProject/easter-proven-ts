@@ -190,7 +190,7 @@ func (flow *programFlow) addStanding(standing *valueCell, current *shimchecker.T
 	flow.move(flow.grouped(shared), standing)
 
 	for _, class := range flow.namedBy(current) {
-		if held := flow.class(class).instance; !shared.holds[held] && flow.holds(class, name) {
+		if held := flow.class(class).instance; !shared.has(held) && flow.holds(class, name) {
 			flow.put(standing, held)
 		}
 	}
