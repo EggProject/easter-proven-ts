@@ -47,6 +47,12 @@
         "contains": ["mine is used after it was moved into saved at src/default-of-binding.ts:11"]
       },
       {
+        "code": "CP200",
+        "file": "src/default-of-binding.ts",
+        "line": 15,
+        "contains": ["Contract not proven for argument item.price of priceOf in run."]
+      },
+      {
         "code": "CP100",
         "file": "src/default-of-nested-pattern.ts",
         "line": 2,
@@ -85,6 +91,12 @@
         "file": "src/default-of-pattern.ts",
         "line": 7,
         "contains": ["mine is used after it was moved into saved at src/default-of-pattern.ts:7"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-of-pattern.ts",
+        "line": 10,
+        "contains": ["Contract not proven for argument item.price of priceOf in run."]
       },
       {
         "code": "CP100",
@@ -437,6 +449,12 @@
         "file": "src/default-of-parameter.ts",
         "line": 8,
         "contains": ["Contract not proven for parameter mine.price of keep when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-of-parameter.ts",
+        "line": 9,
+        "contains": ["Contract not proven for argument item.price of priceOf in run."]
       }
     ]
   }

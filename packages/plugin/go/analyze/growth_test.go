@@ -129,6 +129,14 @@ func sharingPrograms() []growingProgram {
 
 	return []growingProgram{
 		{
+			name: "an object with an enum that holds the one before twice", steps: settings.ManyDoublingSteps,
+			start: "enum Level { Low = 1, High = 2 }\ninterface Given0 { readonly level: Level }\n" +
+				"interface Asked0 { readonly level: Level }\n",
+			step: "interface Given# { readonly left: Given#-; readonly right: Given#- }\n" +
+				"interface Asked# { readonly left: Asked#-; readonly right: Asked#- }\n",
+			end: "export function run(given: Given#): Asked# { return given; }\n",
+		},
+		{
 			name: "two variables that conditions exchange, before a loop", steps: settings.ManyDoublingSteps,
 			start: begin + "export function run(d: number): number {\n" +
 				"  let left: Item = { price: 1 };\n  let right: Item = { price: 2 };\n",

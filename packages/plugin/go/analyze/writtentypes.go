@@ -160,7 +160,7 @@ func (analyzer *Analyzer) isNewEmpty(expression *shimast.Node) bool {
 		class := skipOuter(expression.Expression())
 
 		return len(expression.Arguments()) == settings.EmptyLength &&
-			len(expression.TypeArguments()) == settings.EmptyLength && class.Kind == shimast.KindIdentifier &&
+			!analyzer.writesTypeArguments(expression) && class.Kind == shimast.KindIdentifier &&
 			slices.Contains([]string{arrayTypeName, setTypeName, mapTypeName}, class.Text()) &&
 			analyzer.callsStandardLibrary(expression)
 	default:
@@ -204,16 +204,19 @@ func (analyzer *Analyzer) madeType(expression *shimast.Node) *shape {
 		return declared
 	}
 
-	if class.Kind != shimast.KindIdentifier || expression.TypeArguments() == nil ||
+	use := analyzer.instantiationOf(expression)
+
+	class = skipOuter(use.Expression())
+	if class.Kind != shimast.KindIdentifier || use.TypeArguments() == nil ||
 		!analyzer.callsStandardLibrary(expression) {
 		return nil
 	}
 
-	return analyzer.collectionShape(expression, class.Text())
+	return analyzer.collectionShape(use, class.Text())
 }
 
 // resultType is the declared type of the result of a call of a function of
-// the project.
+// the project. A type parameter in it says nothing without the arguments of the call.
 func (analyzer *Analyzer) resultType(call *shimast.Node) *shape {
 	if analyzer.namesClone(call) {
 		return analyzer.writtenType(call.Arguments()[settings.FirstElement])
@@ -224,11 +227,12 @@ func (analyzer *Analyzer) resultType(call *shimast.Node) *shape {
 		return analyzer.readType(call)
 	}
 
-	if analyzer.returnedType(declaration) == nil {
+	returned := analyzer.returnedType(declaration)
+	if returned == nil || analyzer.isOpen(returned) {
 		return nil
 	}
 
-	return analyzer.shapeOf(analyzer.returnedType(declaration))
+	return analyzer.shapeOf(returned)
 }
 
 // readType is the type of what a method of the standard library reads out of a
@@ -387,6 +391,11 @@ func (analyzer *Analyzer) patternPartType(element *shimast.Node) *shape {
 		return nil
 	}
 
+	return analyzer.readPartType(element)
+}
+
+// readPartType is the type of the part that a name in a pattern reads, without its default value.
+func (analyzer *Analyzer) readPartType(element *shimast.Node) *shape {
 	around := analyzer.declarationType(element.Parent.Parent)
 	if around == nil {
 		return analyzer.givenPartType(element)

@@ -119,6 +119,7 @@ func (analyzer *Analyzer) canBePrimitive(expression *shimast.Node) bool {
 func (prover *prover) asserted(node, assertion *shimast.Node) value {
 	result := prover.value(assertion.Expression())
 	prover.obligateAsserted(assertion, result)
+	prover.obligateHeldAssertion(assertion, result)
 	prover.exposeTo(prover.analyzer.shapeOf(assertedType(assertion)), result)
 
 	// A class that extends this one can ask for more than its own conditions.
@@ -190,13 +191,18 @@ func (prover *prover) unmodelledValue(node *shimast.Node) value {
 	prover.walk(node)
 	prover.implicitRun(node)
 
-	if node.Kind == shimast.KindThisKeyword {
-		prover.nextOwnEpoch()
-	} else {
+	if node.Kind != shimast.KindThisKeyword {
 		prover.nextEpoch()
+
+		return prover.opaqueOf(node, nodeText(prover.file, node))
 	}
 
-	return prover.opaqueOf(node, nodeText(prover.file, node))
+	prover.nextOwnEpoch()
+
+	this := prover.opaqueOf(node, nodeText(prover.file, node))
+	this.source = node
+
+	return this
 }
 
 // expressionEvaluators evaluates each expression the prover models.
@@ -434,7 +440,9 @@ func (prover *prover) propertyAccess(node *shimast.Node) value {
 	access := node.AsPropertyAccessExpression()
 
 	object := prover.value(access.Expression)
+	prover.obligateTakenMethod(node)
 	prover.recordChainStart(node, object)
+	prover.givenByAccessor(object, node)
 
 	if access.QuestionDotToken != nil || access.Name() == nil {
 		return prover.opaqueOf(node, nodeText(prover.file, node))
@@ -509,7 +517,9 @@ const lengthProperty = "length"
 func (prover *prover) elementAccess(node *shimast.Node) value {
 	access := node.AsElementAccessExpression()
 	object := prover.value(access.Expression)
+	prover.obligateTakenMethod(node)
 	prover.recordChainStart(node, object)
+	prover.givenByAccessor(object, node)
 
 	index := skipOuter(access.ArgumentExpression)
 

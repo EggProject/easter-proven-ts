@@ -26,6 +26,9 @@ type resultAlias struct {
 	// the argument or of something in it: both references allow the same
 	// writes.
 	sameType bool
+	// read is set when the calling function only looks into the result, so nothing is written
+	// through it.
+	read bool
 	// elements is set when the result is a new array whose elements are shared.
 	elements bool
 	// keepsThis is set when the result has the type this of the argument. The function was
@@ -46,6 +49,7 @@ func (prover *prover) aliasResults(
 	}
 
 	declared := prover.typeOfResult(node, declaration)
+	read := prover.analyzer.onlyLooksInto(node)
 
 	callee := calleeOf(node)
 	if disturbed := effects.disturbed.receiver; disturbed.returned && isMemberAccess(callee) {
@@ -53,6 +57,7 @@ func (prover *prover) aliasResults(
 			result: result, declared: declared, argument: receiver, own: nil, node: callee.Expression(),
 			asserted:  disturbed.asserted,
 			sameType:  prover.analyzer.typeOccursIn(node, callee.Expression()),
+			read:      disturbed.isOnlyRead(read),
 			elements:  false,
 			keepsThis: prover.analyzer.givesThis(declaration.Type()),
 		})
@@ -65,10 +70,18 @@ func (prover *prover) aliasResults(
 				result: result, declared: declared, argument: argument, own: nil, node: node.Arguments()[index],
 				asserted: disturbed.asserted,
 				sameType: prover.analyzer.typeOccursIn(node, node.Arguments()[index]),
+				read:     disturbed.isOnlyRead(read),
 				elements: false, keepsThis: false,
 			})
 		}
 	}
+}
+
+// isOnlyRead reports whether nothing is written through the result to what a function gives
+// back: the calling function only looks into the result, and the call links the object to no
+// other value.
+func (value valueDisturbance) isOnlyRead(looksInto bool) bool {
+	return looksInto && !value.linked
 }
 
 // givesThis reports whether a return type is this, or this with further members that have
@@ -173,11 +186,12 @@ func (prover *prover) loosenAlias(alias *resultAlias) {
 	}
 }
 
-// exposeAlias exposes the argument when the type of the result allows a write
-// that breaks a condition of it, and the result the other way round. A type
-// assertion in the function can hide such a type from both.
+// exposeAlias exposes the argument when the function can write through the result and the
+// type of the result allows a write that breaks a condition of the argument, and the result
+// the other way round. A type assertion in the function called can hide such a type from both.
 func (prover *prover) exposeAlias(alias *resultAlias, own *shape) {
-	if alias.asserted && prover.analyzer.hasConditions(own) || prover.analyzer.breaksInside(alias.declared, own) {
+	if !alias.read && (alias.asserted && prover.analyzer.hasConditions(own) ||
+		prover.analyzer.breaksInside(alias.declared, own)) {
 		prover.exposeValue(alias.argument)
 	}
 
@@ -254,7 +268,7 @@ func (prover *prover) aliasPart(alias *resultAlias, part value) {
 
 	prover.aliasResult(&resultAlias{
 		result: alias.result, declared: alias.declared, argument: part, own: nil, node: nil,
-		asserted: alias.asserted, sameType: false, elements: alias.elements, keepsThis: false,
+		asserted: alias.asserted, sameType: false, read: alias.read, elements: alias.elements, keepsThis: false,
 	})
 }
 

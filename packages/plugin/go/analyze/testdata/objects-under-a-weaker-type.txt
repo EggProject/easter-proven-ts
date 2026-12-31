@@ -1,0 +1,211 @@
+The programs of an object that gets a second name whose type asks for less, and is changed through it.
+
+=== a function that gives a part under a weaker type
+want: Contract not proven for return value of wrong
+interface Shop { best: Good; draft: Item }
+function chosen(shop: Shop, isBest: boolean): Item { return isBest ? shop.best : shop.draft; }
+export function wrong(shop: Shop): PositiveOrZeroNumber { const one = chosen(shop, true); one.price = -1; return shop.best.price; }
+=== a function that gives a part in a list
+want: Contract not proven for return value of wrong
+interface Shop { best: Good }
+function chosen(shop: Shop): Item[] { return [shop.best]; }
+export function wrong(shop: Shop): PositiveOrZeroNumber { for (const one of chosen(shop)) { one.price = -1; } return shop.best.price; }
+=== a function that gives a part through a parameter with a default
+want: Contract not proven for return value of wrong
+interface Shop { best: Good }
+function chosen(shop: Shop, one: Item = shop.best): Item { return one; }
+export function wrong(shop: Shop): PositiveOrZeroNumber { chosen(shop).price = -1; return shop.best.price; }
+=== a function that gives a part that it passes behind a spread argument
+want: Contract not proven for return value of wrong
+interface Shop { best: Good; draft: Item }
+function same(count: number, one: Item): Item { void count; return one; }
+function chosen(shop: Shop, counts: [number], isBest: boolean): Item { return isBest ? same(...counts, shop.best) : shop.draft; }
+export function wrong(shop: Shop): PositiveOrZeroNumber { chosen(shop, [1], true).price = -1; return shop.best.price; }
+=== a function that gives a part through a generic one
+want: Contract not proven for return value of wrong
+interface Shop { best: Good }
+function same<Type>(value: Type): Type { return value; }
+function chosen(shop: Shop): Item { return same(shop.best); }
+export function wrong(shop: Shop): PositiveOrZeroNumber { chosen(shop).price = -1; return shop.best.price; }
+=== a function that gives a part through a generic one and a constant
+want: Contract not proven for return value of wrong
+interface Shop { best: Good; draft: Item }
+function first<Type>(list: Type[]): Type { const one = list[0]; if (one === undefined) { throw new Error("empty"); } return one; }
+function chosen(shop: Shop, isBest: boolean): Item { const one = first([shop.best]); return isBest ? one : shop.draft; }
+export function wrong(shop: Shop): PositiveOrZeroNumber { chosen(shop, true).price = -1; return shop.best.price; }
+=== a function that gives a part through a generic one under a type with some of the conditions
+want: Contract not proven for return value of wrong
+interface Strict { price: PositiveOrZeroNumber; count: PositiveOrZeroNumber }
+interface Loose { price: PositiveOrZeroNumber; count: number }
+interface Shop { best: Strict; draft: Loose }
+function same<Type>(value: Type): Type { return value; }
+function chosen(shop: Shop, isBest: boolean): Loose { return isBest ? same(shop.best) : shop.draft; }
+export function wrong(shop: Shop): PositiveOrZeroNumber { chosen(shop, true).count = -1; return shop.best.count; }
+=== a function that gives a number of a part through a generic one
+interface Shop { best: Good }
+function read<Type extends Item>(value: Type): Type["price"] { return value.price; }
+function chosen(shop: Shop): number { return read(shop.best); }
+export function right(shop: Shop): PositiveOrZeroNumber { const price = chosen(shop); void price; return shop.best.price; }
+=== a function that gives a part as the default value of a pattern
+want: Contract not proven for return value of fromPattern
+want: Contract not proven for return value of fromList
+want: Contract not proven for return value of fromParameter
+want: Contract not proven for return value of fromAssignment
+interface Shop { best: Good; draft: Item }
+function pattern(shop: Shop, given: { one?: Item }): Item { const { one = shop.best } = given; return one; }
+function list(shop: Shop, given: Item[]): Item { const [one = shop.best] = given; return one; }
+function parameter(shop: Shop, { one = shop.best }: { one?: Item }): Item { return one; }
+function assignment(shop: Shop, given: { one?: Item }): Item { let one: Item = shop.draft; ({ one = shop.best } = given); return one; }
+export function fromPattern(shop: Shop): PositiveOrZeroNumber { pattern(shop, {}).price = -1; return shop.best.price; }
+export function fromList(shop: Shop): PositiveOrZeroNumber { list(shop, []).price = -1; return shop.best.price; }
+export function fromParameter(shop: Shop): PositiveOrZeroNumber { parameter(shop, {}).price = -1; return shop.best.price; }
+export function fromAssignment(shop: Shop): PositiveOrZeroNumber { assignment(shop, {}).price = -1; return shop.best.price; }
+=== a function that gives a part under its own type
+interface Shop { best: Good }
+function chosen(shop: Shop): Good { return shop.best; }
+export function right(shop: Shop): number { return chosen(shop).price; }
+=== a getter that gives a part under a weaker type
+want: Contract not proven for return value of wrong
+class Shop { best: Good = { price: 1 }; get chosen(): Item { return this.best; } }
+export function wrong(shop: Shop): PositiveOrZeroNumber { shop.chosen.price = -1; return shop.best.price; }
+=== a getter in a pattern
+want: Contract not proven for return value of wrong
+class Shop { best: Good = { price: 1 }; get chosen(): Item { return this.best; } }
+export function wrong(shop: Shop): PositiveOrZeroNumber { const { chosen } = shop; chosen.price = -1; return shop.best.price; }
+=== a write through a second name
+want: Contract violated: value assigned to alias.price in wrong
+export function wrong(): number { const item: Good = { price: 1 }; const alias: Item = item; alias.price = -1; return item.price; }
+export function right(): number { const item: Good = { price: 1 }; const alias: Item = item; alias.price = 5; return item.price; }
+=== a write through the second name of a list
+want: Contract violated: value assigned to alias[0] in wrong
+want: Contract violated: argument items[0] of alias.push in added
+export function wrong(): number { const prices: PositiveOrZeroNumber[] = [1]; const alias: number[] = prices; alias[0] = -1; return prices[0] ?? 0; }
+export function added(): number { const prices: PositiveOrZeroNumber[] = [1]; const alias: number[] = prices; alias.push(-1); return prices[0] ?? 0; }
+=== a call that writes a local object
+want: Contract violated: return value of wrong
+function lower(item: Item): void { item.price = -1; }
+export function wrong(): PositiveOrZeroNumber { const item: Good = { price: 1 }; lower(item); return item.price; }
+=== a call that writes a right value into a local object
+function raise(item: Item): void { item.price = 2; }
+export function right(): number { const item: Good = { price: 1 }; raise(item); return item.price; }
+=== an object that a variable of the type any names
+type Counted = { price: PositiveOrZeroNumber; valueOf(): number };
+const pool: Item[] = [];
+function read(item: Counted): void { const loose: any = item; const sum: unknown = (loose * 2); }
+function spoil(): void { const one = pool[0]; if (one !== undefined) { one.price = -1; } }
+function body(item: Counted): PositiveOrZeroNumber { read(item); spoil(); return item.price; }
+export function right(): number { return body({ price: 1, valueOf(): number { return 1; } }); }
+=== a call that only reads a local object
+function read(item: Item): number { return item.price; }
+export function right(): number { const item: Good = { price: 1 }; return read(item) + item.price; }
+=== a call that keeps a local object as a type parameter
+end not proven: for made() in right
+class Box<Type> { value: Type; constructor(value: Type) { this.value = value; } }
+declare function made(): Good;
+export function right(): void { const box = new Box(made()); void box; }
+=== one of two objects under one of two keys
+want: Contract not proven for return value of wrong
+interface Strict { price: PositiveOrZeroNumber; count: PositiveOrZeroNumber }
+interface Loose { price: PositiveOrZeroNumber; count: number }
+export function wrong(flag: boolean, key: "a" | "b"): PositiveOrZeroNumber {
+  const strict: Strict = { price: 1, count: 1 };
+  const other: Strict = { price: 1, count: 1 };
+  const own: { a: Loose; b: Loose } = { a: { price: 1, count: 1 }, b: { price: 1, count: 1 } };
+  own[key] = flag ? strict : other;
+  own.a.count = -1;
+  return strict.count;
+}
+=== one of two objects in one of two lists
+want: Contract not proven for return value of wrong
+interface Strict { price: PositiveOrZeroNumber; count: PositiveOrZeroNumber }
+interface Loose { price: PositiveOrZeroNumber; count: number }
+export function wrong(flag: boolean): PositiveOrZeroNumber {
+  const strict: Strict = { price: 1, count: 1 };
+  const other: Strict = { price: 1, count: 1 };
+  const first: Loose[] = [];
+  const second: Loose[] = [];
+  (flag ? first : second).push(flag ? strict : other);
+  const got = first[0];
+  if (got !== undefined) { got.count = -1; }
+  return strict.count;
+}
+=== an object that is called a text
+want: Contract not proven for asserted value item as unknown as string in returned
+want: Contract not proven for asserted value item as unknown as string in named
+want: Contract not proven for asserted value item as unknown as string in chosen
+want: Contract not proven for asserted value hidden as string in hiddenBefore
+export function returned(item: Good): string { return item as unknown as string; }
+export function named(item: Good): void { const text: string = item as unknown as string; void text; }
+export function chosen(item: Good, flag: boolean): string { const text = flag ? (item as unknown as string) : ""; return text; }
+export function hiddenBefore(): string { const hidden: unknown = { price: 1 }; return hidden as string; }
+=== an object that is called a number behind another form
+want: Contract not proven for asserted value item as unknown as number in present
+want: Contract not proven for asserted value item as unknown as number in satisfied
+want: Contract not proven for asserted value item as unknown as number in yielded
+want: Contract not proven for asserted value item as never in nothing
+export function present(item: Good): void { const hidden = (item as unknown as number)!; void hidden; }
+export function satisfied(item: Good): void { const hidden = (item as unknown as number) satisfies number; void hidden; }
+export function* yielded(item: Good): Generator<number> { yield item as unknown as number; }
+export function nothing(item: Good): void { const hidden = item as never; void hidden; }
+=== an object of a class whose method is called as that of a list
+want: Contract not proven for asserted value new Late() as unknown as number[] in wrong
+class Late { forEach(callback: (value: number) => void): void { callback(1); } }
+export function wrong(): void { (new Late() as unknown as number[]).forEach((value: number): void => { void value; }); }
+=== an object of a class that is called a list
+want: Contract not proven for asserted value new Late() as unknown as number[] in wrong
+class Late { forEach(callback: (value: number) => void): void { callback(1); } }
+export function wrong(): void { const list: number[] = new Late() as unknown as number[]; void list; }
+=== assertions that can be true
+type Identifier = string & { readonly tag: 1 };
+export function text(value: unknown): string { return value as string; }
+export function branded(value: Identifier): string { return value as unknown as string; }
+export function list(value: object): number[] { return value as number[]; }
+export function trimmed(value: unknown): string { return (value as string).trim(); }
+export function counted(value: unknown): number { return (value as number[]).length; }
+export function parsed(value: string): number[] { return JSON.parse(value) as number[]; }
+export function widened(value: Set<1 | 2>): Set<number> { return value as unknown as Set<number>; }
+export function missing(value: Good | undefined): undefined { if (value === undefined) { return value as undefined; } return undefined; }
+=== a result under a weaker type that is only read
+interface Shop { best: Good; draft: Good }
+interface Mixed { best: Good; draft: Item }
+class Shelf { best: Good = { price: 1 }; get chosen(): Item { return this.best; } either(isBest: boolean): Item { return isBest ? this.best : { price: 2 }; } }
+function chosen(shop: Shop, isBest: boolean): Item { return isBest ? shop.best : shop.draft; }
+function mixed(shop: Mixed, isBest: boolean): Item { return isBest ? shop.best : shop.draft; }
+export function inPlace(shop: Shop): PositiveOrZeroNumber { const price = chosen(shop, true).price; void price; return shop.best.price; }
+export function named(shop: Mixed): PositiveOrZeroNumber { const one = mixed(shop, true); void one.price; return shop.best.price; }
+export function ofMethod(shelf: Shelf): PositiveOrZeroNumber { const one = shelf.either(true); void one.price; return shelf.best.price; }
+export function ofGetter(shelf: Shelf): PositiveOrZeroNumber { const { chosen } = shelf; void chosen.price; return shelf.best.price; }
+export function compared(shelf: Shelf, other: Item): PositiveOrZeroNumber { if (shelf.chosen === other) { return 1; } return shelf.best.price; }
+=== a result under a weaker type that is read and written
+want: Contract not proven for return value of named
+want: Contract not proven for return value of ofMethod
+want: Contract not proven for return value of ofGetter
+want: Contract not proven for return value of passed
+want: Contract not proven for return value of keptElsewhere
+want: Contract not proven for return value of inClosure
+want: Contract not proven for return value of byCall
+interface Shop { best: Good; draft: Item }
+class Shelf { best: Good = { price: 1 }; get chosen(): Item { return this.best; } either(isBest: boolean): Item { return isBest ? this.best : { price: 2 }; } }
+function chosen(shop: Shop, isBest: boolean): Item { return isBest ? shop.best : shop.draft; }
+function store(shop: Shop, held: { one: Item }): Item { held.one = shop.best; return shop.best; }
+function lower(item: Item): void { item.price = -1; }
+export function named(shop: Shop): PositiveOrZeroNumber { const one = chosen(shop, true); void one.price; one.price = -1; return shop.best.price; }
+export function ofMethod(shelf: Shelf): PositiveOrZeroNumber { const one = shelf.either(true); one.price--; return shelf.best.price; }
+export function ofGetter(shelf: Shelf): PositiveOrZeroNumber { const { chosen } = shelf; chosen.price = -1; return shelf.best.price; }
+export function passed(shelf: Shelf): PositiveOrZeroNumber { lower(shelf.chosen); return shelf.best.price; }
+export function keptElsewhere(shop: Shop, held: { one: Item }): PositiveOrZeroNumber { void store(shop, held).price; held.one.price = -1; return shop.best.price; }
+export function inClosure(shelf: Shelf): PositiveOrZeroNumber { const one = shelf.chosen; const go = (): void => { one.price = -1; }; go(); return shelf.best.price; }
+function later(good: Good): () => Item { return (): Item => good; }
+export function byCall(): PositiveOrZeroNumber { const good: Good = { price: 5 }; const held = later(good); held().price = -1; return good.price; }
+=== a getter that the pattern of a parameter reads
+want: Contract not proven for parameter { chosen }.best.price of lower when it returns
+want: Contract not proven for parameter { shelf: { chosen } }.shelf.best.price of deep when it returns
+want: Contract not proven for parameter [{ chosen }] of inTuple when it returns
+want: Contract not proven for parameter { chosen } of either when it returns
+class Shelf { best: Good = { price: 1 }; get chosen(): Item { return this.best; } }
+class Other { best: Good = { price: 1 }; get chosen(): Item { return this.best; } }
+export function lower({ chosen }: Shelf): void { chosen.price = -1; }
+export function deep({ shelf: { chosen } }: { shelf: Shelf }): void { chosen.price = -1; }
+export function inTuple([{ chosen }]: [Shelf]): void { chosen.price = -1; }
+export function either({ chosen }: Shelf | Other): void { chosen.price = -1; }
+export function read({ chosen }: Shelf): number { return chosen.price; }

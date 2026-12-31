@@ -529,8 +529,8 @@ func (analyzer *Analyzer) isTakenByAny(accessor *shimast.Node, members []takenMe
 }
 
 // patternMembers are the functions that reading a value into a pattern runs:
-// the iterator for an array pattern, the getters of the names for an object
-// pattern. What a pattern inside it reads is a part of the value.
+// the iterator for an array pattern and the patterns in it, the getters of the names for an
+// object pattern. What a pattern inside it reads is a part of the value.
 func (analyzer *Analyzer) patternMembers(pattern *shimast.Node) []memberFunction {
 	current := analyzer.checker.GetTypeAtLocation(pattern)
 
@@ -538,7 +538,7 @@ func (analyzer *Analyzer) patternMembers(pattern *shimast.Node) []memberFunction
 
 	switch pattern.Kind {
 	case shimast.KindArrayBindingPattern, shimast.KindArrayLiteralExpression:
-		return analyzer.iterationMembers(current)
+		return append(analyzer.iterationMembers(current), analyzer.elementPatterns(pattern)...)
 	case shimast.KindObjectLiteralExpression:
 		for _, property := range pattern.AsObjectLiteralExpression().Properties.Nodes {
 			functions = append(functions, analyzer.targetMembers(current, property)...)
@@ -548,6 +548,23 @@ func (analyzer *Analyzer) patternMembers(pattern *shimast.Node) []memberFunction
 			functions = append(functions, analyzer.elementMembers(current, element)...)
 		}
 	default:
+	}
+
+	return functions
+}
+
+// elementPatterns are the functions that the patterns in the elements of an array pattern run.
+func (analyzer *Analyzer) elementPatterns(pattern *shimast.Node) []memberFunction {
+	var functions []memberFunction
+
+	for _, element := range pattern.Elements() {
+		switch {
+		case pattern.Kind == shimast.KindArrayLiteralExpression:
+			functions = append(functions, analyzer.targetPattern(spreadOr(element))...)
+		case element.Name() != nil:
+			functions = append(functions, analyzer.patternMembers(element.Name())...)
+		default:
+		}
 	}
 
 	return functions

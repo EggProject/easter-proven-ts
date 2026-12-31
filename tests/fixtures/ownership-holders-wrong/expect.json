@@ -518,6 +518,54 @@
         "file": "src/thrown-with-object.ts",
         "line": 34,
         "contains": ["item is used after it was moved into saved at src/thrown-with-object.ts:31"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/fields-give-object-away.ts",
+        "line": 29,
+        "contains": ["Contract not proven for this.price of Tied.tie when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/iterator-stores-object.ts",
+        "line": 18,
+        "contains": ["Contract not proven for this.price of (anonymous function) when it returns"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/change-after-the-call.ts",
+        "line": 16,
+        "contains": ["Contract violated: value assigned to draft.stock in lowered"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/later-above-variable.ts",
+        "line": 27,
+        "contains": ["Contract not proven for return value.price of made"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/later-async-through-inner.ts",
+        "line": 22,
+        "contains": ["Contract not proven for return value.price of made"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/later-declared-after-return.ts",
+        "line": 28,
+        "contains": ["Contract not proven for return value.price of made"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/later-through-inner-function.ts",
+        "line": 29,
+        "contains": ["Contract not proven for return value.price of made"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/return-before-finally-writes.ts",
+        "line": 17,
+        "contains": ["Contract violated: value assigned to plain.price in made"]
       }
     ]
   }

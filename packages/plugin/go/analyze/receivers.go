@@ -1063,11 +1063,13 @@ func (prover *prover) instanceType(call *shimast.Node) *shape {
 		return nil
 	case len(class.TypeParameters()) == settings.EmptyLength:
 		return prover.ownType(class)
-	case len(call.TypeArguments()) == settings.EmptyLength:
+	case !prover.analyzer.writesTypeArguments(call):
 		return prover.inferredInstance(call, class)
 	default:
 		return prover.analyzer.whole(func() *shape {
-			return prover.analyzer.usedShape(call, prover.analyzer.symbolOfClass(class), class)
+			use := prover.analyzer.instantiationOf(call)
+
+			return prover.analyzer.usedShape(use, prover.analyzer.symbolOfClass(class), class)
 		})
 	}
 }
@@ -1165,7 +1167,7 @@ func holdsConstant(declaration *shimast.Node) bool {
 // from the arguments, and number from a PositiveNumber, but an object that is
 // passed can be what the call returns, and a default can be taken.
 func (prover *prover) tellsTypeArguments(call, callee *shimast.Node) bool {
-	return len(call.TypeArguments()) > settings.EmptyLength ||
+	return prover.analyzer.writesTypeArguments(call) ||
 		!slices.ContainsFunc(call.Arguments(), prover.mayPassConditions) &&
 			!slices.ContainsFunc(callee.TypeParameters(), func(parameter *shimast.Node) bool {
 				fallback := parameter.AsTypeParameterDeclaration().DefaultType
@@ -1353,7 +1355,7 @@ func (prover *prover) genericTypeAtCall(call, callee, annotation *shimast.Node) 
 		return nil
 	}
 
-	if len(callee.TypeParameters()) > settings.EmptyLength && len(call.TypeArguments()) == settings.EmptyLength {
+	if len(callee.TypeParameters()) > settings.EmptyLength && !prover.analyzer.writesTypeArguments(call) {
 		scopes = prover.inferredScopes(call, callee, annotation, scopes)
 	}
 

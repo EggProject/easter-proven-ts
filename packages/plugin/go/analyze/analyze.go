@@ -141,6 +141,12 @@ type occurrenceAnswers struct {
 	// holdsFitting.
 	foreignTypes       map[*shimchecker.Type]bool
 	occurring, fitting map[typePair]bool
+	// enumTypes remembers holdsEnum, enumPairs isNumberIn, and enumerations hasEnumerations.
+	enumTypes    map[*shimchecker.Type]bool
+	enumPairs    map[typePair]bool
+	enumerations *bool
+	// conditioned remembers functionsWithConditions.
+	conditioned map[*shimast.Node]bool
 }
 
 // resolvedTypes is what is known about the types that are resolved from annotations.
@@ -423,6 +429,10 @@ func newOccurrenceAnswers() occurrenceAnswers {
 		foreignTypes: map[*shimchecker.Type]bool{},
 		occurring:    map[typePair]bool{},
 		fitting:      map[typePair]bool{},
+		enumTypes:    map[*shimchecker.Type]bool{},
+		enumPairs:    map[typePair]bool{},
+		enumerations: nil,
+		conditioned:  nil,
 	}
 }
 
@@ -528,6 +538,7 @@ func (analyzer *Analyzer) writeRewritten(result *Result, changes []*fileEdits) {
 // in node and below it.
 func (analyzer *Analyzer) visit(edits *fileEdits, file *shimast.SourceFile, node *shimast.Node) {
 	analyzer.checkForm(file, node)
+	analyzer.checkEnumNumber(file, node)
 
 	switch {
 	case shimast.IsFunctionLike(node) && node.Body() != nil || isRuleFunction(node):

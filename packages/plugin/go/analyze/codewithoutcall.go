@@ -131,7 +131,7 @@ func (analyzer *Analyzer) takenTypes(pattern *shimast.Node) []*shimchecker.Type 
 	case shimast.KindForInStatement:
 		return []*shimchecker.Type{analyzer.checker.GetStringType()}
 	case shimast.KindPropertyAssignment:
-		return analyzer.memberTypes(parent)
+		return analyzer.propertyTypes(parent)
 	case shimast.KindArrayLiteralExpression:
 		return analyzer.elementTypes(parent, pattern)
 	case shimast.KindSpreadElement:
@@ -142,8 +142,8 @@ func (analyzer *Analyzer) takenTypes(pattern *shimast.Node) []*shimchecker.Type 
 	}
 }
 
-// memberTypes is takenTypes for the value of a property.
-func (analyzer *Analyzer) memberTypes(property *shimast.Node) []*shimchecker.Type {
+// propertyTypes is takenTypes for the value of a property.
+func (analyzer *Analyzer) propertyTypes(property *shimast.Node) []*shimchecker.Type {
 	name, isKnown := analyzer.nameWritten(property.Name())
 
 	return analyzer.partTypes(property.Parent, func(outer *shimchecker.Type) *shimchecker.Type {

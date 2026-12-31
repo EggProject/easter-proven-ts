@@ -16,11 +16,6 @@
       "module": "use-in-a-further-function.js",
       "expression": "(module.keeper()(), module.priceAfterTheFurtherFunction())",
       "returns": 4
-    },
-    {
-      "module": "object-behind-a-number.js",
-      "expression": "module.keptPrice()",
-      "returns": -1
     }
   ]
 }

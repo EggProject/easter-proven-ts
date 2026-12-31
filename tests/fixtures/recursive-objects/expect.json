@@ -73,6 +73,32 @@
         "contains": [
           "Contract violated: return value.next.next.price of checkedTwice can break PositiveOrZeroNumber"
         ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/changed-inside.ts",
+        "line": 16,
+        "contains": ["Contract violated: value assigned to weak.price in changedLocal"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/changed-inside.ts",
+        "line": 23,
+        "contains": ["Contract violated: value assigned to weak.price in changedDeeper"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/changed-inside.ts",
+        "line": 39,
+        "contains": ["Contract violated: value assigned to weak.price in changedParameter"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/changed-inside.ts",
+        "line": 45,
+        "contains": [
+          "Contract violated: value assigned to weak.next.price in changedPartOfAParameter"
+        ]
       }
     ]
   }

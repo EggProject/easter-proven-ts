@@ -300,12 +300,6 @@
       ],
       "endNotProven": [
         {
-          "form": "customEvent"
-        },
-        {
-          "form": "fromAsync"
-        },
-        {
           "form": "proxyForEach"
         }
       ]
@@ -8309,10 +8303,6 @@
           "effect": "state"
         },
         {
-          "form": "fieldReadInType",
-          "effect": "state"
-        },
-        {
           "form": "fieldWritten",
           "effect": "state"
         },
@@ -9375,11 +9365,6 @@
         },
         {
           "call": "toLocaleString"
-        }
-      ],
-      "endNotProven": [
-        {
-          "call": "concat"
         }
       ]
     },

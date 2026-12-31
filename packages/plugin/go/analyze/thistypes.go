@@ -168,13 +168,16 @@ func (walk *thisWalk) inherited(declaration *shimast.Node) []*field {
 // inheritedFrom are the fields of one extended type.
 func (walk *thisWalk) inheritedFrom(extended *shimast.Node) []*field {
 	analyzer := walk.analyzer
+	extended = analyzer.givenByAlias(extended)
 
 	var inherited []*field
 
-	if alias := aliasOfReference(resolveTypeSymbol(analyzer.checker, referencedName(extended))); alias != nil {
+	if alias := analyzer.aliasNamed(extended); alias != nil {
+		behind, _ := analyzer.writtenBehind(extended, alias)
+
 		// The type arguments behind the name can be those that the name gets here.
 		analyzer.within(analyzer.scopeOfUse(extended, alias), func() {
-			inherited = walk.inheritedFrom(alias.Type())
+			inherited = walk.inheritedFrom(behind)
 		})
 
 		return inherited
@@ -209,38 +212,105 @@ func (walk *thisWalk) inheritedFrom(extended *shimast.Node) []*field {
 // extendedDeclarations are the interfaces and classes of the project that a type
 // after extends names, without those that are extended without an end.
 func (analyzer *Analyzer) extendedDeclarations(extended *shimast.Node) []*shimast.Node {
-	symbol := resolveTypeSymbol(analyzer.checker, referencedName(extended))
+	symbol := analyzer.symbolNamed(analyzer.behindAliases(extended))
 	if symbol == nil {
 		return nil
 	}
 
-	return slices.DeleteFunc(slices.Clone(analyzer.aliasedType(symbol).Declarations()), func(base *shimast.Node) bool {
+	return slices.DeleteFunc(slices.Clone(symbol.Declarations()), func(base *shimast.Node) bool {
 		return !declaresObjectType(base) || !analyzer.projectFiles.has(sourceFileOf(base)) ||
 			analyzer.scope.uses(base) >= settings.TypeRecursionLimit
 	})
 }
 
-// aliasedType is the class or interface behind the name of a type alias, or else the symbol
-// itself.
-func (analyzer *Analyzer) aliasedType(symbol *shimast.Symbol) *shimast.Symbol {
-	if alias := aliasOfReference(symbol); alias != nil {
-		if named := resolveTypeSymbol(analyzer.checker, referencedName(alias.Type())); named != nil {
-			return analyzer.aliasedType(named)
-		}
+// behindAliases is the reference to a type that is no alias: what the aliases before it stand
+// for. The type parameters of these aliases can still stand in it.
+func (analyzer *Analyzer) behindAliases(reference *shimast.Node) *shimast.Node {
+	reference = analyzer.givenByAlias(reference)
+	if alias := analyzer.aliasNamed(reference); alias != nil {
+		behind, _ := analyzer.writtenBehind(reference, alias)
+
+		return analyzer.behindAliases(behind)
 	}
 
-	return symbol
+	return reference
 }
 
-// aliasOfReference is the declaration of a type alias that is another name of a declared type,
-// with or without type arguments, or nil.
-func aliasOfReference(symbol *shimast.Symbol) *shimast.Node {
+// givenByAlias is the type argument that a reference to an alias stands for, as in Same<Item>
+// with type Same<Value> = Value, or else the reference itself.
+func (analyzer *Analyzer) givenByAlias(reference *shimast.Node) *shimast.Node {
+	reference = withoutTypeParentheses(reference)
+
+	alias := analyzer.aliasNamed(reference)
+	if alias == nil {
+		return reference
+	}
+
+	if behind, isArgument := analyzer.writtenBehind(reference, alias); isArgument {
+		return analyzer.givenByAlias(behind)
+	}
+
+	return reference
+}
+
+// writtenBehind is the written type that a reference to an alias stands for, and whether it is a
+// type argument of the reference. Any other one stands in the alias, with its type parameters:
+// also the default of a parameter, as in type Usual<Label, Value = Linked<Label>> = Value.
+func (analyzer *Analyzer) writtenBehind(reference, alias *shimast.Node) (*shimast.Node, bool) {
+	behind, arguments := analyzer.givenByAlias(alias.Type()), reference.TypeArguments()
+
+	// The default of a parameter can only name a parameter before it.
+	for range alias.TypeParameters() {
+		position := analyzer.parameterNamed(behind, alias)
+		if position < settings.FirstElement {
+			break
+		}
+
+		if position < len(arguments) {
+			return arguments[position], true
+		}
+
+		fallback := alias.TypeParameters()[position].AsTypeParameterDeclaration().DefaultType
+		if fallback == nil {
+			break
+		}
+
+		behind = analyzer.givenByAlias(fallback)
+	}
+
+	return behind, false
+}
+
+// parameterNamed is the position of the type parameter of an alias that a written type names, or
+// a negative number.
+func (analyzer *Analyzer) parameterNamed(typeNode, alias *shimast.Node) int {
+	named := analyzer.symbolNamed(typeNode)
+
+	return slices.IndexFunc(alias.TypeParameters(), func(parameter *shimast.Node) bool {
+		return named != nil && parameter.Symbol() == named
+	})
+}
+
+// symbolNamed is what a written type names, or nil for a type without a name, such as { price: number }.
+func (analyzer *Analyzer) symbolNamed(typeNode *shimast.Node) *shimast.Symbol {
+	name := referencedName(typeNode)
+	if name == nil {
+		return nil
+	}
+
+	return resolveTypeSymbol(analyzer.checker, name)
+}
+
+// aliasNamed is the declaration of the type alias that a written type names, when it is another
+// name of a declared type, with or without type arguments, or nil.
+func (analyzer *Analyzer) aliasNamed(typeNode *shimast.Node) *shimast.Node {
+	symbol := analyzer.symbolNamed(typeNode)
 	if symbol == nil || len(symbol.Declarations()) != singleMember {
 		return nil
 	}
 
 	alias := symbol.Declarations()[settings.FirstElement]
-	if !isTypeAlias(alias) || alias.Type().Kind != shimast.KindTypeReference {
+	if !isTypeAlias(alias) || withoutTypeParentheses(alias.Type()).Kind != shimast.KindTypeReference {
 		return nil
 	}
 

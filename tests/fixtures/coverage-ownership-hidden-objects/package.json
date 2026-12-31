@@ -1,5 +1,5 @@
 {
-  "name": "@easter-proven-ts/fixture-coverage-ownership-hidden-array",
+  "name": "@easter-proven-ts/fixture-coverage-ownership-hidden-objects",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

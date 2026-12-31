@@ -545,18 +545,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/inferred-type-argument.ts",
-        "line": 12,
-        "contains": ["Contract not proven for argument action of send in sent"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/inferred-type-argument.ts",
-        "line": 16,
-        "contains": ["Contract not proven for argument action of send in sentWrong"]
-      },
-      {
         "code": "CP100",
         "file": "src/written-type-argument.ts",
         "line": 16,
@@ -619,6 +607,12 @@
         "file": "src/written-type-argument.ts",
         "line": 16,
         "contains": ["End not proven for send(-1) in sentWrong."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/inferred-type-argument.ts",
+        "line": 16,
+        "contains": ["Contract violated: argument action of send in sentWrong"]
       }
     ]
   }

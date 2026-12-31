@@ -185,7 +185,9 @@ func (prover *prover) areExact(current *loop, terms []smt.Term) bool {
 		return slices.ContainsFunc(smt.Symbols(term), func(symbol string) bool {
 			index, isConstant := constantIndex(symbol)
 
-			return isConstant && !current.stateNames[symbol] && (index >= prover.inputs || unknown[symbol])
+			isInput := prover.inputsStart <= index && index < prover.inputsEnd && !unknown[symbol]
+
+			return isConstant && !current.stateNames[symbol] && !isInput
 		})
 	})
 }

@@ -18,6 +18,7 @@ const (
 	priceNotKeptByCall = "[CP200] Contract not proven for parameter item.price of use when it returns"
 	currentCanChange   = "[CP403] current is passed to rely, which runs code that can change current"
 	priceSetTooLow     = "[CP100] Contract violated: value assigned to item[\"price\"] in use"
+	priceIsBroken      = "[CP100] Contract violated: value assigned to product.price in use"
 	useCanBreak        = "[CP100] Contract violated: return value of use"
 	// evenAndOdd count a number that can be Infinity.
 	evenAndOdd = "for the recursion even -> odd -> even"
@@ -34,6 +35,13 @@ type effectCase struct {
 	want   []string
 	// ends are the parts of the program whose end is not proven.
 	ends []string
+}
+
+// notKept are the reports of a write that breaks the price, and of the price when other code sees it.
+func notKept(when string, more ...string) []string {
+	unproven := "[CP200] Contract not proven for parameter item.price of use " + when
+
+	return append([]string{priceIsBroken, unproven}, more...)
 }
 
 // expectCases analyses every program on its own.
@@ -516,10 +524,7 @@ export function use(item: Item): void { Reflect.set({ price: 0 }, "price", -1, i
 interface Product { price: number }
 function tag(parts: TemplateStringsArray): string { throw new Error(parts[0]); }
 export function use(item: Item): void { const product: Product = item; product.price = -1; tag` + "`a`" + `; }
-`, want: []string{
-			"[CP200] Contract not proven for parameter item.price of use when it calls tag",
-			priceNotKeptByCall,
-		}},
+`, want: notKept("when it calls tag", priceNotKeptByCall)},
 		{name: "during the text of an object", ends: nil, source: `
 interface Product { price: number }
 let seen = 0;
@@ -527,10 +532,7 @@ class Loud { constructor(readonly item: Item) {} toString(): string { seen = thi
 export function use(item: Item, loud: Loud): void {
   const product: Product = item; product.price = -1; const text = ` + "`${loud}`" + `; item.price = text.length;
 }
-`, want: []string{
-			"[CP200] Contract not proven for parameter item.price of use when it calls loud",
-			priceNotKeptByCall,
-		}},
+`, want: notKept("when it calls loud", priceNotKeptByCall)},
 		{name: "a container broken by the callee", ends: nil, source: `
 interface Product { price: number }
 function breakBox(box: { item: Product }): void { box.item.price = -1; }
@@ -539,16 +541,13 @@ export function use(item: Item): void { const box: { item: Item } = { item }; br
 		{name: "a function that throws", ends: nil, source: `
 interface Product { price: number }
 export function use(item: Item): void { const product: Product = item; product.price = -1; throw new Error("x"); }
-`, want: []string{"[CP200] Contract not proven for parameter item.price of use when it throws"}},
+`, want: notKept("when it throws")},
 		{name: "a generator that yields", ends: nil, source: `
 interface Product { price: number }
 export function* use(item: Item): Generator<number> {
   const product: Product = item; product.price = -1; yield 1; item.price = 0;
 }
-`, want: []string{
-			"[CP200] Contract not proven for parameter item.price of use when it yields",
-			priceNotKeptByCall,
-		}},
+`, want: notKept("when it yields", priceNotKeptByCall)},
 	})
 }
 

@@ -146,8 +146,9 @@ type prover struct {
 	// unrolledPosition is the iteration bounded unrolling executes, or
 	// notUnrolling.
 	unrolledPosition int
-	// inputs is the number of constants of the parameters.
-	inputs int
+	// The constants of the parameters stand from inputsStart up to inputsEnd. Those of the fields
+	// of this stand in front of them: a field does not have to hold any value of its type.
+	inputsStart, inputsEnd int
 	// loosenings counts the walks of loosen.
 	loosenings int
 	// resumed is the epoch in which the code that runs through a generator
@@ -234,7 +235,7 @@ func (analyzer *Analyzer) newProver(
 		followed: nil, lending: nil, opaque: nil, observe: nil, hypothesisText: nil, hypotheses: nil,
 
 		parts: code, endings: nil, judged: map[*shimast.Node]bool{}, iterated: map[*shimast.Node]value{},
-		rounds: nil, reads: nil, inputs: noVariables, unjudged: false, running: nil,
+		rounds: nil, reads: nil, inputsStart: noVariables, inputsEnd: noVariables, unjudged: false, running: nil,
 		code: nil, noted: newNotedSizes(),
 	}
 	prover.expressions = prover.recordingReads(prover.expressionEvaluators())
@@ -332,6 +333,10 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 	entries := make([]sizedValue, settings.EmptyLength, len(function.Parameters()))
 
 	prover.returnShape, prover.resolves = returns.shape, returns.resolves
+	// The default value of a parameter can give this to a weaker type.
+	prover.followFields(code)
+	prover.inputsStart = len(prover.declarations)
+
 	for _, parameter := range function.Parameters() {
 		prover.bindParameter(parameter)
 		prover.followParameter(parameter)
@@ -339,8 +344,7 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 		entries = append(entries, prover.entryOf(function, parameter))
 	}
 
-	prover.inputs = len(prover.declarations)
-	prover.followFields(code)
+	prover.inputsEnd = len(prover.declarations)
 	prover.startCode(function, entries)
 
 	body := function.Body()

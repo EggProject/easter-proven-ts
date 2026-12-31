@@ -1279,6 +1279,142 @@
         "file": "src/write-in-a-decorator.ts",
         "line": 11,
         "contains": ["End not proven for @noted((last = -1)) in wrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-under-another-type.ts",
+        "line": 20,
+        "contains": ["Contract not proven for this.price of Item.givenWrong when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-under-another-type.ts",
+        "line": 25,
+        "contains": ["Contract not proven for this.price of Item.namedWrong when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-under-another-type.ts",
+        "line": 29,
+        "contains": ["Contract not proven for this.price of Item.assertedWrong when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-under-another-type.ts",
+        "line": 33,
+        "contains": ["Contract not proven for this.price of Item.assignedWrong when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/one-of-two-objects-stored.ts",
+        "line": 24,
+        "contains": ["Contract not proven for return value of keyWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/one-of-two-objects-stored.ts",
+        "line": 36,
+        "contains": ["Contract not proven for return value of listWrong"]
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for parameter shop.best.price of givenWrong when it returns"
+        ],
+        "file": "src/weaker-name-from-a-call.ts",
+        "line": 35
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of givenWrong"],
+        "file": "src/weaker-name-from-a-call.ts",
+        "line": 35
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for parameter shelf.best.price of getterWrong when it returns"
+        ],
+        "file": "src/weaker-name-from-a-call.ts",
+        "line": 39
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of getterWrong"],
+        "file": "src/weaker-name-from-a-call.ts",
+        "line": 39
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for parameter shelf.best.price of patternWrong when it returns"
+        ],
+        "file": "src/weaker-name-from-a-call.ts",
+        "line": 44
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of patternWrong"],
+        "file": "src/weaker-name-from-a-call.ts",
+        "line": 44
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for parameter { chosen: one }.best.price of parameterPatternWrong when it returns"
+        ],
+        "file": "src/weaker-name-from-a-call.ts",
+        "line": 47
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-second-name.ts",
+        "line": 12,
+        "contains": ["Contract violated: value assigned to alias.price in changedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-second-name.ts",
+        "line": 18,
+        "contains": ["Contract violated: value assigned to alias[0] in changedElementWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-second-name.ts",
+        "line": 24,
+        "contains": ["Contract violated: argument items[0] of alias.push in addedElementWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-of-an-assignment.ts",
+        "line": 12,
+        "contains": ["Contract violated: value assigned to other.price in changedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-of-an-assignment.ts",
+        "line": 18,
+        "contains": [
+          "Contract violated: value assigned to held.first.price in changedInAnObjectWrong"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 24,
+        "contains": ["Contract violated: value assigned to copy.item.price in copiedObject"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-name-of-a-shared-object.ts",
+        "line": 34,
+        "contains": ["Contract violated: value assigned to plain.price in constantAssertion"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-name-of-unknown-value.ts",
+        "line": 15,
+        "contains": ["Contract violated: value assigned to plain.price in destructured"]
       }
     ]
   }
