@@ -642,7 +642,7 @@ A function of ECMAScript or of the platform ends when its specification says so,
 
 Every field of an object of a page that can be set is listed too, with what a write to it runs. A write to a field in no list is `CP200`, and so is a call of a function in no list, for example `document.write`, `execCommand`, `createContextualFragment` and `alert`. The functions of `node:fs` that only work on names, such as `existsSync` and `renameSync`, are in the list. `readFileSync`, `writeFileSync`, `appendFileSync` and `copyFileSync` are not: opening a named pipe waits until another program opens it too ([POSIX, open](https://pubs.opengroup.org/onlinepubs/9799919799/functions/open.html), [fifo(7)](https://man7.org/linux/man-pages/man7/fifo.7.html)), and in a trial each of the four was still waiting after five seconds.
 
-A function that is not in the list, and every function of a package that the project does not `exclude`, is `CP200`: its code can run for ever, and no declaration says it. Reading the JavaScript of packages is [#47](https://github.com/EggProject/easter-proven-ts/issues/47).
+A function that is not in the list, and every function of a package that the project does not `exclude`, is `CP200`: its code can run for ever, and no declaration says it. This holds also where the program hands such a function to the library and never calls it, as in `list.map(work)`, `setTimeout(work)` and `stack.defer(work)`. Reading the JavaScript of packages is [#47](https://github.com/EggProject/easter-proven-ts/issues/47).
 
 ## What the proof does not cover
 

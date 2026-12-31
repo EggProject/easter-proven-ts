@@ -23,12 +23,15 @@ func (proof *recursionProof) prove() {
 	proof.proveCalls()
 }
 
-// proveCalls reports each place with calls that are not decided once.
+// proveCalls reports each place with calls that are not decided once. A call that is part of another
+// report hides nothing else that stands at the same place, as in list.map(work) with a function work
+// of a package: its result is not known, and neither is the end of work.
 func (proof *recursionProof) proveCalls() {
-	for index, call := range proof.graph.undecided {
-		if (index == settings.EmptyLength || proof.graph.undecided[index-singleMember].site != call.site) &&
-			!proof.isPartOfReport(call) {
-			proof.reportUndecided(proof.graph.undecided[index:])
+	calls := slices.DeleteFunc(slices.Clone(proof.graph.undecided), proof.isPartOfReport)
+
+	for index, call := range calls {
+		if index == settings.EmptyLength || calls[index-singleMember].site != call.site {
+			proof.reportUndecided(calls[index:])
 		}
 	}
 }

@@ -1,5 +1,4 @@
 === a result that removes a listener
-end not proven: for the for...of over this.listeners in Emitter.emit
 class Emitter { private readonly listeners: Set<() => void> = new Set(); on(l: () => void): () => void { this.listeners.add(l); return (): void => { this.listeners.delete(l); }; } emit(): void { for (const l of this.listeners) { l(); } } }
 export function f(e: Emitter, l: () => void): void { const off = e.on(l); e.emit(); off(); }
 

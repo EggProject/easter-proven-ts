@@ -1,9 +1,7 @@
 === a callback reads each object
-end not proven: for the for...of over values in total
 export function total(values: { v: number }[], look: (value: { v: number }) => void): number { let n = 0; for (const i of values) { look(i); n += i.v; } return n; }
 
 === a method behind an interface reads the object
-end not proven: for the for...of over rs in f
 type P = { price: PositiveOrZeroNumber }; interface Rule { check(p: P): boolean }
 class Low implements Rule { check(p: P): boolean { return p.price < 5; } }
 export function f(rs: readonly Rule[], p: P): boolean { for (const r of rs) { if (!r.check(p)) { return false; } } return true; }
@@ -195,7 +193,6 @@ function f(r: (b: P) => void, p: P): PositiveOrZeroNumber { r(p); bump(); return
 export function go(): PositiveOrZeroNumber { return f((b: P): void => { box.put(b); }, { price: 1 }); }
 
 === a set of listeners stands next to a class with a method named add
-end not proven: for the for...of over rules in allows
 interface Rule { check(good: Good): boolean }
 class Basket { private readonly goods: Good[] = []; add(good: Good): void { this.goods.push(good); } }
 class Emitter {

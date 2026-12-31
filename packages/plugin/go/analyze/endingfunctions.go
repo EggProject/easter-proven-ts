@@ -69,6 +69,9 @@ type endingFunction struct {
 	deep bool
 	// held says that it also calls the functions that the object keeps.
 	held bool
+	// later says that a function which it gets runs after its return: at an event, or when the object
+	// that keeps it is disposed of.
+	later bool
 	// named says that the object it makes can have members of any name.
 	named bool
 	// reveals says that it gives what no edge shows, such as the prototype.
@@ -193,6 +196,12 @@ func (function endingFunction) runningHeld() endingFunction {
 	return function
 }
 
+func (function endingFunction) callingLater() endingFunction {
+	function.later = true
+
+	return function
+}
+
 func (function endingFunction) naming() endingFunction {
 	function.named = true
 
@@ -252,7 +261,7 @@ func (function endingFunction) overriding() endingFunction {
 func behaving(way callbackWay) endingFunction {
 	return endingFunction{
 		clause: "", callbacks: way, leaves: false, converts: false, texts: false, apart: false, empty: false,
-		overrides: false, species: false, constructs: false, deep: false, held: false,
+		overrides: false, species: false, constructs: false, deep: false, held: false, later: false,
 		named: false, reveals: false, simple: false, calls: "", flattens: false, maps: false,
 		indexed: false, copies: false, defines: false, plainFrom: settings.EmptyLength, raises: raisesNothing,
 		events: "",
@@ -375,7 +384,10 @@ func listFunctions() []endingGroup {
 // collectionFunctions are the functions of the collections with keys, and of what
 // keeps functions or objects.
 func collectionFunctions() []endingGroup {
-	const keyed, unkeyed, weak = "sec-map.prototype.", "sec-set.prototype.", "sec-weakmap.prototype."
+	const (
+		keyed, unkeyed, weak = "sec-map.prototype.", "sec-set.prototype.", "sec-weakmap.prototype."
+		stacks, asyncStacks  = "sec-disposablestack.prototype.", "sec-asyncdisposablestack.prototype."
+	)
 
 	runs, reads, defers := leaving(runsCallbacks), leaving(readsCallbacks), leaving(defersCallbacks)
 	changes, stores := behaving(readsCallbacks), behaving(keepsCallbacks)
@@ -401,10 +413,12 @@ func collectionFunctions() []endingGroup {
 		{weakSetTypeName, weakSetClauses, deleteMethod, changes},
 		{weakSetTypeName, weakSetClauses, hasMethod, reads},
 		{"WeakRef", "sec-weak-ref.prototype.", "deref", reads},
-		{disposableStack, "sec-disposablestack.prototype.", "adopt defer move use", stores},
-		{disposableStack, "sec-disposablestack.prototype.", "dispose", stores.runningHeld()},
-		{asyncDisposableStack, "sec-asyncdisposablestack.prototype.", "adopt defer move use", stores},
-		{asyncDisposableStack, "sec-asyncdisposablestack.prototype.", "disposeAsync", stores.runningHeld()},
+		{disposableStack, stacks, "adopt defer", stores.callingLater()},
+		{disposableStack, stacks, "move use", stores},
+		{disposableStack, stacks, "dispose", stores.runningHeld()},
+		{asyncDisposableStack, asyncStacks, "adopt defer", stores.callingLater()},
+		{asyncDisposableStack, asyncStacks, "move use", stores},
+		{asyncDisposableStack, asyncStacks, "disposeAsync", stores.runningHeld()},
 		{mapTypeName, keyed, getOrInsertMethod, stores},
 		{mapTypeName, keyed, getOrInsertComputedMethod, fills},
 		{weakMapTypeName, weak, getOrInsertMethod, stores},

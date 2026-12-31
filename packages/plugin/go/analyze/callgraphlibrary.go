@@ -99,6 +99,7 @@ func (flow *programFlow) runListed(run *libraryRun, owner string) {
 	flow.runOwn(run)
 	flow.runEntries(run)
 	flow.passLater(run)
+	flow.missLater(run)
 	flow.noteTrees(run)
 	flow.raise(run)
 	flow.react(run)
@@ -192,6 +193,25 @@ func (flow *programFlow) passLater(run *libraryRun) {
 				flow.pass(&passing, flow.function(held.node))
 			}
 		})
+	}
+}
+
+// missLater notes the functions of a package that a timer, an event or a DisposableStack calls later:
+// nothing shows that they end, and no place of the program calls them.
+func (flow *programFlow) missLater(run *libraryRun) {
+	if flow.given != nil || run.behaviour.callbacks != defersCallbacks && !run.behaviour.later {
+		return
+	}
+
+	runs := &callbackRuns{given: newCell(), returned: newCell(), entered: map[*entity]bool{}}
+	note := func(held *entity) {
+		if held.kind == packageEntity {
+			flow.runCallback(run.call.site, runs, held)
+		}
+	}
+
+	for _, argument := range run.call.arguments {
+		flow.each(argument, note)
 	}
 }
 

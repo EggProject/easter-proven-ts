@@ -437,6 +437,21 @@ func TestCallsThatOnlyRead(test *testing.T) {
 	expectPrograms(test, "calls-that-only-read.txt")
 }
 
+// Code of the program that stands in the place of an element runs in every method of the library,
+// and is no other method.
+func TestAccessorsInAList(test *testing.T) {
+	test.Parallel()
+
+	expectPrograms(test, "accessors-in-a-list.txt")
+}
+
+// Nothing shows that a function of a package ends, also where the library calls it and not the program.
+func TestFunctionsOfPackagesGivenToTheLibrary(test *testing.T) {
+	test.Parallel()
+
+	expectPrograms(test, "functions-of-packages-given-to-the-library.txt")
+}
+
 // TestConstantsOutsideOfAFunction verifies that a constant has the number or the text that the program
 // writes for it, and that no other name outside of a function has one.
 func TestConstantsOutsideOfAFunction(test *testing.T) {

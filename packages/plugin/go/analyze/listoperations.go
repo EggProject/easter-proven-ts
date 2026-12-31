@@ -60,6 +60,10 @@ const (
 // counts at their call, so they are left out.
 func (replaced listReplacement) isAbout(asked []string) bool {
 	return replaced.operations == nil || slices.ContainsFunc(replaced.operations, func(operation string) bool {
+		if operation == elementAccessor {
+			return true
+		}
+
 		if len(asked) == settings.EmptyLength {
 			return isListOperation(operation) || replaced.makes &&
 				!slices.Contains([]string{hasMethod, includesMethod, addMethod, setMethod}, operation)
@@ -80,6 +84,15 @@ func (analyzer *Analyzer) replacedOperationOf(list *shimast.Node, operations ...
 	}
 
 	return ""
+}
+
+// replacesOperation reports whether the program can give a list another method of a name. An accessor in
+// the place of an element is none: the method of the library then runs the code of the accessor.
+func (analyzer *Analyzer) replacesOperation(list *shimast.Node, method string) bool {
+	return slices.ContainsFunc(analyzer.searchListReplacements().all, func(replaced listReplacement) bool {
+		return (replaced.operations == nil || slices.Contains(replaced.operations, method)) &&
+			analyzer.replaces(replaced, list)
+	})
 }
 
 // replaces reports whether the list of an expression can be one with the operations of a
@@ -505,7 +518,7 @@ func (analyzer *Analyzer) namesWrittenBy(call *shimast.Node, name string) []stri
 	case name == assignMethod:
 		return withoutLength(withoutEndedStep(analyzer.namesGivenBy(analyzer.typesOfAll(others)), others))
 	case name == definePropertiesMethod:
-		return withElements(analyzer.namesGivenBy(analyzer.typesOfAll(others)))
+		return withElements(orUnknown(analyzer.namesGivenBy(analyzer.typesOfAll(others))))
 	case name == definePropertyMethod &&
 		(len(others) == singleArgument || !givesOnlyData(others[settings.SecondArgument])):
 		return withElements(analyzer.namesOf(others[settings.FirstElement]))
@@ -521,12 +534,25 @@ func withoutLength(names []string) []string {
 	return slices.DeleteFunc(names, func(name string) bool { return name == lengthProperty })
 }
 
-// withElements gives nil when one of the names of getters can be the place of an element: code of
-// the program then runs at every read of the list, and can put more into it
+// orUnknown gives nil for names when there are none: a type without a member hides those of the object.
+func orUnknown(names []string) []string {
+	if len(names) == settings.EmptyLength {
+		return nil
+	}
+
+	return names
+}
+
+// elementAccessor stands among the operations for an accessor in the place of an element.
+const elementAccessor = "[]"
+
+// withElements adds elementAccessor when one of the names of accessors, which are nil when nobody knows
+// them, can be the place of an element: code of the program then runs at every read of the list, and
+// can put more into it
 // (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-ordinaryget).
 func withElements(names []string) []string {
-	if len(names) == settings.EmptyLength || slices.ContainsFunc(names, isNumberName) {
-		return nil
+	if names != nil && (len(names) == settings.EmptyLength || slices.ContainsFunc(names, isNumberName)) {
+		return append(names, elementAccessor)
 	}
 
 	return names

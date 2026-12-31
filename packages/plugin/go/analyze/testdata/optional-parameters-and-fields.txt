@@ -38,7 +38,7 @@ want: [CP100] Contract violated: value assigned to o.item in f
 export function f(o: { item?: PositiveOrZeroNumber }, n: number | undefined): void { o.item = n; }
 
 === optional field read after undefined
-want: [CP100] Contract violated: return value of f
+want: [CP200] Contract not proven for return value of f
 export function f(o: { item?: PositiveOrZeroNumber }): PositiveOrZeroNumber { o.item = undefined; return o.item!; }
 
 === field that is not optional
