@@ -15,11 +15,19 @@ Every setup has the same `tsconfig.json` entry, see [Getting started](https://gi
 
 ```ts
 import { defineConfig } from "vite";
+import path from "node:path";
 import ttsc from "@ttsc/unplugin/vite";
 
 export default defineConfig({
   plugins: [ttsc()],
+  resolve: { alias: { "@": path.join(import.meta.dirname, "src") } },
 });
+```
+
+The line `resolve` is needed only for imports such as `@/cart`. TypeScript does not read it in `ttsc check`, so [tsconfig.json](https://github.com/EggProject/easter-proven-ts/blob/main/examples/vanilla-vite/tsconfig.json) names the same folder:
+
+```json
+    "paths": { "@/*": ["./src/*"] },
 ```
 
 With React, `ttsc()` stands before `react()`, because the plugin has to see the types before they are removed:
