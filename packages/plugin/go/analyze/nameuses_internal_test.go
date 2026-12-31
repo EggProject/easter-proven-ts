@@ -129,7 +129,8 @@ func TestHelpersWithOneNameAreNumbered(test *testing.T) {
 		secondName   = 2
 	)
 
-	edits := newFileEdits(nil, onlyFile(loaded(test, "export {};\n")))
+	analyzer := loaded(test, "export {};\n")
+	edits := newFileEdits(analyzer, onlyFile(analyzer))
 	given := func(base string) string {
 		name := edits.uniqueName(base)
 		edits.helpers[name] = new(shape)

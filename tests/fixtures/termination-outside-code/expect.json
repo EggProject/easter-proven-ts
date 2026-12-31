@@ -457,19 +457,19 @@
       "module": "hidden-conversions.js",
       "expression": "module.readByAny()",
       "throws": "ContractViolation",
-      "message": "the loop that reads listByAny (src/hidden-conversions.ts:20) was stopped: other code changes its size while the loop runs"
+      "message": "the loop that reads listByAny (src/hidden-conversions.ts:21) was stopped: other code changes its size while the loop runs"
     },
     {
       "module": "hidden-conversions.js",
       "expression": "module.describeByParameter()",
       "throws": "ContractViolation",
-      "message": "contract string violated at describe parameter name (src/hidden-conversions.ts:33): got object"
+      "message": "contract string violated at describe parameter name (src/hidden-conversions.ts:34): got object"
     },
     {
       "module": "hidden-conversions.js",
       "expression": "module.describeIndexByParameter()",
       "throws": "ContractViolation",
-      "message": "contract string violated at describeByIndex parameter name (src/hidden-conversions.ts:40): got object"
+      "message": "contract string violated at describeByIndex parameter name (src/hidden-conversions.ts:41): got object"
     },
     {
       "module": "private-methods.js",

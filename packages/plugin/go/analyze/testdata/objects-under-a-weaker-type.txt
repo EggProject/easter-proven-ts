@@ -209,3 +209,192 @@ export function deep({ shelf: { chosen } }: { shelf: Shelf }): void { chosen.pri
 export function inTuple([{ chosen }]: [Shelf]): void { chosen.price = -1; }
 export function either({ chosen }: Shelf | Other): void { chosen.price = -1; }
 export function read({ chosen }: Shelf): number { return chosen.price; }
+=== an optional field that is written with undefined
+interface Offer { price?: PositiveOrZeroNumber }
+export function clear(offer: Offer): void { offer.price = undefined; }
+export function clearByName(offer: Offer): void { offer["price"] = undefined; }
+export function set(offer: Offer, value: PositiveOrZeroNumber | undefined): PositiveOrZeroNumber { offer.price = value; return offer.price === undefined ? 0 : offer.price; }
+=== undefined that is written through a type with an optional field
+want: Contract not proven for return value of second
+want: Contract not proven for return value of held
+want: Contract not proven for value assigned to other.price in chosen
+interface Weak { price?: PositiveOrZeroNumber }
+interface Holder { inner: Weak }
+export function second(item: Good): PositiveOrZeroNumber { const other: Weak = item; other.price = undefined; return item.price; }
+export function held(item: Good): PositiveOrZeroNumber { const holder: Holder = { inner: item }; holder.inner.price = undefined; return item.price; }
+export function chosen(item: Good, spare: Weak, flag: boolean): PositiveOrZeroNumber { const other = flag ? item : spare; other.price = undefined; return item.price; }
+=== undefined that is written through a type with undefined in a union
+want: Contract not proven for return value of second
+want: Contract not proven for return value of held
+want: Contract not proven for value assigned to other.price in chosen
+interface Weak { price: PositiveOrZeroNumber | undefined }
+interface Holder { inner: Weak }
+export function second(item: Good): PositiveOrZeroNumber { const other: Weak = item; other.price = undefined; return item.price; }
+export function held(item: Good): PositiveOrZeroNumber { const holder: Holder = { inner: item }; holder.inner.price = undefined; return item.price; }
+export function chosen(item: Good, spare: Weak, flag: boolean): PositiveOrZeroNumber { const other = flag ? item : spare; other.price = undefined; return item.price; }
+=== an object behind the type of a text that a later function changes
+want: Contract not proven for asserted value value as unknown as Item in change
+interface Named { text: string }
+interface Box { text: Item | string }
+const saved: Item[] = [];
+function change(value: string): void { (value as unknown as Item).price = 2; }
+export function run(): void { const item: Item = { price: 1 }; const box: Box = { text: item }; const { text } = box as unknown as Named; setTimeout((): void => { change(text); }, 0); saved.push(item); }
+=== a part of an object that is a text by its type
+want: Contract not proven for asserted value named as unknown as { text: Item } in change
+interface Named { text: string }
+export function change(named: Named): void { (named as unknown as { text: Item }).text.price = 2; }
+=== an element and a type parameter that are texts by their type
+want: Contract not proven for asserted value names as unknown as Item[] in change
+want: Contract not proven for asserted value name as unknown as Item in generic
+export function change(names: string[]): void { for (const one of names as unknown as Item[]) { one.price = 2; } }
+export function generic<Text extends string>(name: Text): void { (name as unknown as Item).price = 2; }
+=== a text under the type unknown that gets the type of an object
+want: Contract not proven for asserted value hidden as Item in change
+export function change(text: string): void { const hidden: unknown = text; (hidden as Item).price = 2; }
+=== assertions that uncover no object
+type Name = string & { readonly brand: "Name" };
+export function named(value: string): number { return (value as unknown as Name).length; }
+export function measured(value: string): number { const one: unknown = value; return (one as { length: number }).length; }
+export function parsed(text: string): number { return (JSON.parse(text) as Item).price; }
+export function given(value: unknown): number { return (value as Item).price; }
+export function either(value: string | Item): number { return (value as Item).price; }
+export function empty(): boolean { const none = null as unknown as Item | null; return none === null; }
+export function keyed(item: { text: string }): number { return (item as unknown as Record<string, string>)["text"]?.length ?? 0; }
+=== an object of a class that any and unknown hide behind an array
+want: Contract not proven for asserted value hidden in anyList
+want: Contract not proven for asserted value hidden as number[] in unknownList
+want: Contract not proven for asserted value hidden in anyText
+class Late { forEach(callback: (value: number) => void): void { setTimeout((): void => { callback(1); }, 0); } }
+export function anyList(): number { const hidden: any = new Late(); const list: number[] = hidden; return list.length; }
+export function unknownList(): number { const hidden: unknown = new Late(); const list = hidden as number[]; return list.length; }
+export function anyText(): string { const item: Item = { price: 1 }; const hidden: any = item; const text: string = hidden; return text; }
+=== a value of the type any that can be what it is declared as
+export function parsed(text: string): number { const list: number[] = JSON.parse(text); return list.length; }
+export function list(): number { const hidden: any = [1, 2]; const numbers: number[] = hidden; return numbers.length; }
+export function text(): string { const hidden: any = "a"; const name: string = hidden; return name; }
+=== a text that gets the type of an object beside other types
+want: Contract not proven for asserted value text as unknown as Item & { tax: number } in both
+want: Contract not proven for asserted value text as unknown as object in anyObject
+want: Contract not proven for asserted value text as unknown as Item | undefined in missing
+want: Contract not proven for asserted value text as unknown as Item | number in other
+want: Contract not proven for asserted value text as unknown as Special in generic
+want: Contract not proven for asserted value hidden as Item | undefined in hiddenText
+export function both(text: string): void { (text as unknown as Item & { tax: number }).price = 2; }
+export function anyObject(text: string): void { const one = text as unknown as object; (one as Item).price = 2; }
+export function missing(text: string): void { const one = text as unknown as Item | undefined; if (one !== undefined) { one.price = 2; } }
+export function other(text: string): void { const one = text as unknown as Item | number; if (typeof one !== "number") { one.price = 2; } }
+export function generic<Special extends Item>(text: string): void { (text as unknown as Special).price = 2; }
+export function hiddenText(text: string): void { const hidden: unknown = text; const one = hidden as Item | undefined; if (one !== undefined) { one.price = 2; } }
+=== a part that is a text by its type and can be missing or stands in a collection
+want: Contract not proven for asserted value named as unknown as { text?: Item } in optional
+want: Contract not proven for asserted value named as unknown as { text: Item } in missing
+want: Contract not proven for asserted value names as unknown as Record<string, Item> in keyed
+want: Contract not proven for asserted value names as unknown as Set<Item> in listed
+want: Contract not proven for asserted value pair as unknown as [string, Item] in paired
+interface Named { text: string }
+export function optional(named: { text?: string }): void { const one = (named as unknown as { text?: Item }).text; if (one !== undefined) { one.price = 2; } }
+export function missing(named: Named | undefined): void { (named as unknown as { text: Item }).text.price = 2; }
+export function keyed(names: Record<string, string>): void { const one = (names as unknown as Record<string, Item>)["a"]; if (one !== undefined) { one.price = 2; } }
+export function listed(names: Set<string>): void { for (const one of names as unknown as Set<Item>) { one.price = 2; } }
+export function paired(pair: [Item, string]): void { (pair as unknown as [string, Item])[1].price = 2; }
+=== a text that a variable gets as any under the type of an object
+want: Contract not proven for asserted value hidden in change
+export function change(text: string): void { const hidden: any = text; const item: Item = hidden; item.price = 2; }
+=== assertions between two objects and of what can be a text
+interface First { price: number; label: string }
+interface Second { price: number; tax: number }
+export function paired(pair: [string, First]): number { return (pair as unknown as [string, Second])[1].price; }
+export function last(pair: [...string[], First]): number { return (pair as unknown as [Second])[0].price; }
+export function keyed(pairs: Map<string, First>): number { let price = 0; for (const [, one] of pairs as unknown as Map<string, Second>) { price = one.price; } return price; }
+export function chosen(text: string): number { const one = text as unknown as Item | "none"; return one === "none" ? 0 : 1; }
+export function measured<Text extends { length: number }>(text: string): number { return (text as unknown as Text).length; }
+export function open<Value>(text: string): Value { return text as unknown as Value; }
+export function negative(): number { return (-1 as unknown as Item).price; }
+export function changed(first: First): void { const box: any = { item: "" }; box.item = first; const next = box as { item: First }; next.item.price = 1; }
+export function declared(text: string): number { const hidden: any = text; const item: { length: number } = hidden; return item.length; }
+=== an object that a constant of the type unknown hides behind a comparison
+want: Contract not proven for asserted value hidden as Item in text
+want: Contract not proven for asserted value hidden as number[] in truthy
+want: Contract not proven for asserted value hidden as number[] in object
+class Late { forEach(callback: (value: number) => void): void { setTimeout((): void => { callback(1); }, 0); } }
+export function text(value: string): void { const hidden: unknown = value; if (hidden !== null && hidden !== undefined) { (hidden as Item).price = 2; } }
+export function truthy(): number { const hidden: unknown = new Late(); if (hidden) { const list = hidden as number[]; return list.length; } return 0; }
+export function object(): number { const hidden: unknown = new Late(); if (typeof hidden === "object" && hidden !== null) { const list = hidden as number[]; return list.length; } return 0; }
+=== a value of the type unknown that a comparison shows to be what it is
+export function item(value: Item): number { const hidden: unknown = value; if (typeof hidden === "object" && hidden !== null) { return (hidden as Item).price; } return 0; }
+export function list(): number { const hidden: unknown = [1]; if (hidden) { const numbers = hidden as number[]; return numbers.length; } return 0; }
+=== a part of an object behind unknown that is a text by its type
+want: Contract not proven for asserted value hidden as { text: Item } in change
+interface Named { text: string }
+export function change(named: Named): void { const hidden: unknown = named; (hidden as { text: Item }).text.price = 2; }
+=== a text in a member of any that gets the type of an object beside others
+want: Contract not proven for asserted value box.text as Item | undefined in missing
+want: Contract not proven for asserted value box.text as object in anyObject
+export function missing(text: string): void { const box: any = { text }; const one = box.text as Item | undefined; if (one !== undefined) { one.price = 2; } }
+export function anyObject(text: string): void { const box: any = { text }; const one = box.text as object; (one as Item).price = 2; }
+=== a member of any that is undefined or fits a text
+export function absent(): number { const box: any = { text: undefined }; const one = box.text as Item | undefined; return one === undefined ? 0 : one.price; }
+export function measured(text: string): number { const box: any = { text }; const one = box.text as { length: number } | undefined; return one === undefined ? 0 : one.length; }
+=== texts that are iterated as objects
+want: Contract not proven for asserted value pairs as unknown as Iterable<[string, Item]> in keyed
+want: Contract not proven for asserted value names as unknown as Iterable<Item> in listed
+export function keyed(pairs: Map<string, string>): void { for (const [, one] of pairs as unknown as Iterable<[string, Item]>) { one.price = 2; } }
+export function listed(names: string[]): void { for (const one of names as unknown as Iterable<Item>) { one.price = 2; } }
+=== a Map that is iterated under another type of its values
+interface First { price: number; label: string }
+interface Second { price: number; tax: number }
+export function keyed(pairs: Map<string, First>): number { let price = 0; for (const [, one] of pairs as unknown as Iterable<[string, Second]>) { price = one.price; } return price; }
+=== texts under names and under keys
+want: Contract not proven for asserted value names as unknown as Record<string, Item> in named
+want: Contract not proven for asserted value names as unknown as { first: Item } in keyed
+export function named(names: { first: string }): void { const one = (names as unknown as Record<string, Item>)["first"]; if (one !== undefined) { one.price = 2; } }
+export function keyed(names: Record<string, string>): void { (names as unknown as { first: Item }).first.price = 2; }
+=== an object beside a text under keys
+interface First { price: number; label: string }
+export function keyed(names: { title: string; first: First }): number { return (names as unknown as Record<string, Item>)["first"]?.price ?? 0; }
+=== an awaited assertion that hides an object
+want: Contract not proven for asserted value item as unknown as number in awaited
+export async function awaited(item: Item): Promise<number> { const hidden = await (item as unknown as number); return hidden; }
+=== an object of a class behind a list that can be missing or has a fixed length
+want: Contract not proven for asserted value hidden in optional
+want: Contract not proven for asserted value late as unknown as number[] in missing
+want: Contract not proven for asserted value late as unknown as [number] in tuple
+class Late { forEach(callback: (value: number) => void): void { setTimeout((): void => { callback(1); }, 0); } }
+export function optional(): number { const hidden: any = new Late(); const list: number[] | undefined = hidden; return list === undefined ? 0 : list.length; }
+export function missing(late: Late | undefined): number { const list = late as unknown as number[]; return list.length; }
+export function tuple(late: Late): number { const list = late as unknown as [number]; return list.length; }
+=== an object behind a branded text and a type parameter of a text
+want: Contract not proven for asserted value item as unknown as Name in branded
+want: Contract not proven for asserted value item as unknown as Text in generic
+type Name = string & { readonly brand: "Name" };
+export function branded(item: Item): Name { const name = item as unknown as Name; return name; }
+export function generic<Text extends string>(item: Item): Text { const name = item as unknown as Text; return name; }
+=== a value of the type unknown that is a text after a comparison
+export function compared(value: unknown): string { if (value !== null && value !== undefined) { return value as string; } return ""; }
+export function chosen(value: unknown): string { return value ? (value as string) : ""; }
+=== an object without members behind a number
+want: Contract not proven for asserted value new Marker() as unknown as number in ofClass
+want: Contract not proven for asserted value value as unknown as number in anyObject
+class Marker {}
+export function ofClass(): number { const hidden = new Marker() as unknown as number; return hidden; }
+export function anyObject(value: object): number { const hidden = value as unknown as number; return hidden; }
+=== a function that gives a text by its type
+want: Contract not proven for asserted value get as unknown as () => Item in called
+want: Contract not proven for asserted value named as unknown as { name(): Item } in method
+export function called(get: () => string): void { const made = get as unknown as () => Item; made().price = 2; }
+export function method(named: { name(): string }): void { (named as unknown as { name(): Item }).name().price = 2; }
+=== a promise of a text that is made where it is awaited
+want: Contract not proven for asserted value Promise.resolve(text) as unknown as Promise<Item> in made
+export async function made(text: string): Promise<void> { const one = await (Promise.resolve(text) as unknown as Promise<Item>); one.price = 2; }
+=== texts under keys of another kind
+want: Contract not proven for asserted value names as unknown as Record<string, Item> in numbered
+want: Contract not proven for asserted value names as unknown as Record<string, Item> in patterned
+export function numbered(names: Record<number, string>): void { const one = (names as unknown as Record<string, Item>)["1"]; if (one !== undefined) { one.price = 2; } }
+export function patterned(names: { [key: `a${string}`]: string }): void { const one = (names as unknown as Record<string, Item>)["ab"]; if (one !== undefined) { one.price = 2; } }
+=== right assertions between lists, functions and promises
+interface First { price: number; label: string; twin(): First }
+interface Second { price: number; tax: number; twin(): Second }
+export function twin(value: First): number { return (value as unknown as Second).twin().price; }
+export function list(value: number[] | undefined): number { const one = value as unknown as readonly number[] | undefined; return one === undefined ? 0 : one.length; }
+export function tuple(value: number[]): number { const one = value as unknown as [number]; return one.length; }
+export async function awaited(text: string): Promise<number> { return (await (Promise.resolve(text) as Promise<string>)).length; }

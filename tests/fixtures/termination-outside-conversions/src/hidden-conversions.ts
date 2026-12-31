@@ -1,5 +1,5 @@
 // A conversion runs code of the project behind the type of a text or a number, which an
-// assertion gives the object. The build stops at each such assertion.
+// assertion gives the object, or a constant of the type any. The build stops at each of them.
 
 const listByAssertion: number[] = [1];
 const loudByAssertion = {
@@ -311,6 +311,27 @@ export function readBySet(): string {
   const name = loudBySet as unknown as string;
   let last = "";
   for (const value of setBySet) {
+    last = `${name}${value}`;
+  }
+  return last;
+}
+
+const listByAny: number[] = [1];
+const loudByAny = {
+  toString(): string {
+    listByAny.push(1);
+    return "a";
+  },
+  valueOf(): number {
+    listByAny.push(1);
+    return 0;
+  },
+};
+export function readByAny(): string {
+  const hidden: any = loudByAny;
+  const name: string = hidden;
+  let last = "";
+  for (const value of listByAny) {
     last = `${name}${value}`;
   }
   return last;

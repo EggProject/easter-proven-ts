@@ -113,6 +113,12 @@
         "contains": [
           "Contract not proven for asserted value loudBySet as unknown as string in readBySet"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 332,
+        "contains": ["Contract not proven for asserted value hidden in readByAny"]
       }
     ]
   }

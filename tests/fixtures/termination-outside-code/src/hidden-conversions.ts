@@ -15,7 +15,8 @@ const loudByAny = {
 };
 export function readByAny(): string {
   const hidden: any = loudByAny;
-  const name: string = hidden;
+  let name: string = "";
+  name = hidden;
   let last = "";
   for (const value of listByAny) {
     last = `${name}${value}`;

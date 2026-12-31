@@ -113,6 +113,12 @@
       {
         "code": "CP200",
         "file": "src/object-holds-itself.ts",
+        "line": 6,
+        "contains": ["Contract not proven for asserted value box.count as unknown as Box in depth"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-holds-itself.ts",
         "line": 7,
         "contains": ["End not proven for the recursion depth -> depth."]
       },

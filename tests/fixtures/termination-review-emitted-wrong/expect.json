@@ -351,6 +351,14 @@
       {
         "code": "CP200",
         "file": "src/lengths.ts",
+        "line": 14,
+        "contains": [
+          "Contract not proven for asserted value { length: -1 } as unknown as readonly Item[] | string in literal"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths.ts",
         "line": 15,
         "contains": ["Contract not proven for return value of noUnion."]
       },

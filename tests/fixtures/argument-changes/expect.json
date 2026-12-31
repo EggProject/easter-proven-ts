@@ -17,6 +17,15 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/any-assigned-member.ts",
+        "line": 14,
+        "contains": [
+          "Contract not proven for asserted value box.n as unknown as Item in f",
+          "no object by its type, which the assertion gives the type of one"
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/any-assigned-member.ts",
         "line": 19,
@@ -44,6 +53,15 @@
         "contains": [
           "Not proven that f goes on after this await",
           "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-awaited.ts",
+        "line": 11,
+        "contains": [
+          "Contract not proven for asserted value n as unknown as Item in f",
+          "no object by its type, which the assertion gives the type of one"
         ]
       },
       {
@@ -79,6 +97,15 @@
       {
         "code": "CP200",
         "file": "src/any-destructured.ts",
+        "line": 11,
+        "contains": [
+          "Contract not proven for asserted value n as unknown as Item in f",
+          "no object by its type, which the assertion gives the type of one"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-destructured.ts",
         "line": 16,
         "contains": ["Contract not proven for return value of use"]
       },
@@ -87,6 +114,15 @@
         "file": "src/any-element.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-element.ts",
+        "line": 11,
+        "contains": [
+          "Contract not proven for asserted value list[0] as unknown as Item in f",
+          "no object by its type, which the assertion gives the type of one"
+        ]
       },
       {
         "code": "CP401",
@@ -107,6 +143,15 @@
         "file": "src/any-in-literal.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-in-literal.ts",
+        "line": 10,
+        "contains": [
+          "Contract not proven for asserted value box.n as unknown as Item in f",
+          "no object by its type, which the assertion gives the type of one"
+        ]
       },
       {
         "code": "CP200",
@@ -132,6 +177,15 @@
       {
         "code": "CP200",
         "file": "src/any-iterated.ts",
+        "line": 12,
+        "contains": [
+          "Contract not proven for asserted value n as unknown as Item in f",
+          "no object by its type, which the assertion gives the type of one"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-iterated.ts",
         "line": 18,
         "contains": ["Contract not proven for return value of use"]
       },
@@ -140,6 +194,15 @@
         "file": "src/any-returned-as-number.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-returned-as-number.ts",
+        "line": 14,
+        "contains": [
+          "Contract not proven for asserted value n as unknown as Item in f",
+          "no object by its type, which the assertion gives the type of one"
+        ]
       },
       {
         "code": "CP401",
@@ -168,6 +231,15 @@
         "contains": ["a is returned: item is declared outside this function"]
       },
       {
+        "code": "CP200",
+        "file": "src/any-returned-inside.ts",
+        "line": 13,
+        "contains": [
+          "Contract not proven for asserted value hide() as unknown as Item in f",
+          "no object by its type, which the assertion gives the type of one"
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/any-returned-inside.ts",
         "line": 18,
@@ -188,6 +260,15 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/any-to-number-parameter-direct.ts",
+        "line": 9,
+        "contains": [
+          "Contract not proven for asserted value n as unknown as Item in lower",
+          "no object by its type, which the assertion gives the type of one"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/any-to-number-parameter-direct.ts",
         "line": 15,
@@ -198,6 +279,15 @@
         "file": "src/any-to-number-parameter.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-to-number-parameter.ts",
+        "line": 9,
+        "contains": [
+          "Contract not proven for asserted value n as unknown as Item in lower",
+          "no object by its type, which the assertion gives the type of one"
+        ]
       },
       {
         "code": "CP401",
@@ -432,6 +522,15 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/as-any-argument.ts",
+        "line": 9,
+        "contains": [
+          "Contract not proven for asserted value n as unknown as Item in lower",
+          "no object by its type, which the assertion gives the type of one"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/as-any-argument.ts",
         "line": 14,
@@ -442,6 +541,15 @@
         "file": "src/assert-lie.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/assert-lie.ts",
+        "line": 10,
+        "contains": [
+          "Contract not proven for asserted value n as unknown as Item in lower",
+          "no object by its type, which the assertion gives the type of one"
+        ]
       },
       {
         "code": "CP401",
@@ -2065,6 +2173,15 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/guard-lie-direct.ts",
+        "line": 12,
+        "contains": [
+          "Contract not proven for asserted value n as unknown as Item in lower",
+          "no object by its type, which the assertion gives the type of one"
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/guard-lie-direct.ts",
         "line": 23,
@@ -2083,6 +2200,15 @@
         "file": "src/guard-lie.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/guard-lie.ts",
+        "line": 15,
+        "contains": [
+          "Contract not proven for asserted value n as unknown as Item in f",
+          "no object by its type, which the assertion gives the type of one"
+        ]
       },
       {
         "code": "CP401",
@@ -2272,6 +2398,12 @@
         "file": "src/lie-any.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lie-any.ts",
+        "line": 10,
+        "contains": ["Contract not proven for asserted value any in f"]
       },
       {
         "code": "CP200",
@@ -5153,9 +5285,27 @@
       },
       {
         "code": "CP200",
+        "file": "src/lie-field.ts",
+        "line": 11,
+        "contains": [
+          "Contract not proven for asserted value m as unknown as Item in f",
+          "no object by its type, which the assertion gives the type of one"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/lie-variable.ts",
         "line": 9,
         "contains": ["Contract not proven for asserted value item as unknown as number in f"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lie-variable.ts",
+        "line": 10,
+        "contains": [
+          "Contract not proven for asserted value n as unknown as Item in f",
+          "no object by its type, which the assertion gives the type of one"
+        ]
       },
       {
         "code": "CP200",

@@ -116,6 +116,11 @@ func (prover *prover) yieldExpression(node *shimast.Node) value {
 func (prover *prover) settled(node, typed *shimast.Node) value {
 	if call := skipOuter(node); call.Kind == shimast.KindCallExpression {
 		if result, found := prover.settledCall(call, typed); found {
+			// The assertion speaks of the promise, and result is what the promise gives.
+			if assertion := outerAssertion(node); assertion != nil {
+				prover.obligateAssertedType(assertion, unknownValue())
+			}
+
 			return result
 		}
 	}

@@ -332,6 +332,14 @@
       },
       {
         "code": "CP200",
+        "file": "src/writes.ts",
+        "line": 5,
+        "contains": [
+          "Contract not proven for asserted value list as unknown as Uint8Array in bytesAssertedWrong"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/bound.ts",
         "line": 1,
         "contains": ["End not proven for the for...of over all in fAddOtherKeyWrong."]
