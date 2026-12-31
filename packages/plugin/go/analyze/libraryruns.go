@@ -96,23 +96,37 @@ func matchGetters() []string { return append(flagGetters(), flagsName, "lastInde
 // key of one of its kinds.
 func (analyzer *Analyzer) runMembers(key memberKey) []memberFunction {
 	index := analyzer.memberIndex()
-	if known, found := index.runs[key]; found {
-		return known
+
+	known, found := index.runs[key]
+	if !found {
+		named := index.membersOfRun(memberKey{name: key.name, kind: key.kind.run()})
+		if len(named) == settings.EmptyLength && key.name != anyName {
+			// Behind each such name are the same functions: those under a name that is not known.
+			known = analyzer.runMembers(memberKey{name: anyName, kind: key.kind})
+		} else {
+			known = index.allRun(key, named)
+		}
+
+		index.runs[key] = known
 	}
 
-	members := slices.Concat(index.membersOfRun(memberKey{name: key.name, kind: key.kind &^ onlyPlaced}),
+	return known
+}
+
+// allRun adds the functions under a name that is not known to those that a key names.
+func (index *memberIndex) allRun(key memberKey, named []memberFunction) []memberFunction {
+	members := slices.Concat(named,
 		index.functions[memberKey{name: anyName, kind: calledMember}],
 		index.functions[memberKey{name: anyName, kind: getterMember}])
-	if key.kind&onlyPlaced != noFlags || key.kind == placedMember || key.kind == streamMember {
+	if key.kind&onlyPlaced != noFlags || key.kind.run() == placedMember || key.kind.run() == streamMember {
 		members = slices.DeleteFunc(members, func(member memberFunction) bool { return !index.reachesLibrary(member) })
 	}
 
 	members = slices.DeleteFunc(members, func(member memberFunction) bool {
-		return member.text && index.runsUnderSymbol(key.kind)
+		return member.text && index.runsUnderSymbol(key.kind) || key.kind&onlyShown != noFlags && member.isConcealed()
 	})
-	index.runs[key] = distinct(members)
 
-	return index.runs[key]
+	return distinct(members)
 }
 
 // distinct leaves each member out that is there twice. A function that is put
@@ -216,7 +230,8 @@ func (index *memberIndex) steps() []memberFunction {
 // reachesLibrary reports whether a function can stand in an object that the
 // library made, without a class that extends one of the library.
 func (index *memberIndex) reachesLibrary(member memberFunction) bool {
-	return member.placed || index.moves || member.written && (member.into == nil || index.fromLibrary(member.into))
+	return member.placed || index.movesInto(member) || member.isConcealed() && index.fillsLibrary() ||
+		member.written && (member.into == nil || index.fromLibrary(member.into))
 }
 
 // resolvers are the functions that the static methods of Promise run to make a
@@ -271,7 +286,8 @@ func (analyzer *Analyzer) disturbedByLibrary(values []*shimast.Node, kinds ...me
 	result := noDisturbance()
 
 	for _, kind := range analyzer.kindsRunFor(values, kinds) {
-		disturbed := analyzer.disturbanceByName(memberKey{name: anyName, kind: kind})
+		disturbed := analyzer.disturbanceByName(
+			analyzer.shownFor(memberKey{name: anyName, kind: kind}, analyzer.typesOfValues(values)...))
 		disturbed.others = disturbed.others || disturbed.hands && kind.givesValues()
 		result = result.joined(&disturbed)
 	}
@@ -336,7 +352,7 @@ func (analyzer *Analyzer) isMadeInPlace(value *shimast.Node) bool {
 // the one that instanceof asks about.
 func (kind memberKind) givesValues() bool {
 	return slices.Contains(
-		[]memberKind{setMember, matchMember, instanceMember, writeMember, speciesMember, proxyMember}, kind&^onlyPlaced)
+		[]memberKind{setMember, matchMember, instanceMember, writeMember, speciesMember, proxyMember}, kind.run())
 }
 
 // canBeObject reports whether a value can be an object: its own type says so,
@@ -446,10 +462,13 @@ func outermostFunction(node *shimast.Node) *shimast.Node {
 }
 
 func (analyzer *Analyzer) isOrHoldsMember(node *shimast.Node) bool {
-	name, _ := analyzer.nameWrittenIn(node)
-	_, runs := analyzer.declaredFunction(node, name)
+	_, runs := analyzer.declaredFunction(node)
+	_, known := analyzer.nameWrittenIn(node)
+	value := writtenInitializer(node)
 
-	return runs || node.ForEachChild(analyzer.isOrHoldsMember)
+	return runs && (value == nil ||
+		!isLiteralValue(value) && (known || analyzer.holdsFunction(value) || analyzer.canBeObject(value))) ||
+		node.ForEachChild(analyzer.isOrHoldsMember)
 }
 
 // collectDisguise finds an assertion that gives a function a type that cannot

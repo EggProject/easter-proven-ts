@@ -61,6 +61,11 @@ func (walker *ownershipWalker) implicitly(object *shimast.Node, functions []memb
 func (walker *ownershipWalker) implicitlyHeld(
 	node *shimast.Node, holders []*holder, functions []memberFunction, what string,
 ) {
+	// What they do besides using the object counts for whoever runs this code.
+	for _, member := range functions {
+		walker.runs(walker.analyzer.effectsBehind(member))
+	}
+
 	if len(functions) == settings.EmptyLength || len(holders) == settings.EmptyLength {
 		return
 	}

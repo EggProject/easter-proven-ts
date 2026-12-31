@@ -137,23 +137,18 @@ func (analyzer *Analyzer) isMethodReplaced(name string) bool {
 }
 
 // isReplacedIn is isMethodReplaced for a class that a namespace, a class or an object
-// literal holds, here its declaration: a value that is put into another object under a
-// name that is not known replaces nothing in this one, new cannot run an arrow function,
-// and Object.assign writes the member, too.
+// literal holds, here its declaration: a value that is put into another object replaces
+// nothing in this one, new cannot run an arrow function, and Object.assign writes the
+// member, too.
 func (analyzer *Analyzer) isReplacedIn(name string, holder *shimast.Node) bool {
-	index := analyzer.memberIndex()
-	if !index.complete || analyzer.isCopied(name, holder) {
+	index, current := analyzer.memberIndex(), analyzer.typeOfObject(holder)
+	if analyzer.isCopied(name, holder) || analyzer.getsConcealed(current, analyzer.objectAt(holder)) {
 		return true
-	}
-
-	current := analyzer.checker.GetTypeAtLocation(holder)
-	if symbol := analyzer.symbolOf(holder); symbol != nil {
-		current = shimchecker.Checker_getTypeOfSymbol(analyzer.checker, symbol)
 	}
 
 	return index.replacedIn(name, func(member memberFunction) bool {
 		return (member.declaration == nil || member.declaration.Kind != shimast.KindArrowFunction) &&
-			analyzer.canHaveUnnamed(member, name, current)
+			analyzer.canBeWrittenInto(member, holder) && analyzer.canHaveUnnamed(member, name, current)
 	})
 }
 
@@ -163,12 +158,35 @@ func (analyzer *Analyzer) isReplacedIn(name string, holder *shimast.Node) bool {
 func (analyzer *Analyzer) isCopied(name string, holder *shimast.Node) bool {
 	index := analyzer.memberIndex()
 
-	return index.copies && (slices.ContainsFunc(index.under(memberKey{name: name, kind: calledMember}),
-		func(member memberFunction) bool { return member.owner != holder }) ||
+	return !index.complete || index.copies && (slices.ContainsFunc(index.ownersOf(name),
+		func(owner *shimast.Node) bool { return owner != holder }) ||
 		slices.ContainsFunc(analyzer.exporters(name), func(exporter *shimast.Node) bool {
 			// Two blocks of one namespace are one object.
 			return analyzer.checker.GetMergedSymbol(exporter.Symbol()) != analyzer.symbolOf(holder)
 		}))
+}
+
+// ownersOf are the first two different owners of the functions that a member with a name can
+// run: with two of them, every object has another one.
+func (index *memberIndex) ownersOf(name string) []*shimast.Node {
+	owners, found := index.owners[name]
+	if found {
+		return owners
+	}
+
+	for _, member := range index.under(memberKey{name: name, kind: calledMember}) {
+		if !member.isConcealed() && !slices.Contains(owners, member.owner) {
+			owners = append(owners, member.owner)
+		}
+
+		if len(owners) > singleMember {
+			break
+		}
+	}
+
+	index.owners[name] = owners
+
+	return owners
 }
 
 // replacedIn reports whether a member with a name is written, where fits says whether a

@@ -218,7 +218,7 @@ func (walker *ownershipWalker) changesUnderOther(lent *lentArgument) bool {
 
 	name, known := analyzer.accessedName(callee)
 
-	return known && slices.ContainsFunc(analyzer.calledUnder(name, callee), func(member memberFunction) bool {
+	return known && analyzer.isAnyCalled(name, callee, func(member memberFunction) bool {
 		return member.declaration != nil && analyzer.isWeakerChange(lent.place, member.declaration) &&
 			(walker.summary != nil ||
 				!analyzer.isRefusedAs(member, analyzer.checker.GetTypeAtLocation(callee.Expression())) ||
