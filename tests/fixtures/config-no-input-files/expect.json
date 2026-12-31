@@ -1,0 +1,14 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "TS18003",
+        "contains": ["No inputs were found in config file", "'[\"src\"]'"]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2
+  }
+}

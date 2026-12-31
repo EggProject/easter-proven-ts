@@ -22,12 +22,15 @@ import { runCaptured } from "./child-process.mjs";
  * @typedef {{ readonly code: string, readonly file: string, readonly line: number, readonly text: string }} PrintedDiagnostic
  */
 
-// The three forms ttsc prints a diagnostic in: "src/a.ts:4:10 - error TS100: [CP100] ...", "  - error TS900: [CP900] ..." and "src/a.ts(4,10): error TS100: ...".
+// The four forms ttsc prints a diagnostic in: "src/a.ts:4:10 - error TS100: [CP100] ...", "  - error TS900: [CP900] ...", "src/a.ts(4,10): error TS100: ..." and, for one without a file, "error TS18003: ...".
 const headerPatterns = [
   /^(?<file>\S+?):(?<line>\d+):\d+ - error TS(?<code>\d+): (?<text>.*)$/u,
   /^\s+- error TS(?<code>\d+): (?<text>.*)$/u,
   /^(?<file>\S+?)\((?<line>\d+),\d+\): error TS(?<code>\d+): (?<text>.*)$/u,
+  /^error TS(?<code>\d+): (?<text>.*)$/u,
 ];
+// The first line of the message with which a Go program such as the plugin ends in a crash.
+const crashPattern = /^(?:panic|fatal error): /mu;
 
 /**
  * Runs ttsc in a fixture directory.
@@ -120,4 +123,11 @@ const parseDiagnostics = (output) => {
   });
 };
 
-export { parseDiagnostics, runTtsc };
+/**
+ * Whether ttsc output has the message of a crash of the plugin or of TypeScript.
+ * @param {string} output - The output.
+ * @returns {boolean} The answer.
+ */
+const hasCrash = (output) => crashPattern.test(output);
+
+export { hasCrash, parseDiagnostics, runTtsc };

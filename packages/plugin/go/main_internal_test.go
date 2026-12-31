@@ -7,6 +7,7 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
+	"github.com/samchon/ttsc/packages/ttsc/driver/diagnosticcompletion"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/analyze"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
@@ -87,25 +88,25 @@ func TestTheBuildParsesOnlyTheRewrittenFiles(test *testing.T) {
 
 	var loadOptions driver.LoadProgramOptions
 
-	loaded, found := loadProgram(commandFlags, &loadOptions)
+	program, found := loadProgram(commandFlags, &loadOptions, diagnosticcompletion.Request{})
 	if !found {
 		test.Fatal("the program does not load")
 	}
-	defer loaded.close()
+	defer closeProgram(program)
 
 	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
-	analyzer := analyze.New(loaded.program, commandFlags.workingDirectory, configuration.Defaults(), solver)
+	analyzer := analyze.New(program, commandFlags.workingDirectory, configuration.Defaults(), solver)
 	analyzer.TypeScriptDiagnostics()
 
-	rewritten, found := loadRewritten(commandFlags, loaded.program, analyzer.Run())
+	rewritten, found := loadRewritten(commandFlags, program, analyzer.Run())
 	if !found {
 		test.Fatal("the rewritten program does not load")
 	}
-	defer rewritten.close()
+	defer closeProgram(rewritten)
 
 	foreign := filepath.ToSlash(filepath.Join(commandFlags.workingDirectory, foreignFile))
 	checked := filepath.ToSlash(filepath.Join(commandFlags.workingDirectory, checkedFile))
-	analysed, files := filesOf(loaded.program), filesOf(rewritten.program)
+	analysed, files := filesOf(program), filesOf(rewritten)
 
 	if file := analysed[foreign]; file == nil || file.CheckJsDirective != nil {
 		test.Error("want the file of the package in the program, without a directive")
@@ -117,6 +118,9 @@ func TestTheBuildParsesOnlyTheRewrittenFiles(test *testing.T) {
 		}
 	}
 }
+
+// wantedExitCode is the message for a command that ends with another exit code.
+const wantedExitCode = "%s: want exit code %d, got %d"
 
 // exitCodeOf runs a command on a project with one file, which gives an error only to a
 // declaration file, and returns its exit code.
@@ -167,7 +171,7 @@ func TestTheBundlerCommandWritesNoDeclarationFile(test *testing.T) {
 		`"declaration": true, "noEmit": true`: exitErrors,
 	} {
 		if code := exitCodeOf(test, transformCommand, options); code != want {
-			test.Errorf("%s: want exit code %d, got %d", options, want, code)
+			test.Errorf(wantedExitCode, options, want, code)
 		}
 	}
 }
@@ -186,17 +190,47 @@ func TestTheChecksBuildWithTheLibraryOfTheProject(test *testing.T) {
 		options := `"noEmitOnError": true, "outDir": "dist", "rootDir": ".", "module": "esnext", ` +
 			`"target": "` + target + `"`
 		if code := exitCodeOfFile(test, buildCommand, options, text); code != exitSuccess {
-			test.Errorf("%s: want exit code %d, got %d", target, exitSuccess, code)
+			test.Errorf(wantedExitCode, target, exitSuccess, code)
 		}
 	}
 }
 
-// TestAnErrorInTheConfigurationEndsTheRun verifies that a configuration without a
-// program is reported, and that closing the missing program does not panic.
+// TestAnErrorInTheConfigurationEndsTheRun verifies that every command reports a
+// configuration without a program, and does not use the missing program.
 func TestAnErrorInTheConfigurationEndsTheRun(test *testing.T) {
 	test.Parallel()
 
-	if code := exitCodeOf(test, checkCommand, `"listFilesOnly": true`); code != exitErrors {
-		test.Errorf("want exit code %d, got %d", exitErrors, code)
+	for _, command := range []string{checkCommand, buildCommand, transformCommand} {
+		if code := exitCodeOf(test, command, `"target": "ES1492"`); code != exitErrors {
+			test.Errorf(wantedExitCode, command, exitErrors, code)
+		}
+	}
+}
+
+// TestAConfigurationThatBreaksDuringTheBuildEndsIt verifies that the build reports a
+// configuration that somebody broke after the analysis: the program that JavaScript is
+// written from reads it again.
+func TestAConfigurationThatBreaksDuringTheBuildEndsIt(test *testing.T) {
+	test.Parallel()
+
+	commandFlags := writtenProject(test)
+
+	var loadOptions driver.LoadProgramOptions
+
+	program, found := loadProgram(commandFlags, &loadOptions, diagnosticcompletion.Request{})
+	if !found {
+		test.Fatal("the project does not load")
+	}
+	defer closeProgram(program)
+
+	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
+	result := analyze.New(program, commandFlags.workingDirectory, configuration.Defaults(), solver).Run()
+
+	writeFiles(test, commandFlags.workingDirectory, map[string]string{
+		settings.ConfigurationFile: `{ "compilerOptions": { "target": "ES1492" }, "files": ["checked.ts"] }`,
+	})
+
+	if code := emit(commandFlags, program, result); code != exitErrors {
+		test.Errorf(wantedExitCode, buildCommand, exitErrors, code)
 	}
 }

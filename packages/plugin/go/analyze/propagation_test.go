@@ -156,6 +156,10 @@ func analyzeModulesAs(
 		test.Fatal(loadError)
 	}
 
+	if len(parseDiagnostics) > settings.EmptyLength {
+		test.Fatalf("configuration diagnostics: %+v", parseDiagnostics)
+	}
+
 	// The program is closed when this function returns, not in a cleanup of
 	// the test: the testing package keeps a cleanup function in the backing
 	// array of the test's cleanup list after running it, and keeps every
@@ -163,10 +167,6 @@ func analyzeModulesAs(
 	// so a cleanup that captured the program kept every program of the
 	// package reachable, up to a peak of 2.6 GB (docs/performance.md).
 	defer closeProgram(test, program)
-
-	if len(parseDiagnostics) > settings.EmptyLength {
-		test.Fatalf("configuration diagnostics: %+v", parseDiagnostics)
-	}
 
 	for _, typeScriptDiagnostic := range program.Diagnostics() {
 		test.Fatalf("TypeScript error in the test source: %s", typeScriptDiagnostic.Message)

@@ -7,7 +7,9 @@ The other pages about the code: [Inside the solver](https://github.com/EggProjec
 ```mermaid
 flowchart TD
   A["ttsc compiles packages/plugin/go and runs it with check, build or transform"] --> B["Read the options; a wrong one is CP900"]
-  B --> C["Load the program; an error that TypeScript finds while it reads tsconfig.json ends the run. Ask TypeScript for its errors, also for those in the files of the project that a comment or skipLibCheck hides, except the ones that make no proof false, and in the source of projects under references"]
+  B --> Q{"Load the program: does TypeScript find an error in tsconfig.json, such as an unknown value or no input file?"}
+  Q -->|yes| S["Print the error of TypeScript; exit code 2, no analysis, no output"]
+  Q -->|no| C["Ask TypeScript for its errors, also for those in the files of the project that a comment or skipLibCheck hides, except the ones that make no proof false, and in the source of projects under references"]
   C --> D["Find the package of z3; a failure is CP900. Its files are copied and verified at the first query, or verified at the end of a run without a query"]
   D --> P["The foundations: CP900 for a project that names no source, only references, for a TypeScript setting that the proofs do not allow, and for an import of the library that finds something else"]
   P --> N["The declaration files of the project: CP020; then CP900 for the source of a second copy of a package and for a changed copy of the library"]
@@ -25,6 +27,8 @@ flowchart TD
 ```
 
 `check` makes no text of the runtime checks (`WithoutRuntimeChecks`), because it would throw it away. `build` loads a second program to write the JavaScript, in which only the files with runtime checks are parsed again: ttsc takes every file with the same text from the first program (`LendFrom`). So the analysis gives a file back as it found it, also the `@ts-nocheck` it sets on the files of others (`revealErrors` in [hiddenerrors.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/hiddenerrors.go)). `TestTheBuildParsesOnlyTheRewrittenFiles` in [main_internal_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main_internal_test.go) holds that only these files are parsed again and that a file of a package has no directive left, and the fixtures with a `build` also compare its diagnostics with those of `check`.
+
+With an error in tsconfig.json, `LoadProgram` of ttsc returns no program and no Go error, only the diagnostics. So `loadProgram` in main.go looks at the diagnostics of each load, prints them and hands no program on: a caller that closes or uses the missing program crashes. The second program of `build` reads tsconfig.json again, so it can meet an error that the first one did not have (`TestAConfigurationThatBreaksDuringTheBuildEndsIt`). The fixtures [config-no-input-files](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/config-no-input-files/expect.json) and [config-unknown-target](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/config-unknown-target/expect.json) hold the first load. A crash after the right error has the same diagnostics and the same exit code 2, so [fixtures.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures.test.mjs) also looks for the message of a crash in the output of every fixture (`hasCrash`).
 
 A function whose signature has a `CP001` or `CP002` is not proven. A TypeScript error does not stop `build` from writing unless the project sets `noEmitOnError`, and it ends the run with exit code 2 too. main.go tests the option itself, because the compiler that writes the output does not see an error that the project hides ([loophole-output-of-hidden-error](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-output-of-hidden-error/expect.json)).
 

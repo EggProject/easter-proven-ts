@@ -9,7 +9,7 @@ import {
   PROJECT_NAME,
 } from "#scripts/settings.mjs";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
-import { parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
+import { hasCrash, parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
@@ -71,6 +71,21 @@ const assertDiagnostics = (actual, expected, output) => {
     );
     unmatched.splice(index, SINGLE_ELEMENT);
   }
+};
+
+/**
+ * Checks that a command crashed only when expect.json says so. The diagnostics and the exit code do not show it: the plugin can print the right error and crash after it.
+ * @param {Expectation} expectation - The expect.json of the fixture.
+ * @param {string} output - What the command printed.
+ */
+const assertCrash = (expectation, output) => {
+  const { crashes } = expectation.check;
+  assert.equal(
+    hasCrash(output),
+    crashes !== undefined,
+    `ttsc should ${crashes === undefined ? "not " : ""}crash\n${output}`,
+  );
+  assert.ok(output.includes(crashes ?? ""), `ttsc should crash with ${crashes ?? ""}\n${output}`);
 };
 
 /**
@@ -151,6 +166,7 @@ const buildAndRun = async (expectation, directory, outputDirectory) => {
   // Only the build writes the runtime checks, and writing them reports nothing.
   assertDiagnostics(parseDiagnostics(build.output), expectation.check.diagnostics, build.output);
   assert.equal(build.status, expectation.build?.exit, `ttsc build exit code\n${build.output}`);
+  assertCrash(expectation, build.output);
   if (expectation.build?.notWritten) {
     const written = new Set(await readdir(outputDirectory, { recursive: true }));
     assert.deepEqual(
@@ -224,10 +240,7 @@ const checkDirectory = async (expectation, name, directory) => {
   const check = await runTtsc(["check", "--cwd", directory], directory);
   assertDiagnostics(parseDiagnostics(check.output), expectation.check.diagnostics, check.output);
   assert.equal(check.status, expectation.check.exit, `ttsc check exit code\n${check.output}`);
-  assert.ok(
-    check.output.includes(expectation.check.crashes ?? ""),
-    `ttsc check should crash with ${expectation.check.crashes ?? ""}\n${check.output}`,
-  );
+  assertCrash(expectation, check.output);
   if ("build" in expectation) {
     await checkBuild(expectation, name, directory);
   }
