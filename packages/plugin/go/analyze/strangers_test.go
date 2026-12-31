@@ -48,6 +48,14 @@ func TestTypesThatDoNotShowACondition(test *testing.T) {
 	expectPrograms(test, "types-that-do-not-show-a-condition.txt")
 }
 
+// TestTypesThatCanBeWritten verifies that a type without a field that is not readonly still
+// counts as one that code can write, through a setter, a symbol, a private field or a method
+// of a type that it extends.
+func TestTypesThatCanBeWritten(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "types-that-can-be-written.txt")
+}
+
 // TestFunctionThatANamespaceGives verifies that a namespace can stand behind the type
 // of an object with a method, with any function in the place of the method.
 func TestFunctionThatANamespaceGives(test *testing.T) {

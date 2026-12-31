@@ -31,6 +31,144 @@
         "contains": [
           "{ names: sharedNames } is returned: sharedNames is declared outside this function"
         ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/inferred-types.ts",
+        "line": 24,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/inferred-types.ts",
+        "line": 31,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/inferred-types.ts",
+        "line": 38,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/inferred-types.ts",
+        "line": 45,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/inferred-types.ts",
+        "line": 52,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/inferred-types.ts",
+        "line": 59,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/inferred-types.ts",
+        "line": 66,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/inferred-types.ts",
+        "line": 73,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/inferred-types.ts",
+        "line": 80,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/inferred-types.ts",
+        "line": 87,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/inferred-types.ts",
+        "line": 94,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/inferred-types.ts",
+        "line": 99,
+        "contains": ["sharedView is returned: sharedView is declared outside this function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/written-types.ts",
+        "line": 43,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/written-types.ts",
+        "line": 50,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/written-types.ts",
+        "line": 57,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/written-types.ts",
+        "line": 64,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/written-types.ts",
+        "line": 71,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/written-types.ts",
+        "line": 78,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/written-types.ts",
+        "line": 85,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/written-types.ts",
+        "line": 92,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/written-types.ts",
+        "line": 99,
+        "contains": ["own is used after it was captured by the function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/written-types.ts",
+        "line": 104,
+        "contains": ["sharedPrices is returned: sharedPrices is declared outside this function"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/written-types.ts",
+        "line": 114,
+        "contains": ["own is used after it was moved into parameter prices of shelf.keep"]
       }
     ]
   }

@@ -1,0 +1,59 @@
+=== a callback gets one object with only a setter twice
+want: value and value are passed to use together
+interface OnlySetter { set price(value: number) }
+export function twice(value: OnlySetter, use: (first: OnlySetter, second: OnlySetter) => void): void { use(value, value); }
+
+=== a function without a body can write a readonly object through a setter alone
+want: value and value are passed to use together
+interface Offer { readonly price: number }
+export declare function reset(value: { set price(value: number) }): void;
+export function twice(value: Offer, use: (first: Offer, second: Offer) => void): void { use(value, value); }
+
+=== a function without a body can write a field under a symbol
+want: value and value are passed to use together
+declare const key: unique symbol;
+interface Keyed { readonly price: number; [key]?: number }
+interface Offer { readonly price: number }
+export declare function reset(value: Keyed): void;
+export function twice(value: Offer, use: (first: Offer, second: Offer) => void): void { use(value, value); }
+
+=== a function without a body reads a private field
+interface Offer { readonly price: number }
+class Sealed { readonly #price: number = 1; get price(): number { return this.#price; } }
+export declare function read(value: Sealed): void;
+export function twice(value: Offer, use: (first: Offer, second: Offer) => void): void { use(value, value); }
+
+=== two methods of one object that extends a Map run together
+want: labelled and labelled are passed to
+interface Labelled extends Map<string, number> { readonly label: string; load(from: Labelled): Promise<void> }
+export async function both(labelled: Labelled): Promise<void> { await labelled.load(labelled); }
+
+=== two methods of one object that extends an Error run together
+interface Failed extends Error { readonly label: string; load(from: Failed): Promise<void> }
+export async function both(failed: Failed): Promise<void> { await failed.load(failed); }
+
+=== a this parameter with a private field is returned
+want: this is used after it was moved into kept
+class Sealed { #price: number = 1; static change(value: Sealed): void { value.#price = -1; } }
+const kept: Sealed[] = [];
+export function keep(this: Sealed): Sealed { kept.push(this); return this; }
+
+=== the project adds a member to Map
+want: own is used after it was captured by the function
+declare global { interface Map<K, V> { firstKey(): K | undefined } }
+export function captured(): Map<string, number> { const own: Map<string, number> = new Map<string, number>(); setTimeout((): void => { own.set("a", -1); }, 0); return own; }
+
+=== the project adds a member to Map and extends it
+want: own is used after it was captured by the function
+declare global { interface Map<K, V> { firstKey(): K | undefined } }
+interface Labelled extends Map<string, number> { readonly label: string }
+export function captured(make: () => Labelled): Labelled { const own: Labelled = make(); setTimeout((): void => { own.set("a", -1); }, 0); return own; }
+
+=== a readonly object inside NoInfer has two holders
+interface Offer { readonly price: number }
+export function captured(own: NoInfer<Offer>): Offer { setTimeout((): void => { console.log(own.price); }, 0); return own; }
+
+=== an object inside NoInfer that can be written has two holders
+want: own is used after it was captured by the function
+interface Offer { price: number }
+export function captured(own: NoInfer<Offer>): Offer { setTimeout((): void => { own.price = -1; }, 0); return own; }

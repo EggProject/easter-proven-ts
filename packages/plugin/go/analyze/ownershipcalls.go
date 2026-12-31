@@ -26,7 +26,8 @@ func (walker *ownershipWalker) unanalysedCall() {
 // readonlyParameter reports whether a parameter's declared type is deeply
 // readonly: a function cannot change its argument through it.
 func (analyzer *Analyzer) readonlyParameter(parameter *shimast.Node) bool {
-	return parameter.Type() != nil && analyzer.deeplyReadonly(analyzer.shapeOf(parameter.Type()), map[*shape]bool{})
+	return parameter.Type() != nil &&
+		analyzer.readonlyThroughout(analyzer.checker.GetTypeAtLocation(parameter.Type()))
 }
 
 // deeplyReadonly reports whether no write through a reference of the shape
@@ -62,13 +63,28 @@ func (analyzer *Analyzer) deeplyReadonly(declared *shape, seen map[*shape]bool) 
 // hasReadonlyParts is deeplyReadonly for an object: for its fields and for the values
 // under its keys.
 func (analyzer *Analyzer) hasReadonlyParts(declared *shape, isReadonly func(part *shape) bool) bool {
-	if declared.writableKeys || declared.indexed != nil && !isReadonly(declared.indexed) {
+	if declared.writableKeys || declared.indexed != nil && !isReadonly(declared.indexed) ||
+		declared.open && !analyzer.hasReadonlyRest(declared) {
 		return false
 	}
 
 	return !slices.ContainsFunc(declared.fields, func(current *field) bool {
 		return analyzer.isWritableField(current) || !current.method && !isReadonly(current.shape)
 	})
+}
+
+// hasReadonlyRest reports whether an object with more members than its fields (shape.open) is
+// readonly by its TypeScript type, which has them all.
+func (analyzer *Analyzer) hasReadonlyRest(declared *shape) bool {
+	switch {
+	case declared.declaration != nil:
+		return analyzer.readonlyThroughout(
+			shimchecker.Checker_getDeclaredTypeOfSymbol(analyzer.checker, declared.declaration.Symbol()))
+	case declared.written != nil:
+		return analyzer.readonlyThroughout(analyzer.checker.GetTypeAtLocation(declared.written))
+	default:
+		return false
+	}
 }
 
 // isWritableField reports whether something can write a field: a method only

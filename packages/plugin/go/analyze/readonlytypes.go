@@ -44,11 +44,15 @@ func (search *typeSearch) isReadonly(current *shimchecker.Type) bool {
 
 	search.enter(current)
 
-	if current.Flags()&shimchecker.TypeFlagsUnion != noFlags {
+	switch {
+	case current.Flags()&shimchecker.TypeFlagsUnion != noFlags:
 		return all(current.Types(), search.isReadonly)
+	case current.Flags()&shimchecker.TypeFlagsSubstitution != noFlags:
+		// NoInfer stands for the type in it.
+		return search.isReadonly(current.AsSubstitutionType().BaseType())
+	default:
+		return search.analyzer.readonlyObject(current, search.isReadonly)
 	}
-
-	return search.analyzer.readonlyObject(current, search.isReadonly)
 }
 
 // readonlyObject does it for a type that is no union.
@@ -63,11 +67,76 @@ func (analyzer *Analyzer) readonlyObject(current *shimchecker.Type, inside func(
 		return current.Symbol().Name() == readonlyArrayTypeName && all(analyzer.typeArguments(current), inside)
 	case analyzer.isPlainFunction(current), analyzer.foreignType(current):
 		return true
-	case analyzer.namedOutside(current):
+	case analyzer.beginsOutside(current):
 		// A Map is written through its methods.
 		return false
 	default:
 		return analyzer.readonlyMembers(current, inside)
+	}
+}
+
+// ownProperties are the members of an object type without those that it has from a type
+// declared outside the project or from an array, and whether nobody can write what such a type
+// brings. Its members do not show that: the only field of a Map is the readonly size.
+func (analyzer *Analyzer) ownProperties(
+	current *shimchecker.Type, inside func(part *shimchecker.Type) bool,
+) ([]*shimast.Symbol, bool) {
+	properties := shimchecker.Checker_getPropertiesOfType(analyzer.checker, current)
+
+	outside := analyzer.outsideParts(current, map[*shimchecker.Type]bool{})
+	if len(outside) == settings.EmptyLength {
+		return properties, true
+	}
+
+	return slices.DeleteFunc(slices.Clone(properties), analyzer.declaredOutside),
+		all(outside, func(part *shimchecker.Type) bool { return analyzer.foreignType(part) || inside(part) })
+}
+
+// outsideParts are the types declared outside the project, and the arrays, that a type of the
+// project extends or is made of.
+func (analyzer *Analyzer) outsideParts(
+	current *shimchecker.Type, seen map[*shimchecker.Type]bool,
+) []*shimchecker.Type {
+	var parts []*shimchecker.Type
+
+	for _, part := range analyzer.extendedParts(current) {
+		switch {
+		case seen[part]:
+		case analyzer.isArrayLike(part), analyzer.beginsOutside(part):
+			parts = append(parts, part)
+		default:
+			seen[part] = true
+			parts = append(parts, analyzer.outsideParts(part, seen)...)
+		}
+	}
+
+	return parts
+}
+
+// beginsOutside is namedOutside also for a type to which the project adds members of its own
+// (declare global).
+func (analyzer *Analyzer) beginsOutside(current *shimchecker.Type) bool {
+	named := shimchecker.ObjectFlagsClassOrInterface | shimchecker.ObjectFlagsReference
+
+	return analyzer.namedOutside(current) || current.ObjectFlags()&named != noFlags && current.Symbol() != nil &&
+		slices.ContainsFunc(current.Symbol().Declarations(), func(declaration *shimast.Node) bool {
+			return !analyzer.isProjectFile(sourceFileOf(declaration))
+		})
+}
+
+// extendedParts are the members of an intersection, or the types that an interface or a class
+// extends.
+func (analyzer *Analyzer) extendedParts(current *shimchecker.Type) []*shimchecker.Type {
+	const extending = shimast.SymbolFlagsClass | shimast.SymbolFlagsInterface
+
+	switch {
+	case current.Flags()&shimchecker.TypeFlagsIntersection != noFlags:
+		return current.Types()
+	case current.Symbol() == nil || current.Symbol().Flags()&extending == noFlags:
+		return nil
+	default:
+		return shimchecker.Checker_getBaseTypes(
+			analyzer.checker, shimchecker.Checker_getDeclaredTypeOfSymbol(analyzer.checker, current.Symbol()))
 	}
 }
 
@@ -77,7 +146,11 @@ func (analyzer *Analyzer) readonlyObject(current *shimchecker.Type, inside func(
 func (analyzer *Analyzer) readonlyMembers(
 	current *shimchecker.Type, inside func(part *shimchecker.Type) bool,
 ) bool {
-	properties := shimchecker.Checker_getPropertiesOfType(analyzer.checker, current)
+	properties, outsideReadonly := analyzer.ownProperties(current, inside)
+	if !outsideReadonly {
+		return false
+	}
+
 	indexed := shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current)
 
 	for _, index := range indexed {
@@ -86,7 +159,7 @@ func (analyzer *Analyzer) readonlyMembers(
 		}
 	}
 
-	return len(properties)+len(indexed) > settings.EmptyLength &&
+	return analyzer.showsMembers(current) &&
 		all(properties, func(property *shimast.Symbol) bool {
 			if property.Flags()&shimast.SymbolFlagsMethod != noFlags {
 				return !analyzer.isMethodReplaced(property.Name())
@@ -95,6 +168,12 @@ func (analyzer *Analyzer) readonlyMembers(
 			return analyzer.checker.IsReadonlySymbol(property) &&
 				inside(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
 		})
+}
+
+// showsMembers reports whether an object type has a member: a value of the type {} can be any object.
+func (analyzer *Analyzer) showsMembers(current *shimchecker.Type) bool {
+	return len(shimchecker.Checker_getPropertiesOfType(analyzer.checker, current))+
+		len(shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current)) > settings.EmptyLength
 }
 
 // hasReadonlyFields reports whether a method without a visible body cannot
@@ -107,14 +186,13 @@ func (analyzer *Analyzer) hasReadonlyFields(current *shimchecker.Type) bool {
 	}
 
 	objects := shimchecker.TypeFlagsObject | shimchecker.TypeFlagsIntersection
-	if current.Flags()&objects == noFlags || shimchecker.IsTupleType(current) ||
-		shimchecker.Checker_isArrayType(analyzer.checker, current) || analyzer.namedOutside(current) {
+	if current.Flags()&objects == noFlags || analyzer.isArrayLike(current) || analyzer.beginsOutside(current) {
 		return analyzer.readonlyThroughout(current)
 	}
 
-	properties := shimchecker.Checker_getPropertiesOfType(analyzer.checker, current)
+	properties, outsideReadonly := analyzer.ownProperties(current, analyzer.readonlyThroughout)
 
-	return len(properties) > settings.EmptyLength &&
+	return outsideReadonly && analyzer.showsMembers(current) &&
 		len(shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current)) == settings.EmptyLength &&
 		all(properties, func(property *shimast.Symbol) bool {
 			return isMethodSymbol(property) ||

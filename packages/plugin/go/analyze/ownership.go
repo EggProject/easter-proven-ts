@@ -951,7 +951,7 @@ func (walker *ownershipWalker) receiverHolder() *holder {
 	if parameter := thisParameterOf(walker.function); parameter != nil {
 		receiver.kind = holderParameter
 		receiver.declared = walker.analyzer.shapeOf(parameter.Type())
-		receiver.mutable = walker.analyzer.mutableShape(receiver.declared)
+		receiver.mutable = walker.analyzer.mutableType(walker.analyzer.checker.GetTypeAtLocation(parameter.Type()))
 		walker.receiverTyped = true
 
 		return receiver
@@ -993,33 +993,10 @@ func argumentParameters(function *shimast.Node) []*shimast.Node {
 }
 
 // mutableDeclaration reports whether the value of a variable or a parameter
-// can be an object or an array that code can change: by its declared type,
-// or by its TypeScript type when it declares none. The value of a type
-// declared outside the project belongs to code outside it (foreignType).
+// can be an object or an array that code can change. The type of TypeScript
+// decides, whether it is written or not, so the answer is the same for both.
 func (analyzer *Analyzer) mutableDeclaration(declaration *shimast.Node) bool {
-	if analyzer.foreignType(analyzer.checker.GetTypeAtLocation(declaration.Name())) {
-		return false
-	}
-
-	if typeNode := declaration.Type(); typeNode != nil {
-		return analyzer.mutableShape(analyzer.shapeOf(typeNode))
-	}
-
 	return analyzer.mutableType(analyzer.checker.GetTypeAtLocation(declaration.Name()))
-}
-
-// mutableShape reports whether a value of a declared type can be an object
-// or an array that code can change: anything but a number, a string, a
-// boolean, a literal, a function and a deeply readonly object or array. A
-// type the plugin does not resolve (a type parameter, a type declared
-// outside the project, unknown) can be such an object.
-func (analyzer *Analyzer) mutableShape(declared *shape) bool {
-	switch declared.kind {
-	case shapeScalar, shapeLiteral, shapeTypeof, shapeFunction, shapePattern, shapeNever:
-		return false
-	default:
-		return !analyzer.deeplyReadonly(declared, map[*shape]bool{})
-	}
 }
 
 // mutableType reports whether a value of a TypeScript type can be an object
