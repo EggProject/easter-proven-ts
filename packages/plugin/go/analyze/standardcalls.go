@@ -22,7 +22,7 @@ const (
 func firstArgumentWriters() map[string][]string {
 	return map[string][]string{
 		objectConstructor: {assignMethod, "defineProperty", "defineProperties", "setPrototypeOf"},
-		reflectNamespace:  {setMethod, "defineProperty", "deleteProperty", "setPrototypeOf"},
+		reflectNamespace:  {setMethod, "defineProperty", deletePropertyMethod, "setPrototypeOf"},
 	}
 }
 
@@ -77,7 +77,9 @@ const (
 )
 
 // collections are the collections of the standard library.
-func collections() []string { return []string{mapTypeName, setTypeName, weakMapTypeName, "WeakSet"} }
+func collections() []string {
+	return []string{mapTypeName, setTypeName, weakMapTypeName, weakSetTypeName}
+}
 
 // readingOwners are the objects and classes of the standard library whose
 // functions neither change nor store the objects they get: they read them, or
@@ -92,7 +94,7 @@ func readingOwners() []string {
 		jsonObject, mapTypeName, readonlyMapTypeName, mapConstructor, mathObject, numberObject, numberConstructor,
 		objectTypeName, objectConstructor, promiseTypeName, promiseConstructor, promiseLikeName, reflectNamespace,
 		regularExpressionName, setTypeName, readonlySetTypeName, stringTypeName, "StringConstructor", symbolTypeName,
-		"SymbolConstructor", weakMapTypeName, "WeakRef", "WeakSet",
+		"SymbolConstructor", weakMapTypeName, "WeakRef", weakSetTypeName,
 	}
 }
 

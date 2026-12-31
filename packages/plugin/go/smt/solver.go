@@ -96,12 +96,24 @@ type OutputError struct {
 func (outputError *OutputError) Error() string { return outputError.Message }
 
 // checkCommand is the check-sat command of a query: with the string tactic
-// when the query declares a string constant.
-func checkCommand(query *Query) string {
+// when a formula mentions a string constant. A declaration alone does not
+// count, because a query declares every constant of its function, and the
+// default tactic takes far fewer steps for floating-point terms.
+func checkCommand(query *Query, formulas []Term) string {
+	texts := map[string]bool{}
+
 	for _, declaration := range query.Declarations {
 		if declaration.Sort == String {
-			return "(check-sat-using " + settings.StringTactic + ")\n"
+			texts[declaration.Name] = true
 		}
+	}
+
+	mentionsText := func(formula Term) bool {
+		return slices.ContainsFunc(Symbols(formula), func(symbol string) bool { return texts[symbol] })
+	}
+
+	if len(texts) > settings.EmptyLength && slices.ContainsFunc(formulas, mentionsText) {
+		return "(check-sat-using " + settings.StringTactic + ")\n"
 	}
 
 	return "(check-sat)\n"
@@ -147,7 +159,7 @@ func (solver *Solver) Script(query *Query) string {
 	}
 
 	fmt.Fprintf(&builder, "(assert (not %s))\n", goal)
-	builder.WriteString(checkCommand(query))
+	builder.WriteString(checkCommand(query, formulas))
 	builder.WriteString("(get-info :reason-unknown)\n")
 
 	if observed := texts[len(query.Hypotheses)+singleTerm:]; len(observed) > settings.EmptyLength {

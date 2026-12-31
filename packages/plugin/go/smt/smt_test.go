@@ -486,6 +486,39 @@ func TestStringAndFloatingPointQueryIsDecided(test *testing.T) {
 	}
 }
 
+// TestOnlyAMentionedStringSelectsTheStringTactic verifies that a query keeps the
+// default tactic when it declares a string that no formula mentions: the string
+// tactic took eight times the steps for the same floating-point terms.
+func TestOnlyAMentionedStringSelectsTheStringTactic(test *testing.T) {
+	test.Parallel()
+
+	const textName, floatName = "text", "number"
+
+	zeroTerm := javaScriptNumber(test, zeroSource)
+	positive := smt.Compare(settings.GreaterThan, smt.Variable(floatName, smt.Float), zeroTerm)
+	filled := smt.Compare(settings.GreaterThan, smt.Length(smt.Variable(textName, smt.String)), zeroTerm)
+
+	for _, current := range []struct {
+		hypotheses []smt.Term
+		observe    []smt.Observed
+		goal       smt.Term
+		selects    bool
+	}{
+		{hypotheses: nil, observe: nil, goal: positive, selects: false},
+		{hypotheses: []smt.Term{filled}, observe: nil, goal: positive, selects: true},
+		{hypotheses: nil, observe: nil, goal: filled, selects: true},
+		{hypotheses: nil, observe: []smt.Observed{{Label: textName, Term: filled}}, goal: positive, selects: true},
+	} {
+		script := newSolver(test).Script(&smt.Query{
+			Declarations: []smt.Declaration{{Name: textName, Sort: smt.String}, {Name: floatName, Sort: smt.Float}},
+			Hypotheses:   current.hypotheses, Goal: current.goal, Observe: current.observe,
+		})
+		if strings.Contains(script, settings.StringTactic) != current.selects {
+			test.Errorf("expected the string tactic: %t, got the script:\n%s", current.selects, script)
+		}
+	}
+}
+
 // TestRlimitYieldsUnknown verifies a tiny resource limit gives unknown with
 // a reason, never a wrong answer.
 func TestRlimitYieldsUnknown(test *testing.T) {

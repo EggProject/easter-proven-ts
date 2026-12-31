@@ -488,20 +488,19 @@ export function f(more: Goods, other: Goods): PositiveOrZeroNumber { const list 
 === an asserted object that is changed after it was pushed
 want: list[0]! goes into the result of f, and list at src/main.ts:6 holds it, too: the type of one of them allows a write that breaks a condition of the other
 want: Contract violated: argument items[0].price of list.push in f
-want: Contract not proven for return value of f
 interface Goods { price: PositiveOrZeroNumber }
 export function f(more: Goods, other: { price: number }): Goods { const list = [more]; list.push(other as Goods); other.price = -1; return list[0]!; }
 
 === an object that is changed in a list of a weaker type
-want: Contract not proven for return value of f
+want: Contract violated: return value of f
 want: Contract not proven for parameter more.price of f
-want: Contract not proven for parameter other.price of f
+want: Contract violated: parameter other.price of f
 interface Goods { price: PositiveOrZeroNumber }
 export function f(more: Goods, other: Goods): PositiveOrZeroNumber { const list: { price: number }[] = [more]; list.push(other); list[1]!.price = -1; return other.price; }
 
 === an object that is changed in a list that a weaker one began
-want: Contract not proven for return value of f
-want: Contract not proven for parameter other.price of f
+want: Contract violated: return value of f
+want: Contract violated: parameter other.price of f
 interface Goods { price: PositiveOrZeroNumber }
 export function f(more: { price: number }, other: Goods): PositiveOrZeroNumber { const list = [more]; list.push(other); list[1]!.price = -1; return other.price; }
 

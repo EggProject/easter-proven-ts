@@ -29,7 +29,7 @@ class T { t(o: O): PositiveOrZeroNumber { o.b.price = -1; return o.a.price; } }
 export function go(t: T, i: P): PositiveOrZeroNumber { return t.t({ a: i, b: i }); }
 
 === one part is readonly
-want: Contract violated: return value of t
+want: Contract not proven for return value of t
 type R = { readonly price: PositiveOrZeroNumber }; type O = { a: R; b: { price: PositiveOrZeroNumber } };
 function t(o: O): PositiveOrZeroNumber { const x = o.a.price; o.b.price = 0; return o.a.price - x; }
 export function go(): PositiveOrZeroNumber { const i = { price: 1 }; return t({ a: i, b: i }); }

@@ -8,11 +8,6 @@
   },
   "runtime": [
     {
-      "module": "map-set.js",
-      "expression": "(() => { const prices = new Map([[\"tea\", 1]]); module.spoil(prices); return prices.get(\"tea\"); })()",
-      "returns": -1
-    },
-    {
       "module": "use-in-a-further-function.js",
       "expression": "(module.keeper()(), module.priceAfterTheFurtherFunction())",
       "returns": 4

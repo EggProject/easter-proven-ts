@@ -26,7 +26,7 @@ export function wrong(item: Item): PositiveOrZeroNumber { return item.price - 1;
 
 // TestReadonlyFieldIsTheSameValue verifies that a readonly field read twice
 // is the same value, also after a call, while a mutable field is read again
-// after a call that can change it.
+// after a call that can change it: a call that writes only other fields cannot.
 func TestReadonlyFieldIsTheSameValue(test *testing.T) {
 	test.Parallel()
 
@@ -57,9 +57,15 @@ export function mutableFieldAfterCall(counter: Counter, change: () => void): Pos
 	expectMessages(
 		test,
 		messages,
-		"[CP100] Contract violated: return value of mutableFieldAfterWrite",
 		"[CP100] Contract violated: return value of mutableFieldAfterCall",
 	)
+	expectMessages(test, analyzeSource(test, `
+class Counter { count: PositiveInteger; constructor(start: PositiveInteger) { this.count = start; } }
+function lower(one: Counter): void { one.count = 1; }
+export function mutableFieldAfterItsWrite(counter: Counter, other: Counter): PositiveInteger {
+  if (counter.count > 1) { lower(other); return counter.count - 1; } return 1;
+}
+`), "[CP100] Contract violated: return value of mutableFieldAfterItsWrite")
 }
 
 // TestObjectLiteralProvesEachField verifies the obligation of every field of

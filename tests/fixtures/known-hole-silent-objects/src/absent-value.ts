@@ -23,12 +23,6 @@ export function ofATypedArray(item: Item, cells: Uint8Array): void {
     item.price = -1;
   }
 }
-export function ofAnArrayPattern(item: Item, prices: readonly number[]): void {
-  const [first] = prices;
-  if (first === undefined) {
-    item.price = -1;
-  }
-}
 export function ofAMatch(item: Item, text: string): void {
   const found = /(a)?/u.exec(text);
   if (found !== null && found[1] === undefined) {

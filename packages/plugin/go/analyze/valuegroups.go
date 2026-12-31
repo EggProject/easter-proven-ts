@@ -148,6 +148,8 @@ type groupReader struct {
 	outside  *valueGroup
 	// thrown is the place of what the code read throws.
 	thrown *valueGroup
+	// catches are the catch clauses with a variable in the code read.
+	catches []*shimast.Node
 	// containers remembers objectsOf.
 	containers map[*valueGroup][]*valueGroup
 	// awaits are the awaits of the function read itself.
@@ -178,7 +180,7 @@ func (analyzer *Analyzer) groupsOf(scope *shimast.Node) *groupReader {
 		callbacks: map[*shimast.Node]bool{}, suspended: map[*shimast.Node]bool{}, nested: nil,
 		receiver: newValueGroup(), parameters: nil, further: newValueGroup(), outside: newValueGroup(),
 		readers: nil, others: false, gives: false, throws: false, rebinds: false,
-		thrown: newValueGroup(), containers: map[*valueGroup][]*valueGroup{}, awaits: nil,
+		thrown: newValueGroup(), catches: nil, containers: map[*valueGroup][]*valueGroup{}, awaits: nil,
 		closes: false, yields: false, hands: false, reassigns: false,
 	}
 	reader.outside.outside = true

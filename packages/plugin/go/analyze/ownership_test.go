@@ -268,11 +268,11 @@ export function previous(item: Item): PositiveOrZeroNumber {
 	)
 }
 
-// TestBorrowedParameterChangedThroughAnAliasIsUnprovenWhenItReturns verifies
+// TestBorrowedParameterChangedThroughAnAliasIsReportedWhenItReturns verifies
 // that a borrowed parameter written through a reference without its
-// contract is CP200 when the function returns: its caller relies on its
-// type, and without a change through such a reference it is proven.
-func TestBorrowedParameterChangedThroughAnAliasIsUnprovenWhenItReturns(test *testing.T) {
+// contract is CP100 with the written value when the function returns: its
+// caller relies on its type, and without such a change it is proven.
+func TestBorrowedParameterChangedThroughAnAliasIsReportedWhenItReturns(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, ownershipTypes+`
@@ -291,9 +291,9 @@ export function returned(item: Item): void {
 `)
 	expectMessages(test, messages,
 		"[CP100] Contract violated: value assigned to plain.price in changed",
-		"[CP200] Contract not proven for parameter item.price of changed when it returns",
+		"[CP100] Contract violated: parameter item.price of changed when it returns",
 		"[CP100] Contract violated: value assigned to plain.price in returned",
-		"[CP200] Contract not proven for parameter item.price of returned when it returns")
+		"[CP100] Contract violated: parameter item.price of returned when it returns")
 }
 
 // laterFunctionSource captures carts in functions that can run after the

@@ -216,7 +216,7 @@ export function set(offer: Offer, value: PositiveOrZeroNumber | undefined): Posi
 === undefined that is written through a type with an optional field
 want: Contract not proven for return value of second
 want: Contract not proven for return value of held
-want: Contract not proven for return value of chosen
+want: Contract not proven for value assigned to other.price in chosen
 interface Weak { price?: PositiveOrZeroNumber }
 interface Holder { inner: Weak }
 export function second(item: Good): PositiveOrZeroNumber { const other: Weak = item; other.price = undefined; return item.price; }
@@ -225,7 +225,7 @@ export function chosen(item: Good, spare: Weak, flag: boolean): PositiveOrZeroNu
 === undefined that is written through a type with undefined in a union
 want: Contract not proven for return value of second
 want: Contract not proven for return value of held
-want: Contract not proven for return value of chosen
+want: Contract not proven for value assigned to other.price in chosen
 interface Weak { price: PositiveOrZeroNumber | undefined }
 interface Holder { inner: Weak }
 export function second(item: Good): PositiveOrZeroNumber { const other: Weak = item; other.price = undefined; return item.price; }

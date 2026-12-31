@@ -59,7 +59,7 @@ func valueTraps() []string { return []string{setMethod, definePropertyMethod} }
 
 // writingTraps run where a member is written, and no other one.
 func writingTraps() []string {
-	return append(valueTraps(), "deleteProperty", setPrototypeMethod, preventExtensionsMethod)
+	return append(valueTraps(), deletePropertyMethod, setPrototypeMethod, preventExtensionsMethod)
 }
 
 // collectTraps adds the functions of the handler a Proxy gets: they run where

@@ -297,7 +297,7 @@ func (analyzer *Analyzer) patternChecks(edits *fileEdits, parameter *shimast.Nod
 func (prover *prover) bindParameterPattern(parameter *shimast.Node) {
 	declaration := parameter.AsParameterDeclaration()
 	declared := prover.analyzer.destructuredShape(parameter)
-	prover.obligateDefault(declaration.Initializer, declared, declarationName(parameter))
+	prover.obligateDefault(declaration.Initializer, declared, parameterStep+declarationName(parameter))
 
 	// The default values follow with the names that they stand in for.
 	prover.runPattern(parameter.Name(), func(*shimast.Node) {})
@@ -305,7 +305,7 @@ func (prover *prover) bindParameterPattern(parameter *shimast.Node) {
 	names, _ := prover.analyzer.patternNames(parameter.Name(), declared)
 	for _, bound := range names {
 		text := nodeText(prover.file, bound.name)
-		prover.obligateDefault(bound.fallback, bound.declared, text)
+		prover.obligateDefault(bound.fallback, bound.declared, parameterStep+text)
 
 		if !isPattern(bound.name) {
 			prover.assumeBound(bound, text)
@@ -363,5 +363,5 @@ func (prover *prover) assumeBound(bound patternName, text string) {
 	prover.state.set(symbol, assumed)
 	prover.escape(text, assumed)
 	prover.observeValue(text, assumed)
-	prover.recordBorrowed("parameter "+text, part, assumed)
+	prover.recordBorrowed(parameterStep+text, part, assumed)
 }

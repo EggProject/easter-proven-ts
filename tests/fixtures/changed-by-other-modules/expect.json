@@ -339,10 +339,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
+        "contains": ["Contract violated: return value of use"],
         "file": "src/nested-inner.ts",
-        "line": 5,
-        "contains": ["Contract not proven for return value of use"]
+        "line": 5
       },
       {
         "code": "CP100",
@@ -403,10 +403,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
+        "contains": ["Contract violated: initial value of variable price in module top level"],
         "file": "src/top-inner.ts",
-        "line": 8,
-        "contains": ["Contract not proven for initial value of variable price in module top level"]
+        "line": 8
       }
     ]
   }

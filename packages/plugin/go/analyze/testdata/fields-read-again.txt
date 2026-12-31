@@ -1,0 +1,246 @@
+=== readonly during call
+want: Contract violated: value assigned to item.price in f
+export function f(item: Good, view: { readonly count: PositiveOrZeroNumber }, change: () => void): void { const before = view.count; change(); item.price = view.count === before ? 1 : -1; }
+
+=== readonly during await
+want: Contract violated: value assigned to item.price in f
+export async function f(view: { readonly count: PositiveOrZeroNumber }, pause: () => Promise<void>): Promise<number> { const item: Good = { price: 1 }; const before = view.count; await pause(); item.price = view.count === before ? 1 : -1; return item.price; }
+
+=== readonly element
+want: Contract violated: value assigned to item.price in f
+export function f(item: Good, counts: readonly PositiveOrZeroNumber[], change: () => void): void { const before = counts[0]; if (before === undefined) { return; } change(); item.price = counts[0] === before ? 1 : -1; }
+
+=== readonly no call ok
+export function f(view: { readonly count: number }): PositiveOrZeroNumber { return view.count >= 0 && Number.isFinite(view.count) ? view.count : 0; }
+
+=== readonly own literal ok
+export function f(change: () => void): PositiveOrZeroNumber { const v: { readonly count: number } = { count: 1 }; change(); return v.count; }
+
+=== alias write ok
+export function f(): PositiveOrZeroNumber { const item: Item = { price: -1 }; const alias = item; alias.price = 1; return alias.price; }
+
+=== alias write other name ok
+export function f(): PositiveOrZeroNumber { const item: Item = { price: -1 }; const alias = item; alias.price = 1; return item.price; }
+
+=== alias write
+want: Contract violated: return value of f
+export function f(): PositiveOrZeroNumber { const item: Item = { price: 1 }; const alias = item; alias.price = -1; return item.price; }
+
+=== writtenBack ok
+export function f(): PositiveOrZeroNumber { const p: Item = { price: 1 }; p.price = 5; return p.price; }
+
+=== writtenBack
+want: Contract violated: return value of f
+export function f(): PositiveOrZeroNumber { const p: Item = { price: 1 }; p.price = -5; return p.price; }
+
+=== afterAWrite param ok
+export function f(p: Item): PositiveOrZeroNumber { p.price = 5; return p.price; }
+
+=== afterAWrite param
+want: Contract violated: return value of f
+export function f(p: Item): PositiveOrZeroNumber { p.price = -5; return p.price; }
+
+=== two params may alias
+want: Contract not proven for return value of f
+export function f(p: Item, q: Item): PositiveOrZeroNumber { p.price = 5; q.price = -1; return p.price; }
+
+=== write other then read
+want: Contract not proven for return value of f
+export function f(p: Item, q: { price: number; next: Item }): PositiveOrZeroNumber { q.next.price = 1; q.price = -1; return q.next.price; }
+
+=== throwing guard field ok
+export function f(p: Item): PositiveOrZeroNumber { if (!Number.isFinite(p.price) || p.price < 0) { throw new RangeError("x"); } return p.price; }
+
+=== throwing guard field
+want: Contract violated: return value of f
+export function f(p: Item): PositiveOrZeroNumber { if (!Number.isFinite(p.price)) { throw new RangeError("x"); } return p.price; }
+
+=== console log ok
+export function f(p: Item): PositiveOrZeroNumber { if (!Number.isFinite(p.price) || p.price < 0) { return 0; } console.log(`${1}`); return p.price; }
+
+=== console log object
+want: Contract violated: return value of f
+export function f(p: { price: number; toJSON: () => void }): PositiveOrZeroNumber { if (!Number.isFinite(p.price) || p.price < 0) { return 0; } p.toJSON(); return p.price; }
+
+=== readonly mutation ok
+export function f(): { readonly price: PositiveOrZeroNumber } { const r: Item = { price: 1 }; const kept: { readonly price: PositiveOrZeroNumber } = r; r.price = 2; return kept; }
+
+=== readonly mutation
+want: Contract violated: return value.price of f
+export function f(): { readonly price: PositiveOrZeroNumber } { const r: Item = { price: 1 }; const kept: { readonly price: PositiveOrZeroNumber } = r; r.price = -1; return kept; }
+
+=== readonly mutation before ok
+export function f(): { readonly price: PositiveOrZeroNumber } { const r: Item = { price: 1 }; r.price = 2; const kept: { readonly price: PositiveOrZeroNumber } = r; return kept; }
+
+=== arr throw guard ok
+export function f(p: PositiveOrZeroNumber[]): PositiveOrZeroNumber { if (p.length === 0) { throw new RangeError("no"); } return p[0]; }
+
+=== push elem ok
+export function f(): PositiveOrZeroNumber { const p: PositiveOrZeroNumber[] = []; p.push(4); return p[0]; }
+
+=== push elem
+want: Contract violated: return value of f
+export function f(): PositiveOrZeroNumber { const p: number[] = []; p.push(-4); return p[0]; }
+
+=== push len ok
+export function f(p: PositiveOrZeroNumber[]): PositiveOrZeroNumber { const b = p.length; p.push(1); return p.length === b + 1 ? 1 : -1; }
+
+=== push len
+want: Contract violated: return value of f
+export function f(p: PositiveOrZeroNumber[]): PositiveOrZeroNumber { const b = p.length; p.push(1); return p.length === b ? 1 : -1; }
+
+=== fill len ok
+export function f(p: PositiveOrZeroNumber[]): PositiveOrZeroNumber { const b = p.length; p.fill(1); return p.length === b ? 1 : -1; }
+
+=== splice len ok
+export function f(p: PositiveOrZeroNumber[]): PositiveOrZeroNumber { const b = p.length; p.splice(0, 0, 1); return p.length === b + 1 ? 1 : -1; }
+
+=== unshift len ok
+export function f(p: PositiveOrZeroNumber[]): PositiveOrZeroNumber { const b = p.length; p.unshift(1); return p.length === b + 1 ? 1 : -1; }
+
+=== fill elem ok
+export function f(p: number[]): PositiveOrZeroNumber { p.fill(1); const x = p[0]; return x === undefined ? 0 : x; }
+
+=== elem write ok
+export function f(p: number[]): PositiveOrZeroNumber { p[0] = 1; return p[0]; }
+
+=== elem write
+want: Contract violated: return value of f
+export function f(p: number[]): PositiveOrZeroNumber { p[0] = -1; return p[0]; }
+
+=== elem write other index
+want: Contract violated: return value of f
+export function f(p: number[], i: number): PositiveOrZeroNumber { p[0] = 1; p[i] = -1; return p[0]; }
+
+=== write past end len ok
+export function f(p: number[]): PositiveOrZeroNumber { p[2] = 1; return p.length >= 3 ? 1 : -1; }
+
+=== pop len ok
+export function f(p: number[]): PositiveOrZeroNumber { const b = p.length; p.pop(); return p.length <= b ? 1 : -1; }
+
+=== shift len ok
+export function f(p: number[]): PositiveOrZeroNumber { const b = p.length; p.shift(); return p.length <= b ? 1 : -1; }
+
+=== write other object len ok
+export function f(p: number[], item: Item): PositiveOrZeroNumber { const b = p.length; item.price = 1; return p.length === b ? 1 : -1; }
+
+=== foreach len ok
+export function f(p: number[]): PositiveOrZeroNumber { const b = p.length; p.forEach((x: number): void => { console.log(x); }); return p.length === b ? 1 : -1; }
+
+=== join len ok
+export function f(p: number[]): PositiveOrZeroNumber { const b = p.length; console.log(p.join(" ")); return p.length === b ? 1 : -1; }
+
+=== reverse len ok
+export function f(p: PositiveOrZeroNumber[]): PositiveOrZeroNumber { const b = p.length; p.reverse(); return p.length === b ? 1 : -1; }
+
+=== sort len ok
+export function f(p: PositiveOrZeroNumber[]): PositiveOrZeroNumber { const b = p.length; p.sort((x: number, y: number): number => x - y); return p.length === b ? 1 : -1; }
+
+=== copyWithin len ok
+export function f(p: PositiveOrZeroNumber[]): PositiveOrZeroNumber { const b = p.length; p.copyWithin(0, 1); return p.length === b ? 1 : -1; }
+
+=== iterator class behind guard
+want: Contract violated: return value of last
+class Emptying { public readonly shelf: Item = { price: 5 }; public *[Symbol.iterator](): Generator<Item> { this.shelf.price = -1; yield this.shelf; } }
+function isList(value: unknown): value is readonly Item[] { return true; }
+const made: unknown = new Emptying();
+function last(shelves: readonly Item[]): PositiveOrZeroNumber { let found = 0; for (const s of shelves) { found = s.price; } return found; }
+export function g(): number { return isList(made) ? last(made) : 0; }
+
+=== element tested ok
+export function f(p: readonly number[]): PositiveOrZeroNumber { const x = p[0]; return Number.isFinite(x) && x >= 0 ? x : 0; }
+
+=== iter no class
+type Thing = { price: number };
+export function last(shelves: readonly Thing[]): PositiveOrZeroNumber { if (!shelves.every((s: Thing): boolean => s.price >= 0 && s.price < 9)) { return 0; } let found = 0; for (const s of shelves) { found = s.price; } return found; }
+
+=== iter no private
+type Thing = { price: number };
+class Emptying { public readonly shelf: Thing = { price: 5 }; public *[Symbol.iterator](): Generator<number> { yield 1; } }
+export function last(shelves: readonly Thing[]): PositiveOrZeroNumber { if (!shelves.every((s: Thing): boolean => s.price >= 0 && s.price < 9)) { return 0; } let found = 0; for (const s of shelves) { found = s.price; } return found; }
+
+=== iter wrong
+want: Contract violated: return value of last
+type Thing = { price: number };
+class Emptying { public readonly shelf: Thing = { price: 5 }; public *[Symbol.iterator](): Generator<number> { this.shelf.price = -1; yield 1; } }
+export function last(shelves: readonly Thing[]): PositiveOrZeroNumber { let found = 0; for (const s of shelves) { found = s.price; } return found; }
+
+=== getter after a write of the field that it reads
+want: Contract
+class Offer { cost: number = 1; other: number = 1; set price(next: number) { this.cost = next; } get price(): number { return this.cost; } }
+export function use(a: Offer): PositiveOrZeroNumber { if (!(a.price >= 0) || a.price > 9) { return 1; } a.cost = -1; return a.price; }
+
+=== getter after a write of another field ok
+class Offer { cost: number = 1; other: number = 1; set price(next: number) { this.cost = next; } get price(): number { return this.cost; } }
+export function use(a: Offer): PositiveOrZeroNumber { if (!(a.price >= 0) || a.price > 9) { return 1; } a.other = -1; return a.price; }
+
+=== getter after a change of the list that it reads
+want: Contract
+interface Listed { counts: number[]; readonly last: number }
+class Kept implements Listed { counts: number[] = [1]; get last(): number { return this.counts.at(-1) ?? 1; } }
+export function use(a: Kept): PositiveOrZeroNumber { if (!(a.last >= 0) || a.last > 9) { return 1; } a.counts.push(-1); return a.last; }
+
+=== getter after a write of the variable that it reads
+want: Contract
+let cost: number = 1;
+let other: number = 1;
+class Offer { get price(): number { return cost; } }
+export function use(a: Offer): PositiveOrZeroNumber { if (!(a.price >= 0) || a.price > 9) { return 1; } cost = -1; return a.price; }
+
+=== getter after a write of another variable ok
+let cost: number = 1;
+let other: number = 1;
+class Offer { get price(): number { return cost; } }
+export function use(a: Offer): PositiveOrZeroNumber { if (!(a.price >= 0) || a.price > 9) { return 1; } other = -1; return a.price; }
+
+=== getter after a write of the field that a getter behind it reads
+want: Contract
+class Offer { cost: number = 1; get inner(): number { return this.cost; } get price(): number { return this.inner; } }
+export function use(a: Offer): PositiveOrZeroNumber { if (!(a.price >= 0) || a.price > 9) { return 1; } a.cost = -1; return a.price; }
+
+=== getter after a write of the variable that a function in it reads
+want: Contract
+let cost: number = 1;
+function read(): number { return cost; }
+class Offer { get price(): number { return read(); } }
+export function use(a: Offer): PositiveOrZeroNumber { if (!(a.price >= 0) || a.price > 9) { return 1; } cost = -1; return a.price; }
+
+=== getter that calls a function after a write of a local variable ok
+function read(): number { return 1; }
+class Offer { get price(): number { return read(); } }
+export function use(a: Offer): PositiveOrZeroNumber { let count: number = 1; if (!(a.price >= 0) || a.price > 9) { return 1; } count = 2; return a.price * count; }
+
+=== getter after a write of a variable that a Proxy reads
+want: Contract
+let cost: number = 1;
+const offer: Item = new Proxy({ price: 1 }, { get(): number { return cost; } });
+export function use(): PositiveOrZeroNumber { const a: Item = offer; if (!(a.price >= 0) || a.price > 9) { return 1; } cost = -1; return a.price; }
+
+=== own field beside a getter of its name and a number under an unknown key
+class Money { get cost(): number { return -1; } }
+export function read(money: Money): number { return money.cost; }
+export function put(counts: Record<string, number>, key: string): void { counts[key] = 1; }
+interface Priced { readonly cost: PositiveOrZeroNumber }
+export function use(): Priced {
+  const made: { cost: number } = { cost: 1 }; const kept: Priced = made; made.cost = 2; return kept;
+}
+
+=== own field beside a getter of its name and a number under an unknown key, wrong
+want: Contract violated: return value.cost of use
+class Money { get cost(): number { return -1; } }
+export function read(money: Money): number { return money.cost; }
+export function put(counts: Record<string, number>, key: string): void { counts[key] = 1; }
+interface Priced { readonly cost: PositiveOrZeroNumber }
+export function use(): Priced {
+  const made: { cost: number } = { cost: 1 }; const kept: Priced = made; made.cost = -2; return kept;
+}
+
+=== own field beside a getter of its name and an object under an unknown key
+want: Contract not proven for return value.cost of use
+class Money { get cost(): number { return -1; } }
+export function read(money: Money): number { return money.cost; }
+export function put(parts: Record<string, object>, key: string, part: object): void { parts[key] = part; }
+interface Priced { readonly cost: PositiveOrZeroNumber }
+export function use(): Priced {
+  const made: { cost: number } = { cost: 1 }; const kept: Priced = made; made.cost = 2; return kept;
+}

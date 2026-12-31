@@ -46,12 +46,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/functions-stored.ts",
-        "line": 45,
-        "contains": ["Contract not proven for return value of storedChanges"]
-      },
-      {
-        "code": "CP200",
         "file": "src/overriding-methods.ts",
         "line": 51,
         "contains": ["Contract not proven for return value of loweredAny"]

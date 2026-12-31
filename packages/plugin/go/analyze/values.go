@@ -119,6 +119,9 @@ type objectValue struct {
 	// mutable marks an object literal that can be changed through another
 	// reference: one stored in another object or array.
 	mutable bool
+	// isInner marks an object literal that is written in another literal: this value is the
+	// only one of it, until a variable gets the outer one (typeParts).
+	isInner bool
 	// unordered marks an element of a sorted array, whose fields a disproof
 	// must not rely on.
 	unordered bool
@@ -243,7 +246,7 @@ func literalObject(fields []objectField, label string, epoch int) *objectValue {
 	return &objectValue{
 		isLiteral: true, literal: fields, hides: false, shape: nil, merged: nil,
 		cache: map[string][]cachedField{}, label: label,
-		epoch: epoch, mutable: false, identity: newIdentity(), unordered: false,
+		epoch: epoch, mutable: false, isInner: false, identity: madeIdentity(), unordered: false,
 	}
 }
 
@@ -251,7 +254,7 @@ func shapedObject(declared *shape, label string) *objectValue {
 	return &objectValue{
 		shape: declared, label: label, isLiteral: false, hides: false, literal: nil, merged: nil,
 		cache: map[string][]cachedField{},
-		epoch: noEpoch, mutable: false, identity: newIdentity(), unordered: false,
+		epoch: noEpoch, mutable: false, isInner: false, identity: newIdentity(), unordered: false,
 	}
 }
 
@@ -278,6 +281,8 @@ type arrayHandle struct {
 	label   string
 	epoch   int
 	mutable bool
+	// isInner is that of objectValue, for an array.
+	isInner bool
 	// fresh marks a new array no other reference points to yet: an array
 	// literal, or the result of map, filter or flatMap.
 	fresh bool
@@ -299,6 +304,8 @@ type arraySnapshot struct {
 	length smt.Term
 	// parts are the listed elements and spread arrays of an array literal.
 	parts []arrayPart
+	// taken is how much of the array behind parts is used (appended).
+	taken *int
 	// quantified are the facts every element satisfies when their guard holds
 	// (every, some, includes, find).
 	quantified []quantifiedFact
@@ -367,7 +374,8 @@ func (prover *prover) unknownSnapshotBecause(label, lengthReason, elementReason 
 		element: func(node *shimast.Node, elementLabel string, _ smt.Term) (value, []smt.Term) {
 			return prover.opaqueOf(node, elementLabel+elementReason), nil
 		},
-		indexed: map[int]value{}, parts: nil, quantified: nil, instantiating: false, read: nil, at: nil, literal: false,
+		indexed: map[int]value{}, parts: nil, taken: nil, quantified: nil, instantiating: false,
+		read: nil, at: nil, literal: false,
 	}
 }
 

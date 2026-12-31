@@ -18,3 +18,11 @@ export function present(first: Item | undefined, second: Item): Item {
 export function presentWrong(first: Plain | undefined, second: Item): Item {
   return first ?? second;
 }
+
+export function chosenNew(first: Item, takeFirst: boolean): Item {
+  return takeFirst ? first : { price: 1 };
+}
+
+export function chosenNewWrong(first: Item, takeFirst: boolean): Item {
+  return takeFirst ? first : { price: -1 };
+}
