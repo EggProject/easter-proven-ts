@@ -10,12 +10,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/given-twice-parent.ts",
-        "line": 3,
-        "contains": ["Contract not proven for end of the while loop in f."]
-      },
-      {
-        "code": "CP200",
         "file": "src/left-then-count.ts",
         "line": 2,
         "contains": ["End not proven for the recursion count -> count."]

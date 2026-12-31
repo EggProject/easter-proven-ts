@@ -1148,3 +1148,12 @@ export async function f(list: readonly string[]): Promise<number> {
 
 === keys with an await
 export async function f(set: Set<number>, wait: () => Promise<void>): Promise<void> { while (set.size > 0) { const [key] = set; if (key === undefined) { break; } set.delete(key); await wait(); } }
+
+=== equal behind the step
+export function f(): number { let n = 0; while (true) { n += 1; if (n === 10) { break; } } return n; }
+
+=== equal behind the step down
+export function f(): number { let n = 10; while (true) { n -= 1; if (n === 0) { break; } } return n; }
+
+=== equal behind the step of an endless source
+export function f(from: Iterable<number>): number { let n = 0; for (const value of from) { n += 1; if (n === 10) { break; } } return n; }

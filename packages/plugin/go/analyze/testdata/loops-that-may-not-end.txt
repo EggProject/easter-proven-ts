@@ -2203,3 +2203,23 @@ export function f(text: string): number { const pattern = /a/g; let n = 0; while
 === exec set back in the loop
 want: [CP200] Contract not proven for end of the while loop in f
 export function f(text: string): number { const pattern = /a/g; let n = 0; while (pattern.exec(text) !== null) { pattern.lastIndex = 0; n = (n + 1) % 5; } return n; }
+
+=== equal behind a step over the limit
+want: [CP200]
+export function f(): number { let n = 0; while (true) { n += 2; if (n === 9) { break; } } return n; }
+
+=== equal behind the step from the limit
+want: [CP200]
+export function f(): number { let n = 10; while (true) { n += 1; if (n === 10) { break; } } return n; }
+
+=== equal behind a step from a fraction
+want: [CP200]
+export function f(): number { let n = 0.5; while (true) { n += 1; if (n === 10) { break; } } return n; }
+
+=== equal behind the step of an endless source over the limit
+want: [CP200]
+export function f(from: Iterable<number>): number { let n = 0; for (const value of from) { n += 2; if (n === 9) { break; } } return n; }
+
+=== equal behind a step that is skipped
+want: [CP200]
+export function f(from: () => boolean): number { let n = 0; while (true) { n += 1; if (from()) { continue; } if (n === 10) { break; } } return n; }

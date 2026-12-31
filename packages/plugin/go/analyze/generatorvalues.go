@@ -343,7 +343,7 @@ func isPlainCalculation(expression *shimast.Node) bool {
 
 // equalityCandidates are the limits that a loop reaches only by a comparison with one value: in a
 // round that goes on behind if (value === 3) { break; }, a number that starts below 3 and rises by
-// one stays at most 3.
+// one stays at most 3. Where the number rises in front of the comparison, it stays below 3.
 func (prover *prover) equalityCandidates(current *loop) []candidate {
 	var candidates []candidate
 
@@ -364,7 +364,7 @@ func (prover *prover) equalityCandidates(current *loop) []candidate {
 	return candidates
 }
 
-// limitsBy are both limits of a number of a loop that is compared with a constant.
+// limitsBy are the limits of a number of a loop that is compared with a constant.
 func (prover *prover) limitsBy(current *loop, compared, limit *shimast.Node) []candidate {
 	symbol := prover.analyzer.variableOf(skipOuter(compared))
 	number, isFinite := prover.analyzer.finiteNumber(limit)
@@ -382,5 +382,7 @@ func (prover *prover) limitsBy(current *loop, compared, limit *shimast.Node) []c
 	return []candidate{
 		{term: smt.Compare(settings.LessOrEqual, state, smt.Number(number)), text: ""},
 		{term: smt.Compare(settings.GreaterOrEqual, state, smt.Number(number)), text: ""},
+		{term: smt.Compare(settings.LessThan, state, smt.Number(number)), text: ""},
+		{term: smt.Compare(settings.GreaterThan, state, smt.Number(number)), text: ""},
 	}
 }

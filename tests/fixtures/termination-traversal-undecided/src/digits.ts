@@ -13,7 +13,7 @@ function* zeros(): Generator<number, void> {
 }
 
 // Every function of this file ends, and nothing proves it: the generator gives the number
-// that ends the traversal, or the count is compared with === or kept in another function.
+// that ends the traversal, or the count is moved in a comparison with === or kept in another function.
 export function untilThree(): number {
   for (const value of digits()) {
     if (value === 3) {
@@ -40,12 +40,11 @@ export function errorAtThree(): void {
   }
 }
 
-// The elements are always the same, and the reader counts them.
+// The elements are always the same, and the reader counts them in the comparison itself.
 export function countsElements(): number {
   let seen = 0;
   for (const value of zeros()) {
-    seen += 1;
-    if (seen === 20) {
+    if (++seen === 20) {
       return value + seen;
     }
   }

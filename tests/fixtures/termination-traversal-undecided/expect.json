@@ -14,7 +14,7 @@
       {
         "code": "CP200",
         "file": "src/digits.ts",
-        "line": 63,
+        "line": 62,
         "contains": [
           "End not proven for the for...of over zeros() in countsInFunction.",
           "the generator zeros may never end: nothing proves that its loop at src/digits.ts:10 ends"
@@ -23,7 +23,7 @@
       {
         "code": "CP200",
         "file": "src/digits.ts",
-        "line": 76,
+        "line": 75,
         "contains": [
           "End not proven for the call Array.from(...) in mapsFirstSix.",
           "the generator zeros may never end: nothing proves that its loop at src/digits.ts:10 ends"
