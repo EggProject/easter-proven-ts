@@ -1,7 +1,7 @@
 // TypeScript finds an error of a declaration file only while it makes the file, or with noEmit. ttsc check makes none, so the plugin has to ask for these errors: it must report every one that ttsc check reports without the plugin.
-import { NODE_MODULES_PATH, PLUGIN_CACHE_PATH, PROJECT_NAME } from "#scripts/settings.mjs";
+import { NODE_MODULES_PATH, PLUGIN_CACHE_PATH, PROJECT_NAME, SUCCESS } from "#scripts/settings.mjs";
 import { hasCrash, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
@@ -109,6 +109,18 @@ const writeProject = async (directory, { files, options, plugins }) => {
 };
 
 /**
+ * Reads the declaration file of the main file of a project.
+ * @param {string} directory - The directory of the project.
+ * @returns {Promise<string>} The text, empty when there is no such file.
+ */
+const declarationOf = async (directory) => {
+  const written = await readdir(path.join(directory, "src"));
+  return written.includes("main.d.ts")
+    ? readFile(path.join(directory, "src/main.d.ts"), "utf8")
+    : "";
+};
+
+/**
  * Runs ttsc in a new project.
  * @param {readonly string[]} command - The command and its options.
  * @param {Project} project - The project.
@@ -131,10 +143,7 @@ const resultOf = async (command, project) => {
       .matchAll(header)
       .map(([, file, line, column, code]) => `${file}:${line}:${column} - error ${code}`)
       .toArray();
-    const declaration = await readFile(path.join(directory, "src/main.d.ts"), "utf8").catch(
-      () => "",
-    );
-    return { declaration, output, places, status };
+    return { declaration: await declarationOf(directory), output, places, status };
   } finally {
     await rm(directory, { force: true, recursive: true });
   }
@@ -241,7 +250,7 @@ export class Priced { constructor(count: number, { [keyOf(1)]: kept }: { readonl
     ...project,
     plugins: PLUGINS,
   });
-  assert.equal(status, 0, output);
+  assert.equal(status, SUCCESS, output);
   assert.match(declaration, /\[keyOf\(count\)\]: kept/u);
   assert.equal(declaration, withoutPlugin.declaration);
 });

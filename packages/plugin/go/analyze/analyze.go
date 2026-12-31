@@ -470,6 +470,17 @@ func (analyzer *Analyzer) WithoutRuntimeChecks() *Analyzer {
 	return analyzer
 }
 
+// take keeps the text of a file with runtime checks.
+func (result *Result) take(edits *fileEdits) {
+	if len(edits.edits) > settings.EmptyLength {
+		result.Rewritten[string(edits.file.FileName())] = edits.render()
+	}
+
+	if edits.hasCheckedKey {
+		result.CheckedKeys = append(result.CheckedKeys, edits.file)
+	}
+}
+
 // Run analyses every project file.
 func (analyzer *Analyzer) Run() *Result {
 	result := &Result{
@@ -509,13 +520,7 @@ func (analyzer *Analyzer) Run() *Result {
 		analyzer.proveStatements(file, moduleTopLevel, file.AsNode(), file.Statements.Nodes)
 		analyzer.visit(edits, file, file.AsNode())
 
-		if len(edits.edits) > settings.EmptyLength {
-			result.Rewritten[string(file.FileName())] = edits.render()
-
-			if edits.hasCheckedKey {
-				result.CheckedKeys = append(result.CheckedKeys, file)
-			}
-		}
+		result.take(edits)
 	}
 
 	analyzer.restsOnResolution()
