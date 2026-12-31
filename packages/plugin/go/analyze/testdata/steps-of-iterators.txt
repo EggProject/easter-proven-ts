@@ -554,3 +554,15 @@ export function use(): number { return f(); }
 === captured let guarded, harmless
 function f(): PositiveOrZeroNumber { let count: number = 1; function* steps(): Generator<number, void, unknown> { try { yield 1; } finally {} } if (count < 0) { return 0; } const one: number[] = [...steps()]; void one; return count; }
 export function use(): number { return f(); }
+
+=== hidden function under a key beside a hidden array, harmless
+class Hidden { readonly name: number = 4; }
+class Replaced {}
+const replaced = { Replaced };
+const into: Record<string, object> = replaced;
+const hidden: { readonly name: string } = Hidden;
+export function write(key: string): void { into[key] = hidden; }
+export function asEmpty(list: Item[]): number { const empty: [] = list as []; return empty.length; }
+function total(items: Item[]): number { let count: number = 0; for (const item of items) { count += item.price; } return count; }
+function kept(): PositiveOrZeroNumber { const item: Item = { price: 1 }; total([item]); return item.price; }
+export function use(): number { return kept(); }

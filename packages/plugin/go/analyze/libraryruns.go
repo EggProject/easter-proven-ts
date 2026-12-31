@@ -115,6 +115,11 @@ func (analyzer *Analyzer) runMembers(key memberKey) []memberFunction {
 
 // allRun adds the functions under a name that is not known to those that a key names.
 func (index *memberIndex) allRun(key memberKey, named []memberFunction) []memberFunction {
+	if key.kind.run() == generatorMember {
+		// A step runs the body of a generator, never what an object has under a name.
+		return named
+	}
+
 	members := slices.Concat(named,
 		index.functions[memberKey{name: anyName, kind: calledMember}],
 		index.functions[memberKey{name: anyName, kind: getterMember}])
