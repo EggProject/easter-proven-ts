@@ -216,9 +216,15 @@ func (prover *prover) obligateElement(parameter *shimast.Node, declared *shape, 
 // obligateTakenFields records the obligations of what a pattern takes from a value: the callback gets no
 // other field of an object.
 func (prover *prover) obligateTakenFields(pattern *shimast.Node, declared *shape, taken value, where place) {
+	if pattern.Kind != shimast.KindObjectBindingPattern || declared.kind != shapeObject || taken.object == nil ||
+		taken.mayBeAbsent() || slices.ContainsFunc(pattern.Elements(), isRestElement) {
+		prover.obligateParts(declared, taken, where)
+
+		return
+	}
+
 	names, named := prover.analyzer.takenNames(pattern)
-	if !named || pattern.Kind != shimast.KindObjectBindingPattern || declared.kind != shapeObject ||
-		taken.object == nil || taken.mayBeAbsent() || slices.ContainsFunc(pattern.Elements(), isRestElement) {
+	if !named {
 		prover.obligateParts(declared, taken, where)
 
 		return

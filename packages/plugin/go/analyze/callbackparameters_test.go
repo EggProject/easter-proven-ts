@@ -267,7 +267,8 @@ export function sameWrong<T extends PositiveOrZeroNumber | undefined>(
 }
 
 // TestAPatternAsksOnlyForWhatItTakes verifies that a loop asks an element for the conditions of the
-// fields that the pattern of its callback takes, and for no other one, such as a tuple.
+// fields that the pattern of its callback takes, and for no other one, such as a tuple. A list pattern
+// names no field, so the whole element is asked for.
 func TestAPatternAsksOnlyForWhatItTakes(test *testing.T) {
 	test.Parallel()
 
@@ -286,6 +287,21 @@ export function takenWrong(shelves: readonly Loose[]): void {
 export function restWrong(shelves: readonly Loose[]): number {
   return shelves.reduce((sum: number, { size, ...rest }: Shelf): number => (sum < 5 ? sum : rest.price), 0);
 }
+export function listed(pairs: readonly (readonly [PositiveOrZeroNumber, string])[], log: { count: number }): void {
+  log.count = pairs.reduce(
+    (sum: number, [first]: readonly [PositiveOrZeroNumber, string]): number => (sum < 5 ? sum : first), 0,
+  );
+}
+export function listedWrong(pairs: readonly (readonly [number, string])[]): number {
+  return pairs.reduce(
+    (sum: number, [first]: readonly [PositiveOrZeroNumber, string]): number => (sum < 5 ? sum : first), 0,
+  );
+}
+export function secondWrong(pairs: readonly (readonly [string, number])[]): number {
+  return pairs.reduce(
+    (sum: number, [, second]: readonly [string, PositiveOrZeroNumber]): number => (sum < 5 ? sum : second), 0,
+  );
+}
 `)
 	expectMessages(
 		test,
@@ -293,6 +309,9 @@ export function restWrong(shelves: readonly Loose[]): number {
 		"[CP100] Contract violated: argument { price }.price of the forEach callback in takenWrong",
 		"[CP100] Contract violated: argument { size, ...rest }.price of the reduce callback in restWrong",
 		"[CP200] Contract not proven for argument { size, ...rest }.size of the reduce callback in restWrong",
+		"[CP200] Contract not proven for argument [first] of the reduce callback in listed",
+		"[CP200] Contract not proven for argument [first] of the reduce callback in listedWrong",
+		"[CP200] Contract not proven for argument [, second] of the reduce callback in secondWrong",
 	)
 }
 
