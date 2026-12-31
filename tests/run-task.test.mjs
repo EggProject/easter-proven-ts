@@ -7,7 +7,7 @@ import {
   SUCCESS,
 } from "#scripts/settings.mjs";
 import { cp, mkdir, readdir, realpath, writeFile } from "node:fs/promises";
-import { pathWith, withDirectory, writeExecutable } from "./setup-fakes.mjs";
+import { pathOfNpm, pathWith, withDirectory, writeExecutable } from "./setup-fakes.mjs";
 import { runCaptured, runCapturedBytes, runInherited } from "#scripts/child-process.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -51,6 +51,8 @@ console.log(JSON.stringify({ ci, home, options, plugin, stated, turborepo, zone 
 process.exitCode = Number(process.argv[${String(ARGUMENTS_START)}]);
 `;
 
+const PROGRAM = "shared";
+const PRINT_PATH = `#!/bin/sh\necho "$PATH"\n`;
 const RUNNER = "scripts/run-task.mjs";
 // Where turbo.json takes the built plugin from.
 const PLUGIN_CACHE = path.join(".cache", "ttsc");
@@ -144,6 +146,24 @@ const runTask = async (given) => {
 };
 
 /**
+ * Runs a program, which prints its PATH, by its name as the task of a package, as npm does.
+ * @param {string} directory - The repository.
+ * @param {string} name - The folder of the package.
+ * @returns {Promise<string>} What it printed.
+ */
+const runInPackage = async (directory, name) => {
+  const folder = path.join(directory, "packages", name);
+  await mkdir(folder, { recursive: true });
+  const { PATH: before } = await writeFakes(directory, SUCCEEDING);
+  const run = await runCaptured(process.execPath, [path.join(directory, RUNNER), PROGRAM], {
+    directory: folder,
+    environment: { ...VARIABLES, PATH: pathOfNpm(folder, before) },
+  });
+  assert.equal(run.status, SUCCESS, run.output);
+  return run.output.trim();
+};
+
+/**
  * What the command printed about its environment.
  * @param {string} output - The output.
  * @returns {{ readonly ci?: string, readonly home?: string, readonly options?: string, readonly plugin?: string, readonly stated?: string, readonly turborepo: readonly string[], readonly zone?: string }} The variables.
@@ -164,6 +184,34 @@ await test("a task that reads what it states succeeds, as in continuous integrat
   // The settings of the user are in another one.
   assert.ok(home.endsWith(path.join(".cache", "home")));
   assert.ok(plugin.endsWith(PLUGIN_CACHE));
+});
+
+await test("the tasks of two packages get the same PATH, because ttsc prepares the plugin again for another one", async () => {
+  await withDirectory(async (created) => {
+    const directory = await realpath(created);
+    await writeRepository(directory, SUCCEEDING);
+    await writeExecutable(path.join(directory, "node_modules", ".bin", PROGRAM), PRINT_PATH);
+    const first = await runInPackage(directory, "first");
+    const second = await runInPackage(directory, "second");
+    assert.equal(first, second);
+    // The programs of the root come first, as npm put them.
+    assert.ok(first.startsWith(path.join(directory, "node_modules", ".bin")), first);
+  });
+});
+
+await test("a task finds a program that only its own package has, and prefers it to that of the root", async () => {
+  await withDirectory(async (created) => {
+    const directory = await realpath(created);
+    await writeRepository(directory, SUCCEEDING);
+    const own = path.join(directory, "packages", "first", "node_modules", ".bin");
+    await writeExecutable(
+      path.join(directory, "node_modules", ".bin", PROGRAM),
+      "#!/bin/sh\nexit 1\n",
+    );
+    await writeExecutable(path.join(own, PROGRAM), PRINT_PATH);
+    const printed = await runInPackage(directory, "first");
+    assert.ok(printed.startsWith(own), printed);
+  });
 });
 
 await test("a test may skip itself where a program is missing, and then does not read its files", async () => {

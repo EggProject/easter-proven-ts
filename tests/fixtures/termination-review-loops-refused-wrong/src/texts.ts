@@ -15,3 +15,5 @@ export function substringSwappedWrong(t: string): number { let s = t; let n = 0;
 export function substringWholeWrong(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.substring(0); n = (n + 1) % 5; } return n; }
 
 export function substringSomeWrong(t: string, by: number): number { let s = t; let n = 0; while (s.length > 0) { s = s.substring(by); n = (n + 1) % 5; } return n; }
+
+export function substringFirstWrong(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.substring(0, 1); n = (n + 1) % 5; } return n; }

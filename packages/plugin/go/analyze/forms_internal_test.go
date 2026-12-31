@@ -5,9 +5,11 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"weak"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
@@ -372,4 +374,27 @@ func writeSource(test *testing.T, path, text string) {
 	if writeError != nil {
 		test.Fatal(writeError)
 	}
+}
+
+// TestAProgramIsReleasedAfterItsTest finds a program that stays in the memory until the last test of
+// the package ends. All of them together took more memory than the computers of the CI have.
+func TestAProgramIsReleasedAfterItsTest(test *testing.T) {
+	test.Parallel()
+
+	var kept weak.Pointer[driver.Program]
+
+	// This runs after the parallel test below has ended, while the outer test still holds it.
+	test.Cleanup(func() {
+		runtime.GC()
+
+		if kept.Value() != nil {
+			test.Error("the program of a test that has ended is still in the memory")
+		}
+	})
+
+	test.Run("a test that loads a program", func(inner *testing.T) {
+		inner.Parallel()
+
+		kept = weak.Make(loadedFiles(inner, map[string]string{singleFile: "export {};"}).program)
+	})
 }
