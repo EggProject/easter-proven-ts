@@ -54,7 +54,7 @@ func treeReaders() []endingGroup {
 		viewing   = settings.LayoutViewAddress + "#dom-"
 	)
 
-	reads, finds := behaving(readsCallbacks).converting(), behaving(readsCallbacks).finding()
+	reads, finds := leaving(readsCallbacks).converting(), leaving(readsCallbacks).finding()
 	// A filter runs at every step, and no rule follows it there.
 	unfiltered := reads.plainBehind(thirdArgument)
 
@@ -105,7 +105,7 @@ func stateReaders() []endingGroup {
 		animating = settings.AnimationsAddress + "#dom-"
 	)
 
-	reads, keeps := behaving(readsCallbacks).converting(), behaving(keepsCallbacks).converting()
+	reads, keeps := leaving(readsCallbacks).converting(), leaving(keepsCallbacks).converting()
 
 	return []endingGroup{
 		{"CSSRuleList", styles + "cssrulelist-", itemFunction, reads},
@@ -135,8 +135,8 @@ func treeChangers() []endingGroup {
 		controls = pages + "form-control-infrastructure.html#dom-"
 	)
 
-	reads, texts := behaving(readsCallbacks).converting(), behaving(readsCallbacks).convertingTexts()
-	inserts := behaving(keepsCallbacks).convertingTexts()
+	reads, texts := leaving(readsCallbacks).converting(), leaving(readsCallbacks).convertingTexts()
+	inserts := leaving(keepsCallbacks).convertingTexts()
 	inserts.raises = insertsNodes
 	rewrites := texts
 	rewrites.raises = changesText
@@ -243,7 +243,7 @@ func namedRaisers() []endingGroup {
 
 // raisingNamed is a function that raises some events before it returns.
 func raisingNamed(events string) endingFunction {
-	function := behaving(readsCallbacks).converting().standingApart()
+	function := leaving(readsCallbacks).converting().standingApart()
 	function.raises, function.events = raisesNamed, events
 
 	return function
@@ -283,7 +283,7 @@ func objectConstructors() []endingGroup {
 		pages    = settings.WebPagesAddress
 	)
 
-	reads, keeps := behaving(readsCallbacks).converting(), behaving(keepsCallbacks).converting()
+	reads, keeps := leaving(readsCallbacks).converting(), leaving(keepsCallbacks).converting()
 
 	return []endingGroup{
 		{"", document + "comment-comment", "Comment.new", reads},

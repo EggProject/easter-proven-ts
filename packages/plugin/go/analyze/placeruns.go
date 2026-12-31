@@ -503,52 +503,10 @@ func (analyzer *Analyzer) isPlatformName(identifier *shimast.Node) bool {
 		!analyzer.givesGlobal(identifier.Text())
 }
 
-// changingFunctions are the functions in the list of those that end that change an object
-// which was there before, or that run the code of a generator which was made elsewhere:
-// everything else in the list only reads what it gets and gives something new. A Date is
-// left out, because its time is no size and no field, and so is the lastIndex of a regular
-// expression (movesLastIndex).
-func changingFunctions() []endingGroup {
-	const lists = "copyWithin fill reverse set sort setFromBase64 setFromHex"
-
-	none := behaving(keepsCallbacks)
-
-	return []endingGroup{
-		{arrayTypeName, "", "copyWithin fill pop push reverse shift sort splice unshift", none},
-		{"Map WeakMap", "", "clear delete set getOrInsert getOrInsertComputed", none},
-		{"Set WeakSet", "", "add clear delete", none},
-		{typedArrayNames(), "", lists, none},
-		{"ArrayBuffer SharedArrayBuffer", "", "grow resize transfer transferToFixedLength", none},
-		{"DataView", "", "setBigInt64 setBigUint64 setFloat16 setFloat32 setFloat64 setInt16 setInt32 setInt8 " +
-			"setUint16 setUint32 setUint8", none},
-		{"Atomics", "", "add and compareExchange exchange or store sub xor", none},
-		{"Generator AsyncGenerator", "", iteratorSteps, none},
-		{iteratorTypeName, "", "drop every filter find flatMap forEach map reduce some take toArray", none},
-		{iteratorConstructor, "", "concat from zip zipKeyed", none},
-		{disposableStack, "", "adopt defer dispose move use", none},
-		{asyncDisposableStack, "", "adopt defer disposeAsync move use", none},
-		{objectConstructorName, "", "assign", none},
-		{searchParametersName, "", "append delete set sort", none},
-	}
-}
-
-// onlyReads reports whether a function of the library changes nothing that was there
-// before the call.
+// onlyReads reports whether a function of the library changes nothing that was there before the call: the
+// list of the functions that end says so (leaving), and every other function can change something.
 func (graph *callGraph) onlyReads(name string) bool {
-	if graph.changing == nil {
-		graph.changing = map[string]bool{}
-
-		for _, group := range changingFunctions() {
-			for changing := range group.members() {
-				graph.changing[changing] = true
-			}
-		}
-	}
-
-	name = listedName(name)
-	_, isListed := graph.ending()[name]
-
-	return isListed && !graph.changing[name]
+	return graph.ending()[listedName(name)].leaves
 }
 
 // readsOnly reports whether every function of the library that runs at a place, except one,

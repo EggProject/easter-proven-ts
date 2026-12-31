@@ -48,11 +48,10 @@ type callGraph struct {
 	inOrder     []*recursivePart
 	// calls is what a place calls beside its edges.
 	calls map[*shimast.Node]*placeCalls
-	// listed are the functions of the library that end, methods their names, and changing
-	// the ones of changingFunctions. Each is filled when somebody asks for it.
-	listed   map[string]endingFunction
-	methods  map[string]bool
-	changing map[string]bool
+	// listed are the functions of the library that end, and methods their names. Each is filled when somebody
+	// asks for it.
+	listed  map[string]endingFunction
+	methods map[string]bool
 	// once are the calls that raise an event once for each object, with the code that makes the
 	// only object of the call (repeats).
 	once map[*shimast.Node]*shimast.Node
@@ -177,7 +176,7 @@ func newEmptyGraph(analyzer *Analyzer) *callGraph {
 		files: map[*shimast.SourceFile]int{}, reasons: map[undecidedPlace]bool{},
 		shared: map[*shimast.Node][]sharedRun{}, knownShared: map[sharedRun]bool{},
 		places: map[*shimast.Node]*sharedRuns{}, calls: map[*shimast.Node]*placeCalls{}, listed: nil, methods: nil,
-		changing: nil, once: map[*shimast.Node]*shimast.Node{},
+		once:    map[*shimast.Node]*shimast.Node{},
 		leaving: map[*shimast.Node]bool{}, removals: map[*shimast.Node]bool{}, defined: nil,
 		makers: map[*shimast.Node]bool{}, turning: map[*shimast.Node]bool{},
 		makes: map[*shimast.Node][]func(class *shimast.Node) ([]*shimast.Node, bool){},
