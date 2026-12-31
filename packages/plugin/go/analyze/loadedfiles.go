@@ -22,6 +22,8 @@ import (
 // (https://nodejs.org/api/modules.html#all-together).
 
 const (
+	// exportsField is the field of a package.json with the files that a package gives away.
+	exportsField = "exports"
 	// anyText is the part of a key in "exports", "imports" and "paths" that
 	// stands for any text.
 	anyText = "*"
@@ -161,6 +163,15 @@ type packageManifests struct {
 	// searched holds the result of searchFolders, which is one for all the imports of
 	// a file.
 	searched map[*shimast.SourceFile][]string
+	// installed holds the result of modulesAbove, listed the files of a folder by their first
+	// letter for filesNamed, replacing the result of replacementsAbove, and unreadable that of
+	// unreadableAbove.
+	installed  map[string][]string
+	listed     map[string]map[rune][]string
+	replacing  map[string][]replacement
+	unreadable map[string]string
+	// empty are the places outside of a package where a file would run in place of the package.
+	empty map[string]bool
 	// absent are the files that were looked for and are not there. TypeScript looks for
 	// several at the same time.
 	absent *sync.Map
@@ -170,7 +181,9 @@ func newPackageManifests(program *driver.Program) *packageManifests {
 	return &packageManifests{
 		program: program, known: map[string]map[string]any{}, texts: map[string]string{},
 		choosing: map[string]bool{},
-		searched: map[*shimast.SourceFile][]string{}, absent: &sync.Map{},
+		searched: map[*shimast.SourceFile][]string{}, installed: map[string][]string{},
+		listed: map[string]map[rune][]string{}, replacing: map[string][]replacement{},
+		unreadable: map[string]string{}, empty: map[string]bool{}, absent: &sync.Map{},
 	}
 }
 
@@ -182,6 +195,18 @@ func (manifests *packageManifests) hasFile(name string) bool {
 	}
 
 	return exists
+}
+
+// restsOnEmpty notes that nothing stands at a place, because a file that comes later can run.
+func (manifests *packageManifests) restsOnEmpty(place string) {
+	manifests.empty[place] = true
+
+	for _, name := range []string{place, path.Join(place, indexName)} {
+		manifests.loadedFile(name)
+		manifests.filesWithExtensions(name)
+	}
+
+	manifests.hasFile(path.Join(place, settings.PackageFile))
 }
 
 // loadedFile returns the file that "require" loads for a path, or "":
@@ -259,7 +284,7 @@ func (manifests *packageManifests) readManifest(folder string) map[string]any {
 // hasExports reports whether Node.js follows the field "exports" of a
 // package.json. It passes over a value of another kind, such as false.
 func hasExports(fields map[string]any) bool {
-	switch fields["exports"].(type) {
+	switch fields[exportsField].(type) {
 	case string, []any, *orderedEntries:
 		return true
 	default:
@@ -279,8 +304,13 @@ type importedModule struct {
 	// and lib/price for @market/shop/lib/price.
 	packageName string
 	inPackage   string
+	// followed are the keys of "alias" whose rest of a name was added on the way to the module,
+	// each of them once, so that a key which leads to itself comes to an end.
+	followed string
 	// isEntry says that an entry of "imports" names it.
 	isEntry bool
+	// isConfigured says that "paths" or "baseUrl" leads to its path.
+	isConfigured bool
 }
 
 // newImportedModule returns the module that a specifier means in a folder. For
@@ -288,6 +318,7 @@ type importedModule struct {
 func newImportedModule(folder, specifier string) *importedModule {
 	module := &importedModule{
 		name: specifier, folder: folder, path: "", packageName: "", inPackage: "", isEntry: false,
+		isConfigured: false, followed: "",
 	}
 	specifier = strings.ReplaceAll(specifier, "\\", separator)
 
@@ -312,6 +343,43 @@ func (module *importedModule) isPlain() bool {
 	return hasScheme(module.name) || isPlainPath(module.name)
 }
 
+// startFolders is searchFolders, which counts once for all the imports of a file.
+func (manifests *packageManifests) startFolders(importing *shimast.SourceFile) []string {
+	folders, isKnown := manifests.searched[importing]
+	if !isKnown {
+		folders = searchFolders(manifests.program, importing)
+		manifests.searched[importing] = folders
+	}
+
+	return folders
+}
+
+// isReadable reports whether a folder has a package.json that every program reads
+// alike, or none. TypeScript and some bundlers also read one with a comment or a comma
+// too many, which nobody can compare with what the plugin reads.
+func (manifests *packageManifests) isReadable(folder string) bool {
+	return manifests.fields(folder) != nil || !fileExists(manifests.program, path.Join(folder, settings.PackageFile))
+}
+
+// unreadableAbove returns the nearest folder, from one upwards, whose package.json is not
+// readable, or "".
+func (manifests *packageManifests) unreadableAbove(folder string) string {
+	found, isKnown := manifests.unreadable[folder]
+	if isKnown {
+		return found
+	}
+
+	if !manifests.isReadable(folder) {
+		found = folder
+	} else if above := path.Dir(folder); above != folder {
+		found = manifests.unreadableAbove(above)
+	}
+
+	manifests.unreadable[folder] = found
+
+	return found
+}
+
 // importedModules returns the modules that a specifier in a file can stand for.
 // Only a name such as #shop stands for something else than itself: for its entry
 // in "imports" of the nearest package.json.
@@ -319,15 +387,9 @@ func (manifests *packageManifests) importedModules(
 	importing *shimast.SourceFile,
 	specifier string,
 ) []*importedModule {
-	folders, isKnown := manifests.searched[importing]
-	if !isKnown {
-		folders = searchFolders(manifests.program, importing)
-		manifests.searched[importing] = folders
-	}
-
 	var modules []*importedModule
 
-	for _, folder := range folders {
+	for _, folder := range manifests.startFolders(importing) {
 		if !strings.HasPrefix(specifier, entryMark) {
 			modules = append(modules, newImportedModule(folder, specifier))
 
@@ -432,6 +494,30 @@ func matchEntry(keys []string, name string) keyMatch {
 	return bestMatch(matches, func(one, other keyMatch) int {
 		return cmp.Or(compareBefore(one, other), cmp.Compare(len(one.key), len(other.key)))
 	})
+}
+
+// isMatchedInTwoWays reports whether programs can follow different keys of "exports" or
+// "imports" for a name: a key that ends with a / names a folder for TypeScript and webpack and
+// nothing for Node.js, and a * that stands for nothing matches only for some of them.
+func isMatchedInTwoWays(entries any, name string) bool {
+	mapped, isMap := entries.(*orderedEntries)
+	if !isMap || matchEntry(mapped.keys, name).key == name {
+		return false
+	}
+
+	return slices.ContainsFunc(mapped.keys, func(key string) bool {
+		return strings.HasSuffix(key, separator) && strings.HasPrefix(name, key)
+	}) || slices.ContainsFunc(matchPatterns(mapped.keys, name), func(match keyMatch) bool { return match.text == "" })
+}
+
+// hasEntryFor reports whether some program can follow a key of "imports" for a name.
+func hasEntryFor(entries any, name string) bool {
+	mapped, isMap := entries.(*orderedEntries)
+	if !isMap {
+		return entries != nil
+	}
+
+	return matchEntry(mapped.keys, name).key != "" || isMatchedInTwoWays(entries, name)
 }
 
 // matchPaths returns the key of "paths" that TypeScript follows for a name

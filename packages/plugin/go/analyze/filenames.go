@@ -58,13 +58,26 @@ func isSpecial(character rune) bool {
 }
 
 // hasScheme reports whether a name is a web address, such as node:fs or npm:shop,
-// so that no runner searches a folder for it. A file: address names a file all the
-// same, and a data: address holds code: neither is read, which is a known hole
-// (https://github.com/EggProject/easter-proven-ts/issues/154).
+// so that no runner searches a folder for it.
 func hasScheme(name string) bool {
 	address, parseError := url.Parse(name)
 
 	return parseError == nil && address.Scheme != ""
+}
+
+// isOutsideAddress reports whether a web address names a module that is no part of the
+// project. Of any other address in a package.json nobody knows it.
+func isOutsideAddress(name string) bool {
+	return hasSchemeOf(name, settings.SchemesOfOutsideModules())
+}
+
+// holdsCode reports whether a web address names a file of the computer or holds code itself.
+func holdsCode(name string) bool { return hasSchemeOf(name, settings.SchemesOfCode()) }
+
+func hasSchemeOf(name string, schemes []string) bool {
+	address, parseError := url.Parse(name)
+
+	return parseError == nil && slices.Contains(schemes, address.Scheme)
 }
 
 // canBeScript reports whether a runner can take a file with this name for

@@ -4,7 +4,11 @@ import path from "node:path";
 
 const FIXTURES = `${path.relative(REPOSITORY_ROOT, FIXTURES_PATH)}/`;
 const PLUGIN = path.relative(REPOSITORY_ROOT, PLUGIN_GO_PATH);
-const PACKAGE_MODULES = `${KNOWN_HOLE_PREFIX}silent-package-modules`;
+const PACKAGE_MODULES = "loophole-package-modules";
+const LINKED_BY_NAME = [
+  `${KNOWN_HOLE_PREFIX}silent-resolution-modules`,
+  "loophole-side-effect-import",
+];
 
 /**
  * What a task reads although a change of it cannot change its result: every task, or those that the entry names.
@@ -43,6 +47,12 @@ const READ_WITHOUT_EFFECT = [
       "lsof looks for a file with the name that Linux gives to what another process has open and what is no file",
     task: /#check:scripts:skill-clean$/u,
   },
+  {
+    file: new RegExp(String.raw`^${FIXTURES}(?:${LINKED_BY_NAME.join("|")})/`, "u"),
+    reason:
+      "the plugin looks for files in the folder of the packages, where these two have a link without a scope, and a link is asked where it leads; whoever renames one changes package-lock.json too",
+    task: /#check:(?:fixtures|go:analyze|scripts:language-programs)$/u,
+  },
 ];
 
 /**
@@ -72,6 +82,12 @@ const STATED_WITHOUT_USE = [
     used: /^packages\/types\//u,
   },
   {
+    reason:
+      "a fixture without an import that a bundler can lead elsewhere asks for no configuration above its own, and all of them are stated alike",
+    task: /#check:fixtures$/u,
+    used: /^tsconfig\.json$/u,
+  },
+  {
     reason: "it belongs to a package of the fixture, of which only the declarations are read",
     task: /#check:fixtures$/u,
     used: new RegExp(String.raw`^${FIXTURES}[^/]+/vendor/.+\.js$`, "u"),
@@ -83,7 +99,7 @@ const STATED_WITHOUT_USE = [
   },
   {
     reason:
-      "a bundler would use it in place of the package, and the fixture shows that the plugin does not see that",
+      "a bundler would run it in place of the package: the plugin refuses the import because the file exists, and does not read it",
     task: new RegExp(`/fixture-${PACKAGE_MODULES}#check:fixtures$`, "u"),
     used: new RegExp(String.raw`^${FIXTURES}${PACKAGE_MODULES}/own/.+\.mjs$`, "u"),
   },
