@@ -37,7 +37,7 @@ flowchart TD
 2. **Write a generator for the new shape:** a small function that returns a program with `n` branches, calls, names or types. Programs of people are too small to show the growth. When the change compares each of one thing with each of another, such as every write with every receiver, write one generator for each form that the two can have: "Pitfalls", "A growth test with one form only".
 3. **Add the test of the kind.** It fails when you take the method out again. When it does not, the program does not reach the code: make the step do more (write the object, use a `let`, ask for a proof), and not the limit smaller.
 4. **Compare every fixture and example** before and after: the same code, file, line and text of each diagnostic, the same emitted files, and the number, the bytes and the steps of the queries (`count-solver-steps.mjs` of the skill `prover`). A gain that changes a diagnostic is a change of the proof and needs its own reason.
-5. **Measure before the review** time and peak memory of the generated programs, on the base branch and on the change, and add a row to `docs/performance.md` with the numbers and with what was tried and rejected.
+5. **Measure before the review** time and peak memory of the generated programs, on the base branch and on the change, and add a row to `docs/performance.md` with the numbers and with what was tried and rejected. After the repairs of the review, measure again beside the CI ("The review" of the skill `pull-requests`) and write the numbers into the pull request; correct the row only when they changed noticeably, because a new commit starts the CI again.
 
 ## The seven kinds of defects
 
