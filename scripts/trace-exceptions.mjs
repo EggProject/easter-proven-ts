@@ -45,7 +45,7 @@ const READ_WITHOUT_EFFECT = [
     task: /#check:scripts:skill-clean$/u,
   },
   {
-    file: new RegExp(String.raw`^${FIXTURES}(?:${LINKED_BY_NAME.join("|")})/$`, "u"),
+    file: new RegExp(String.raw`^${FIXTURES}(?:${LINKED_BY_NAME.join("|")})/`, "u"),
     reason:
       "the plugin looks for files in the folder of the packages, where these two have a link without a scope, and a link is asked where it leads; whoever renames one changes package-lock.json too",
     task: /#check:(?:fixtures|scripts:language-programs)$/u,
