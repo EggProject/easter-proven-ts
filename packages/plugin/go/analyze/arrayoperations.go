@@ -404,7 +404,7 @@ func (prover *prover) linkElements(operation *arrayOperation, declared *shape, r
 	for _, source := range elementsHeld(operation.source, operation.copied) {
 		prover.aliasResult(&resultAlias{
 			result: result, declared: declared, argument: source.held, own: source.shape, node: nil,
-			asserted: disturbed.asserted, sameType: sameType, elements: true, keepsThis: false,
+			asserted: disturbed.asserted, sameType: sameType, read: false, elements: true, keepsThis: false,
 		})
 	}
 }

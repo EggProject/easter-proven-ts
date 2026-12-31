@@ -289,7 +289,10 @@ export function returned(item: Item): void {
   plain.price = -1;
 }
 `)
-	expectMessages(test, messages, "[CP100] Contract violated: parameter item.price of changed when it returns",
+	expectMessages(test, messages,
+		"[CP100] Contract violated: value assigned to plain.price in changed",
+		"[CP100] Contract violated: parameter item.price of changed when it returns",
+		"[CP100] Contract violated: value assigned to plain.price in returned",
 		"[CP100] Contract violated: parameter item.price of returned when it returns")
 }
 

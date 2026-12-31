@@ -67,7 +67,7 @@ func (analyzer *Analyzer) partWithDefault(expression *shimast.Node) *shape {
 		return nil
 	}
 
-	part, standard := analyzer.partInPattern(element), analyzer.checkedType(element.Initializer())
+	part, standard := analyzer.readPartType(element), analyzer.checkedType(element.Initializer())
 	if part == nil || standard == nil {
 		return nil
 	}

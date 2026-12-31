@@ -1,0 +1,23 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/callback-of-a-hidden-object.ts",
+        "line": 22,
+        "contains": [
+          "Contract not proven for asserted value new Late() as unknown as number[] in keep"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-behind-a-number.ts",
+        "line": 15,
+        "contains": [
+          "Contract not proven for asserted value item as unknown as number in keptPrice"
+        ]
+      }
+    ]
+  }
+}

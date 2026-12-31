@@ -17,6 +17,7 @@ const (
 	storedInvisibly    = "which can store it, because its body is not visible"
 	priceNotKeptByCall = "[CP200] Contract not proven for parameter item.price of use when it returns"
 	currentCanChange   = "[CP403] current is passed to rely, which runs code that can change current"
+	priceIsBroken      = "[CP100] Contract violated: value assigned to product.price in use"
 	useCanBreak        = "[CP100] Contract violated: return value of use"
 )
 
@@ -503,6 +504,7 @@ interface Product { price: number }
 function tag(parts: TemplateStringsArray): string { throw new Error(parts[0]); }
 export function use(item: Item): void { const product: Product = item; product.price = -1; tag` + "`a`" + `; }
 `, want: []string{
+			priceIsBroken,
 			"[CP100] Contract violated: parameter item.price of use when it calls tag",
 			priceNotKeptByCall,
 		}},
@@ -514,6 +516,7 @@ export function use(item: Item, loud: Loud): void {
   const product: Product = item; product.price = -1; const text = ` + "`${loud}`" + `; item.price = text.length;
 }
 `, want: []string{
+			priceIsBroken,
 			"[CP100] Contract violated: parameter item.price of use when it calls loud",
 		}},
 		{name: "a container broken by the callee", source: `
@@ -521,16 +524,27 @@ interface Product { price: number }
 function breakBox(box: { item: Product }): void { box.item.price = -1; }
 export function use(item: Item): void { const box: { item: Item } = { item }; breakBox(box); }
 `, want: []string{priceNotKeptByCall}},
+	})
+}
+
+func TestBrokenPriceIsSeenWhenTheFunctionStops(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
 		{name: "a function that throws", source: `
 interface Product { price: number }
 export function use(item: Item): void { const product: Product = item; product.price = -1; throw new Error("x"); }
-`, want: []string{"[CP200] Contract not proven for parameter item.price of use when it throws"}},
+`, want: []string{
+			priceIsBroken,
+			"[CP200] Contract not proven for parameter item.price of use when it throws",
+		}},
 		{name: "a generator that yields", source: `
 interface Product { price: number }
 export function* use(item: Item): Generator<number> {
   const product: Product = item; product.price = -1; yield 1; item.price = 0;
 }
 `, want: []string{
+			priceIsBroken,
 			"[CP100] Contract violated: parameter item.price of use when it yields",
 		}},
 	})

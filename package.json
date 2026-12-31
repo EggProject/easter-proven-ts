@@ -41,6 +41,7 @@
     "tests/fixtures/coverage-objects-arrays",
     "tests/fixtures/coverage-objects-unknown-base",
     "tests/fixtures/coverage-ownership",
+    "tests/fixtures/coverage-ownership-hidden-objects",
     "tests/fixtures/coverage-runtime-only-calls",
     "tests/fixtures/coverage-runtime-only-classes-and-async",
     "tests/fixtures/coverage-runtime-only-jsx-and-packages",

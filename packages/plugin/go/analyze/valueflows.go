@@ -322,7 +322,7 @@ func (reader *groupReader) losesSight(node *shimast.Node, group *valueGroup) {
 func (reader *groupReader) staysInSight(node *shimast.Node) bool {
 	placed := outerParent(node)
 
-	if reader.isOnlyRead(node, placed) || isSpreadKind(placed.parent.Kind) {
+	if reader.analyzer.isLookedAt(node, placed) || isSpreadKind(placed.parent.Kind) {
 		return true
 	}
 
@@ -333,9 +333,9 @@ func (reader *groupReader) staysInSight(node *shimast.Node) bool {
 	return reader.expectsObject(node)
 }
 
-// isOnlyRead reports whether the code around an expression looks at its value,
+// isLookedAt reports whether the code around an expression looks at its value,
 // calls it or reads a part of it.
-func (reader *groupReader) isOnlyRead(node *shimast.Node, placed placement) bool {
+func (analyzer *Analyzer) isLookedAt(node *shimast.Node, placed placement) bool {
 	switch placed.parent.Kind {
 	case shimast.KindTypeOfExpression, shimast.KindVoidExpression, shimast.KindExpressionStatement,
 		shimast.KindIfStatement, shimast.KindWhileStatement, shimast.KindDoStatement, shimast.KindSwitchStatement,
@@ -344,11 +344,11 @@ func (reader *groupReader) isOnlyRead(node *shimast.Node, placed placement) bool
 		shimast.KindDeleteExpression, shimast.KindPropertyAccessExpression:
 		return true
 	case shimast.KindElementAccessExpression:
-		return placed.parent.Expression() == placed.child || !reader.analyzer.hidesType(node)
+		return placed.parent.Expression() == placed.child || !analyzer.hidesType(node)
 	case shimast.KindCallExpression, shimast.KindNewExpression:
 		return placed.parent.Expression() == placed.child
 	case shimast.KindBinaryExpression:
-		return reader.looksAt(placed)
+		return looksAt(placed)
 	case shimast.KindConditionalExpression:
 		return placed.parent.AsConditionalExpression().Condition == placed.child
 	default:
@@ -380,7 +380,7 @@ func givenOnAs(node *shimast.Node) *shimast.Node {
 
 // looksAt reports whether an operator only compares or converts an operand, or
 // writes it.
-func (*groupReader) looksAt(placed placement) bool {
+func looksAt(placed placement) bool {
 	expression := placed.parent.AsBinaryExpression()
 	operator := expression.OperatorToken.Kind
 

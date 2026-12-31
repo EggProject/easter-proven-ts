@@ -225,18 +225,6 @@
         "contains": ["Contract not proven for return value of evaluated"]
       },
       {
-        "code": "CP200",
-        "file": "src/inferred-type-argument.ts",
-        "line": 12,
-        "contains": ["Contract not proven for argument action of send in sent"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/inferred-type-argument.ts",
-        "line": 16,
-        "contains": ["Contract not proven for argument action of send in sentWrong"]
-      },
-      {
         "code": "CP100",
         "file": "src/method-by-element-access.ts",
         "line": 10,
@@ -483,6 +471,12 @@
         "contains": [
           "Contract violated: argument action of send in sentWrong can break PositiveInteger"
         ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/inferred-type-argument.ts",
+        "line": 16,
+        "contains": ["Contract violated: argument action of send in sentWrong"]
       }
     ]
   }

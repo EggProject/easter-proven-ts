@@ -115,17 +115,32 @@ func (prover *prover) outlasts(object *objectValue, name string, run codeRun) bo
 
 // writesName reports whether the project writes a field with a name after its object was made.
 func (analyzer *Analyzer) writesName(name string) bool {
-	if analyzer.writtenNames == nil {
-		analyzer.writtenNames = map[string]bool{}
+	written := analyzer.namesWritten()
 
-		for _, file := range analyzer.program.SourceFiles() {
-			if analyzer.isProjectFile(file) {
-				visitAll(file.AsNode(), analyzer.addWrittenName)
-			}
+	return written[name] || written[anyName] || isPositionName(name)
+}
+
+// changesAccessors reports whether the project can give an object that was made another
+// prototype or an accessor of its own.
+func (analyzer *Analyzer) changesAccessors() bool {
+	return analyzer.namesWritten()[prototypeName]
+}
+
+// namesWritten are the names that writesName and changesAccessors ask for.
+func (analyzer *Analyzer) namesWritten() map[string]bool {
+	if analyzer.writtenNames != nil {
+		return analyzer.writtenNames
+	}
+
+	analyzer.writtenNames = map[string]bool{}
+
+	for _, file := range analyzer.program.SourceFiles() {
+		if analyzer.isProjectFile(file) {
+			visitAll(file.AsNode(), analyzer.addWrittenName)
 		}
 	}
 
-	return analyzer.writtenNames[name] || analyzer.writtenNames[anyName] || isPositionName(name)
+	return analyzer.writtenNames
 }
 
 func (analyzer *Analyzer) addWrittenName(node *shimast.Node) {
@@ -134,6 +149,7 @@ func (analyzer *Analyzer) addWrittenName(node *shimast.Node) {
 		analyzer.addWrittenPlace(node)
 	case isMemberAccess(node) && takesWriterOfNames(node), analyzer.makesCode(node):
 		analyzer.writtenNames[anyName] = true
+		analyzer.writtenNames[prototypeName] = true
 	case isPrototypeName(node):
 		analyzer.writtenNames[prototypeName] = true
 	default:
@@ -150,6 +166,10 @@ func (analyzer *Analyzer) addWrittenPlace(access *shimast.Node) {
 	name, known := analyzer.accessedName(access)
 	if !known {
 		name = anyName
+		value, _ := writtenValue(access)
+		// Only an object can be a prototype.
+		analyzer.writtenNames[prototypeName] = analyzer.writtenNames[prototypeName] ||
+			value == nil || analyzer.canBeObject(value)
 	}
 
 	analyzer.writtenNames[name] = true

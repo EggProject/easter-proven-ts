@@ -191,7 +191,7 @@ func (prover *prover) hasOwnField(object *objectValue, name string) bool {
 
 	return isPlainLiteral(object) && all(object.choices(), func(choice *objectValue) bool {
 		return slices.ContainsFunc(choice.literal, func(written objectField) bool { return written.name == name })
-	}) && isOfClass(getterMember) && isOfClass(setterMember) && !prover.analyzer.writesName(prototypeName)
+	}) && isOfClass(getterMember) && isOfClass(setterMember) && !prover.analyzer.changesAccessors()
 }
 
 // isPlainLiteral reports whether an object, or every object that a condition chooses from, is

@@ -651,7 +651,7 @@ func (prover *prover) askedByObject(written *shimast.Node, object value, names n
 	}
 
 	own, given := object.object.shape, object.object.identity
-	if own == nil || given == nil || prover.isExposed(given) || !prover.writesUntyped(written, own) {
+	if own == nil || given == nil || !prover.writesUntyped(written, own) {
 		return nil
 	}
 

@@ -215,3 +215,32 @@ want: Contract
 let cost: number = 1;
 const offer: Item = new Proxy({ price: 1 }, { get(): number { return cost; } });
 export function use(): PositiveOrZeroNumber { const a: Item = offer; if (!(a.price >= 0) || a.price > 9) { return 1; } cost = -1; return a.price; }
+
+=== own field beside a getter of its name and a number under an unknown key
+class Money { get cost(): number { return -1; } }
+export function read(money: Money): number { return money.cost; }
+export function put(counts: Record<string, number>, key: string): void { counts[key] = 1; }
+interface Priced { readonly cost: PositiveOrZeroNumber }
+export function use(): Priced {
+  const made: { cost: number } = { cost: 1 }; const kept: Priced = made; made.cost = 2; return kept;
+}
+
+=== own field beside a getter of its name and a number under an unknown key, wrong
+want: Contract violated: return value.cost of use
+class Money { get cost(): number { return -1; } }
+export function read(money: Money): number { return money.cost; }
+export function put(counts: Record<string, number>, key: string): void { counts[key] = 1; }
+interface Priced { readonly cost: PositiveOrZeroNumber }
+export function use(): Priced {
+  const made: { cost: number } = { cost: 1 }; const kept: Priced = made; made.cost = -2; return kept;
+}
+
+=== own field beside a getter of its name and an object under an unknown key
+want: Contract not proven for return value.cost of use
+class Money { get cost(): number { return -1; } }
+export function read(money: Money): number { return money.cost; }
+export function put(parts: Record<string, object>, key: string, part: object): void { parts[key] = part; }
+interface Priced { readonly cost: PositiveOrZeroNumber }
+export function use(): Priced {
+  const made: { cost: number } = { cost: 1 }; const kept: Priced = made; made.cost = 2; return kept;
+}

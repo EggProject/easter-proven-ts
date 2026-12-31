@@ -1,8 +1,8 @@
 import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-// An object aliased through a type without its contract can change without a
-// proof: after the next write or call its facts are unknown (CP200), also for
-// a borrowed parameter when the function returns. A callee that borrows it is
+// A write through a type without the contract of the object has to keep it
+// (CP100 at the write), and after the next write or call the facts of the object
+// are unknown (CP200), also when the function returns. A callee that borrows it is
 // the only other holder: its parameter type gives the facts (CP100 below).
 
 type Item = { readonly price: PositiveOrZeroNumber };
