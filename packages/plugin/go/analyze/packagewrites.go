@@ -147,7 +147,7 @@ func (analyzer *Analyzer) handsOnMember(access *shimast.Node) bool {
 		return analyzer.isOpenMember(access) && analyzer.leaves(access)
 	case constructorMember:
 		return !analyzer.keepsPrototype(access)
-	case "__lookupGetter__", "__lookupSetter__":
+	case getterFinder, setterFinder:
 		// The function that they give reads or changes the prototype of what it is called on.
 		return true
 	case readingTrap:

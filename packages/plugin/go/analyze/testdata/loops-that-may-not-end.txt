@@ -2265,3 +2265,39 @@ export function f(): number { const copy: number[] = Reflect.apply(Array.from, A
 want: [CP200]
 const list: number[] = [1];
 export function f(): number { const copy: number[] = Reflect.apply(Array.from, Array, [list, (one: number): number => list.push(one)]); return copy.length; }
+
+=== a member of every object that is never absent
+want: [CP200] End not proven for the for...of over zeros() in f
+function* zeros(): Generator<number, void> {
+  for (;;) {
+    yield 0;
+  }
+}
+
+export function f(): number {
+  const own = { price: 1 };
+  for (const value of zeros()) {
+    if (own.toString === undefined) {
+      return value;
+    }
+  }
+  return 0;
+}
+
+=== a member of every object that a type calls optional
+want: [CP200] End not proven for the for...of over zeros() in f
+function* zeros(): Generator<number, void> {
+  for (;;) {
+    yield 0;
+  }
+}
+
+export function f(): number {
+  const own: { readonly valueOf?: () => object } = {};
+  for (const value of zeros()) {
+    if (own.valueOf === undefined) {
+      return value;
+    }
+  }
+  return 0;
+}

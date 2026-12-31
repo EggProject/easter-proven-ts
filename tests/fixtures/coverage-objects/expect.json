@@ -844,6 +844,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/inherited-member.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of ofTheObjectWrong"]
+      },
+      {
+        "code": "CP200",
         "file": "src/iterator-in-loop.ts",
         "line": 22,
         "contains": [

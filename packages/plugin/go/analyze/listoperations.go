@@ -375,6 +375,12 @@ const getterOfLegacy = "__defineGetter__"
 // setterOfLegacy defines a setter of the object that it is called on.
 const setterOfLegacy = "__defineSetter__"
 
+// getterFinder and setterFinder give the accessor of a member, also one of the prototype.
+const (
+	getterFinder = "__lookupGetter__"
+	setterFinder = "__lookupSetter__"
+)
+
 // writerNamed is the name of the function of the library that writes members into an object,
 // or changes its prototype, and that a node names, or "". __proto__ is one too.
 func (analyzer *Analyzer) writerNamed(node *shimast.Node) string {

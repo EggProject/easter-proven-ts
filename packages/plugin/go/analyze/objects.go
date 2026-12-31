@@ -396,11 +396,11 @@ func partsOfLiteral(object *objectValue) []objectField {
 }
 
 // literalField reads a field of an object literal: the value written in it,
-// or undefined for a field it does not have, unless it can hide it.
+// or undefined for a field it does not have, unless it can hide it or gets it from its prototype.
 func literalField(object *objectValue, name string) value {
 	index := slices.IndexFunc(object.literal, func(candidate objectField) bool { return candidate.name == name })
 	if index == notFound {
-		if object.hides {
+		if object.hides || isInherited(name) {
 			return unknownValue()
 		}
 
@@ -408,6 +408,14 @@ func literalField(object *objectValue, name string) value {
 	}
 
 	return object.literal[index].value
+}
+
+// isInherited reports whether every object literal gets a member with this name from its prototype
+// (https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-properties-of-the-object-prototype-object).
+func isInherited(name string) bool {
+	return slices.Contains(objectMethods(), name) || slices.Contains([]string{
+		constructorMember, prototypeName, getterDefiner, setterOfLegacy, getterFinder, setterFinder,
+	}, name)
 }
 
 // objectLiteral evaluates { name: value, shorthand, ...spread }. A computed
