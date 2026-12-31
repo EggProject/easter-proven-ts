@@ -2141,3 +2141,69 @@ export function total(): number { let sum = 0; for (const value of list) { using
 want: [CP200] End not proven for the for...of over all(list) in total
 function* all(list: number[]): Generator<number> { while (list.length > 0) { const value = list.shift(); if (value === undefined) { return; } yield value; } }
 export function total(): number { const list = [1]; let sum = 0; for (const value of all(list)) { Reflect.set(list, list.length, value); sum += 1; } return sum; }
+
+=== substring to the whole length
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.substring(0, s.length); n = (n + 1) % 5; } return n; }
+
+=== substring without no letter
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.substring(0, s.length - 0); n = (n + 1) % 5; } return n; }
+
+=== substring keeps the last letter
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.substring(s.length - 1, s.length); n = (n + 1) % 5; } return n; }
+
+=== substring without some letters
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string, by: number): number { let s = t; let n = 0; while (s.length > 0) { s = s.substring(0, s.length - by); n = (n + 1) % 5; } return n; }
+
+=== substring by the length of another text
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.substring(0, t.length - 1); n = (n + 1) % 5; } return n; }
+
+=== substring of a text that got longer
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s + "a"; s = s.substring(0, s.length - 1); n = (n + 1) % 5; } return n; }
+
+=== substring by a length from before
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { const old = s.length; s = s + "ab"; s = s.substring(0, old); n = (n + 1) % 5; } return n; }
+
+=== substring of a text that an argument makes longer
+want: [CP200] Contract not proven for end of the while loop in f
+let s = "";
+function grow(): number { s += "ab"; return 0; }
+export function f(t: string): number { s = t; let n = 0; while (s.length > 0) { s = s.substring(grow(), s.length - 1); n = (n + 1) % 5; } return n; }
+
+=== substring from the second letter of a text that can be empty
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length >= 0) { s = s.substring(1, s.length); n = (n + 1) % 5; } return n; }
+
+=== slice to the whole length
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.slice(0, s.length); n = (n + 1) % 5; } return n; }
+
+=== exec without a flag
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number { const pattern = /a/; let n = 0; while (pattern.exec(text) !== null) { n = (n + 1) % 5; } return n; }
+
+=== exec that can match nothing
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number { const pattern = /a*/g; let n = 0; while (pattern.exec(text) !== null) { n = (n + 1) % 5; } return n; }
+
+=== exec compared with undefined
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number { const pattern = /a/g; let n = 0; while (pattern.exec(text) !== undefined) { n = (n + 1) % 5; } return n; }
+
+=== exec that finds nothing
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number { const pattern = /a/g; let n = 0; while (pattern.exec(text) === null) { n = (n + 1) % 5; } return n; }
+
+=== test compared with null
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number { const pattern = /a/g; let n = 0; while (pattern.test(text) !== null) { n = (n + 1) % 5; } return n; }
+
+=== exec set back in the loop
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number { const pattern = /a/g; let n = 0; while (pattern.exec(text) !== null) { pattern.lastIndex = 0; n = (n + 1) % 5; } return n; }

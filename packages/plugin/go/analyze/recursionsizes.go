@@ -84,6 +84,8 @@ type partSource struct {
 	written []*shimast.Node
 	method  string
 	size    partSize
+	// length is the number that the program reads as the length of the source, as far as it is known.
+	length smt.Term
 	// holdsNull says that an element of the list can be null, which is no value either.
 	holdsNull bool
 	isList    bool
@@ -133,7 +135,7 @@ func (prover *prover) partSourceOf(node, callee *shimast.Node, receiver value, a
 		callee: callee, list: receiver.array, arguments: arguments, written: node.Arguments(), method: method,
 		holdsNull: true,
 		isList:    !receiver.isScalar(),
-		size:      partSize{term: receiver.term},
+		size:      partSize{term: receiver.term}, length: receiver.term,
 	}
 
 	if receiver.isScalar() {
@@ -178,13 +180,34 @@ func (prover *prover) textSource(source *partSource) *partSource {
 
 	// A loop compares the texts themselves: a number for the length has a largest value, which
 	// would hide that a text gets longer in every round.
+	source.length = prover.knownLength(source.size.term)
+	source.arguments = prover.whereCallRan(source.arguments)
+
 	if prover.isRecursive() {
 		source.size.term = prover.lengthOfText(
 			source.size.term, nodeText(prover.file, source.callee.Expression()),
 		)
+		source.length = source.size.term
 	}
 
 	return source
+}
+
+// whereCallRan are the arguments of a call that ran: every text that one of them reads was there.
+func (prover *prover) whereCallRan(arguments []value) []value {
+	if len(prover.guarded) == settings.EmptyLength {
+		return arguments
+	}
+
+	present := slices.Clone(arguments)
+
+	for index := range present {
+		if present[index].isScalar() {
+			present[index].term = prover.whilePresent(present[index].term)
+		}
+	}
+
+	return present
 }
 
 // listSource is partSourceOf for a method of a list.
@@ -202,7 +225,7 @@ func (prover *prover) listSource(source *partSource, receiver value) *partSource
 		return nil
 	}
 
-	source.size.term = length
+	source.size.term, source.length = length, length
 	source.holdsNull = prover.analyzer.holdsNull(prover.analyzer.presentType(skipOuter(list)))
 
 	return source
@@ -598,10 +621,17 @@ func (source *partSource) lengthOfPart(length, leavesOut smt.Term) smt.Term {
 	)
 }
 
-// noteSlice is comparePart for a slice of a text.
+// noteSlice is comparePart for a slice of a text. A loop knows more about one whose bounds are written.
 func (prover *prover) noteSlice(call *textCallee, bounds []smt.Term, result value) {
-	if !prover.isRecursive() {
+	size, length := call.text, prover.knownLength(call.text)
+
+	switch {
+	case prover.isRecursive():
+		size = prover.lengthOfText(call.text, nodeText(prover.file, call.node))
+		length = size
+	case !hasLoop(prover.scope):
 		return
+	default:
 	}
 
 	arguments := make([]value, settings.EmptyLength, len(bounds))
@@ -609,11 +639,10 @@ func (prover *prover) noteSlice(call *textCallee, bounds []smt.Term, result valu
 		arguments = append(arguments, scalarValue(bound))
 	}
 
-	label := nodeText(prover.file, call.node)
 	_ = prover.comparePart(&partSource{
-		callee: call.node, list: nil, arguments: arguments, written: call.node.Arguments(), method: sliceMethod,
-		holdsNull: true, isList: false,
-		size: partSize{term: prover.lengthOfText(call.text, label)},
+		callee: call.node, list: nil, arguments: prover.whereCallRan(arguments), written: call.node.Arguments(),
+		method:    sliceMethod,
+		holdsNull: true, isList: false, size: partSize{term: size}, length: length,
 	}, result)
 }
 
@@ -764,7 +793,7 @@ func (source *partSource) leavesOut() smt.Term {
 		}
 
 		// The smaller one of two bounds is the start, and the larger one the end.
-		return smt.Or(source.whenBoth(isBehindFirst), source.whenBoth(source.isInFrontOfEnd))
+		return smt.Or(source.whenBoth(source.isBehindFirstOrEnd), source.whenBoth(source.isInFrontOfEnd))
 	case popMethod, shiftMethod:
 		return smt.BooleanLiteral(true)
 	case spliceMethod:
@@ -808,6 +837,16 @@ func (source *partSource) when(position int, holds func(argument smt.Term) smt.T
 	return smt.And(smt.Not(absentTerm(argument)), holds(argument.term))
 }
 
+// isBehindFirstOrEnd is isBehindFirst for a source that has an element or a letter: then its length is
+// at least one.
+func (source *partSource) isBehindFirstOrEnd(position smt.Term) smt.Term {
+	if source.length.Text != "" && position.Text == source.length.Text {
+		return smt.BooleanLiteral(true)
+	}
+
+	return isBehindFirst(position)
+}
+
 func isBehindFirst(position smt.Term) smt.Term {
 	return smt.Compare(settings.GreaterOrEqual, position, smt.Number(firstLength))
 }
@@ -817,7 +856,7 @@ func isBehindFirst(position smt.Term) smt.Term {
 func (source *partSource) startsBehindFirst(start smt.Term) smt.Term {
 	return smt.Or(isBehindFirst(start), smt.And(
 		smt.Compare(settings.LessOrEqual, start, smt.Number(-firstLength)),
-		smt.Compare(settings.GreaterThan, start, smt.Negate(source.size.term)),
+		smt.Compare(settings.GreaterThan, start, smt.Negate(source.size.number())),
 	))
 }
 
@@ -833,17 +872,25 @@ func (source *partSource) endsBeforeLast(end smt.Term) smt.Term {
 // be known for that.
 func (source *partSource) isInFrontOfEnd(position smt.Term) smt.Term {
 	for _, argument := range source.written {
-		if source.size.isLessened(position, skipOuter(argument)) {
+		if source.length.Text != "" && (partSize{term: source.length}).isLessened(position, skipOuter(argument)) {
 			return smt.BooleanLiteral(true)
 		}
 	}
 
-	length := source.size.term
-	if length.Sort == smt.String {
-		length = smt.Length(length)
+	if position.Text == smt.Number(settings.EmptyLength).Text {
+		return smt.BooleanLiteral(true)
 	}
 
-	return smt.Compare(settings.LessThan, position, length)
+	return smt.Compare(settings.LessThan, position, source.size.number())
+}
+
+// number is a size as a number.
+func (size partSize) number() smt.Term {
+	if size.term.Sort == smt.String {
+		return smt.Length(size.term)
+	}
+
+	return size.term
 }
 
 // isLessened reports whether a number is a length without the number of at least one that an

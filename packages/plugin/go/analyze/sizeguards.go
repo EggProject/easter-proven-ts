@@ -134,6 +134,13 @@ func (analyzer *Analyzer) guardType(value *shimast.Node, guard typeGuard) {
 	}
 }
 
+// guardTypes is guardType for several values.
+func (analyzer *Analyzer) guardTypes(values []*shimast.Node, guard typeGuard) {
+	for _, value := range values {
+		analyzer.guardType(value, guard)
+	}
+}
+
 // guardFixed makes sure that a text or a typed array that a traversal reads is one, and
 // is the reason why that is not known. An object of another program behind one of these
 // types has an iterator of its own. A value that can also be a list is not asked, because

@@ -357,7 +357,7 @@ func (prover *prover) slice(call *textCallee) value {
 
 	if startKnown && endKnown {
 		result := scalarValue(smt.Slice(prover.named(call.text), start, end))
-		if bounds, known := call.bounds(); known {
+		if bounds, known := call.bounds(); known && prover.isRecursive() {
 			prover.noteSlice(call, bounds, result)
 		}
 

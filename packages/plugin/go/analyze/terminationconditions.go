@@ -252,21 +252,26 @@ func isLiteralAtLeast(expression *shimast.Node, least float64) bool {
 // givenVariable is the variable that a fact shows to have a value other than one that says that
 // there is none, also where the condition assigns the variable, or nil. isNone knows this value.
 func (prover *prover) givenVariable(fact shownFact, isNone func(value *shimast.Node) bool) *shimast.Symbol {
-	switch fact.relation {
-	case isTruthy:
-	case isDifferent:
-		if !isNone(fact.right) {
-			return nil
-		}
-	case isLooselyDifferent:
-		if !isNullKeyword(fact.right) && !prover.isUndefinedName(fact.right) {
-			return nil
-		}
-	default:
+	if !prover.showsValue(fact, isNone) {
 		return nil
 	}
 
 	return prover.analyzer.writtenVariable(fact.left)
+}
+
+// showsValue reports whether a fact shows that its left side is there: it is truthy, or it is not the
+// value that isNone accepts.
+func (prover *prover) showsValue(fact shownFact, isNone func(value *shimast.Node) bool) bool {
+	switch fact.relation {
+	case isTruthy:
+		return true
+	case isDifferent:
+		return isNone(fact.right)
+	case isLooselyDifferent:
+		return isNullKeyword(fact.right) || prover.isUndefinedName(fact.right)
+	default:
+		return false
+	}
 }
 
 func isNullKeyword(value *shimast.Node) bool { return value.Kind == shimast.KindNullKeyword }

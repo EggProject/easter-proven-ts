@@ -1099,3 +1099,30 @@ export function total(up: boolean): number { let sum = 0; for (const value of va
 
 === another list gets longer through its length
 export function copy(list: readonly number[], target: number[]): void { for (const value of list) { target.length = target.length + 1; Object.assign(target, { length: target.length + 1 }); } }
+
+=== substring without the last letter
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.substring(0, s.length - 1); n = (n + 1) % 5; } return n; }
+
+=== substring from the second letter to the length
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.substring(1, s.length); n = (n + 1) % 5; } return n; }
+
+=== slice without the last letter by the length
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.slice(0, s.length - 1); n = (n + 1) % 5; } return n; }
+
+=== slice from the second letter to the length
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.slice(1, s.length); n = (n + 1) % 5; } return n; }
+
+=== substring without the last letter while there is a text
+export function f(t: string): number { let s = t; let n = 0; while (s !== "") { s = s.substring(0, s.length - 1); n = (n + 1) % 5; } return n; }
+
+=== substring of a text that ends with a letter
+export function f(t: string): number { let s = t; let n = 0; while (s.endsWith(" ")) { s = s.substring(0, s.length - 1); n = (n + 1) % 5; } return n; }
+
+=== exec without a variable
+export function f(text: string): number { const pattern = /a/g; let n = 0; while (pattern.exec(text) !== null) { n = (n + 1) % 5; } return n; }
+
+=== exec alone as the condition
+export function f(text: string): number { const pattern = /a/g; let n = 0; while (pattern.exec(text)) { n = (n + 1) % 5; } return n; }
+
+=== exec loosely compared with undefined
+export function f(text: string): number { const pattern = /a/g; let n = 0; while (pattern.exec(text) != undefined) { n = (n + 1) % 5; } return n; }
