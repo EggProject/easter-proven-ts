@@ -138,3 +138,35 @@ export function declared(prices: readonly PositiveOrZeroNumber[]): readonly Posi
 `)
 	expectMessages(test, messages, "[CP200] Contract not proven for return value[] of halves")
 }
+
+// TestACallbackChangesAnElementOfEveryKind verifies that a callback which gets the elements through a
+// type without their condition is reported for elements that are tuples, unions, Maps and Sets, too.
+func TestACallbackChangesAnElementOfEveryKind(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, openTypes+`
+export function tuples(all: [Item, Item][]): readonly number[] {
+  return all.map((both: [Weak, Weak]): number => { both[0].price = -1; return 1; });
+}
+export function unions(all: (Item | Ticket)[]): readonly number[] {
+  return all.map((one: Weak): number => { one.price = -1; return 1; });
+}
+export function maps(all: Map<string, Item>[]): readonly number[] {
+  return all.map((one: Map<string, Weak>): number => { one.set("a", { price: -1 }); return 1; });
+}
+export function sets(all: Set<Item>[]): readonly number[] {
+  return all.map((one: Set<Weak>): number => { one.add({ price: -1 }); return 1; });
+}
+export function onlyRead(all: [Item, Item][]): readonly number[] {
+  return all.map((both: [Weak, Weak]): number => both.length);
+}
+`)
+	expectMessages(
+		test,
+		messages,
+		"[CP200] Contract not proven for parameter all[] of tuples when it returns",
+		"[CP200] Contract not proven for parameter all[] of unions when it returns",
+		"[CP200] Contract not proven for parameter all[] of maps when it returns",
+		"[CP200] Contract not proven for parameter all[] of sets when it returns",
+	)
+}

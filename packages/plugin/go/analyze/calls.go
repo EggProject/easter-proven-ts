@@ -393,11 +393,12 @@ func (prover *prover) exposeElements(declared *shape, handle *arrayHandle) {
 	}
 
 	element, _ := optionalInner(handle.element)
-	if element.kind != shapeObject && element.kind != shapeArray {
+	if holdsNoObject(element) {
 		return
 	}
 
-	if declared.kind == shapeAnything || prover.analyzer.weakerName(declared, element) {
+	if declared.kind == shapeAnything || prover.analyzer.weakerName(declared, element) ||
+		element.kind != shapeObject && prover.analyzer.breaksInside(declared, element) {
 		prover.exposeValue(arrayOf(handle))
 	}
 }
