@@ -1,0 +1,1 @@
+const shared: number[] = [1]; class Basket { readonly items: number[] = [1]; public addFrom(other: Basket): number { for (const value of other.items) { this.items.push(value); } return this.items.length; } } class Big extends Basket { override readonly items: number[] = shared; } export function f(): number { return new Big().addFrom(new Big()); }

@@ -84,7 +84,7 @@ type loopWalk struct {
 func (found *structures) judgeWalk(loop *shimast.Node, walked *loopWalk) loopStructure {
 	judged := loopStructure{
 		value: walked.variable, names: walked.names, isEnded: false,
-		missing: found.unchangedFor(walked.names, found.runsInLoop(loop)),
+		missing: found.unchangedBut(loop, walked.names, found.runsInLoop(loop)),
 		repeats: walked.repeats, taken: walked.taken, visited: nil,
 	}
 

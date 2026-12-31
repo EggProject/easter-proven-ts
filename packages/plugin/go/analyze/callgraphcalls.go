@@ -583,6 +583,7 @@ func (flow *programFlow) giveKept(site *shimast.Node, argument *valueCell) {
 
 	flow.move(argument, given)
 	flow.keep(given)
+	flow.given.handings = append(flow.given.handings, handing{site: site, values: given})
 	flow.each(given, func(held *entity) {
 		flow.membersOf(held, given)
 

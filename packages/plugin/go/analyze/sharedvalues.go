@@ -53,6 +53,18 @@ type givenKey struct {
 	isDeep bool
 }
 
+// handing is a call that hands values to other code.
+type handing struct {
+	site   *shimast.Node
+	values *valueCell
+}
+
+// givenWrite is what the program writes to a member of a value from outside.
+type givenWrite struct {
+	owner  *entity
+	values *valueCell
+}
+
 // givenValues is what makes a programFlow follow where the values from outside of the
 // program come from. The recursion of functions does not ask this.
 type givenValues struct {
@@ -82,6 +94,11 @@ type givenValues struct {
 	pairs map[*shimast.Node]*entity
 	// bound are the functions that bindUnfollowed makes at a call.
 	bound map[*shimast.Node]*entity
+	// unowned are the names under which outside itself can have got values that are not in handings or
+	// writes. These are the calls, and the members of values from outside, through which kept got its values.
+	unowned  map[string]bool
+	handings []handing
+	writes   []givenWrite
 	// steps counts the inclusions, up to settings.GivenWorkLimit.
 	steps int
 }
@@ -111,6 +128,9 @@ func (flow *programFlow) followGiven() {
 		answers:     newEntity(outsideEntity, nil),
 		returned:    nil,
 		kept:        newCell(),
+		handings:    nil,
+		writes:      nil,
+		unowned:     map[string]bool{},
 		waiting:     map[*entity][]func(){},
 		collections: collectionMethods(),
 		pairs:       map[*shimast.Node]*entity{},
@@ -278,7 +298,16 @@ func (flow *programFlow) writtenOwner(owner *entity) *entity {
 // of a value from outside.
 func (flow *programFlow) noteWritten(owner *entity, name string, cell *valueCell) {
 	if owner.origin != nil {
-		flow.move(cell, flow.member(flow.outside, name))
+		flow.move(cell, flow.cellOfMember(flow.outside, name))
+		flow.given.writes = append(flow.given.writes, givenWrite{owner: owner, values: cell})
+	}
+}
+
+// noteUnowned notes a name whose values something can put into outside itself, and not into a value from
+// outside whose way is known.
+func (flow *programFlow) noteUnowned(owner *entity, name string) {
+	if flow.given != nil && owner == flow.outside {
+		flow.given.unowned[name] = true
 	}
 }
 
@@ -290,7 +319,7 @@ func (flow *programFlow) noteWritten(owner *entity, name string, cell *valueCell
 func (flow *programFlow) readable(owner *entity, name string) *valueCell {
 	switch {
 	case flow.isBack(owner):
-		return flow.handedBack(flow.member(flow.outside, name))
+		return flow.handedBack(flow.cellOfMember(flow.outside, name))
 	case owner.origin == nil:
 		return flow.shownMember(owner, name)
 	default:

@@ -97,6 +97,8 @@ func onlyReadsOperand(parent, node *shimast.Node) bool {
 	switch parent.Kind {
 	case shimast.KindVariableDeclaration, shimast.KindParameter:
 		return parent.Name() == node
+	case shimast.KindBindingElement:
+		return isRestOfList(parent) && parent.Name() == node
 	case shimast.KindImportSpecifier, shimast.KindImportClause, shimast.KindExportSpecifier,
 		shimast.KindForOfStatement, shimast.KindTypeOfExpression, shimast.KindExpressionStatement,
 		shimast.KindIfStatement, shimast.KindWhileStatement, shimast.KindDoStatement, shimast.KindForStatement,

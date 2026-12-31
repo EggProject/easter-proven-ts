@@ -19,12 +19,14 @@ type publishedValues struct {
 	// skipsResults leaves out what the functions of a module and the methods of its classes give
 	// back: a call that still runs has not given its own values back.
 	skipsResults bool
+	// isFollowed says that addHanded has judged each value that outside itself holds.
+	isFollowed bool
 }
 
 // canPublish reports whether code outside of the program can have an entity.
 func (analyzer *Analyzer) canPublish(held *entity) bool {
 	if analyzer.published == nil {
-		analyzer.published = analyzer.findPublished(false)
+		analyzer.published = analyzer.findPublished(false, nil)
 	}
 
 	return analyzer.published.has(held)
@@ -34,13 +36,17 @@ func (found *publishedValues) has(held *entity) bool {
 	return found.isEverything || found.tree.holds[held]
 }
 
-func (analyzer *Analyzer) findPublished(skipsResults bool) *publishedValues {
+// findPublished finds the values that code outside of the program can have. isFromOutside says of a
+// value from outside, when it is given, whether another program can give it at all.
+func (analyzer *Analyzer) findPublished(
+	skipsResults bool, isFromOutside func(held *entity) bool,
+) *publishedValues {
 	flow := analyzer.givenFlow()
 	found := &publishedValues{
 		tree: &valueTree{holds: map[*entity]bool{}, inOrder: nil}, named: map[*shimast.Symbol]bool{},
-		isEverything: false, skipsResults: skipsResults,
+		isEverything: false, skipsResults: skipsResults, isFollowed: false,
 	}
-	found.tree.add(flow.given.kept)
+	found.addHanded(flow, isFromOutside)
 	found.tree.add(flow.thrown)
 	found.addReached(flow, flow.anyLibrary)
 
@@ -61,6 +67,31 @@ func (analyzer *Analyzer) findPublished(skipsResults bool) *publishedValues {
 	}
 
 	return found
+}
+
+// addHanded adds what the program hands to other code, and what it writes to values that other code has.
+func (found *publishedValues) addHanded(flow *programFlow, isFromOutside func(held *entity) bool) {
+	if isFromOutside == nil || flow.isLost() {
+		found.tree.add(flow.given.kept)
+
+		return
+	}
+
+	found.isFollowed = true
+
+	for _, handed := range flow.given.handings {
+		found.tree.add(handed.values)
+	}
+
+	for _, written := range flow.given.writes {
+		if isFromOutside(written.owner) {
+			found.tree.add(written.values)
+		}
+	}
+
+	for name := range flow.given.unowned {
+		found.tree.add(flow.cellOfMember(flow.outside, name))
+	}
 }
 
 // addFile adds what a file gives to other code.
@@ -124,7 +155,11 @@ func (found *publishedValues) addSymbol(flow *programFlow, symbol *shimast.Symbo
 func (found *publishedValues) addReached(flow *programFlow, held *entity) {
 	flow.eachOwner(held, map[*entity]bool{}, func(owner *entity) {
 		found.tree.add(flow.only(owner))
-		found.tree.add(owner.every)
+
+		if owner != flow.outside || !found.isFollowed {
+			found.tree.add(owner.every)
+		}
+
 		found.tree.add(owner.getters)
 	})
 

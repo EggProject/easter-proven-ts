@@ -224,6 +224,10 @@ func (found *structures) handedOfAccess(access *shimast.Node) *handedParts {
 		return nil
 	}
 
+	if literal := found.literalOf(access.Expression()); literal != nil {
+		return found.memberOf(literal, name)
+	}
+
 	// undefined?.next is undefined again, which is not lower.
 	return allOf(handedPart{
 		value: access.Expression(), place: access, name: name, kind: handsField,
@@ -388,9 +392,8 @@ func (found *structures) handedOfObject(object *shimast.Node, name string) *hand
 	switch {
 	case slices.Contains([]string{"freeze", "seal", "preventExtensions"}, name):
 		return allOf(found.handedBy(object))
-	case (name == valuesMethod || name == entriesMethod) &&
-		skipOuter(object).Kind == shimast.KindObjectLiteralExpression:
-		return found.handedOfMembers(skipOuter(object))
+	case (name == valuesMethod || name == entriesMethod) && found.literalOf(object) != nil:
+		return found.handedOfMembers(found.literalOf(object))
 	case name == valuesMethod || name == entriesMethod:
 		// A list is as high as its highest element.
 		return allOf(handedPart{
@@ -414,16 +417,33 @@ func (found *structures) handedOfMembers(literal *shimast.Node) *handedParts {
 		case shimast.KindShorthandPropertyAssignment:
 			members.all = append(members.all, found.handedBy(property.Name()))
 		case shimast.KindSpreadAssignment:
-			members.all = append(members.all, handedPart{
-				value: property.Expression(), place: property.Expression(), name: everyField, kind: handsField,
-				isCertain: false,
-			})
+			spread := found.handedOfSpread(property.Expression())
+			if spread == nil {
+				return nil
+			}
+
+			members.all = append(members.all, spread...)
 		default:
 			return nil
 		}
 	}
 
 	return members
+}
+
+// handedOfSpread are the values of the fields that a literal gets from another object, or nil.
+func (found *structures) handedOfSpread(object *shimast.Node) []handedPart {
+	literal := found.literalOf(object)
+	if literal == nil {
+		return []handedPart{{value: object, place: object, name: everyField, kind: handsField, isCertain: false}}
+	}
+
+	members := found.handedOfMembers(literal)
+	if members == nil {
+		return nil
+	}
+
+	return members.all
 }
 
 // handedOfDeclaration are the parts of the value that a declaration gives its variable, or that

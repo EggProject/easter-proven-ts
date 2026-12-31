@@ -50,7 +50,7 @@ func (analyzer *Analyzer) makesValue(expression *shimast.Node) bool {
 	case shimast.KindNewExpression:
 		return analyzer.makesPlainObject(expression)
 	case shimast.KindCallExpression:
-		return analyzer.makesList(expression)
+		return analyzer.makesList(expression) || analyzer.accumulatesNew(expression)
 	default:
 		return false
 	}
@@ -150,8 +150,16 @@ func (analyzer *Analyzer) isOnlyHolder(symbol *shimast.Symbol, loop *shimast.Nod
 
 	return analyzer.holdsNewValue(symbol) && !analyzer.isVisibleOutside(declaration) &&
 		!slices.ContainsFunc(analyzer.usesOf(symbol), func(use *shimast.Node) bool {
-			return !analyzer.keepsHolder(use, declaration) && !runsBehind(use, declaration, loop)
+			return !analyzer.keepsHolder(use, declaration) && !runsBehind(use, declaration, loop) &&
+				!analyzer.isLentBeside(use, declaration, loop)
 		})
+}
+
+// isLentBeside reports whether a use of a variable gives its value to a function that keeps nothing of
+// it, in code of the same call that does not run during the loop.
+func (analyzer *Analyzer) isLentBeside(use, declaration, loop *shimast.Node) bool {
+	return !isInside(use, loop) && analyzer.runsWith(use, declaration) && analyzer.runsWith(loop, declaration) &&
+		analyzer.lendsList(use, map[*shimast.Node]bool{})
 }
 
 // runsBehind reports whether a use of a variable runs only behind the last round
@@ -257,7 +265,9 @@ func (analyzer *Analyzer) runsAtOnce(function *shimast.Node) bool {
 
 	callee := skipOuter(call.Expression())
 
-	return accessedName(callee) != nil &&
+	// push and fill keep a function that they get.
+	return accessedName(callee) != nil && slices.Contains(append(callbackMethods(),
+		reduceMethod, reduceRightMethod, sortMethod, toSortedMethod), accessedName(callee).Text()) &&
 		analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(callee.Expression()))
 }
 

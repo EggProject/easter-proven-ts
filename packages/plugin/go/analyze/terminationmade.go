@@ -97,14 +97,24 @@ func (search *madeSearch) ownVariable(name *shimast.Node) *shimast.Symbol {
 	}
 
 	declaration := symbol.ValueDeclaration()
-	if declaration.Kind != shimast.KindVariableDeclaration || declaration.Name().Kind != shimast.KindIdentifier ||
-		declaration.Parent.Kind != shimast.KindVariableDeclarationList ||
-		takesElements(declaration.Parent.Parent) ||
+	if !declaresOneVariable(declaration) && !isRestVariable(declaration) ||
 		outerFunction(declaration) != search.function || !search.analyzer.runsWith(name, declaration) {
 		return nil
 	}
 
 	return symbol
+}
+
+// declaresOneVariable reports whether a declaration gives one variable the value behind it or none.
+func declaresOneVariable(declaration *shimast.Node) bool {
+	return declaration.Kind == shimast.KindVariableDeclaration && declaration.Name().Kind == shimast.KindIdentifier &&
+		declaration.Parent.Kind == shimast.KindVariableDeclarationList && !takesElements(declaration.Parent.Parent)
+}
+
+// isRestVariable reports whether a declaration is that of rest in const [first, ...rest] = values.
+func isRestVariable(declaration *shimast.Node) bool {
+	return isRestOfList(declaration) && declaration.Name().Kind == shimast.KindIdentifier &&
+		declaration.Parent.Parent.Kind == shimast.KindVariableDeclaration
 }
 
 // assignsMade reports whether a place writes a made value into a variable with =, ??=,

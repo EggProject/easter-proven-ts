@@ -83,15 +83,6 @@
           "Not proven that copied goes on after this await",
           "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/calls.ts",
-        "line": 43,
-        "contains": [
-          "End not proven for the call Array.fromAsync(...) in copied",
-          "other code runs at each await of the traversal, and it can add an element to prices"
-        ]
       }
     ]
   }

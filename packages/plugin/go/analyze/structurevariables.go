@@ -16,6 +16,9 @@ import (
 type variableList struct {
 	found   *structures
 	symbols map[*shimast.Symbol]bool
+	// lent are the parameters that got the list from one of the variables. What other calls give them are
+	// other lists.
+	lent    map[*shimast.Symbol]bool
 	waiting []*shimast.Symbol
 	// growths are the places that put values into the list.
 	growths []*shimast.Node
@@ -31,7 +34,8 @@ func (found *structures) heldByVariables(symbol *shimast.Symbol) *variableList {
 	}
 
 	list := &variableList{
-		found: found, symbols: map[*shimast.Symbol]bool{}, waiting: nil, growths: nil, isKnown: true,
+		found: found, symbols: map[*shimast.Symbol]bool{}, lent: map[*shimast.Symbol]bool{}, waiting: nil,
+		growths: nil, isKnown: true,
 	}
 	list.add(symbol)
 
@@ -98,6 +102,8 @@ func (found *structures) isListOfObjects(name *shimast.Node) bool {
 // madeBy follows the value from which a variable has its list: a new list, or that of another variable.
 func (list *variableList) madeBy(value *shimast.Node) {
 	switch {
+	case value.Kind == shimast.KindCallExpression && list.found.analyzer.accumulatesNew(value):
+		list.add(parametersOf(skipOuter(value.Arguments()[settings.FirstArgument]))[settings.FirstElement].Symbol())
 	case list.found.analyzer.makesValue(value):
 	case value.Kind == shimast.KindIdentifier:
 		list.add(list.found.analyzer.valueSymbol(value))
@@ -108,14 +114,18 @@ func (list *variableList) madeBy(value *shimast.Node) {
 
 // givenTo follows what every call gives to a parameter.
 func (list *variableList) givenTo(parameter *shimast.Node) {
-	function := parameter.Parent
-	if parameter.Initializer() != nil || parameter.AsParameterDeclaration().DotDotDotToken != nil ||
-		parameter.ModifierFlags() != noFlags || list.found.isVisible(function) || mentionsArguments(function) {
+	switch {
+	case takesOtherValues(parameter) || parameter.ModifierFlags() != noFlags || mentionsArguments(parameter.Parent):
 		list.isKnown = false
-
-		return
+	case list.lent[parameter.Symbol()] || list.found.analyzer.isAccumulated(parameter.Name()):
+	case list.found.isVisible(parameter.Parent):
+		list.isKnown = false
+	default:
+		list.givenByCalls(parameter)
 	}
+}
 
+func (list *variableList) givenByCalls(parameter *shimast.Node) {
 	for _, run := range list.found.edges.callersOf(codeWith(parameter)) {
 		argument := list.found.argumentOf(run, parameter)
 		if !run.direct || argument.value == nil {
@@ -148,12 +158,35 @@ func (list *variableList) used(mention *shimast.Node) {
 		return
 	}
 
+	if list.found.analyzer.isAccumulated(mention) {
+		list.accumulated(withOuter(mention))
+
+		return
+	}
+
 	switch parent := mention.Parent; {
 	case parent.Kind == shimast.KindVariableDeclaration:
 		list.add(parent.Symbol())
 	case parent.Kind == shimast.KindCallExpression && parent.Expression() != mention:
 		list.handed(mention, parent)
 	default:
+		list.isKnown = false
+	}
+}
+
+// accumulated follows the list that a callback of reduce gives back to what gets the result of the call.
+func (list *variableList) accumulated(result *shimast.Node) {
+	callback := outerFunction(result)
+	if !slices.Contains(resultsIn(callback), result) {
+		list.isKnown = false
+
+		return
+	}
+
+	call := withOuter(withOuter(callback).Parent)
+	if call.Parent.Kind == shimast.KindVariableDeclaration && call.Parent.Name().Kind == shimast.KindIdentifier {
+		list.add(call.Parent.Symbol())
+	} else if !list.found.onlyLooksAt(call) {
 		list.isKnown = false
 	}
 }
@@ -169,6 +202,10 @@ func (list *variableList) handed(mention, call *shimast.Node) {
 			list.isKnown = false
 
 			return
+		}
+
+		if !list.symbols[parameter.Symbol()] {
+			list.lent[parameter.Symbol()] = true
 		}
 
 		list.add(parameter.Symbol())

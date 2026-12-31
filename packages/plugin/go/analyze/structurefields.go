@@ -35,6 +35,23 @@ func fieldsGiven(code *shimast.Node) []*shimast.Node {
 	return fields
 }
 
+// isRestOfObject reports whether a variable is rest in { tree, ...rest }. It gets a new object, which is no
+// list, with fields that are read by their names
+// (https://tc39.es/ecma262/#sec-runtime-semantics-restbindinginitialization).
+func isRestOfObject(declaration *shimast.Node) bool {
+	return declaration.Kind == shimast.KindBindingElement &&
+		declaration.Parent.Kind == shimast.KindObjectBindingPattern &&
+		declaration.AsBindingElement().DotDotDotToken != nil
+}
+
+// isRestOfList reports whether a variable is rest in [first, ...rest]. It gets a new list with the elements that
+// are left (https://tc39.es/ecma262/#sec-runtime-semantics-iteratorbindinginitialization).
+func isRestOfList(declaration *shimast.Node) bool {
+	return declaration.Kind == shimast.KindBindingElement &&
+		declaration.Parent.Kind == shimast.KindArrayBindingPattern &&
+		declaration.AsBindingElement().DotDotDotToken != nil
+}
+
 // parameterWith is the parameter in whose pattern a variable stands, or the parameter itself.
 func parameterWith(given *shimast.Node) *shimast.Node {
 	if given.Kind == shimast.KindBindingElement {
@@ -81,8 +98,8 @@ func (found *structures) fieldOf(object, field *shimast.Node) *handedParts {
 		return nil
 	}
 
-	literal := skipOuter(object)
-	if literal.Kind != shimast.KindObjectLiteralExpression {
+	literal := found.literalOf(object)
+	if literal == nil {
 		return allOf(handedPart{value: object, place: field, name: name, kind: handsField, isCertain: true})
 	}
 

@@ -5,6 +5,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -41,6 +42,9 @@ type growthSearch struct {
 	present map[*shimast.Symbol]bool
 	// lent are the arguments that the parameters of the called functions stand for.
 	lent map[*shimast.Symbol]*shimast.Node
+	// laterValues are the parameters that stand for a value of a later call of the function around the
+	// traversal (isOfLaterCall), and isLaterCall says that the search is in the code of such a call.
+	laterValues map[*shimast.Symbol]bool
 	// functions are the arguments with which the code of a function was searched, and hidden the
 	// same for code of a value (inHidden). isHidden says that the search is there. running are the
 	// functions in whose code it is.
@@ -53,8 +57,9 @@ type growthSearch struct {
 	contexts int
 	// longest is the largest length that the writes to elements at written numbers give the
 	// list, or zero without such a write.
-	longest  int
-	isHidden bool
+	longest     int
+	isHidden    bool
+	isLaterCall bool
 	// isAlone says that a variable of the function around the traversal is the only
 	// holder of the value.
 	isAlone bool
@@ -153,7 +158,7 @@ func (search *traversalSearch) newGrowthSearch(held *shimast.Node, root holderRo
 		analyzer: search.analyzer, whole: search.whole, held: held, root: root, isAlone: false, present: search.present,
 		lent: maps.Clone(search.lent), context: settings.FirstElement, contexts: settings.FirstElement,
 		functions: map[*shimast.Node][][]contextArgument{}, hidden: map[*shimast.Node][][]contextArgument{},
-		running: map[*shimast.Node]bool{}, open: nil,
+		running: map[*shimast.Node]bool{}, open: nil, laterValues: map[*shimast.Symbol]bool{}, isLaterCall: false,
 		isHidden: false, searchedValues: false, added: nil, repeated: nil, removes: false, longest: settings.Zero,
 	}
 	growth.isAlone = root.origin == newOrigin && growth.isHeldOnce(root)
@@ -286,6 +291,8 @@ func (analyzer *Analyzer) rootOf(expression *shimast.Node) holderRoot {
 		}
 
 		return root
+	case isConstantRest(declaration):
+		return root.ofNew(declaration)
 	case isConstant(symbol) && declaration.Initializer() != nil:
 		return analyzer.rootOfConstant(root, declaration)
 	default:
@@ -300,10 +307,7 @@ func (analyzer *Analyzer) rootOfConstant(root holderRoot, declaration *shimast.N
 
 	switch {
 	case analyzer.makesCollection(given) || given.Kind == shimast.KindObjectLiteralExpression:
-		root.origin = newOrigin
-		if outerFunction(declaration) == nil {
-			root.origin = moduleOrigin
-		}
+		return root.ofNew(declaration)
 	case given.Kind == shimast.KindIdentifier || given.Kind == shimast.KindPropertyAccessExpression:
 		same := analyzer.rootOf(given)
 		same.isPath = same.isPath || root.isPath
@@ -311,6 +315,21 @@ func (analyzer *Analyzer) rootOfConstant(root holderRoot, declaration *shimast.N
 
 		return same
 	default:
+	}
+
+	return root
+}
+
+// isConstantRest reports whether a declaration is that of rest in const [first, ...rest] = values.
+func isConstantRest(declaration *shimast.Node) bool {
+	return isRestOfList(declaration) && isConstantDeclaration(declaration.Parent.Parent)
+}
+
+// ofNew is the root for a constant whose declaration makes its value.
+func (root holderRoot) ofNew(declaration *shimast.Node) holderRoot {
+	root.origin = newOrigin
+	if outerFunction(declaration) == nil {
+		root.origin = moduleOrigin
 	}
 
 	return root
@@ -348,7 +367,7 @@ func (analyzer *Analyzer) makesCollection(expression *shimast.Node) bool {
 		name := accessedName(skipOuter(expression.Expression()))
 
 		return name != nil && analyzer.callsStandardLibrary(expression) &&
-			slices.Contains(copyingMethods(), name.Text())
+			slices.Contains(copyingMethods(), name.Text()) || analyzer.accumulatesNew(expression)
 	default:
 		return false
 	}
@@ -580,6 +599,53 @@ func (growth *growthSearch) inNew(node *shimast.Node) {
 	default:
 		growth.inFunctionOfLibrary(node)
 	}
+}
+
+// methodsChosen are the methods of a list between which a call such as list[up ? "push" : "unshift"](value)
+// chooses, when each one only adds or takes elements and runs no code of the project, or nil. A name in a
+// variable is none of them, because an assertion can give it a type that does not hold.
+func (analyzer *Analyzer) methodsChosen(call, callee *shimast.Node) []string {
+	if callee.Kind != shimast.KindElementAccessExpression || !analyzer.arePrimitive(call.Arguments()) {
+		return nil
+	}
+
+	names, isKnown := chosenTexts(callee.AsElementAccessExpression().ArgumentExpression)
+	list := callee.Expression()
+
+	if !isKnown || !analyzer.isAlwaysList(analyzer.checker.GetTypeAtLocation(list)) ||
+		analyzer.replacedOperationOf(list, names...) != "" || !all(names, func(name string) bool {
+		return slices.Contains([]string{pushMethod, unshiftMethod, popMethod, shiftMethod}, name) &&
+			!analyzer.givesMethod(list, name)
+	}) {
+		return nil
+	}
+
+	return names
+}
+
+// chosenTexts are the texts between which an expression chooses, and whether it gives nothing else.
+func chosenTexts(expression *shimast.Node) ([]string, bool) {
+	expression = skipOuter(expression)
+	if expression.Kind == shimast.KindStringLiteral {
+		return []string{expression.Text()}, true
+	}
+
+	if expression.Kind != shimast.KindConditionalExpression {
+		return nil, false
+	}
+
+	var texts []string
+
+	for _, choice := range choicesOf(expression) {
+		chosen, isKnown := chosenTexts(choice)
+		if !isKnown {
+			return nil, false
+		}
+
+		texts = append(texts, chosen...)
+	}
+
+	return texts, true
 }
 
 // inOtherCall searches what a call runs whose function no name of the project always stands
@@ -907,6 +973,46 @@ func (analyzer *Analyzer) writtenLength(target *shimast.Node) (int, bool) {
 	return int(index) + nextElement, true
 }
 
+// definedLength is writtenLength for Object.defineProperty(list, "4", { value }), whose descriptor is written
+// there with fields that hold their values: reading it runs no code, and the element gets no getter
+// (https://tc39.es/ecma262/#sec-object.defineproperty).
+func (analyzer *Analyzer) definedLength(call *shimast.Node) (int, bool) {
+	given := call.Arguments()
+	if len(given) != argumentsOfDefine || !analyzer.definesHere(call) ||
+		!analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(given[settings.FirstArgument])) ||
+		!holdsPlainFields(skipOuter(given[len(given)-singleArgument])) {
+		return settings.Zero, false
+	}
+
+	key := skipOuter(given[settings.SecondArgument])
+	if key.Kind != shimast.KindStringLiteral {
+		return settings.Zero, false
+	}
+
+	index, parseError := strconv.Atoi(key.Text())
+	if parseError != nil || strconv.Itoa(index) != key.Text() || index < settings.Zero || index >= longestArray {
+		return settings.Zero, false
+	}
+
+	return index + nextElement, true
+}
+
+// definesHere reports whether a call is one of Object.defineProperty of the library.
+func (analyzer *Analyzer) definesHere(call *shimast.Node) bool {
+	callee := skipOuter(call.Expression())
+
+	return accessedNameIs(callee, definePropertyMethod) && analyzer.isGlobalLibrary(skipOuter(callee.Expression())) &&
+		accessedNameIsOf(skipOuter(callee.Expression()), objectTypeName) && !analyzer.isReplacedCallee(callee)
+}
+
+// holdsPlainFields reports whether an expression is a descriptor without a getter, a setter or a field that is
+// read from one.
+func holdsPlainFields(descriptor *shimast.Node) bool {
+	return givesOnlyData(descriptor) && all(descriptor.Properties(), func(property *shimast.Node) bool {
+		return property.Kind != shimast.KindGetAccessor && property.Kind != shimast.KindSetAccessor
+	})
+}
+
 // addsKey records code that adds an element with a key. The one that is read again adds
 // nothing, unless it was taken away.
 func (growth *growthSearch) addsKey(code, key *shimast.Node) {
@@ -984,8 +1090,18 @@ func (growth *growthSearch) inCall(call *shimast.Node) {
 		return
 	}
 
-	callee = growth.analyzer.heldMethod(callee)
+	methods := growth.analyzer.methodsChosen(call, callee)
+	for _, method := range methods {
+		growth.inMethod(call, callee.Expression(), method)
+	}
 
+	if methods == nil {
+		growth.inPlatform(call, growth.analyzer.heldMethod(callee))
+	}
+}
+
+// inPlatform is inCall for a call that runs no function which the search can name.
+func (growth *growthSearch) inPlatform(call, callee *shimast.Node) {
 	// A variable with a method of the library in it that is no constant says nothing about
 	// the object that the method changes, and neither does tools[0]. The type of (up ? more : Math.floor)
 	// or of a field can name a function of the library where one of the project runs.
@@ -1012,6 +1128,12 @@ func (growth *growthSearch) inSettled(call *shimast.Node) {
 // element, a function that gets the value itself, and a function that it calls
 // back without the search seeing its code.
 func (growth *growthSearch) inLibrary(call, callee *shimast.Node) {
+	if longest, isWritten := growth.analyzer.definedLength(call); isWritten {
+		growth.longest = max(growth.longest, longest)
+
+		return
+	}
+
 	if name := accessedName(callee); name != nil {
 		growth.inMethod(call, callee.Expression(), name.Text())
 	}
@@ -1168,7 +1290,7 @@ func (growth *growthSearch) gives(code *shimast.Node) bool {
 func (growth *growthSearch) givesNamed(code *shimast.Node) bool {
 	root := growth.rootBehind(code)
 	if root.symbol != nil && root.symbol == growth.root.symbol {
-		return true
+		return !growth.isOfLaterCall(code)
 	}
 
 	if code.Kind == shimast.KindIdentifier {
@@ -1182,7 +1304,7 @@ func (growth *growthSearch) givesNamed(code *shimast.Node) bool {
 func (growth *growthSearch) mayBeHeld(expression *shimast.Node) bool {
 	analyzer := growth.analyzer
 
-	if !analyzer.canStandForSame(expression, growth.held) || analyzer.makesCollection(expression) ||
+	if !analyzer.canStandForSame(expression, growth.held) || growth.isNewList(expression) ||
 		analyzer.isOnlyInField(expression, growth.held) || analyzer.isOnlyInField(growth.held, expression) {
 		return false
 	}
@@ -1196,6 +1318,12 @@ func (growth *growthSearch) mayBeHeld(expression *shimast.Node) bool {
 		analyzer.canMeet(expression, growth.held) &&
 		!analyzer.staysInside(expression, growth.held, growth.whole) &&
 		!analyzer.areListsOfTwoObjects(expression, growth.held)
+}
+
+// isNewList reports whether an expression gives a list that is made while the traversal runs.
+func (growth *growthSearch) isNewList(expression *shimast.Node) bool {
+	return growth.analyzer.makesCollection(expression) || growth.isOfLaterCall(expression) ||
+		growth.analyzer.isAccumulated(expression) && !growth.analyzer.isAccumulated(growth.held)
 }
 
 // isMadeAfter reports whether the function has got the value that is read from its

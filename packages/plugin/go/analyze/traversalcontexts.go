@@ -24,6 +24,8 @@ type contextArgument struct {
 	value *shimast.Node
 	// context is the number of the call in whose code the expression names a parameter, or 0.
 	context int
+	// isLater says that the value is one of a later call (isOfLaterCall).
+	isLater bool
 }
 
 // inFunction searches the code of a function that is called, with its parameters
@@ -34,8 +36,14 @@ func (growth *growthSearch) inFunction(call, function *shimast.Node) {
 	}
 
 	lent, arguments := growth.lentTo(call, function)
+	laterValues := growth.laterValuesOf(call, function)
 
 	growth.inContext(function, lent, arguments, func() {
+		outer, wasLater := growth.laterValues, growth.isLaterCall
+		growth.laterValues, growth.isLaterCall = laterValues, wasLater || growth.isAroundTraversal(function)
+
+		defer func() { growth.laterValues, growth.isLaterCall = outer, wasLater }()
+
 		if function.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags {
 			growth.inSettled(call)
 		}
@@ -135,10 +143,59 @@ func (growth *growthSearch) lentTo(
 			lent[symbol] = argument
 		}
 
-		arguments = append(arguments, growth.identified(argument))
+		arguments = append(arguments, growth.identified(argument).with(growth.isLaterArgument(call, parameter)))
 	}
 
 	return lent, arguments
+}
+
+// with says of an argument whether it is a value of a later call. One that is not followed is none.
+func (argument contextArgument) with(isLater bool) contextArgument {
+	argument.isLater = isLater && argument.value != nil
+
+	return argument
+}
+
+// isAroundTraversal reports whether a function makes the value that is read, in a variable of its own.
+func (growth *growthSearch) isAroundTraversal(function *shimast.Node) bool {
+	return growth.root.origin == newOrigin && !growth.root.isPath &&
+		outerFunction(growth.root.symbol.ValueDeclaration()) == function
+}
+
+// isOfLaterCall reports whether an expression stands for the variable of the value that is read, but in
+// a call of its function that starts while the traversal runs. That call has made a list of its own. A
+// function that was written in the call around the traversal names the variable of this one.
+func (growth *growthSearch) isOfLaterCall(expression *shimast.Node) bool {
+	root := growth.analyzer.rootOf(expression)
+
+	switch {
+	case root.symbol == nil || root.isPath || root.isCaptured:
+		return false
+	case growth.lent[root.symbol] != nil:
+		return growth.laterValues[root.symbol]
+	default:
+		return growth.isLaterCall && root.symbol == growth.root.symbol
+	}
+}
+
+// laterValuesOf are the parameters of a function that get a value of a later call.
+func (growth *growthSearch) laterValuesOf(call, function *shimast.Node) map[*shimast.Symbol]bool {
+	later := maps.Clone(growth.laterValues)
+
+	for _, parameter := range function.Parameters() {
+		if symbol := parameter.Symbol(); symbol != nil {
+			later[symbol] = growth.isLaterArgument(call, parameter)
+		}
+	}
+
+	return later
+}
+
+// isLaterArgument is isOfLaterCall for what a call gives a parameter.
+func (growth *growthSearch) isLaterArgument(call, parameter *shimast.Node) bool {
+	given, isKnown := growth.analyzer.valueGiven(call, parameter)
+
+	return isKnown && given != nil && growth.isOfLaterCall(given)
 }
 
 // argumentGiven is the expression that a parameter with a name stands for in a call, or nil.
@@ -159,17 +216,17 @@ func (growth *growthSearch) argumentGiven(call, parameter *shimast.Node) *shimas
 func (growth *growthSearch) identified(argument *shimast.Node) contextArgument {
 	if argument == nil || argument.Kind != shimast.KindIdentifier &&
 		growth.analyzer.arePrimitive([]*shimast.Node{argument}) {
-		return contextArgument{value: nil, context: settings.FirstElement}
+		return contextArgument{value: nil, context: settings.FirstElement, isLater: false}
 	}
 
 	namesLent := func(part *shimast.Node) bool {
 		return part.Kind == shimast.KindIdentifier && growth.lent[growth.analyzer.namedVariable(part)] != nil
 	}
 	if namesLent(argument) || hasPart(argument, namesLent) {
-		return contextArgument{value: argument, context: growth.context}
+		return contextArgument{value: argument, context: growth.context, isLater: false}
 	}
 
-	return contextArgument{value: argument, context: settings.FirstElement}
+	return contextArgument{value: argument, context: settings.FirstElement, isLater: false}
 }
 
 // resolved is what an expression stands for that is only the name of a parameter. A new

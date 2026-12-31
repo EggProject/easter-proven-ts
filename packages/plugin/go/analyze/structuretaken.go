@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -480,8 +481,42 @@ func (search *stepSearch) addPart(path *structuralPath, growth, loop *shimast.No
 func (search *stepSearch) isAboveNothing(growth, loop *shimast.Node, walked *loopWalk) bool {
 	root := walked.taken.variable
 
-	return !search.mayBeList(root) && search.found.isObjectAt(search.namingRoot(root, growth, growth)) &&
-		search.found.isGivenOnce(growth, loop, whatItHeld(growth))
+	return !search.mayBeList(root) && (search.found.isObjectAt(search.namingRoot(root, growth, growth)) ||
+		search.found.isObjectBehind(growth, root)) && search.found.isGivenOnce(growth, loop, whatItHeld(growth))
+}
+
+// isObjectBehind is isObjectAt for a place that does not name the variable: the conditions around the
+// place and in front of it say that the value is there.
+func (found *structures) isObjectBehind(place *shimast.Node, variable *shimast.Symbol) bool {
+	if variable.ValueDeclaration() == nil || found.getsOtherValues(variable) {
+		return false
+	}
+
+	missing, isAbsentUnseen := onlyKinds(undefinedKind), found.analyzer.trustOfName(variable).absent
+
+	declared := shimchecker.Checker_getTypeOfSymbol(found.analyzer.checker, variable)
+	for _, part := range found.analyzer.unionParts(declared) {
+		switch flags := part.Flags(); {
+		case flags&shimchecker.TypeFlagsUndefined != noFlags:
+		case flags&shimchecker.TypeFlagsNull != noFlags:
+			isAbsentUnseen = true
+		case isPrimitiveType(part):
+			return false
+		default:
+		}
+	}
+
+	if isAbsentUnseen {
+		missing = onlyKinds(absentKinds)
+	}
+
+	search := &stateSearch{
+		found: found, site: place, steps: settings.StateQuestionLimit,
+		own: map[*shimast.Symbol]testedValues{variable: missing},
+	}
+	search.addConditions(outerFunction(place))
+
+	return search.own[variable].isNothing()
 }
 
 // isGivenOnce reports whether every run of a place in one round of a loop gives another

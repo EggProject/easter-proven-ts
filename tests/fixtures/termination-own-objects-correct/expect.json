@@ -1,0 +1,101 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "values-constant.js",
+      "expression": "module.run()",
+      "returns": 6
+    },
+    {
+      "module": "values-spread-constant.js",
+      "expression": "module.run()",
+      "returns": 6
+    },
+    {
+      "module": "field-constant.js",
+      "expression": "module.run()",
+      "returns": 6
+    },
+    {
+      "module": "entries-constant.js",
+      "expression": "module.run()",
+      "returns": 6
+    },
+    {
+      "module": "props-twice.js",
+      "expression": "module.run()",
+      "returns": 5
+    },
+    {
+      "module": "constant.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "constant-loop.js",
+      "expression": "module.run()",
+      "returns": 4
+    },
+    {
+      "module": "grown-by-helper.js",
+      "expression": "module.run()",
+      "returns": 5
+    },
+    {
+      "module": "helper-pushes-constant.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "list-object-values-spread.js",
+      "expression": "module.run()",
+      "returns": 6
+    },
+    {
+      "module": "held-props-object.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "held-props-spread-first.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "class.js",
+      "expression": "new module.Basket().addFrom(new module.Basket())",
+      "returns": 2
+    },
+    {
+      "module": "class-parameters.js",
+      "expression": "module.f(new module.Basket(), new module.Basket())",
+      "returns": 2
+    },
+    {
+      "module": "class-private.js",
+      "expression": "module.f()",
+      "returns": 2
+    },
+    {
+      "module": "class-set.js",
+      "expression": "new module.Basket().addFrom(new module.Basket())",
+      "returns": 1
+    },
+    {
+      "module": "class-same-stopped.js",
+      "expression": "(()=>{const b=new module.Basket();return b.addFrom(b)})()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "class-variable.js",
+      "expression": "module.f([1])",
+      "returns": 2
+    }
+  ]
+}

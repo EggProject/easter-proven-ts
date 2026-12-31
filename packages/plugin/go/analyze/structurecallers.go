@@ -31,15 +31,16 @@ func (found *structures) changedOnWalk(part *recursivePart, names []string) *obs
 // end of a walk, and puts an object into a list that another program can give as a part of
 // the walked object too, or nil when there is none.
 func (found *structures) changedByCaller(part *recursivePart, names []string) *obstacle {
-	var running map[*shimast.Node]bool
+	var running, starting map[*shimast.Node]bool
 
 	for _, list := range found.partsIndex().growths {
 		if running == nil {
-			running = found.runningWith(part)
+			starting = found.startingFor(part)
+			running = found.runningWith(starting)
 		}
 
 		if !found.isNewBefore(list, part, names) && running[found.analyzer.recursion.graph.runner(list)] &&
-			!found.isMadeOnWalk(list, map[*shimast.Node]bool{}) && found.canBeGivenAsPart(list, names) {
+			!found.isMadeOnWalk(list, starting, map[*shimast.Node]bool{}) && found.canBeGivenAsPart(list, names) {
 			return &obstacle{node: list.Parent, reason: changesGivenList}
 		}
 	}
@@ -47,12 +48,13 @@ func (found *structures) changedByCaller(part *recursivePart, names []string) *o
 	return nil
 }
 
-// isNewBefore reports whether a place puts only new objects into a list, and never while the calls of a
-// part run.
+// isNewBefore reports whether a place puts only new objects, or the parts of a walk over the list, into a
+// list, and never while the calls of a part run.
 func (found *structures) isNewBefore(list *shimast.Node, part *recursivePart, names []string) bool {
 	growth := found.growthBy(skipOuter(list))
 
-	return growth != nil && found.putsOnlyNew(growth, names) && !found.runsInCalls(part)(growth)
+	return growth != nil && (found.putsOnlyNew(growth, names) || found.putsOnlyLower(growth, names)) &&
+		!found.runsInCalls(part)(growth)
 }
 
 // runners are the codes that run each code. A place of shared edges stands between the codes
@@ -85,10 +87,9 @@ func (graph *callGraph) addSharedRunners(runners map[*shimast.Node][]*shimast.No
 	}
 }
 
-// runningWith are the codes that can run in a call from outside that reaches a part of the
-// call graph: everything behind each code that another program can run and that leads to the
-// part. Both ways go over each edge once, also in a project with thousands of functions.
-func (found *structures) runningWith(part *recursivePart) map[*shimast.Node]bool {
+// startingFor are the codes that another program can run and that lead to a part of the call graph. This
+// way and the one of runningWith go over each edge once, also in a project with thousands of functions.
+func (found *structures) startingFor(part *recursivePart) map[*shimast.Node]bool {
 	graph := found.analyzer.recursion.graph
 	if found.runners == nil {
 		found.runners = graph.runners()
@@ -97,9 +98,15 @@ func (found *structures) runningWith(part *recursivePart) map[*shimast.Node]bool
 	leading := reachedFrom(part.codes, func(code *shimast.Node) []*shimast.Node { return found.runners[code] })
 	maps.DeleteFunc(leading, func(code *shimast.Node, _ bool) bool { return !found.startsOutside(code) })
 
+	return leading
+}
+
+// runningWith are the codes that can run in a call from outside that starts one of some codes.
+func (found *structures) runningWith(starting map[*shimast.Node]bool) map[*shimast.Node]bool {
+	graph := found.analyzer.recursion.graph
 	seen := map[*shimast.Node]bool{}
 
-	return reachedFrom(slices.Collect(maps.Keys(leading)), func(code *shimast.Node) []*shimast.Node {
+	return reachedFrom(slices.Collect(maps.Keys(starting)), func(code *shimast.Node) []*shimast.Node {
 		return graph.newRuns(code, seen)
 	})
 }
@@ -160,7 +167,7 @@ func (found *structures) canBeGivenAs(one, other *shimast.Node) bool {
 
 // isMadeOnWalk reports whether the call from outside that runs the code around a list has
 // made the list after its start: no value that a caller gave can have it as a part.
-func (found *structures) isMadeOnWalk(list *shimast.Node, seen map[*shimast.Node]bool) bool {
+func (found *structures) isMadeOnWalk(list *shimast.Node, starting, seen map[*shimast.Node]bool) bool {
 	function := found.runningFor(outerFunction(list))
 	if function == nil {
 		return false
@@ -170,13 +177,17 @@ func (found *structures) isMadeOnWalk(list *shimast.Node, seen map[*shimast.Node
 		return !found.isGivenAway(list)
 	}
 
+	if found.analyzer.isAccumulated(list) {
+		return true
+	}
+
 	symbol := found.analyzer.namedVariable(skipOuter(list))
 	if symbol == nil || symbol.ValueDeclaration() == nil || symbol.ValueDeclaration().Kind != shimast.KindParameter ||
 		found.getsOtherValues(symbol) {
 		return false
 	}
 
-	return found.getsMadeOnWalk(symbol.ValueDeclaration(), seen)
+	return found.getsMadeOnWalk(symbol.ValueDeclaration(), starting, seen)
 }
 
 // runningFor is the function whose call runs a function at once: the one around it for the callback of a
@@ -202,9 +213,11 @@ func (found *structures) isGivenAway(list *shimast.Node) bool {
 	return found.isHeldInCall(list) && (symbol == nil || !found.leavesLater(skipOuter(list), symbol.ValueDeclaration()))
 }
 
-// getsMadeOnWalk reports whether every call of a function that no other program can call gives a
-// parameter a list that isMadeOnWalk. A parameter that is asked again gets nothing else.
-func (found *structures) getsMadeOnWalk(parameter *shimast.Node, seen map[*shimast.Node]bool) bool {
+// getsMadeOnWalk reports whether every call of a function that starts no walk for another program gives a
+// parameter a list that isMadeOnWalk. Another program that calls a function such as fill(into, from)
+// by itself does this in front of the walk and behind it, and the walk looks for a cycle when it
+// starts. A parameter that is asked again gets nothing else.
+func (found *structures) getsMadeOnWalk(parameter *shimast.Node, starting, seen map[*shimast.Node]bool) bool {
 	if seen[parameter] {
 		return true
 	}
@@ -212,8 +225,9 @@ func (found *structures) getsMadeOnWalk(parameter *shimast.Node, seen map[*shima
 	seen[parameter] = true
 	value := parameter.Initializer()
 
-	return found.isReviver(parameter.Parent) || !found.isVisible(parameter.Parent) &&
-		(value == nil || found.analyzer.isMadeIn(value, parameter.Parent)) && found.callersMake(parameter, seen)
+	return found.isReviver(parameter.Parent) || !starting[codeWith(parameter)] &&
+		(value == nil || found.analyzer.isMadeIn(value, parameter.Parent)) &&
+		found.callersMake(parameter, starting, seen)
 }
 
 // isReviver reports whether a function is the one that JSON.parse calls for each value of
@@ -226,14 +240,14 @@ func (found *structures) isReviver(function *shimast.Node) bool {
 }
 
 // callersMake is getsMadeOnWalk for the calls. One without the argument gives the default.
-func (found *structures) callersMake(parameter *shimast.Node, seen map[*shimast.Node]bool) bool {
+func (found *structures) callersMake(parameter *shimast.Node, starting, seen map[*shimast.Node]bool) bool {
 	return !slices.ContainsFunc(found.edges.callersOf(codeWith(parameter)), func(run codeRun) bool {
 		argument := found.argumentOf(run, parameter)
 		if argument.isKnown && argument.value == nil {
 			return parameter.Initializer() == nil
 		}
 
-		return argument.value == nil || !run.direct || !found.isMadeOnWalk(argument.value, seen)
+		return argument.value == nil || !run.direct || !found.isMadeOnWalk(argument.value, starting, seen)
 	})
 }
 

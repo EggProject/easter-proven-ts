@@ -1,0 +1,7 @@
+{
+  "name": "@easter-proven-ts/fixture-termination-given-stack-wrong",
+  "private": true,
+  "scripts": {
+    "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"
+  }
+}

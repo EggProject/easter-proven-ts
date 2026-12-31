@@ -1,0 +1,1 @@
+export function f(): number { const list = [1, 2]; for (const value of list) { Object.defineProperty(list, String(list.length), { value, writable: true, enumerable: true, configurable: true }); } return list.length; }

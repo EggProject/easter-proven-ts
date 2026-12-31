@@ -106,14 +106,29 @@ func (found *structures) isWrittenOutside(place *shimast.Node, symbol *shimast.S
 	current := shimchecker.Checker_getTypeOfSymbol(found.analyzer.checker, symbol)
 
 	objects := found.objectsAt(place, symbol)
-	if len(objects) == settings.EmptyLength {
+	isAlone := isDeclaredOnce(symbol) && found.heldByVariables(symbol) != nil
+
+	switch isUnknown := len(objects) == settings.EmptyLength; {
+	case isAlone && (isUnknown || slices.ContainsFunc(objects, (*entity).isGiven)):
+		return found.areElementsWritten(current, search.names)
+	case isUnknown:
 		return found.canBeWritten(current, search.names)
 	}
 
 	for _, object := range objects {
-		search.follow(current, search.isNameOrText, found.analyzer.givenFlow().only(object))
+		if isAlone {
+			// The library got the list too when it is the start value of reduce, and keeps it nowhere.
+			search.wait(outsidePart{current: current, object: object, isHeld: false})
+		} else {
+			search.follow(current, search.isNameOrText, found.analyzer.givenFlow().only(object))
+		}
 	}
 
+	return search.findsWritable()
+}
+
+// findsWritable reports whether another program can write one of the parts that wait, or a part of them.
+func (search *outsideSearch) findsWritable() bool {
 	for index := settings.FirstElement; index < len(search.waiting); index++ {
 		if len(search.waiting) > settings.MaximumSearchedTypes || search.isWritable(search.waiting[index]) {
 			return true
@@ -121,6 +136,14 @@ func (found *structures) isWrittenOutside(place *shimast.Node, symbol *shimast.S
 	}
 
 	return false
+}
+
+// areElementsWritten is canBeWritten for a list that only the variables of the program hold: nobody else
+// reaches the list, but its elements can be reached.
+func (found *structures) areElementsWritten(list *shimchecker.Type, names []string) bool {
+	return slices.ContainsFunc(found.analyzer.typeArguments(list), func(element *shimchecker.Type) bool {
+		return found.canBeWritten(element, names)
+	})
 }
 
 // objectsAt are the objects of a variable at a place, or nil when they are not known. The name in
@@ -170,10 +193,12 @@ func (search *outsideSearch) isGiven(object *entity) bool {
 		search.isLater && (search.found.analyzer.canPublish(object) || search.found.isFromOutside(object))
 }
 
-// heldInCall are the values that another program can have while the call that made them runs.
+// heldInCall are the values that another program can have while the call that made them runs. The search for
+// the values starts at each parameter as if a caller gave something there. What is written to the parameter
+// of a function that no other program can call goes into an object of the program, which has it too.
 func (found *structures) heldInCall() *publishedValues {
 	if found.givenInCall == nil {
-		found.givenInCall = found.analyzer.findPublished(true)
+		found.givenInCall = found.analyzer.findPublished(true, found.isFromOutside)
 	}
 
 	return found.givenInCall

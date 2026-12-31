@@ -67,7 +67,8 @@ func isDeclaredOnce(symbol *shimast.Symbol) bool {
 func (search *valueSearch) valuesOf(symbol *shimast.Symbol, declaration *shimast.Node) {
 	search.assignments(symbol)
 
-	if search.found.analyzer.mayHoldList(search.found.analyzer.checker.GetTypeAtLocation(declaration.Name())) {
+	if !isRestOfObject(declaration) &&
+		search.found.analyzer.mayHoldList(search.found.analyzer.checker.GetTypeAtLocation(declaration.Name())) {
 		search.list(symbol, declaration)
 	}
 }
@@ -184,7 +185,8 @@ func (search *valueSearch) list(symbol *shimast.Symbol, declaration *shimast.Nod
 	}
 
 	for _, growth := range uses.growth {
-		if !search.found.putsOnlyNew(growth, search.names) && !uses.isBeforeOthers(growth) {
+		if !search.found.putsOnlyNew(growth, search.names) && !uses.isBeforeOthers(growth) &&
+			!search.found.putsOnlyLower(growth, search.names) {
 			search.fail(growth, changedAfterUse)
 
 			return

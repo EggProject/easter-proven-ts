@@ -74,7 +74,7 @@ func (found *structures) closesCycle(
 		return stopped
 	}
 
-	return firstClosing(search.grown, search.names)
+	return firstClosing(search.grown, names, search.names)
 }
 
 // onlyLooksAt reports whether a use of a list reads the list in place, and gives it to nothing
@@ -127,6 +127,7 @@ func (search *listSearch) at(place *shimast.Node) {
 	checker := search.found.analyzer.checker
 
 	switch {
+	case search.found.givesNewList(place):
 	case place.Kind == shimast.KindBindingElement:
 		if search.found.analyzer.mayHoldList(checker.GetTypeAtLocation(place)) {
 			search.intoPattern(place.Name())
@@ -140,6 +141,12 @@ func (search *listSearch) at(place *shimast.Node) {
 		search.use(place)
 	default:
 	}
+}
+
+// givesNewList reports whether a place gives a variable a new object, or a new list that no lists are in.
+func (found *structures) givesNewList(place *shimast.Node) bool {
+	return isRestOfObject(place) ||
+		isRestOfList(place) && !found.analyzer.hasLists(found.analyzer.checker.GetTypeAtLocation(place))
 }
 
 // intoPattern follows a list into the variable that gets it.
@@ -432,13 +439,18 @@ func (search *listSearch) method(list, call *shimast.Node, name string) {
 	}
 }
 
-// getsNew notes a method that puts only new objects into a list, when the search takes them.
+// getsNew notes a method that puts only new objects, or the parts of a walk, into a list, when the search
+// takes them.
 func (search *listSearch) getsNew(call *shimast.Node, name string) bool {
 	if !search.takesNew || !slices.Contains([]string{pushMethod, unshiftMethod, spliceMethod}, name) {
 		return false
 	}
 
 	part := search.found.newPartOf(call)
+	if part == nil {
+		part = search.found.lowerPartOf(call)
+	}
+
 	if part != nil {
 		search.grown = append(search.grown, part)
 	}

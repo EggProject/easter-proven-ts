@@ -430,19 +430,7 @@
         "code": "CP200",
         "file": "src/list-filled-by-alias.ts",
         "line": 2,
-        "contains": ["End not proven for the for...of over kids in walk."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/list-filled-by-alias.ts",
-        "line": 2,
         "contains": ["End not proven for the recursion walk -> walk."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/list-filled-by-helper.ts",
-        "line": 3,
-        "contains": ["End not proven for the for...of over kids in walk."]
       },
       {
         "code": "CP200",
@@ -556,31 +544,13 @@
         "code": "CP200",
         "file": "src/list-then-push.ts",
         "line": 2,
-        "contains": ["End not proven for the for...of over kids in walk."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/list-then-push.ts",
-        "line": 2,
         "contains": ["End not proven for the recursion walk -> walk."]
       },
       {
         "code": "CP200",
         "file": "src/list-then-splice.ts",
         "line": 2,
-        "contains": ["End not proven for the for...of over kids in walk."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/list-then-splice.ts",
-        "line": 2,
         "contains": ["End not proven for the recursion walk -> walk."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/list-then-unshift.ts",
-        "line": 2,
-        "contains": ["End not proven for the for...of over kids in walk."]
       },
       {
         "code": "CP200",
@@ -593,12 +563,6 @@
         "file": "src/list-then-write.ts",
         "line": 2,
         "contains": ["End not proven for the recursion walk -> walk."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/list-two-lists.ts",
-        "line": 2,
-        "contains": ["End not proven for the for...of over odd in walk."]
       },
       {
         "code": "CP200",

@@ -830,7 +830,7 @@ func (found *structures) changesOf(names []string, keepsSize bool) *partChanges 
 
 	changes := &partChanges{missing: search.run(), grown: append(index.renewals(names), search.grown...)}
 	if changes.missing == nil {
-		changes.missing = firstClosing(changes.grown, slices.Concat(names, search.names))
+		changes.missing = firstClosing(changes.grown, names, slices.Concat(names, search.names))
 	}
 
 	found.unchanged[key] = changes

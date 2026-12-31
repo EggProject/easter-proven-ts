@@ -81,7 +81,12 @@ func (search *stepSearch) of(expression *shimast.Node) *structuralPath {
 	case expression.Kind == shimast.KindIdentifier:
 		return search.ofName(search.found.analyzer.valueSymbol(expression))
 	default:
-		return search.ofSources(search.found.handedIn(expression))
+		handed := search.found.handedIn(expression)
+		if handed == nil {
+			return search.ofHelper(expression)
+		}
+
+		return search.ofSources(handed)
 	}
 }
 

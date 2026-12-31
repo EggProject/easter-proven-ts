@@ -2,9 +2,6 @@ package analyze_test
 
 import "testing"
 
-// endOfBoxes names the loop of a program that gives an element a method: the method can add another one.
-const endOfBoxes = endSign + "the for...of over boxes in wrong\n"
-
 // box declares a generic type with a field and a method.
 const box = `
 interface Box<Type> { value: Type; set(value: Type): void }
@@ -48,7 +45,7 @@ export function wrong(item: Priced<Raw>): void { item.price = -1; }
 		"a field of an element that a loop reads": {want: isViolated(), source: box + `
 export function wrong(boxes: Box<PositiveNumber>[]): void { for (const box of boxes) { box.value = -1; } }
 `},
-		"an argument of a method of an element that a loop reads": {want: isViolated(), source: endOfBoxes + box + `
+		"an argument of a method of an element that a loop reads": {want: isViolated(), source: box + `
 export function wrong(boxes: Box<PositiveNumber>[]): void { for (const box of boxes) { box.set(-1); } }
 `},
 		"an argument of a method of an element with a name": {want: isViolated(), source: box + `
@@ -66,7 +63,7 @@ export function wrong({ box }: { box: Box<PositiveNumber> }): void { box.set(-1)
 func TestWrongValuesForObjectsMadeElsewhere(test *testing.T) {
 	test.Parallel()
 	expectWrongPrograms(test, map[string]reportedProgram{
-		"an argument of a method of a value of a Map": {want: isViolated(), source: endOfBoxes + box + `
+		"an argument of a method of a value of a Map": {want: isViolated(), source: box + `
 export function wrong(boxes: Map<string, Box<PositiveNumber>>): void {
   for (const [, box] of boxes) { box.set(-1); }
 }
@@ -184,7 +181,7 @@ export class Box<Type> {
   reset(value: Type): number { return this.set(value); }
 }
 `,
-		"a method of a generic type without a condition": endSign + `for the for...of over boxes in filled
+		"a method of a generic type without a condition": `
 interface Box<Type> { value: Type; set(value: Type): void }
 export function filled(boxes: Map<string, Box<number>>): void { for (const [, box] of boxes) { box.set(-1); } }
 `,

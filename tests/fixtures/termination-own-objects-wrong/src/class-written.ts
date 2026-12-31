@@ -1,0 +1,1 @@
+class Basket { items: number[] = [1]; public share(other: Basket): void { this.items = other.items; } public addFrom(other: Basket): number { for (const value of other.items) { this.items.push(value); } return this.items.length; } } export function f(): number { const one = new Basket(); const two = new Basket(); one.share(two); return one.addFrom(two); }

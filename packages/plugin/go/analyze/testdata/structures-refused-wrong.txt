@@ -1288,3 +1288,72 @@ export function run(): number { const item: Item = { parts: [] }; Reflect.apply(
 want: End not proven for the recursion depth -> depth
 interface Tree { left?: Tree }
 export function depth(tree: Tree): number { return tree.left === undefined ? 1 : 1 + Reflect.apply(depth, undefined, [tree]); }
+
+=== a helper that puts the walked value into the list
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function fill(into: Tree[], from: Tree): void { into.push(from); }
+export function walk(tree: Tree): number { let sum = tree.value; const kids: Tree[] = []; fill(kids, tree); for (const kid of kids) { sum += walk(kid); } return sum; }
+
+=== a helper that a caller gives a list of the walked value
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+export function fill(into: Tree[], from: Tree): void { into.push(from); }
+export function walk(tree: Tree, into: Tree[], from: Tree): number { fill(into, from); let sum = tree.value; for (const kid of tree.children) { sum += walk(kid, [], kid); } return sum; }
+
+=== a helper that gives the walked value back
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function first(tree: Tree): Tree { return tree.children[0] ?? tree; }
+export function walk(tree: Tree): number { const one = first(tree); return tree.value + walk(one); }
+
+=== a list of an earlier call that grows during its traversal
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+function put(into: number[], value: number): void { into.push(value); }
+function visit(depth: number, outer: number[]): number { const own: number[] = [depth]; let sum = 0; for (const value of own) { sum += value; if (depth > 0) { visit(depth - 1, own); } } if (depth === 0) { put(outer, 1); } return sum; }
+function walk(tree: Tree): number { return visit(1, []) + tree.value; }
+
+=== a list that reduce fills with the walked value
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+export function walk(tree: Tree): number { let sum = tree.value; const kids = tree.children.reduce((all: Tree[], child: Tree): Tree[] => { all.push(child, tree); return all; }, []); for (const kid of kids) { sum += walk(kid); } return sum; }
+
+=== a list of reduce that grows during its traversal
+interface Tree { readonly value: number; readonly children: readonly Tree[] }
+interface Open { readonly value: number; readonly children: Open[] }
+export function flat(tree: Open): number { return tree.children.reduce((all: Open[], child: Open): Open[] => { for (const inner of all) { all.push(inner); } all.push(child); return all; }, []).length; }
+export function walk(tree: Tree): number { return flat({ value: tree.value, children: [{ value: 1, children: [] }, { value: 1, children: [] }] }); }
+
+=== a constant that gets the walked value later
+interface Tree { readonly value: number; readonly children: readonly Tree[]; readonly left?: Tree; readonly right?: Tree }
+export function walk(tree: Tree): number { let sum = tree.value; const sides: { left: Tree | undefined } = { left: tree.left }; sides.left = tree; for (const kid of Object.values(sides)) { if (kid !== undefined) { sum += walk(kid); } } return sum; }
+export function run(): number { return walk({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [{ value: 4, children: [] }] }], left: { value: 5, children: [] } }); }
+
+=== a constant that another name writes
+interface Tree { readonly value: number; readonly children: readonly Tree[]; readonly left?: Tree; readonly right?: Tree }
+export function walk(tree: Tree): number { let sum = tree.value; const sides: Record<string, Tree | undefined> = { left: tree.left }; const other = sides; other['own'] = tree; for (const kid of Object.values(sides)) { if (kid !== undefined) { sum += walk(kid); } } return sum; }
+export function run(): number { return walk({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [{ value: 4, children: [] }] }], left: { value: 5, children: [] } }); }
+
+=== a constant whose field is the walked value
+interface Tree { readonly value: number; readonly children: readonly Tree[]; readonly left?: Tree; readonly right?: Tree }
+export function walk(tree: Tree): number { let sum = tree.value; const sides = { left: tree.left, own: tree }; for (const kid of Object.values(sides)) { if (kid !== undefined) { sum += walk(kid); } } return sum; }
+export function run(): number { return walk({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [{ value: 4, children: [] }] }], left: { value: 5, children: [] } }); }
+
+=== a constant that holds an object from before
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; const child: Tree = { value: 2, children: [tree] }; tree.children.push(child); return walk(tree); }
+
+=== a constant that a function writes before its use
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children) { sum += walk(child); } return sum; }
+export function run(): number { const tree: Tree = { value: 1, children: [] }; const child: Tree = { value: 2, children: [] }; link(); tree.children.push(child); return walk(tree); function link(): void { child.children.push(tree); } }
+
+=== a helper that adds an object which other code has
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children) { sum += walk(child); } return sum; }
+function grow(tree: Tree, list: Tree[]): void { list.push({ value: 2, children: [] }); tree.children.push(...list); }
+export function run(list: Tree[], change: () => void): number { const tree: Tree = { value: 1, children: [] }; grow(tree, list); change(); return walk(tree); }
+
+=== a helper that adds to an object of the module
+interface Tree { readonly value: number; readonly children: Tree[]; next?: Tree }
+function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children) { sum += walk(child); } return sum; }
+export const shared: Tree = { value: 0, children: [] };
+function grow(tree: Tree): void { tree.children.push({ value: 2, children: [] }); }
+export function run(change: () => void): number { grow(shared); change(); return walk(shared); }

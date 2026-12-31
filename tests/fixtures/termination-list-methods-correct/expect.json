@@ -1,0 +1,26 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "chosen-other.js",
+      "expression": "module.f([1, 2, 3], true)",
+      "returns": 6
+    },
+    {
+      "module": "chosen-takes.js",
+      "expression": "module.f([1, 2, 3], false)",
+      "returns": 6
+    },
+    {
+      "module": "defined-lower.js",
+      "expression": "module.f()",
+      "returns": 2
+    }
+  ]
+}

@@ -38,6 +38,11 @@ type structures struct {
 	shared map[*shimast.Symbol]*variableList
 	// filled remembers what the variables with a list get after their declaration.
 	filled map[*shimast.Symbol]*listContents
+	// literals remembers the literal of each constant that literalOf was asked for.
+	literals map[*shimast.Symbol]*shimast.Node
+	// results and puts remember what a function gives back, and puts into a parameter (helperPath).
+	results map[*shimast.Node]helperPath
+	puts    map[*shimast.Node]helperPath
 	// loops are the loops that get a check in front of them, with the value to check.
 	loops map[*shimast.Node]loopStructure
 	known map[string]*structureObligation
@@ -76,6 +81,8 @@ func newStructures(analyzer *Analyzer) *structures {
 		codeParts: map[*shimast.Node]*codePart{}, unchanged: map[string]*partChanges{},
 		edges:  nil,
 		cycles: map[cycleQuestion]*obstacle{}, filled: map[*shimast.Symbol]*listContents{},
+		literals: map[*shimast.Symbol]*shimast.Node{},
+		results:  map[*shimast.Node]helperPath{}, puts: map[*shimast.Node]helperPath{},
 		shared: map[*shimast.Symbol]*variableList{}, asked: nil, known: map[string]*structureObligation{},
 		settled: settings.EmptyLength, proven: nil, loops: map[*shimast.Node]loopStructure{},
 		givenInCall: nil, runners: nil,

@@ -29,6 +29,9 @@ type listContents struct {
 type listGrowth struct {
 	place  *shimast.Node
 	values *handedParts
+	// run is the call of a function that puts values into the list, which it gets as the parameter.
+	run       *codeRun
+	parameter *shimast.Node
 	// isAssigned says that the place gives the variable another list.
 	isAssigned bool
 	// isRepeated says that the place puts the same value into the list more than once.
@@ -65,7 +68,7 @@ func (filled *listContents) add(mention *shimast.Node, growth *listGrowth) {
 		filled.others = append(filled.others, mention)
 	default:
 		filled.growths = append(filled.growths, *growth)
-		filled.isKnown = filled.isKnown && growth.values != nil
+		filled.isKnown = filled.isKnown && (growth.values != nil || growth.parameter != nil)
 
 		if growth.isRepeated {
 			// fill gives the list itself.
@@ -84,7 +87,12 @@ func (found *structures) growthAt(mention *shimast.Node) *listGrowth {
 
 		return &listGrowth{
 			place: withOuter(mention).Parent, values: allOf(found.handedBy(value)), isAssigned: true, isRepeated: false,
+			run: nil, parameter: nil,
 		}
+	}
+
+	if growth := found.growthInHelper(mention); growth != nil {
+		return growth
 	}
 
 	place := found.growthBy(mention)
@@ -92,7 +100,10 @@ func (found *structures) growthAt(mention *shimast.Node) *listGrowth {
 		return nil
 	}
 
-	growth := &listGrowth{place: place, values: nil, isAssigned: false, isRepeated: isMethodCall(place, fillMethod)}
+	growth := &listGrowth{
+		place: place, values: nil, run: nil, parameter: nil, isAssigned: false,
+		isRepeated: isMethodCall(place, fillMethod),
+	}
 
 	if place.Kind == shimast.KindCallExpression {
 		growth.values = found.handedOfList(valuesGiven(place))
@@ -105,12 +116,14 @@ func (found *structures) growthAt(mention *shimast.Node) *listGrowth {
 
 // holdsList reports whether a variable can hold a list, whatever an assertion makes of its first value.
 func (found *structures) holdsList(symbol *shimast.Symbol) bool {
-	analyzer := found.analyzer
-	if analyzer.mayHoldList(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, symbol)) {
+	analyzer, declaration := found.analyzer, symbol.ValueDeclaration()
+
+	switch {
+	case isRestOfObject(declaration):
+		return false
+	case analyzer.mayHoldList(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, symbol)):
 		return true
 	}
-
-	declaration := symbol.ValueDeclaration()
 
 	return declaration.Kind == shimast.KindVariableDeclaration && declaration.Initializer() != nil &&
 		analyzer.mayHoldList(analyzer.checker.GetTypeAtLocation(skipOuter(declaration.Initializer())))
@@ -185,6 +198,10 @@ func (found *structures) startsEmpty(declaration *shimast.Node) bool {
 
 // growing is the path to what one place puts into a list, or nil.
 func (search *stepSearch) growing(growth listGrowth, declaration *shimast.Node) *structuralPath {
+	if growth.parameter != nil {
+		return search.byHelper(growth, declaration)
+	}
+
 	path := search.ofSources(growth.values)
 	if path == nil {
 		if growth.values.givesNothing() {

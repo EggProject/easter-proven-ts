@@ -5,12 +5,12 @@ import (
 )
 
 // areListsOfTwoObjects reports whether two expressions such as this.#items and other.#items read
-// the lists of two objects of one class. Each object makes the list of such a field itself, and
-// nothing else ever holds it (ownListField), so two objects have two lists. They are two when no call
+// the lists of two objects of one class. Each object makes the list of such a field itself, and the
+// field keeps it (listMadeWith), so two objects have two lists. They are two when no call
 // in the program gives the function one object twice. A call of another program can do that; the
 // emitted code then stops the loop, because it checks the size of what the loop reads (sizeGuards).
 func (analyzer *Analyzer) areListsOfTwoObjects(one, other *shimast.Node) bool {
-	first, second := analyzer.listOfObject(one), analyzer.listOfObject(other)
+	first, second := analyzer.listMadeWith(one), analyzer.listMadeWith(other)
 	if first == nil || second == nil {
 		return false
 	}
@@ -19,6 +19,58 @@ func (analyzer *Analyzer) areListsOfTwoObjects(one, other *shimast.Node) bool {
 
 	return first == second && function != nil && function == outerFunction(other) &&
 		analyzer.areTwoObjects(function, objectRead(one), objectRead(other))
+}
+
+// listMadeWith is the field that an expression such as other.items reads, when each object makes a new list
+// for it and the program never writes the field, or nil. Other code can hold the list then.
+func (analyzer *Analyzer) listMadeWith(expression *shimast.Node) *shimast.Symbol {
+	expression = skipOuter(expression)
+	if expression.Kind != shimast.KindPropertyAccessExpression {
+		return nil
+	}
+
+	symbol := analyzer.checker.GetSymbolAtLocation(expression.Name())
+	if symbol == nil || symbol.ValueDeclaration() == nil {
+		return nil
+	}
+
+	declaration := symbol.ValueDeclaration()
+	if declaration.Kind != shimast.KindPropertyDeclaration || declaration.Initializer() == nil ||
+		declaration.ModifierFlags()&shimast.ModifierFlagsStatic != noFlags ||
+		!analyzer.everyNaming(declaration.Name(), analyzer.onlyReadsField) {
+		return nil
+	}
+
+	return symbol
+}
+
+// onlyReadsField reports whether a place with the name of a field declares or reads it, or names a variable. A
+// name in a literal can be for Object.assign, and a second class can declare the field again with a list that
+// others have.
+func (analyzer *Analyzer) onlyReadsField(name *shimast.Node) bool {
+	parent := name.Parent
+	if parent.Kind == shimast.KindPropertyAccessExpression && parent.Name() == name {
+		return !isWriteTarget(parent) && withOuter(parent).Parent.Kind != shimast.KindDeleteExpression
+	}
+
+	switch parent.Kind {
+	case shimast.KindPropertyDeclaration:
+		return parent.Initializer() != nil && analyzer.makesValue(parent.Initializer())
+	case shimast.KindPropertySignature:
+		return true
+	case shimast.KindShorthandPropertyAssignment:
+		return false
+	case shimast.KindParameter:
+		return parent.ModifierFlags() == noFlags
+	default:
+		return analyzer.isNameOfVariable(name)
+	}
+}
+
+func (analyzer *Analyzer) isNameOfVariable(name *shimast.Node) bool {
+	variable := analyzer.variableOf(name)
+
+	return variable != nil && variable.Flags()&shimast.SymbolFlagsVariable != noFlags
 }
 
 // objectRead is the object whose member an expression reads.

@@ -1109,7 +1109,7 @@ func TestClassNamedThroughAnother(test *testing.T) {
 			"(Shop as unknown as { Low: unknown }).Low = Raising;\n", makes)},
 		{
 			name: "new.target of a class that extends",
-			ends: []string{"for the recursion new Base -> new Base."},
+			ends: nil,
 			want: wrong,
 			source: madeWhileRead(
 				"class Base { public constructor(item: { price: number }, again: boolean) "+

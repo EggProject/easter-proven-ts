@@ -259,6 +259,13 @@ func (flow *programFlow) tellAll(watcher *cellWatcher, cell *valueCell) {
 
 // member is the cell of a named member of an entity.
 func (flow *programFlow) member(owner *entity, name string) *valueCell {
+	flow.noteUnowned(owner, name)
+
+	return flow.cellOfMember(owner, name)
+}
+
+// cellOfMember is member for a place that follows a value from outside itself.
+func (flow *programFlow) cellOfMember(owner *entity, name string) *valueCell {
 	owner = flow.writtenOwner(owner)
 
 	if cell, found := owner.members[name]; found {
