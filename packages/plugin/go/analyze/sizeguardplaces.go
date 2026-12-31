@@ -229,7 +229,7 @@ func (search *traversalSearch) countsPlace(read *shimast.Node, guard stepGuard) 
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		return search.countsMethod(place, read, guard)
 	case shimast.KindCallExpression, shimast.KindNewExpression, shimast.KindArrayLiteralExpression:
-		return search.countsArgument(place, read, guard)
+		return search.countsHanded(place, read, guard)
 	case shimast.KindReturnStatement, shimast.KindArrowFunction:
 		return search.countsResult(read, guard)
 	case shimast.KindJsxExpression:
@@ -296,6 +296,15 @@ func noteCount(checks map[*shimast.Node]stepGuard, place *shimast.Node, guard st
 	return true
 }
 
+// countsHanded is countsArgument, or countsListed for an element of a written list.
+func (search *traversalSearch) countsHanded(argument, read *shimast.Node, guard stepGuard) bool {
+	if argument.Parent.Kind == shimast.KindArrayLiteralExpression {
+		return search.countsListed(argument, read, guard)
+	}
+
+	return search.countsArgument(argument, read, guard)
+}
+
 // countsArgument decides about an iterable that a call gets. The elements need no iterator
 // that counts when the function reads them in a loop of its own, reads a length once, or
 // takes the keys of a Set.
@@ -303,10 +312,6 @@ func (search *traversalSearch) countsArgument(argument, read *shimast.Node, guar
 	analyzer := search.analyzer
 
 	call := argument.Parent
-	if call.Kind == shimast.KindArrayLiteralExpression {
-		return search.countsListed(argument, read, guard)
-	}
-
 	if !analyzer.callsStandardLibrary(call) {
 		return search.runsNothing()
 	}
