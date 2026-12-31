@@ -1,0 +1,125 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 16,
+        "contains": [
+          "Contract not proven for asserted value loudByAssertion as unknown as string in readByAssertion"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 35,
+        "contains": [
+          "Contract not proven for asserted value loudByConstant as unknown as string in module top level"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 55,
+        "contains": [
+          "Contract not proven for asserted value loudByField as unknown as string in module top level"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 76,
+        "contains": [
+          "Contract not proven for asserted value loudByComparison as unknown as number in readByComparison"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 96,
+        "contains": [
+          "Contract not proven for asserted value loudByMinus as unknown as number in readByMinus"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 116,
+        "contains": [
+          "Contract not proven for asserted value loudByNumber as unknown as string in readByNumber"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 136,
+        "contains": [
+          "Contract not proven for asserted value loudByEquality as unknown as number in readByEquality"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 156,
+        "contains": [
+          "Contract not proven for asserted value loudByKey as unknown as string in readByKey"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 188,
+        "contains": [
+          "Contract not proven for asserted value loudByPublicField as unknown as string in readByPublicField"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 206,
+        "contains": [
+          "Contract not proven for asserted value loudByPrivateField as unknown as string in ReaderByPrivateField.hide"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 235,
+        "contains": [
+          "Contract not proven for asserted value loudByVariable as unknown as string in hideInVariable"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 272,
+        "contains": [
+          "Contract not proven for asserted value loudByPattern as unknown as string in readByPattern"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 291,
+        "contains": [
+          "Contract not proven for asserted value loudByCaughtError as unknown as string in readByCaughtError"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 311,
+        "contains": [
+          "Contract not proven for asserted value loudBySet as unknown as string in readBySet"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-conversions.ts",
+        "line": 332,
+        "contains": ["Contract not proven for asserted value hidden in readByAny"]
+      }
+    ]
+  }
+}

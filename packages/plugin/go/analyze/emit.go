@@ -111,7 +111,7 @@ func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
 	return &fileEdits{
 		analyzer:    analyzer,
 		file:        file,
-		prefix:      generatedPrefix(string(file.FileName())),
+		prefix:      generatedPrefix(analyzer.namingText(file)),
 		helpers:     map[string]*shape{},
 		names:       map[*shape]string{},
 		lastNumbers: map[string]int{},

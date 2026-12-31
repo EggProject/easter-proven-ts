@@ -62,7 +62,7 @@ func (search *sourceSearch) ofCall(call *shimast.Node) bool {
 	runs := search.found.edges.runsAt(call)
 
 	return areKnown(runs) && !search.found.openCalls()[call] && !search.found.analyzer.isUndecidedCall(call) &&
-		!slices.ContainsFunc(runs, func(run codeRun) bool {
+		!slices.ContainsFunc(runs, func(run graphRun) bool {
 			return !search.found.givesResultsAtOnce(run.code) || !allHold(resultsIn(run.code), search.of)
 		})
 }
@@ -111,12 +111,12 @@ func (search *sourceSearch) ofParameter(parameter *shimast.Node) bool {
 	callers := search.found.edges.callersOf(code)
 	isGiven := search.found.isVisible(code) || len(callers) == settings.EmptyLength
 
-	return (!isGiven || search.holds(parameter)) && !slices.ContainsFunc(callers, func(run codeRun) bool {
+	return (!isGiven || search.holds(parameter)) && !slices.ContainsFunc(callers, func(run graphRun) bool {
 		return !search.ofArgument(run, parameter)
 	})
 }
 
-func (search *sourceSearch) ofArgument(run codeRun, parameter *shimast.Node) bool {
+func (search *sourceSearch) ofArgument(run graphRun, parameter *shimast.Node) bool {
 	argument := search.found.argumentOf(run, parameter)
 	if argument.value == nil {
 		return argument.isKnown || argument.isOutside

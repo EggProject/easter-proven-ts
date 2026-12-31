@@ -389,7 +389,7 @@ func (analyzer *Analyzer) usesOfImport(imported *shimast.Symbol) []*shimast.Node
 	var uses []*shimast.Node
 
 	for _, declaration := range imported.Declarations() {
-		for _, place := range analyzer.writtenNames(imported.Name()) {
+		for _, place := range analyzer.placesNamed(imported.Name()) {
 			if sourceFileOf(place) == sourceFileOf(declaration) && place.Parent != declaration &&
 				analyzer.checker.GetSymbolAtLocation(place) == imported {
 				uses = append(uses, place)

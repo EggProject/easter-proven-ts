@@ -1,0 +1,59 @@
+=== map fits ok
+type Stock = { price: PositiveOrZeroNumber };
+export class H { public byKey = new Map<string, Stock[]>(); public add(key: string, more: Stock): void { let list = this.byKey.get(key); if (list === undefined) { list = []; this.byKey.set(key, list); } list.push(more); } }
+
+=== held weaker
+want: item is stored in held, a variable declared outside this function: item is declared outside this function
+want: Contract not proven for value assigned to held in set
+type Priced = { price: PositiveOrZeroNumber };
+export function use(item: { price: number }): void { let held: Priced = { price: 1 }; const set = (): void => { held = item; }; set(); }
+
+=== literal set
+type Stock = { price: PositiveOrZeroNumber };
+export class H { public byKey = new Map<string, Stock[]>(); public add(key: string, more: Stock): void { const list: Stock[] = []; this.byKey.set(key, list); list.push(more); } }
+
+=== literal set let
+type Stock = { price: PositiveOrZeroNumber };
+export class H { public byKey = new Map<string, Stock[]>(); public add(key: string, more: Stock): void { let list: Stock[] | undefined = undefined; if (key === "") { list = []; this.byKey.set(key, list); } } }
+
+=== literal set got
+type Stock = { price: PositiveOrZeroNumber };
+export class H { public byKey = new Map<string, Stock[]>(); public add(key: string, more: Stock): void { let list = this.byKey.get(key); list = []; this.byKey.set(key, list); } }
+
+=== got wrong literal
+want: Contract violated: argument 2[0].price of this.byKey.set in H.add
+type Stock = { price: PositiveOrZeroNumber };
+export class H { public byKey = new Map<string, Stock[]>(); public add(key: string): void { let list = this.byKey.get(key); list = [{ price: -1 }]; this.byKey.set(key, list); } }
+
+=== got wrong branch
+want: Contract not proven for argument 2[0].price of this.byKey.set in H.add
+type Stock = { price: PositiveOrZeroNumber };
+export class H { public byKey = new Map<string, Stock[]>(); public add(key: string, low: { price: number }): void { let list = this.byKey.get(key); if (list === undefined) { list = [low]; this.byKey.set(key, list); } } }
+
+=== got wrong push
+want: Contract violated: argument 2[0].price of this.byKey.set in H.add
+type Stock = { price: PositiveOrZeroNumber };
+export class H { public byKey = new Map<string, Stock[]>(); public add(key: string, low: { price: number }): void { let list: { price: number }[] = []; list.push(low); this.byKey.set(key, list); } }
+
+=== got weak list
+want: Contract not proven for argument 2[].price of this.byKey.set in H.add
+type Stock = { price: PositiveOrZeroNumber };
+export class H { public byKey = new Map<string, Stock[]>(); public add(key: string, low: { price: number }[]): void { let list = this.byKey.get(key); if (list === undefined) { list = low; this.byKey.set(key, list); } } }
+
+=== captured weak
+want: Contract not proven for return value of use
+want: Contract not proven for value assigned to held.price in set
+type Priced = { price: PositiveOrZeroNumber };
+export function use(low: number): PositiveOrZeroNumber { let held: Priced = { price: 1 }; const set = (): void => { held = { price: low }; }; set(); return held.price; }
+
+=== captured number
+want: Contract not proven for return value of use
+want: Contract not proven for value assigned to held in set
+export function use(low: number): PositiveOrZeroNumber { let held: PositiveOrZeroNumber = 1; const set = (): void => { held = low; }; set(); return held; }
+
+=== captured asserted
+want: Contract not proven for return value of use
+want: weak is stored in held, a variable declared outside this function: weak is declared outside this function
+want: Contract not proven for value assigned to held in set
+type Priced = { price: PositiveOrZeroNumber };
+export function use(low: number): PositiveOrZeroNumber { let held: Priced = { price: 1 }; const weak = { price: low }; const set = (): void => { held = weak; }; set(); return held.price; }

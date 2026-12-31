@@ -21,10 +21,17 @@ const noLimit = "1 / 0"
 
 // generatedPrefix begins every name that the plugin writes into a file. The hash makes the
 // names of two files different that a bundler or a script joins.
-func generatedPrefix(fileName string) string {
-	sum := sha256.Sum256([]byte(fileName))
+func generatedPrefix(naming string) string {
+	sum := sha256.Sum256([]byte(naming))
 
 	return settings.GeneratedNamePrefix + hex.EncodeToString(sum[:settings.GeneratedNameHashBytes]) + "_"
+}
+
+// namingText is what the names in a file are made from. The path in the project is the same in
+// every folder. Two projects can have the same one, and files that are no modules share their
+// names on a page, so the text tells them apart.
+func (analyzer *Analyzer) namingText(file *shimast.SourceFile) string {
+	return analyzer.relativeName(file) + newline + file.Text()
 }
 
 // editsOf are the edits of a file. None of its generated names is a name that the program
@@ -36,7 +43,7 @@ func (analyzer *Analyzer) editsOf(file *shimast.SourceFile, written []string) *f
 	for number := singleMember; slices.ContainsFunc(written, func(name string) bool {
 		return strings.HasPrefix(name, edits.prefix)
 	}); number++ {
-		edits.prefix = generatedPrefix(string(file.FileName()) + settings.Space + strconv.Itoa(number))
+		edits.prefix = generatedPrefix(analyzer.namingText(file) + settings.Space + strconv.Itoa(number))
 	}
 
 	return edits

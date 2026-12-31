@@ -294,14 +294,51 @@ func loopPrograms() []growingProgram {
 	}
 }
 
+// writingPrograms have a step that writes an object or a variable, and one that reads it later.
+func writingPrograms() []growingProgram {
+	const (
+		start = "interface Cell { value: number }\nfunction act(cell: Cell): void { cell.value = 1; }\n" +
+			"let kept: Cell = { value: 0 };\nexport function run(given: Cell, items: Cell[]): number {\n" +
+			"  const own0: Cell = { value: 0 };\n"
+		end = "  return own0.value;\n}\n"
+	)
+
+	return []growingProgram{
+		{
+			name: "objects of one function beside calls", steps: settings.GrowthStepsOfUsualPrograms,
+			start: start, step: "  const own#: Cell = { value: # };\n  act(given);\n  act(own#-);\n", end: end,
+		},
+		{
+			name: "writes of one field", steps: settings.GrowthStepsOfUsualPrograms,
+			start: start, step: "  own0.value = #;\n  given.value = #;\n", end: end,
+		},
+		{
+			name: "loops that write", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: start, step: "  for (const item of items) { item.value = own0.value; }\n", end: end,
+		},
+		{
+			name: "writes of a variable of the module", steps: settings.GrowthStepsOfUsualPrograms,
+			start: start, step: "  kept = { value: # };\n  own0.value = kept.value;\n", end: end,
+		},
+		{
+			name: "variables of the module that a function each writes", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "", step: "let kept# = 0;\nexport function put#(): number { kept# = #; return kept#; }\n", end: "",
+		},
+		{
+			name: "copies of a changed object", steps: settings.GrowthStepsOfUsualPrograms,
+			start: start, step: "  own0.value = #;\n  const own#: Cell = { ...own0 };\n", end: end,
+		},
+	}
+}
+
 // TestAProgramTwiceAsLargeTakesTwiceAsMuch verifies that the analysis does not
 // copy or walk everything it knows again for every step of a program.
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestAProgramTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
 	programs := slices.Concat(
-		repeatingPrograms(), chainedPrograms(), pagePrograms(), namesakePrograms(), lendingPrograms(),
-		endingPrograms(), loopPrograms(), graphPrograms(), coupledPrograms(),
+		repeatingPrograms(), writingPrograms(), chainedPrograms(), pagePrograms(), namesakePrograms(),
+		lendingPrograms(), endingPrograms(), loopPrograms(), graphPrograms(), coupledPrograms(),
 	)
 	allocated(test, programs[settings.FirstElement].text(firstStep))
 

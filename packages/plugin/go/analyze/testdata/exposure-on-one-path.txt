@@ -25,3 +25,17 @@ export const f = (a: Good, c: boolean): PositiveOrZeroNumber => { let w: Item | 
 const groups = new Map<string, Good>();
 export const f = (a: Good, c: boolean): PositiveOrZeroNumber => { if (c) { groups.set("a", a); return 1;
   } else { return a.price; } };
+
+=== a weaker name beside a write of another object
+export const f = (a: Good, b: Good, c: boolean): PositiveOrZeroNumber => { if (c) { b.price = 1; } else { const w: Item = a; }
+  return a.price; };
+
+=== a weaker name that writes beside a write of another object
+want: return value of f
+export const f = (a: Good, b: Good, c: boolean): PositiveOrZeroNumber => { if (c) { b.price = 1; } else { const w: Item = a;
+  w.price = -1; } return a.price; };
+
+=== a weaker name that writes after the paths met
+want: return value of f
+export const f = (a: Good, b: Good, c: boolean): PositiveOrZeroNumber => { let w: Item = { price: 1 };
+  if (c) { b.price = 1; } else { w = a; } w.price = -1; return a.price; };

@@ -11,3 +11,10 @@ export class Limits {
 export function lowest(): PositiveOrZeroNumber {
   return Limits.lowest;
 }
+export class WrongLimits {
+  static lowest: PositiveOrZeroNumber = 0;
+
+  static {
+    WrongLimits.lowest = -1;
+  }
+}

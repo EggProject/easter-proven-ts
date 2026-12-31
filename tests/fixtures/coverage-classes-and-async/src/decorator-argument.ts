@@ -12,3 +12,12 @@ export function price(): number {
   }
   return new Item().price();
 }
+export function counterpart(): number {
+  class Item {
+    @limited(1)
+    price(): number {
+      return 1;
+    }
+  }
+  return new Item().price();
+}

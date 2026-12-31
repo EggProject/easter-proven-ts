@@ -28,14 +28,12 @@ const notLoosened = 0
 type identity struct {
 	parentObject *objectValue
 	parentArray  *arrayHandle
-	// contract is the declared type of the parameter a callee borrowed the
-	// object as: when the callee returns, in the epoch contractEpoch, the
-	// object has that type and nothing else is known about it.
-	contract *shape
+	// contracts are the declared types of the parameters that callees borrowed the
+	// object as, by the epochs after the calls: when the callee returns, the object
+	// has that type and nothing else is known about it.
+	contracts map[int]lentContract
 	// snapshots are what was known about an array in earlier epochs.
 	snapshots map[int]*arraySnapshot
-	// contractCall names the call whose parameter type contract is.
-	contractCall string
 	// origins are the objects it can be, hold or be a part of, although it was
 	// not read from them: the argument a function returned.
 	origins []*identity
@@ -46,8 +44,7 @@ type identity struct {
 	holders []holdingPlace
 	// held are the expressions of the values stored in the object, or in an object
 	// that was read from it, that the prover does not know.
-	held          []*shimast.Node
-	contractEpoch int
+	held []*shimast.Node
 	// exposedSince is the epoch in which a reference whose type does not
 	// carry the contract started to point to the object, or notExposed.
 	exposedSince int
@@ -57,6 +54,9 @@ type identity struct {
 	// analyses (a variable or parameter of a weaker type, a cast, delete),
 	// not a call it does not analyse; notExposed otherwise.
 	aliasedSince int
+	// trustedIn is the epoch in which the function read a variable that is declared outside
+	// of it (outer), or noEpoch.
+	trustedIn int
 	// loose is set when another reference can write what the declared type of
 	// the object has as readonly.
 	loose bool
@@ -66,6 +66,17 @@ type identity struct {
 	// outer marks a constant declared outside the function: other functions
 	// can write it during a call.
 	outer bool
+	// made is set when the function that is read made the object.
+	made bool
+	// isLocal is set when only variables of the function name the object, and no other
+	// function names them (isLocalName).
+	isLocal bool
+}
+
+// lentContract is the type that a call guarantees for an object it borrowed. call names it.
+type lentContract struct {
+	declared *shape
+	call     string
 }
 
 // holdingPlace is a place of a declared type inside a container.
@@ -77,18 +88,24 @@ type holdingPlace struct {
 func newIdentity() *identity {
 	return &identity{
 		parentObject: nil, parentArray: nil, origins: nil, elementOrigins: nil, holders: nil, held: nil,
-		contract: nil, contractEpoch: noEpoch, contractCall: "", exposedSince: notExposed, loosenedIn: notLoosened,
-		aliasedSince: notExposed, loose: false, captured: false, outer: false, snapshots: map[int]*arraySnapshot{},
+		contracts: map[int]lentContract{}, exposedSince: notExposed, loosenedIn: notLoosened,
+		aliasedSince: notExposed, loose: false, captured: false, outer: false, made: false, isLocal: false,
+		trustedIn: noEpoch,
+		snapshots: map[int]*arraySnapshot{},
 	}
+}
+
+// madeIdentity is the identity of an object that the function makes.
+func madeIdentity() *identity {
+	made := newIdentity()
+	made.made = true
+
+	return made
 }
 
 // contractAt is the type a callee guaranteed for the object in epoch, or nil.
 func (current *identity) contractAt(epoch int) *shape {
-	if current.contract != nil && current.contractEpoch == epoch {
-		return current.contract
-	}
-
-	return nil
+	return current.contracts[epoch].declared
 }
 
 // changedThroughAlias reports whether the object may have been changed, by

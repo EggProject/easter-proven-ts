@@ -54,8 +54,28 @@ func (analyzer *Analyzer) mergeObject(current *shape) {
 	}
 
 	if fields, known := analyzer.objectFields(current); known {
+		current.setters = analyzer.intersectionSetters(current.members)
 		current.kind, current.members, current.fields = shapeObject, nil, analyzer.withThisOf(fields, current)
 	}
+}
+
+// intersectionSetters are the fields of an intersection whose set asks for more than the field of
+// its member shows. A set of two members asks for both types.
+func (analyzer *Analyzer) intersectionSetters(members []*shape) []*field {
+	var setters []*field
+
+	for _, member := range members {
+		added := member.setters
+		if member.kind == shapeIntersection {
+			added = analyzer.intersectionSetters(member.members)
+		}
+
+		for _, next := range added {
+			setters = replaceFields(setters, []*field{analyzer.mergedField(fieldNamed(setters, next.name), next)})
+		}
+	}
+
+	return setters
 }
 
 // intersectionFields are the fields of all members of an intersection. A field

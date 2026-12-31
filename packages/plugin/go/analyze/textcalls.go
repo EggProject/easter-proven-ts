@@ -48,7 +48,7 @@ func (prover *prover) textCall(node, callee *shimast.Node, receiver value) (valu
 
 	arguments := prover.plainArguments(node.Arguments())
 
-	call := &textCallee{node: node, absent: absentTerm(receiver), text: receiver.term, arguments: arguments}
+	call := &textCallee{node: node, absent: absentText(callee, receiver), text: receiver.term, arguments: arguments}
 
 	result := model(call)
 	if result.isScalar() {
@@ -58,10 +58,20 @@ func (prover *prover) textCall(node, callee *shimast.Node, receiver value) (valu
 	return result, true
 }
 
+// absentText is the condition under which the text of a method that runs is undefined. Behind ?.
+// the method runs only for a text that is there, and chain adds the other case to the result.
+func absentText(callee *shimast.Node, receiver value) smt.Term {
+	if isChainStart(callee) {
+		return smt.BooleanLiteral(false)
+	}
+
+	return absentTerm(receiver)
+}
+
 // textMethod is the model of the method of a text that a callee names.
 func (prover *prover) textMethod(callee *shimast.Node) (func(call *textCallee) value, bool) {
 	name := accessedName(callee)
-	if name == nil || isChainStart(callee) {
+	if name == nil {
 		return nil, false
 	}
 
@@ -604,7 +614,7 @@ func (prover *prover) calledTag(node, tag *shimast.Node) value {
 		prover.exposeUnanalysed(func() { prover.exposeArguments(arguments) })
 	}
 
-	prover.nextEpoch()
+	prover.runsElsewhere(unseenRun())
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
 }
@@ -625,7 +635,7 @@ func (prover *prover) convertedText(node *shimast.Node, current value) smt.Term 
 	}
 
 	prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), current) })
-	prover.nextEpoch()
+	prover.runsElsewhere(unseenRun())
 
 	return prover.opaqueValue(smt.String, nodeText(prover.file, node)+" as text").term
 }

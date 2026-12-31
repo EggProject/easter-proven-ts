@@ -237,7 +237,7 @@ func (analyzer *Analyzer) givesMatch(call *shimast.Node) bool {
 	receiver := analyzer.receiverOf(call, matchMethod)
 
 	return receiver != nil && analyzer.isPrimitive(receiver) && analyzer.matchesPlainly(call) &&
-		!slices.ContainsFunc(analyzer.writtenNames(matchMethod), func(name *shimast.Node) bool {
+		!slices.ContainsFunc(analyzer.placesNamed(matchMethod), func(name *shimast.Node) bool {
 			return !analyzer.onlyReadsMatch(name)
 		})
 }

@@ -162,14 +162,6 @@
       },
       {
         "code": "CP200",
-        "contains": [
-          "Contract not proven for argument items[0] of prices.push in ofAnArrayPattern"
-        ],
-        "file": "src/array-after-a-test-for-undefined.ts",
-        "line": 24
-      },
-      {
-        "code": "CP200",
         "contains": ["Contract not proven for argument items[0] of prices.push in ofAMapValue"],
         "file": "src/array-after-a-test-for-undefined.ts",
         "line": 30
@@ -283,18 +275,6 @@
         "file": "src/array-copies.ts",
         "line": 10,
         "contains": ["Contract not proven for return value[] of spliced"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/array-destructuring.ts",
-        "line": 5,
-        "contains": ["Contract not proven for return value of first"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/array-destructuring.ts",
-        "line": 9,
-        "contains": ["Contract not proven for return value of firstWrong"]
       },
       {
         "code": "CP100",
@@ -421,18 +401,6 @@
         "file": "src/array-includes.ts",
         "line": 7,
         "contains": ["Contract violated: return value of countedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/array-index-behind-end.ts",
-        "line": 13,
-        "contains": ["Contract violated: value assigned to item.price in ofALiteralWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/array-index-behind-end.ts",
-        "line": 18,
-        "contains": ["Contract violated: value assigned to item.price in ofACopyWrong"]
       },
       {
         "code": "CP100",
@@ -595,18 +563,6 @@
         "file": "src/array-splice.ts",
         "line": 7,
         "contains": ["Contract violated: argument items[0] of prices.splice in addedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/array-spread.ts",
-        "line": 8,
-        "contains": ["Contract violated: return value[] of withZeroWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/array-spread.ts",
-        "line": 16,
-        "contains": ["Contract violated: return value of whileTheSecondIsEmpty"]
       },
       {
         "code": "CP200",
@@ -947,12 +903,6 @@
         "code": "CP100",
         "file": "src/local-object-definition.ts",
         "line": 23,
-        "contains": ["Contract violated: value assigned to offer.discount in byAPrototype"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/local-object-definition.ts",
-        "line": 28,
         "contains": [
           "Contract violated: value assigned to item[\"price\"] in byReflectDefineProperty"
         ]
@@ -1322,30 +1272,6 @@
         "file": "src/reflect-reads.ts",
         "line": 12,
         "contains": ["Contract not proven for return value of tested"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/replaced-built-in.ts",
-        "line": 8,
-        "contains": ["End not proven for Math.max in byItsResult."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/replaced-built-in.ts",
-        "line": 10,
-        "contains": ["End not proven for Math.max in byItsResult."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/replaced-built-in.ts",
-        "line": 14,
-        "contains": ["End not proven for Number.isFinite in byItsAnswer."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/replaced-built-in.ts",
-        "line": 18,
-        "contains": ["End not proven for Number.isFinite in byItsAnswer."]
       },
       {
         "code": "CP200",
@@ -2036,6 +1962,120 @@
         "file": "src/call-in-a-callee.ts",
         "line": 18,
         "contains": ["Contract violated: argument price of need in namedWrong"]
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument items[0] of prices.push in ofAnArrayPattern"],
+        "file": "src/array-after-a-test-for-undefined.ts",
+        "line": 24
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-beside-an-iterator.ts",
+        "line": 15,
+        "contains": ["End not proven for the spread of emptying in used"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-beside-an-iterator.ts",
+        "line": 22,
+        "contains": ["End not proven for the for...of over shelves in last"]
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of last"],
+        "file": "src/array-beside-an-iterator.ts",
+        "line": 25
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of sameLengthWrong"],
+        "file": "src/array-copy-within.ts",
+        "line": 11
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of firstWrong"],
+        "file": "src/array-destructuring.ts",
+        "line": 9
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of absentWrong"],
+        "file": "src/array-destructuring.ts",
+        "line": 13
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of sameLengthWrong"],
+        "file": "src/array-reverse.ts",
+        "line": 11
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of sameLengthWrong"],
+        "file": "src/array-sort.ts",
+        "line": 11
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument 2 of prices.set in stored"],
+        "file": "src/map-local-wrong-value.ts",
+        "line": 5
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: entries[0][1] of Map in storedAtFirst"],
+        "file": "src/map-local-wrong-value.ts",
+        "line": 10
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument 2 of prices.getOrInsert in storedWhenAbsent"],
+        "file": "src/map-local-wrong-value.ts",
+        "line": 15
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of discountOf"],
+        "file": "src/object-set-prototype.ts",
+        "line": 8
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-set-prototype.ts",
+        "line": 12,
+        "contains": ["Contract violated: value assigned to offer.discount in ofALocalObject"]
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of ofALocalObject"],
+        "file": "src/object-set-prototype.ts",
+        "line": 13
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument 1 of prices.add in spoiled"],
+        "file": "src/set-add.ts",
+        "line": 4
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: entries[0] of Set in spoiledAtFirst"],
+        "file": "src/set-add.ts",
+        "line": 8
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument 2 of kept.set in stored"],
+        "file": "src/weak-map-set.ts",
+        "line": 5
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: entries[0][1] of WeakMap in storedAtFirst"],
+        "file": "src/weak-map-set.ts",
+        "line": 11
       }
     ]
   }

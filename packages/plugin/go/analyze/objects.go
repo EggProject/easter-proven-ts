@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
@@ -155,13 +156,25 @@ func (prover *prover) orderedField(object *objectValue, name string, node *shima
 		return reading.fieldOfChoice(object)
 	}
 
+	if followed, found := prover.followedField(object, name, node); found {
+		return followed
+	}
+
+	return prover.typedField(object, name, node)
+}
+
+// typedField reads a field of an object in an epoch in which everything can have changed: what
+// the type of the object says, or the literal that was made in this epoch.
+func (prover *prover) typedField(object *objectValue, name string, node *shimast.Node) value {
 	label := object.label + "." + name
 	if object.identity.stale(prover.epoch) {
 		return prover.staleField(object, name, node, label)
 	}
 
 	if contract := object.identity.contractAt(prover.epoch); contract != nil {
-		return prover.shapedField(object, contract, name, node, label+" after "+object.identity.contractCall)
+		label += " after " + object.identity.contracts[prover.epoch].call
+
+		return prover.shapedField(object, contract, name, node, label)
 	}
 
 	if object.isLiteral && (!object.mutable || prover.epoch <= object.epoch) {
@@ -213,26 +226,54 @@ func (reading *mergedReading) fieldOfChoice(object *objectValue) value {
 // reference without its contract: an unknown number, string or boolean, or
 // an unknown object that is just as stale. A field that can be absent is undefined, too.
 func (prover *prover) staleField(object *objectValue, name string, node *shimast.Node, label string) value {
+	unknown := prover.unknownField(object, name, node, label)
+	if !prover.canBeMissing(object, name, node) {
+		return unknown
+	}
+
+	// Whether the field is there is not known either.
+	return unknown.withAbsent(prover.opaqueValue(smt.Boolean, label+" is undefined"+exposedReason).term)
+}
+
+// unknownField is a value that nobody knows of the type of a field.
+func (prover *prover) unknownField(object *objectValue, name string, node *shimast.Node, label string) value {
 	common := staleFieldSort(prover.analyzer, object, name, node)
-
-	var result value
-
 	if common.isScalar {
-		result = prover.opaqueValue(common.sort, label+exposedReason)
-	} else {
-		inner := unknownObject(label)
-		inner.identity.exposedSince = object.identity.exposedSince
-
-		// Nothing is known about which object it is: any that the container can hold.
-		result = objectOf(inner)
-		result.source = node
+		return prover.opaqueValue(common.sort, label+exposedReason)
 	}
 
-	if !common.acceptsUndefined {
-		return result
+	inner := unknownObject(label)
+	inner.identity.exposedSince = object.identity.exposedSince
+
+	// Nothing is known about which object it is: any that the container can hold.
+	result := objectOf(inner)
+	result.source = node
+
+	return result
+}
+
+// canBeMissing reports whether a field can be undefined by its declaration: TypeScript shows
+// what the last test or assignment in this code says, and another name for the object can
+// have changed it since.
+func (prover *prover) canBeMissing(object *objectValue, name string, node *shimast.Node) bool {
+	if object.shape != nil {
+		if declared, found := object.shape.field(name); found {
+			return declared.optional || acceptsUndefined(declared.shape)
+		}
 	}
 
-	return prover.perhapsAbsent(&result, label)
+	if node == nil {
+		return false
+	}
+
+	types := typeParts(prover.analyzer.checker.GetTypeAtLocation(node))
+	if symbol := prover.symbolOf(node); symbol != nil {
+		types = append(types, typeParts(prover.analyzer.checker.GetTypeOfSymbol(symbol))...)
+	}
+
+	return slices.ContainsFunc(types, func(part *shimchecker.Type) bool {
+		return part.Flags()&shimchecker.TypeFlagsUndefined != noFlags
+	})
 }
 
 // staleFieldSort is the sort of a field that is a number, string or boolean, whether the field
@@ -300,10 +341,10 @@ func (prover *prover) shapedField(
 }
 
 // keepsReadonly reports whether a readonly part read in an epoch is still
-// the same: no other reference can write it, and the code that runs through a
-// generator has not run since.
+// the same after any code: the function made the object, no other reference can write
+// it, and the code that runs through a generator has not run since.
 func (prover *prover) keepsReadonly(container *identity, epoch int) bool {
-	return min(epoch, prover.epoch) >= prover.resumed && !container.isLoose()
+	return container.made && min(epoch, prover.epoch) >= prover.resumed && !container.isLoose()
 }
 
 // partOfLiteral is the value of a field that is read out of an object literal
@@ -387,6 +428,8 @@ func (prover *prover) objectLiteral(node *shimast.Node) value {
 		made.hides = written.hides
 	}
 
+	made.identity.isLocal = prover.isLocallyMade(node)
+
 	result := objectOf(made)
 	if (made.hides || !written.known) && prover.analyzer.holdsReferences(node) {
 		// It can hold what its fields do not show: { ...records }.
@@ -459,13 +502,13 @@ func (prover *prover) objectLiteralProperty(property *shimast.Node) writtenField
 func (prover *prover) stored(current value) value {
 	if current.array != nil && !current.array.mutable {
 		mutable := *current.array
-		mutable.mutable, mutable.fresh, mutable.epoch = true, false, prover.epoch
+		mutable.mutable, mutable.fresh, mutable.epoch, mutable.isInner = true, false, prover.epoch, true
 		current.array = &mutable
 	}
 
 	if current.object != nil && current.object.isLiteral && !current.object.mutable {
 		mutable := *current.object
-		mutable.mutable, mutable.epoch = true, prover.epoch
+		mutable.mutable, mutable.epoch, mutable.isInner = true, prover.epoch, true
 		current.object = &mutable
 	}
 
@@ -489,19 +532,37 @@ func setField(fields []objectField, next *objectField) []objectField {
 // else are not known.
 func (prover *prover) spreadFields(spread value) writtenFields {
 	object := spread.object
-	if object == nil || object.merged != nil || spread.mayBeAbsent() || !object.isLiteral && object.shape == nil {
+	if !hasKnownFields(object) || spread.mayBeAbsent() {
 		return writtenFields{fields: nil, known: false, hides: false}
 	}
 
+	if object.isLiteral && (!object.mutable || prover.epoch <= object.epoch) {
+		return writtenFields{fields: partsOfLiteral(object), known: true, hides: object.hides}
+	}
+
 	if object.isLiteral {
-		return writtenFields{
-			fields: partsOfLiteral(object), known: !object.mutable || prover.epoch <= object.epoch, hides: object.hides,
-		}
+		return prover.changedParts(object)
 	}
 
 	fields := make([]objectField, settings.EmptyLength, len(object.shape.fields))
 	for _, declared := range object.shape.fields {
 		fields = append(fields, objectField{name: declared.name, value: prover.readField(object, declared.name, nil)})
+	}
+
+	return writtenFields{fields: fields, known: true, hides: true}
+}
+
+// hasKnownFields reports whether an object is one literal, or one of a checked type.
+func hasKnownFields(object *objectValue) bool {
+	return object != nil && object.merged == nil && (object.isLiteral || object.shape != nil)
+}
+
+// changedParts are the fields that a spread copies from a literal that can have changed since
+// it was made: each one as it is now, and maybe others that were written since.
+func (prover *prover) changedParts(object *objectValue) writtenFields {
+	fields := make([]objectField, settings.EmptyLength, len(object.literal))
+	for _, written := range object.literal {
+		fields = append(fields, objectField{name: written.name, value: prover.readField(object, written.name, nil)})
 	}
 
 	return writtenFields{fields: fields, known: true, hides: true}

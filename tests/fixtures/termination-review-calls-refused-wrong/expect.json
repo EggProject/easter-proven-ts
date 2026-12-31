@@ -308,6 +308,14 @@
       },
       {
         "code": "CP200",
+        "file": "src/headers-append.ts",
+        "line": 1,
+        "contains": [
+          "Contract not proven for asserted value { toString: (): string => String(step()) } as unknown as string in step"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/key-getter.ts",
         "line": 2,
         "contains": [

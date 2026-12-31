@@ -75,7 +75,7 @@ type givenArgument struct {
 }
 
 // argumentOf finds what an edge of the call graph gives to a parameter.
-func (found *structures) argumentOf(run codeRun, parameter *shimast.Node) givenArgument {
+func (found *structures) argumentOf(run graphRun, parameter *shimast.Node) givenArgument {
 	position := slices.Index(parametersOf(parameter.Parent), parameter)
 
 	switch {
@@ -99,7 +99,7 @@ func (found *structures) argumentOf(run codeRun, parameter *shimast.Node) givenA
 // makesList reports whether a class runs because a method of an array makes a new list with
 // it: the constructor gets a length then, which has no parts
 // (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-arrayspeciescreate).
-func (found *structures) makesList(run codeRun) bool {
+func (found *structures) makesList(run graphRun) bool {
 	if !isClass(run.code) || run.site.Kind != shimast.KindCallExpression {
 		return false
 	}
@@ -127,7 +127,7 @@ func (found *structures) callsPackage(site *shimast.Node) bool {
 		!isStandardLibraryFile(sourceFileOf(symbol.ValueDeclaration()))
 }
 
-func (found *structures) directArgument(run codeRun, position int) givenArgument {
+func (found *structures) directArgument(run graphRun, position int) givenArgument {
 	arguments, isKnown := found.analyzer.argumentsGiven(run.site)
 	if !isKnown || restPosition(run.code) == position ||
 		position < len(arguments) && arguments[position] == nil || spreadsBefore(arguments, position) {
@@ -168,7 +168,7 @@ func (found *structures) isCallback(given *callbackCall, code *shimast.Node) boo
 
 // settleCall proves the obligation for one call. A class without a constructor gives its arguments
 // to its base, and all arguments behind the others go into the list of a parameter with "...".
-func (found *structures) settleCall(obligation *structureObligation, run codeRun) {
+func (found *structures) settleCall(obligation *structureObligation, run graphRun) {
 	if run.site.Kind == shimast.KindExpressionWithTypeArguments {
 		found.settleDerived(obligation, run)
 
@@ -194,7 +194,7 @@ func (found *structures) settleCall(obligation *structureObligation, run codeRun
 
 // settleDerived proves the obligation for the calls that make an object of a class without a
 // constructor.
-func (found *structures) settleDerived(obligation *structureObligation, run codeRun) {
+func (found *structures) settleDerived(obligation *structureObligation, run graphRun) {
 	for _, outer := range found.edges.callersOf(run.from) {
 		outer.code = run.code
 		outer.direct = outer.direct || outer.site.Kind == shimast.KindNewExpression &&
@@ -205,7 +205,7 @@ func (found *structures) settleDerived(obligation *structureObligation, run code
 }
 
 // settleRest proves the obligation for every argument that goes into a list.
-func (found *structures) settleRest(obligation *structureObligation, run codeRun) {
+func (found *structures) settleRest(obligation *structureObligation, run graphRun) {
 	position := slices.Index(parametersOf(obligation.parameter.Parent), obligation.parameter)
 
 	arguments, isKnown := found.analyzer.argumentsGiven(run.site)

@@ -67,7 +67,7 @@ func pageDirections() []pageDirection {
 type pageWalk struct {
 	// measured are the parameters with the nodes, by their functions.
 	measured map[*shimast.Node]*shimast.Node
-	runs     []codeRun
+	runs     []graphRun
 	arcs     []partArc
 	start    walkStart
 }
@@ -170,16 +170,16 @@ func waitsBetween(part *recursivePart) bool {
 
 // pageRunsOf are the edges of a part without those that call a callback with itself: the graph adds
 // them where it does not know what a method gives to its callback.
-func (found *structures) pageRunsOf(part *recursivePart) []codeRun {
-	return slices.DeleteFunc(found.runsOf(part), func(run codeRun) bool {
-		other := codeRun{from: run.from, code: run.code, site: run.site, direct: false}
+func (found *structures) pageRunsOf(part *recursivePart) []graphRun {
+	return slices.DeleteFunc(found.runsOf(part), func(run graphRun) bool {
+		other := graphRun{from: run.from, code: run.code, site: run.site, direct: false}
 
 		return run.direct && found.callbackAt(run) != nil && found.analyzer.recursion.graph.has(other)
 	})
 }
 
 // pageArcs are the steps from node to node that the calls make.
-func (found *structures) pageArcs(runs []codeRun) []partArc {
+func (found *structures) pageArcs(runs []graphRun) []partArc {
 	var arcs []partArc
 
 	for _, run := range runs {
@@ -195,7 +195,7 @@ func (found *structures) pageArcs(runs []codeRun) []partArc {
 
 // pageArc is what a call gives to a parameter, when it comes from a node in a parameter of the code that
 // makes the call.
-func (found *structures) pageArc(run codeRun, parameter *shimast.Node) *partArc {
+func (found *structures) pageArc(run graphRun, parameter *shimast.Node) *partArc {
 	if !isPlainParameter(parameter) {
 		return nil
 	}
@@ -211,7 +211,7 @@ func (found *structures) pageArc(run codeRun, parameter *shimast.Node) *partArc 
 }
 
 // stepInto is the step to the value that a call gives to the parameter at a position.
-func (found *structures) stepInto(run codeRun, position int) *nodeStep {
+func (found *structures) stepInto(run graphRun, position int) *nodeStep {
 	search := &pageStep{found: found, from: run.from, followed: nil}
 
 	if !run.direct {
@@ -246,7 +246,7 @@ func (found *structures) canHoldNothing(parameter *shimast.Node) bool {
 
 // callbackAt is the call of a method that gives the elements of a list, or of a collection of the page, to
 // the code of an edge, or nil.
-func (found *structures) callbackAt(run codeRun) *callbackCall {
+func (found *structures) callbackAt(run graphRun) *callbackCall {
 	given := found.pageCallback(run.site)
 	if given == nil || !isCode(run.code) || found.functionGiven(given.callback) != run.code {
 		return nil

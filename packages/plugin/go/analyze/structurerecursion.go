@@ -10,7 +10,7 @@ import (
 
 // partArc says that a call gives a part of a parameter to a parameter.
 type partArc struct {
-	run codeRun
+	run graphRun
 	// from and into are the parameters.
 	from, into *shimast.Node
 	names      []string
@@ -84,7 +84,7 @@ func leavesStack(code *shimast.Node) bool {
 // on for ever fills the stack
 // (https://tc39.es/ecma262/#sec-generator-function-definitions-runtime-semantics-evaluation).
 func (part *recursivePart) leavesStack() bool {
-	return slices.ContainsFunc(part.codes, isAsync) || slices.ContainsFunc(part.runs, func(run codeRun) bool {
+	return slices.ContainsFunc(part.codes, isAsync) || slices.ContainsFunc(part.runs, func(run graphRun) bool {
 		return makesGenerator(run.code) && !isReadAtOnce(run.site)
 	})
 }
@@ -121,7 +121,7 @@ func neededArcs(part *recursivePart, arcs []partArc, endsWith func(arcs []partAr
 }
 
 // heightsFall reports whether the heights of the parameters, with what the calls do once, end the calls.
-func (found *structures) heightsFall(runs []codeRun, arcs []partArc) bool {
+func (found *structures) heightsFall(runs []graphRun, arcs []partArc) bool {
 	return alwaysFalls(heightChanges(runs, arcs)) ||
 		found.endsByStates(runs, func() []*sizeChange { return heightChanges(runs, arcs) })
 }
@@ -135,7 +135,7 @@ func arcsWithout(arcs []partArc, parameter *shimast.Node) []partArc {
 
 // heightChanges are the size changes of the calls, with the heights of the parameters as
 // sizes.
-func heightChanges(runs []codeRun, arcs []partArc) []*sizeChange {
+func heightChanges(runs []graphRun, arcs []partArc) []*sizeChange {
 	changes := make([]*sizeChange, settings.EmptyLength, len(runs))
 
 	for _, run := range runs {
@@ -191,7 +191,7 @@ func parametersOf(code *shimast.Node) []*shimast.Node {
 
 // arcInto is what a call gives to a parameter, when it is a part of a parameter of the
 // code that makes the call.
-func (found *structures) arcInto(run codeRun, parameter *shimast.Node) *partArc {
+func (found *structures) arcInto(run graphRun, parameter *shimast.Node) *partArc {
 	if parameter.AsParameterDeclaration().DotDotDotToken != nil || parameter.Initializer() != nil {
 		return nil
 	}

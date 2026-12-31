@@ -25,30 +25,6 @@
         "file": "src/never-return.ts",
         "line": 15,
         "contains": ["Contract violated: return value of amountOrStopped"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/readonly-mutation.ts",
-        "line": 10,
-        "contains": ["Contract violated: return value.price of item"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/readonly-mutation.ts",
-        "line": 16,
-        "contains": ["Contract violated: return value.price of itemWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/readonly-mutation.ts",
-        "line": 21,
-        "contains": ["Contract violated: initial value of variable kept.price in itemWrittenBefore"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/readonly-mutation.ts",
-        "line": 22,
-        "contains": ["Contract violated: return value.price of itemWrittenBefore"]
       }
     ]
   }

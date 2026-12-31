@@ -113,7 +113,7 @@ func (prover *prover) statementLoop(
 	return &loopSpecification{
 		iteration:       func() bool { return prover.runRound(statement, body) },
 		iterationLength: nil, node: statement, guard: guard, kind: kind, unrollReason: "",
-		carried: prover.carriedBy(statement), guardAfterBody: false, changes: false,
+		carried: prover.carriedBy(statement), guardAfterBody: false, changes: false, entered: noEpoch, run: unseenRun(),
 	}
 }
 
@@ -340,7 +340,7 @@ func (prover *prover) forEachLoop(node, callee *shimast.Node, receiver value) va
 	specification := &loopSpecification{
 		iteration:       func() bool { return prover.forEachIteration(callback, receiver, label) },
 		iterationLength: nil, node: node, guard: nil, kind: "forEach loop", unrollReason: "",
-		carried: prover.carriedBy(callback), guardAfterBody: false, changes: false,
+		carried: prover.carriedBy(callback), guardAfterBody: false, changes: false, entered: noEpoch, run: unseenRun(),
 	}
 	prover.iterate(specification, receiver)
 	prover.iterated[node] = receiver
@@ -377,9 +377,12 @@ func (prover *prover) bindElementParameter(parameter *shimast.Node, receiver val
 	prover.path = append(appendTerm(prover.path), facts...)
 	prover.observeValue(label, element)
 
-	if parameter.Type() != nil {
+	if parameter.Type() == nil {
+		prover.standsIn(parameter.Initializer())
+	} else {
 		declared := prover.analyzer.shapeOf(parameter.Type())
 		text := name.Text()
+		prover.obligateDefault(parameter.Initializer(), declared, "parameter "+text)
 		prover.obligateShape(declared, element, place{
 			node:      parameter,
 			target:    target(argumentPrefix+text, " of the "+method+" callback", passesPrefix+text, equalsText),

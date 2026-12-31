@@ -302,10 +302,11 @@ func (prover *prover) derivedArray(
 	element func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term),
 ) value {
 	return arrayOf(&arrayHandle{
-		element: nil, given: given, label: operation.label, mutable: false, epoch: prover.epoch, fresh: true,
-		identity: newIdentity(), split: groupsOf(operation.source),
+		element: nil, given: given, label: operation.label, mutable: false, isInner: false,
+		epoch: prover.epoch, fresh: true,
+		identity: madeIdentity(), split: groupsOf(operation.source),
 		snapshot: &arraySnapshot{
-			length: length, element: element, indexed: map[int]value{}, parts: nil, quantified: nil,
+			length: length, element: element, indexed: map[int]value{}, parts: nil, taken: nil, quantified: nil,
 			instantiating: false, read: nil, at: nil, literal: false,
 		},
 	})

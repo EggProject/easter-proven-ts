@@ -19,7 +19,7 @@ import (
 // also a method of Map, so it counts only behind Reflect.
 func writersByCall() []string {
 	return []string{
-		assignMethod, definePropertyMethod, definePropertiesMethod, "deleteProperty", getterOfLegacy,
+		assignMethod, definePropertyMethod, definePropertiesMethod, deletePropertyMethod, getterOfLegacy,
 		setterOfLegacy,
 	}
 }

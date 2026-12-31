@@ -18,7 +18,7 @@ type codePair struct {
 	from, code *shimast.Node
 }
 
-func (run *codeRun) pair() codePair { return codePair{from: run.from, code: run.code} }
+func (run *graphRun) pair() codePair { return codePair{from: run.from, code: run.code} }
 
 // reportRecursions reports the recursions of a part that is not proven to end.
 func (proof *recursionProof) reportRecursions(part *recursivePart, missing *obstacle) {
@@ -60,7 +60,7 @@ func (proof *recursionProof) wouldEnd(part *recursivePart) (bool, *obstacle) {
 // reportedRun is the first call of a part whose shortest way back to its own code is not
 // proven to end, or the first call when only several ways together have no end. judged keeps
 // what is known about the ways.
-func (proof *recursionProof) reportedRun(part *recursivePart, judged map[codePair]bool) codeRun {
+func (proof *recursionProof) reportedRun(part *recursivePart, judged map[codePair]bool) graphRun {
 	for _, run := range part.runs {
 		ends, isJudged := judged[run.pair()]
 		if !isJudged {
@@ -78,7 +78,7 @@ func (proof *recursionProof) reportedRun(part *recursivePart, judged map[codePai
 
 // shortestCycle is the part with only the codes of the shortest chain from a call back to
 // its code, and the calls along this chain.
-func (part *recursivePart) shortestCycle(first codeRun) *recursivePart {
+func (part *recursivePart) shortestCycle(first graphRun) *recursivePart {
 	cameFrom := part.shortestWays(first)
 	pairs := map[codePair]bool{first.pair(): true}
 	codes := []*shimast.Node{first.from}
@@ -88,15 +88,15 @@ func (part *recursivePart) shortestCycle(first codeRun) *recursivePart {
 		codes = append(codes, cameFrom[code])
 	}
 
-	return &recursivePart{codes: codes, runs: slices.DeleteFunc(slices.Clone(part.runs), func(run codeRun) bool {
+	return &recursivePart{codes: codes, runs: slices.DeleteFunc(slices.Clone(part.runs), func(run graphRun) bool {
 		return !pairs[run.pair()]
 	})}
 }
 
 // without are the parts that are left when the calls from one code to another one are taken
 // out, and everything else that the place of the message runs: it has its message.
-func (part *recursivePart) without(removed codeRun) []*recursivePart {
-	runs := slices.DeleteFunc(slices.Clone(part.runs), func(run codeRun) bool {
+func (part *recursivePart) without(removed graphRun) []*recursivePart {
+	runs := slices.DeleteFunc(slices.Clone(part.runs), func(run graphRun) bool {
 		return run.pair() == removed.pair() || run.site == removed.site
 	})
 
@@ -104,7 +104,7 @@ func (part *recursivePart) without(removed codeRun) []*recursivePart {
 }
 
 // circles are the strongly connected parts of some calls between some codes.
-func circles(codes []*shimast.Node, runs []codeRun) []*recursivePart {
+func circles(codes []*shimast.Node, runs []graphRun) []*recursivePart {
 	next := map[*shimast.Node][]*shimast.Node{}
 	for _, run := range runs {
 		next[run.from] = append(next[run.from], run.code)
@@ -115,11 +115,11 @@ func circles(codes []*shimast.Node, runs []codeRun) []*recursivePart {
 
 // circlesBetween are the strongly connected parts that have a call inside, in the order of the
 // calls, from the number of the part of each code.
-func circlesBetween(codes []*shimast.Node, runs []codeRun, numbers map[*shimast.Node]int) []*recursivePart {
+func circlesBetween(codes []*shimast.Node, runs []graphRun, numbers map[*shimast.Node]int) []*recursivePart {
 	var parts []*recursivePart
 
 	circles := make([]*recursivePart, len(codes))
-	inside := slices.DeleteFunc(runs, func(run codeRun) bool { return numbers[run.from] != numbers[run.code] })
+	inside := slices.DeleteFunc(runs, func(run graphRun) bool { return numbers[run.from] != numbers[run.code] })
 
 	for _, run := range inside {
 		number := numbers[run.from]

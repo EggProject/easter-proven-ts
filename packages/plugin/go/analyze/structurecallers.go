@@ -241,7 +241,7 @@ func (found *structures) isReviver(function *shimast.Node) bool {
 
 // callersMake is getsMadeOnWalk for the calls. One without the argument gives the default.
 func (found *structures) callersMake(parameter *shimast.Node, starting, seen map[*shimast.Node]bool) bool {
-	return !slices.ContainsFunc(found.edges.callersOf(codeWith(parameter)), func(run codeRun) bool {
+	return !slices.ContainsFunc(found.edges.callersOf(codeWith(parameter)), func(run graphRun) bool {
 		argument := found.argumentOf(run, parameter)
 		if argument.isKnown && argument.value == nil {
 			return parameter.Initializer() == nil

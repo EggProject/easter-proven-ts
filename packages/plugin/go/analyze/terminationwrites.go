@@ -135,8 +135,8 @@ func (found *growth) isWritten(access *shimast.Node) bool {
 
 // canLoseElement reports whether a list can be one that loses an element in the loop.
 func (found *growth) canLoseElement(list *shimast.Node) bool {
-	return slices.ContainsFunc(found.lostBy, func(shortened *shimast.Node) bool {
-		return found.analyzer.canMeet(shortened, list)
+	return slices.ContainsFunc(found.lostBy, func(placeText *shimast.Node) bool {
+		return found.analyzer.canMeet(placeText, list)
 	})
 }
 

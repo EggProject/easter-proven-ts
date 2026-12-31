@@ -1,7 +1,23 @@
 {
   "check": {
-    "exit": 0,
+    "exit": 2,
     "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/custom-event.ts",
+        "line": 1,
+        "contains": [
+          "Contract not proven for asserted value { toString: (): string => \"a\" } as unknown as string in step"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/headers-append.ts",
+        "line": 1,
+        "contains": [
+          "Contract not proven for asserted value { toString: (): string => \"a\" } as unknown as string in step"
+        ]
+      },
       {
         "code": "CP201",
         "severity": "warning",
@@ -25,6 +41,12 @@
         "severity": "warning",
         "file": "src/stack-defer-await-using.ts",
         "line": 3
+      },
+      {
+        "code": "CP200",
+        "file": "src/value-this-define.ts",
+        "line": 5,
+        "contains": ["Contract not proven for this.cost of Shop.run when it returns"]
       }
     ]
   }

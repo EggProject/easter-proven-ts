@@ -28,7 +28,7 @@ func (found *structures) canCount(walk *pageWalk) bool {
 		}
 	}
 
-	return all(walk.runs, func(run codeRun) bool {
+	return all(walk.runs, func(run graphRun) bool {
 		return walk.stepOf(run) != nil && canStartWithCount(run.code) &&
 			sourceFileOf(run.site) == sourceFileOf(run.code) && found.canNote(run)
 	})
@@ -45,7 +45,7 @@ func (walk *pageWalk) measures(parameter *shimast.Node) bool {
 }
 
 // stepOf is the step that a call makes, or nil.
-func (walk *pageWalk) stepOf(run codeRun) *partArc {
+func (walk *pageWalk) stepOf(run graphRun) *partArc {
 	index := slices.IndexFunc(walk.arcs, func(arc partArc) bool { return arc.run == run })
 	if index < settings.FirstElement {
 		return nil
@@ -61,14 +61,14 @@ func canStartWithCount(function *shimast.Node) bool {
 }
 
 // canNote reports whether the count can be handed on at a call, and only the function of the walk takes it.
-func (found *structures) canNote(run codeRun) bool {
+func (found *structures) canNote(run graphRun) bool {
 	if run.site.Kind != shimast.KindCallExpression || slices.ContainsFunc(run.site.Arguments(), isSpread) ||
 		len(run.site.Arguments()) == settings.EmptyLength || makesGenerator(run.code) && !isReadAtOnce(run.site) ||
 		makesGenerator(run.code) && !run.direct {
 		return false
 	}
 
-	return all(found.edges.runsAt(run.site), func(other codeRun) bool { return other.code == run.code })
+	return all(found.edges.runsAt(run.site), func(other graphRun) bool { return other.code == run.code })
 }
 
 // writePageWalks writes the checks of the walks along the nodes of a page.

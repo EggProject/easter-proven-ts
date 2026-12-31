@@ -252,7 +252,9 @@ func guardCandidates(current *loop) []candidate {
 // inferInvariant runs Houdini over the candidates: it keeps those that hold
 // when the loop starts, then drops every candidate the others do not keep
 // true across one iteration, until none is dropped. The rest is an inductive
-// invariant, assumed for the state of the loop.
+// invariant, assumed for the state of the loop. It is proven only for a loop that is
+// reached: on a path that cannot be taken every candidate holds, also two that
+// contradict each other, and with these everything would be proven.
 func (prover *prover) inferInvariant(current *loop) {
 	current.candidates = prover.loopCandidates(current)
 
@@ -269,9 +271,23 @@ func (prover *prover) inferInvariant(current *loop) {
 	current.kept, current.dropped = alive, without(current.candidates, alive)
 
 	if len(alive) > settings.EmptyLength {
-		prover.assume(candidateTerms(alive), "loop invariant of the "+current.kind+" at "+current.location+": "+
-			candidateTexts(alive))
+		prover.assume(whenReached(current, candidateTerms(alive)),
+			"loop invariant of the "+current.kind+" at "+current.location+": "+candidateTexts(alive))
 	}
+}
+
+// whenReached says that facts hold when the path to a loop is taken.
+func whenReached(current *loop, facts []smt.Term) []smt.Term {
+	if len(current.entryPath) == settings.EmptyLength {
+		return facts
+	}
+
+	reached := make([]smt.Term, len(facts))
+	for index, fact := range facts {
+		reached[index] = implies(smt.And(current.entryPath...), fact)
+	}
+
+	return reached
 }
 
 // without are the candidates of all that are not in removed, in order.

@@ -56,7 +56,7 @@ func (flow *programFlow) readResult(site, code *shimast.Node, codes []*shimast.N
 
 	for _, next := range codes {
 		if flow.runsOn(tree, site, next) {
-			flow.graph.add(codeRun{from: code, code: next, site: site, direct: false})
+			flow.graph.add(graphRun{from: code, code: next, site: site, direct: false})
 		}
 	}
 }

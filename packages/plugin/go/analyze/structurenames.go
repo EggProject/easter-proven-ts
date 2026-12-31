@@ -262,7 +262,7 @@ func (uses *listUses) isBeforeOthers(growth *shimast.Node) bool {
 func (found *structures) isGivenAlone(declaration *shimast.Node) bool {
 	return declaration.Kind == shimast.KindParameter && declaration.Initializer() == nil &&
 		declaration.AsParameterDeclaration().DotDotDotToken == nil && !found.isVisible(declaration.Parent) &&
-		!slices.ContainsFunc(found.edges.callersOf(codeWith(declaration)), func(run codeRun) bool {
+		!slices.ContainsFunc(found.edges.callersOf(codeWith(declaration)), func(run graphRun) bool {
 			argument := found.argumentOf(run, declaration)
 
 			return !run.direct || argument.value == nil || !found.analyzer.makesValue(argument.value)

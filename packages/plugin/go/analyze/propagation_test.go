@@ -277,8 +277,9 @@ export function outOfBounds(first: PositiveOrZeroNumber): PositiveOrZeroNumber {
 
 // TestArrayFactsAreLostWhenTheArrayCanChange verifies that an array literal
 // stored in a binding mentioned anywhere it could change (a method call, an
-// alias, a let) has no facts after a call or a write, and that a let read
-// before any call, or after one that changes nothing, keeps them.
+// alias, a let) has no facts after a call that can change it, that a push and a
+// write by an index are followed, and that a let keeps its facts when no other code
+// can name its array.
 func TestArrayFactsAreLostWhenTheArrayCanChange(test *testing.T) {
 	test.Parallel()
 
@@ -300,7 +301,7 @@ export function unchangedLet(amount: PositiveOrZeroNumber): PositiveOrZeroNumber
   let amounts = [amount]; return amounts[0];
 }
 `)
-	expectMessages(test, messages, "return value of pushed", "return value of aliased", "return value of changedLet")
+	expectMessages(test, messages, "return value of aliased")
 }
 
 // TestCopyKeepsTheLengthOfItsTime verifies that a copy of an array of objects

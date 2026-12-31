@@ -155,11 +155,11 @@ func (prover *prover) arrayOfTexts(label string, texts []smt.Term, limit float64
 	}
 
 	return arrayOf(&arrayHandle{
-		element: nil, given: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true,
-		identity: newIdentity(),
+		element: nil, given: nil, label: label, mutable: false, isInner: false, epoch: prover.epoch, fresh: true,
+		identity: madeIdentity(),
 		split:    &splitResult{hasGroup: false},
 		snapshot: &arraySnapshot{
-			literal: true, parts: parts, length: smt.Number(float64(len(parts))), element: nil,
+			literal: true, parts: parts, taken: nil, length: smt.Number(float64(len(parts))), element: nil,
 			indexed: map[int]value{}, quantified: nil, instantiating: false, read: nil, at: nil,
 		},
 	})
@@ -186,13 +186,13 @@ func (prover *prover) arrayOfParts(
 	label string, length smt.Term, result *splitResult, partAt func(position int) (value, []smt.Term, bool),
 ) value {
 	handle := &arrayHandle{
-		element: nil, given: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true,
-		identity: newIdentity(),
+		element: nil, given: nil, label: label, mutable: false, isInner: false, epoch: prover.epoch, fresh: true,
+		identity: madeIdentity(),
 		split:    result,
 		snapshot: &arraySnapshot{
 			length:  length,
 			element: prover.partOfText,
-			indexed: map[int]value{}, parts: nil, quantified: nil, instantiating: false, read: nil,
+			indexed: map[int]value{}, parts: nil, taken: nil, quantified: nil, instantiating: false, read: nil,
 			at: partAt, literal: false,
 		},
 	}

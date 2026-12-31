@@ -1,0 +1,1045 @@
+=== direct
+want: counter is passed to use, which runs code that can change counter, and parameter item of use has a condition that the type of counter does not keep: counter is not owned by this function
+export function around(): PositiveOrZeroNumber { const counter: { price: number } = { price: 1 }; function use(item: Good): PositiveOrZeroNumber { const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; lower(); return item.price; } return use(counter); }
+
+=== by map
+want: counter is used after it was captured by the function
+want: Contract not proven for return value[] of around
+export function around(): PositiveOrZeroNumber[] { const counter: { price: number } = { price: 1 }; function use(item: Good): PositiveOrZeroNumber { const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; lower(); return item.price; } return [counter].map(use); }
+
+=== by variable
+want: counter is used after it was captured by the function
+export function around(): PositiveOrZeroNumber { const counter: { price: number } = { price: 1 }; const use = (item: Good): PositiveOrZeroNumber => { const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; lower(); return item.price; }; const other: (item: Good) => number = use; return other(counter) === 1 ? 1 : 0; }
+
+=== by alias
+want: Contract not proven for variable item.price of lower when it returns
+export function around(): PositiveOrZeroNumber { const good: Good = { price: 1 }; const counter: { price: number } = good; function use(item: Good): PositiveOrZeroNumber { const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; lower(); return item.price; } return use(good); }
+
+=== by outer parameter
+want: Contract not proven for variable item.price of lower when it returns
+export function around(good: Good, counter: { price: number }): PositiveOrZeroNumber { function use(item: Good): PositiveOrZeroNumber { const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; lower(); return item.price; } return use(good); }
+
+=== returned
+want: counter is used after it was captured by the function
+export function around(): { counter: { price: number }; use: (item: Good) => PositiveOrZeroNumber } { const counter: { price: number } = { price: 1 }; function use(item: Good): PositiveOrZeroNumber { const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; lower(); return item.price; } return { counter, use }; }
+
+=== captured alias
+want: Contract not proven for return value of around
+export function around(): PositiveOrZeroNumber { const good: Good = { price: 1 }; const counter: { price: number } = good; const lower = (): void => { counter.price = -1; }; lower(); return good.price; }
+
+=== in a list
+want: [counter] is passed to use, which runs code that can change counter, and parameter items of use has a condition that the type of counter does not keep: counter is not owned by this function
+export function around(): PositiveOrZeroNumber { const counter: { price: number } = { price: 1 }; function use(items: Good[]): PositiveOrZeroNumber { const item = items[0]; if (item === undefined) { return 0; } const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; lower(); return item.price; } return use([counter]); }
+
+=== in a field
+want: { item: counter } is passed to use, which runs code that can change counter, and parameter box of use has a condition that the type of counter does not keep: counter is not owned by this function
+export function around(): PositiveOrZeroNumber { const counter: { price: number } = { price: 1 }; function use(box: { item: Good }): PositiveOrZeroNumber { const item = box.item; const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; lower(); return item.price; } return use({ item: counter }); }
+
+=== asserted
+want: counter as unknown as Good is passed to use, which runs code that can change counter, and parameter item of use has a condition that the type of counter does not keep: counter is not owned by this function
+export function around(): PositiveOrZeroNumber { const counter: { price: number } = { price: 1 }; function use(item: Good): PositiveOrZeroNumber { const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; lower(); return item.price; } return use(counter as unknown as Good); }
+
+=== by call
+want: counter is used after it was captured by the function
+want: Contract not proven for return value of around
+export function around(): PositiveOrZeroNumber { const counter: { price: number } = { price: 1 }; function use(item: Good): PositiveOrZeroNumber { const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; lower(); return item.price; } return use.call(undefined, counter); }
+
+=== by any
+want: counter is passed to use, which runs code that can change counter, and parameter item of use has a condition that the type of counter does not keep: counter is not owned by this function
+want: Contract not proven for variable item.price of lower when it returns
+export function around(): PositiveOrZeroNumber { const counter: any = { price: 1 }; function use(item: Good): PositiveOrZeroNumber { const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; lower(); return item.price; } return use(counter); }
+
+=== kept in module
+want: counter is used after it was moved into held, a variable declared outside this function
+want: counter, which lower uses, is used after it was moved into held, a variable declared outside this function
+want: counter, which use uses, is used after it was moved into held, a variable declared outside this function
+want: Contract not proven for argument item of use in around
+want: Contract not proven for variable item.price of lower when it returns
+let held: { price: number } = { price: 1 };
+export function around(): PositiveOrZeroNumber { const counter: { price: number } = { price: 1 }; held = counter; function use(item: Good): PositiveOrZeroNumber { const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; lower(); return item.price; } return use(held); }
+
+=== direct 2
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box1<One> { held: One }
+function hit(g: Box1<{ price: number }>): void { g.held.price = -1; }
+export function change(all: Box1<Good>): void { hit(all); }
+
+=== const alias
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box1<One> { held: One }
+function hit(g: Box1<{ price: number }>): void { g.held.price = -1; }
+export function change(all: Box1<Good>): void { const other = all; hit(other); }
+
+=== literal
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box1<One> { held: One }
+function hit(g: Box1<{ price: number }>): void { g.held.price = -1; }
+export function change(all: Box1<Good>): void { const other = { a: all }; hit(other.a); }
+
+=== literal plain box
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box1 { held: Good }
+function hit(g: { held: { price: number } }): void { g.held.price = -1; }
+export function change(all: Box1): void { const other = { a: all }; hit(other.a); }
+
+=== literal flat
+want: Contract violated: parameter all.price of change when it returns
+function hit(g: { price: number }): void { g.price = -1; }
+export function change(all: Good): void { const other = { a: all }; hit(other.a); }
+
+=== literal typed
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box1 { held: Good }
+function hit(g: { held: { price: number } }): void { g.held.price = -1; }
+export function change(all: Box1): void { const other: { a: Box1 } = { a: all }; hit(other.a); }
+
+=== list
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box1 { held: Good }
+function hit(g: { held: { price: number } }): void { g.held.price = -1; }
+export function change(all: Box1): void { const other = [all, all]; hit(other[0]!); }
+
+=== write here
+want: Contract violated: value assigned to weak.held.price in change
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box1 { held: Good }
+export function change(all: Box1): void { const other = { a: all }; const weak: { held: { price: number } } = other.a; weak.held.price = -1; }
+
+=== let
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box1 { held: Good }
+function hit(g: { held: { price: number } }): void { g.held.price = -1; }
+export function change(all: Box1): void { let other = { a: all }; hit(other.a); }
+
+=== only read
+interface I { n: number }
+export function f(i: I, text: string): PositiveOrZeroNumber { if (i.n !== 5) { return 0; } const m = text.replace("a", (a: string): string => a); return m === "" ? 1 : i.n; }
+
+=== param
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): void { hit(all); }
+
+=== param count
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): void { hitCount(all); }
+
+=== write other first
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): void { all.count = 3; hit(all); }
+
+=== write other after
+want: Contract not proven for parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): void { hit(all); all.count = 3; }
+
+=== read before
+want: Contract not proven for parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): void { if (all.held.price > 3) { all.count = 1; } hit(all); }
+
+=== alias other write
+want: Contract not proven for parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): void { const weak: Weak = all; all.count = 3; weak.held.price = -1; }
+
+=== alias other write 2
+want: Contract violated: value assigned to weak.held.price in change
+want: Contract not proven for parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): void { all.count = 3; const weak: Weak = all; weak.held.price = -1; all.count = 2; }
+
+=== alias object
+want: Contract not proven for parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): void { const weak: Weak = all; weak.held = { price: -1 }; }
+
+=== alias inner
+want: Contract not proven for parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): void { const weak: { price: number } = all.held; all.count = 3; weak.price = -1; }
+
+=== list 2
+want: Contract violated: parameter all[].held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box[]): void { hitList(all); }
+
+=== list pushed
+want: Contract violated: parameter all[].held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box[]): void { all.reverse(); hitList(all); }
+
+=== list pushed after
+want: Contract violated: parameter all[].held.price of change when it calls all.reverse
+want: Contract not proven for parameter all[] of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box[]): void { hitList(all); all.reverse(); }
+
+=== list alias
+want: Contract not proven for parameter all[] of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box[]): void { const weak: Weak[] = all; all.reverse(); const one = weak[0]; if (one !== undefined) { one.held.price = -1; } }
+
+=== list element
+want: Contract not proven for parameter all[] of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box[]): void { const one = all[0]; if (one !== undefined) { hit(one); } }
+
+=== list element reversed
+want: Contract not proven for parameter all[] of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box[]): void { const one = all[0]; if (one !== undefined) { all.reverse(); hit(one); } }
+
+=== list element alias
+want: Contract violated: value assigned to weak.held.price in change
+want: Contract not proven for parameter all[] of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box[]): void { const one = all[0]; if (one !== undefined) { const weak: Weak = one; all.push({ held: { price: 1 }, count: 1 }); weak.held.price = -1; } }
+
+=== numbers
+want: Contract violated: parameter all.list[] of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: { list: PositiveOrZeroNumber[]; count: number }): void { hitPrices(all); }
+
+=== numbers count
+want: Contract not proven for parameter all.list of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: { list: PositiveOrZeroNumber[]; count: number }): void { all.count = 1; hitPrices(all); all.count = 2; }
+
+=== deep
+want: Contract violated: parameter all.box.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: { box: Box; count: number }): void { hitDeep(all); }
+
+=== deep count
+want: Contract not proven for parameter all.box.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: { box: Box; count: number }): void { all.count = 2; hitDeep(all); all.count = 1; }
+
+=== deep inner
+want: Contract not proven for parameter all.box.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: { box: Box; count: number }): void { hit(all.box); all.count = 1; }
+
+=== deep inner count
+want: Contract not proven for parameter all.box.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: { box: Box; count: number }): void { all.box.count = 1; hit(all.box); all.box.count = 1; }
+
+=== readonly container
+want: Contract not proven for parameter all.box.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: { readonly box: Box; count: number }): void { all.count = 2; hitDeep(all); all.count = 1; }
+
+=== returned 2
+want: Contract violated: return value of change
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): PositiveOrZeroNumber { all.count = 1; hit(all); return all.held.price; }
+
+=== returned object
+want: Contract violated: return value.price of change
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): Good { all.count = 1; hit(all); return all.held; }
+
+=== local typed
+want: Contract not proven for return value of change
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(): PositiveOrZeroNumber { const all: Box = { held: { price: 1 }, count: 1 }; all.count = 1; hit(all); return all.held.price; }
+
+=== local plain
+want: Contract violated: return value of change
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(): PositiveOrZeroNumber { const all = { held: { price: 1 }, count: 1 }; all.count = 1; hit(all); return all.held.price; }
+
+=== local list
+want: Contract not proven for return value of change
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(): PositiveOrZeroNumber { const all: Box[] = [{ held: { price: 1 }, count: 1 }]; hitList(all); return all[0]?.held.price ?? 0; }
+
+=== local list pushed
+want: Contract not proven for return value of change
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(): PositiveOrZeroNumber { const all: Box[] = []; all.push({ held: { price: 1 }, count: 1 }); hitList(all); return all[0]?.held.price ?? 0; }
+
+=== in a literal
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): void { const other = { a: all, b: 1 }; other.b = 2; hit(other.a); other.b = 3; }
+
+=== in a list literal
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): void { const other = [all]; other.push(all); const one = other[1]; if (one !== undefined) { hit(one); } }
+
+=== await
+want: Contract not proven for parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export async function change(all: Box): Promise<void> { const weak: Weak = all; await undefined; weak.held.price = -1; }
+
+=== branch
+want: Contract not proven for parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box, first: boolean): void { if (first) { hit(all); } else { all.count = 2; } }
+
+=== loop
+want: Contract not proven for parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box, times: number): void { for (let n = 0; n < times; n++) { hit(all); all.count = n; } }
+
+=== by callback
+want: Contract not proven for parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): void { [1].forEach((n: number): void => { hit(all); all.count = n; }); }
+
+=== object assign
+want: Contract not proven for parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): void { Object.assign(all.held, { price: -1 }); }
+
+=== object assign deep
+want: Contract not proven for parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+export function change(all: Box): void { Object.assign(all, { held: { price: -1 } }); }
+
+=== read only ok
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+function keep(g: Box): void { g.held.price = 2; }
+export function change(all: Box): PositiveOrZeroNumber { all.count = 1; return all.held.price; }
+
+=== count written ok
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+function keep(g: Box): void { g.held.price = 2; }
+export function change(all: Box): PositiveOrZeroNumber { const price = all.held.price; all.count = 1; return all.held.price === price ? 1 : 0; }
+
+=== strong callee ok
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+function keep(g: Box): void { g.held.price = 2; }
+export function change(all: Box): PositiveOrZeroNumber { keep(all); return all.held.price; }
+
+=== inner list refused
+want: Contract not proven for return value of change
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitCount(g: Weak): void { g.count = 1; g.held.price = -1; }
+function hitList(list: Weak[]): void { const one = list[0]; if (one !== undefined) { one.held.price = -1; } }
+function hitPrices(g: { list: number[] }): void { g.list[0] = -1; }
+function hitDeep(g: { box: Weak }): void { g.box.held.price = -1; }
+function keep(g: Box): void { g.held.price = 2; }
+export function change(all: { list: PositiveOrZeroNumber[]; count: number }): PositiveOrZeroNumber { all.count = 1; return all.list[0] ?? 0; }
+
+=== hit all const l 1
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function touch(): void {}
+function touchList(l: number[]): void { l.push(1); }
+export function change(all: Box, list: number[]): void { hit(all); const l = [1]; }
+
+=== hit all const l 1 l 0 3
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function touch(): void {}
+function touchList(l: number[]): void { l.push(1); }
+export function change(all: Box, list: number[]): void { hit(all); const l = [1]; l[0] = 3; }
+
+=== const l 1 hit all l 0 3
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function touch(): void {}
+function touchList(l: number[]): void { l.push(1); }
+export function change(all: Box, list: number[]): void { const l = [1]; hit(all); l[0] = 3; }
+
+=== const l a 1 hit all l a 3
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function touch(): void {}
+function touchList(l: number[]): void { l.push(1); }
+export function change(all: Box, list: number[]): void { const l = { a: 1 }; hit(all); l.a = 3; }
+
+=== hit all list 0 3
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function touch(): void {}
+function touchList(l: number[]): void { l.push(1); }
+export function change(all: Box, list: number[]): void { hit(all); list[0] = 3; }
+
+=== hit all list push 3
+want: Contract violated: parameter all.held.price of change when it calls list.push
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function touch(): void {}
+function touchList(l: number[]): void { l.push(1); }
+export function change(all: Box, list: number[]): void { hit(all); list.push(3); }
+
+=== hit all console log 1
+want: Contract violated: parameter all.held.price of change when it calls console.log
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function touch(): void {}
+function touchList(l: number[]): void { l.push(1); }
+export function change(all: Box, list: number[]): void { hit(all); console.log(1); }
+
+=== hit all void 0
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function touch(): void {}
+function touchList(l: number[]): void { l.push(1); }
+export function change(all: Box, list: number[]): void { hit(all); void 0; }
+
+=== hit all touch
+want: Contract violated: parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function touch(): void {}
+function touchList(l: number[]): void { l.push(1); }
+export function change(all: Box, list: number[]): void { hit(all); touch(); }
+
+=== hit all all count 1 touch
+want: Contract not proven for parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function touch(): void {}
+function touchList(l: number[]): void { l.push(1); }
+export function change(all: Box, list: number[]): void { hit(all); all.count = 1; touch(); }
+
+=== hit all touchList list
+want: Contract not proven for parameter all.held.price of change when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function touch(): void {}
+function touchList(l: number[]): void { l.push(1); }
+export function change(all: Box, list: number[]): void { hit(all); touchList(list); }
+
+=== inner optional ok
+function read(g: { price: number }): void { console.log(g.price); }
+export function change(all: Good): void { const other: { in: { all?: Good } } = { in: {} }; other.in.all = all; read(other.in.all); }
+
+=== inner optional plain ok
+function read(g: { price: number }): void { console.log(g.price); }
+export function change(all: Good): void { const other: { all?: Good } = {}; other.all = all; read(other.all); }
+
+=== inner optional scalar ok
+export function change(): PositiveOrZeroNumber { const other: { in: { n?: number } } = { in: {} }; other.in.n = 1; return other.in.n; }
+
+=== inner replaced ok
+export function change(): PositiveOrZeroNumber { const other: { in: { n: number } } = { in: { n: -1 } }; other.in = { n: 1 }; return other.in.n; }
+
+=== inner replaced
+want: Contract violated: return value of change
+export function change(): PositiveOrZeroNumber { const other: { in: { n: number } } = { in: { n: 1 } }; other.in = { n: -1 }; return other.in.n; }
+
+=== inner list ok 2 refused
+want: Contract not proven for return value of change
+export function change(all: Good): PositiveOrZeroNumber { const other: { list: Good[] } = { list: [] }; other.list.push(all); return other.list[0]?.price ?? 0; }
+
+=== object replaced ok
+export function change(all: Good): PositiveOrZeroNumber { const other: { a: { price: number } } = { a: { price: -1 } }; other.a = all; return other.a.price; }
+
+=== object absent then set ok
+export function change(all: Good): PositiveOrZeroNumber { const other: { a?: Good | undefined } = { a: undefined }; other.a = all; return other.a.price; }
+
+=== object removed
+want: Contract violated: return value of change
+export function change(all: Good): PositiveOrZeroNumber { const other: { a?: Good | undefined } = { a: all }; other.a = undefined; return other.a === undefined ? -1 : 1; }
+
+=== object set then tested
+want: Contract violated: return value of change
+export function change(all: Good): PositiveOrZeroNumber { const other: { a?: Good | undefined } = {}; other.a = all; return other.a === undefined ? 1 : -1; }
+
+=== alias of stored
+want: Contract violated: return value of use
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; const own = { price: 2 }; box.held = own; own.price = -1; return box.held.price; }
+
+=== stored then hit
+want: Contract not proven for return value of use
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; box.held = { price: 2 }; hit(box); return box.held.price; }
+
+=== stored then hit inner
+want: Contract violated: return value of use
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; box.held = { price: 2 }; hitItem(box.held); return box.held.price; }
+
+=== stored then hit alias
+want: Contract violated: return value of use
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; const own: Good = { price: 2 }; box.held = own; hitItem(own); return box.held.price; }
+
+=== stored param then hit
+want: Contract violated: return value of use
+want: Contract violated: parameter all.price of use when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; box.held = all; hitItem(all); return box.held.price; }
+
+=== stored param weak write
+want: Contract violated: return value of use
+want: Contract violated: parameter all.price of use when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; box.held = all; const weak: { price: number } = box.held; weak.price = -1; return all.price; }
+
+=== stored param weak write read box
+want: Contract violated: return value of use
+want: Contract violated: parameter all.price of use when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; box.held = all; const weak: { price: number } = all; weak.price = -1; return box.held.price; }
+
+=== stored weak container
+want: Contract violated: return value of use
+want: Contract violated: parameter all.price of use when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Weak = { held: { price: 1 }, count: 1 }; box.held = all; box.held.price = -1; return all.price; }
+
+=== stored weak container hit
+want: Contract not proven for return value of use
+want: Contract not proven for parameter all.price of use when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Weak = { held: { price: 1 }, count: 1 }; box.held = all; hit(box); return all.price; }
+
+=== stored weak container hit literal
+want: Contract not proven for return value of use
+want: Contract not proven for parameter all.price of use when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box = { held: { price: 1 }, count: 1 }; box.held = all; hit(box); return all.price; }
+
+=== stored list
+want: Contract not proven for return value of use
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: { list: PositiveOrZeroNumber[] } = { list: [] }; const own: number[] = [1]; box.list = own; own.push(-1); return box.list[1] ?? 0; }
+
+=== stored list hit
+want: Contract not proven for return value of use
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: { list: PositiveOrZeroNumber[] } = { list: [] }; box.list = [1]; const weak: number[] = box.list; weak[0] = -1; return box.list[0] ?? 0; }
+
+=== stored far
+want: own is used after it was moved into parameter g of keepFar
+want: box is used after it was moved into parameter g of keepFar
+want: Contract not proven for value assigned to box.held.price in use
+want: Contract not proven for return value of use
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; const own = { price: 2 }; keepFar(own); box.held = own; lowerFar(); return box.held.price; }
+
+=== stored in branch
+want: Contract violated: return value of use
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; const own = { price: 2 }; if (all.price > 1) { box.held = own; } own.price = -1; return box.held.price; }
+
+=== stored in loop
+want: Contract violated: value assigned to box.held.price in use
+want: Contract not proven for return value of use
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; const own = { price: 2 }; for (const n of [1, 2]) { own.price = n - 2; box.held = own; } return box.held.price; }
+
+=== stored twice
+want: Contract violated: return value of use
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Weak = { held: { price: 1 }, count: 1 }; const own = { price: 2 }; box.held = own; box.held.price = -1; return own.price; }
+
+=== stored in param
+want: Contract violated: parameter all.price of use when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { outer.held = all; hitItem(all); return outer.held.price; }
+
+=== stored in param alias
+want: Contract violated: value assigned to other.held.price in use
+want: Contract not proven for parameter outer.held.price of use when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { outer.held = all; const other: { held: { price: number } } = outer; other.held.price = -1; return all.price; }
+
+=== stored in param literal
+want: Contract not proven for parameter outer.held.price of use when it returns
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const own = { price: 2 }; outer.held = own; own.price = -1; return 1; }
+
+=== stored then replaced by hit
+want: Contract violated: return value of use
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; box.held = { price: 2 }; const weak: Weak = box; weak.held = { price: -1 }; return box.held.price; }
+
+=== cycle
+want: Contract violated: return value of use
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: { next?: { price: number }; price: number } = { price: 1 }; box.next = box; box.next.price = -1; return box.price; }
+
+=== deep 2
+want: Contract not proven for return value of use
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: { in: Box } = { in: { held: { price: 1 }, count: 1 } }; box.in = { held: { price: 3 }, count: 1 }; hit(box.in); return box.in.held.price; }
+
+=== deep container
+want: Contract not proven for return value of use
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: { in: Box } = { in: { held: { price: 1 }, count: 1 } }; box.in = { held: { price: 3 }, count: 1 }; const weak: { in: Weak } = box; hit(weak.in); return box.in.held.price; }
+
+=== replaced ok
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; box.held = { price: 2 }; return box.held.price - 2; }
+
+=== written inside ok
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; box.held = { price: 2 }; box.held.price = 5; return box.held.price - 5; }
+
+=== raised ok
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; const own = { price: 2 }; box.held = own; own.price = 4; return box.held.price - 4; }
+
+=== list replaced refused
+want: Contract not proven for return value of use
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: { list: PositiveOrZeroNumber[] } = { list: [] }; box.list = [4]; return (box.list[0] ?? 9) - 4; }
+
+=== branch ok
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; if (all.price > 1) { box.held = { price: 2 }; } return box.held.price; }
+
+=== loop ok
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Box = { held: { price: 1 }, count: 1 }; for (const n of [1, 2]) { box.held = { price: n }; } return box.held.price; }
+
+=== deep ok
+interface Box { held: Good; count: number }
+interface Weak { held: { price: number }; count: number }
+function hit(g: Weak): void { g.held.price = -1; }
+function hitItem(g: { price: number }): void { g.price = -1; }
+let far: { price: number } = { price: 1 };
+function keepFar(g: { price: number }): void { far = g; }
+function lowerFar(): void { far.price = -1; }
+export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: { in: Box } = { in: { held: { price: 1 }, count: 1 } }; box.in = { held: { price: 3 }, count: 1 }; return box.in.held.price - 3; }

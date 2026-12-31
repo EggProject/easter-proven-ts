@@ -1,0 +1,20 @@
+=== loop on a path that is not taken
+want: Contract
+export function use(count: number, all: readonly number[]): PositiveOrZeroNumber { let price: number = -1; if (count > 1) { price = 5; for (const one of all) { price = 5; } } return price; }
+
+=== loop on a path that is not taken ok
+export function use(count: number, all: readonly number[]): PositiveOrZeroNumber { let price: number = 1; if (count > 1) { price = 5; for (const one of all) { price = 5; } } return price; }
+
+=== flag after a loop on a path that is not taken
+want: Contract
+export function use(count: number, all: readonly number[]): PositiveOrZeroNumber { let isFound: boolean = false; if (count > 1) { isFound = true; for (const one of all) { isFound = true; } } return isFound ? 1 : -1; }
+
+=== flag after a loop on a path that is not taken ok
+export function use(count: number, all: readonly number[]): PositiveOrZeroNumber { let isFound: boolean = true; if (count > 1) { isFound = true; for (const one of all) { isFound = true; } } return isFound ? 1 : -1; }
+
+=== loop behind a condition that is never true
+want: Contract
+export function use(): PositiveOrZeroNumber { const all: number[] = [1]; let price: number = 1; if (all.length > 1) { price = all.reduce((sum: number, one: number): number => sum + one, 0); } console.log(price); return -1; }
+
+=== loop on the path that returns ok
+export function use(count: number, all: readonly number[]): PositiveOrZeroNumber { if (count > 1) { let price: number = 1; for (const one of all) { price = 1; } return price; } return 1; }

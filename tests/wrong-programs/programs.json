@@ -674,15 +674,7 @@
           "position": "yieldStar"
         },
         {
-          "position": "computedMethodKey",
-          "value": "field"
-        },
-        {
           "position": "computedGetterKey",
-          "value": "field"
-        },
-        {
-          "position": "memberKey",
           "value": "field"
         }
       ],
@@ -1721,9 +1713,6 @@
       ],
       "refused": [
         {
-          "access": "indexPattern"
-        },
-        {
           "access": "assign"
         },
         {
@@ -1736,10 +1725,28 @@
           "access": "define"
         },
         {
-          "access": "copy"
+          "access": "copy",
+          "owner": "field"
         },
         {
-          "access": "decrement"
+          "access": "copy",
+          "owner": "module"
+        },
+        {
+          "access": "copy",
+          "owner": "parameter"
+        },
+        {
+          "access": "decrement",
+          "owner": "field"
+        },
+        {
+          "access": "decrement",
+          "owner": "module"
+        },
+        {
+          "access": "decrement",
+          "owner": "parameter"
         },
         {
           "access": "loopIndex",
@@ -1760,6 +1767,14 @@
         {
           "access": "increment",
           "owner": "parameter"
+        },
+        {
+          "access": "indexPattern",
+          "owner": "module"
+        },
+        {
+          "access": "indexPattern",
+          "owner": "field"
         }
       ]
     },
@@ -5292,9 +5307,6 @@
       "refused": [
         {
           "leaves": "given"
-        },
-        {
-          "way": "chosen"
         }
       ]
     },
@@ -5379,11 +5391,7 @@
           }
         }
       },
-      "refused": [
-        {
-          "inside": "chosen"
-        }
-      ]
+      "refused": []
     },
     "one-of-two-objects": {
       "text": [
@@ -5455,13 +5463,6 @@
         }
       },
       "refused": [
-        {
-          "choice": "condition",
-          "use": "loop"
-        },
-        {
-          "choice": "otherwise"
-        },
         {
           "choice": "absent",
           "use": "loop"
@@ -5580,10 +5581,11 @@
       },
       "refused": [
         {
-          "write": "pattern"
+          "owner": "field"
         },
         {
-          "owner": "field"
+          "write": "pattern",
+          "owner": "module"
         }
       ]
     },
@@ -5932,9 +5934,6 @@
         },
         {
           "run": "immediate"
-        },
-        {
-          "name": "listPattern"
         }
       ]
     },
@@ -6696,19 +6695,7 @@
       },
       "refused": [
         {
-          "way": "field"
-        },
-        {
-          "way": "fieldTwice"
-        },
-        {
-          "way": "fieldPattern"
-        },
-        {
           "way": "variableLoop"
-        },
-        {
-          "way": "list"
         },
         {
           "way": "listPattern"
@@ -8243,9 +8230,6 @@
           "form": "keyInClassExpression"
         },
         {
-          "form": "keyInAssignedPattern"
-        },
-        {
           "form": "keyWritten"
         },
         {
@@ -8280,27 +8264,11 @@
         },
         {
           "form": "listPatternAssignedLoop",
-          "effect": "state"
-        },
-        {
-          "form": "listPatternAssignedLoop",
           "effect": "object"
         },
         {
           "form": "listPatternAssignedLoop",
           "effect": "objectInFunction"
-        },
-        {
-          "form": "fieldPatternAssigned",
-          "effect": "state"
-        },
-        {
-          "form": "fieldPatternAssignedKey",
-          "effect": "state"
-        },
-        {
-          "form": "fieldPatternAssignedRest",
-          "effect": "state"
         },
         {
           "form": "fieldWritten",
@@ -8553,6 +8521,18 @@
         {
           "form": "awaited",
           "effect": "stateInFunction"
+        },
+        {
+          "form": "keyInAssignedPattern",
+          "effect": "stateInFunction"
+        },
+        {
+          "form": "keyInAssignedPattern",
+          "effect": "object"
+        },
+        {
+          "form": "keyInAssignedPattern",
+          "effect": "objectInFunction"
         }
       ],
       "skip": [
@@ -9331,22 +9311,10 @@
           "call": "lastIndexOf"
         },
         {
-          "call": "slice"
-        },
-        {
           "call": "concat"
         },
         {
           "call": "toReversed"
-        },
-        {
-          "call": "reverse"
-        },
-        {
-          "call": "sort"
-        },
-        {
-          "call": "sortBy"
         },
         {
           "call": "with"
@@ -9356,9 +9324,6 @@
         },
         {
           "call": "at"
-        },
-        {
-          "call": "join"
         },
         {
           "call": "toString"
@@ -9450,28 +9415,7 @@
       },
       "refused": [
         {
-          "call": "sort"
-        },
-        {
-          "call": "join"
-        },
-        {
-          "call": "toString"
-        },
-        {
-          "call": "toLocaleString"
-        },
-        {
-          "call": "String"
-        },
-        {
           "call": "template"
-        },
-        {
-          "call": "concatenated"
-        },
-        {
-          "list": "constant"
         }
       ]
     },

@@ -224,7 +224,7 @@ func callOnReceiver(expression *shimast.Node) *shimast.Node {
 func (prover *prover) fillsList(loop *shimast.Node, list *shimast.Symbol, limit *shimast.Node) bool {
 	found := prover.analyzer.growthIn(loop)
 
-	return prover.analyzer.isOnlyHolder(list, loop) && !found.shortened[list] && !found.isAssigned(list) &&
+	return prover.analyzer.isOnlyHolder(list, loop) && !found.placeText[list] && !found.isAssigned(list) &&
 		(prover.isReachable(found, limit, longestLength) || prover.canBeReached(found, limit)) &&
 		prover.analyzer.everyRound(loop, func(node *shimast.Node) bool {
 			return !isCaught(node, loop) && (prover.analyzer.isListCall(node, list, pushMethod) ||

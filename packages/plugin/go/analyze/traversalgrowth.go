@@ -713,7 +713,7 @@ func (growth *growthSearch) inPlace(node *shimast.Node, except string) {
 
 // inRun searches one code that a node runs. An earlier call can have made it, as in inHidden.
 // The parameters stand for the arguments only where the call gives them position by position.
-func (growth *growthSearch) inRun(node *shimast.Node, run codeRun) {
+func (growth *growthSearch) inRun(node *shimast.Node, run graphRun) {
 	switch {
 	case isClass(run.code) && node.Kind == shimast.KindNewExpression:
 		growth.inClass(run.code, node)

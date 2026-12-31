@@ -23,7 +23,8 @@ func implies(condition, consequence smt.Term) smt.Term {
 // mutable one gets a new snapshot after a call or a write.
 func (prover *prover) shapedArray(declared *shape, label string) *arrayHandle {
 	handle := &arrayHandle{
-		element: declared.element(), given: nil, label: label, mutable: !declared.readonly, epoch: prover.epoch,
+		element: declared.element(), given: nil, label: label, mutable: !declared.readonly,
+		isInner: false, epoch: prover.epoch,
 		snapshot: nil, fresh: false, identity: newIdentity(), split: nil,
 	}
 	handle.snapshot = prover.shapedSnapshot(handle, handle.element)
@@ -46,7 +47,8 @@ func (prover *prover) shapedSnapshot(handle *arrayHandle, elementShape *shape) *
 
 			return element, facts
 		},
-		indexed: map[int]value{}, parts: nil, quantified: nil, instantiating: false, read: nil, at: nil, literal: false,
+		indexed: map[int]value{}, parts: nil, taken: nil, quantified: nil, instantiating: false,
+		read: nil, at: nil, literal: false,
 	}
 }
 
@@ -73,7 +75,7 @@ func leastLengthFacts(length smt.Term) []smt.Term {
 // unknownArray is an array whose length and elements are not known.
 func (prover *prover) unknownArray(label string) *arrayHandle {
 	return &arrayHandle{
-		element: nil, given: nil, label: label, mutable: false, epoch: prover.epoch,
+		element: nil, given: nil, label: label, mutable: false, isInner: false, epoch: prover.epoch,
 		snapshot: prover.unknownSnapshot(label), fresh: false, identity: newIdentity(), split: nil,
 	}
 }
@@ -82,7 +84,8 @@ func (prover *prover) unknownArray(label string) *arrayHandle {
 // a mutable array read after a call or a write gets a new snapshot. The parts of
 // split that a new one describes can be undefined like those before.
 func (prover *prover) snapshotOf(handle *arrayHandle) *arraySnapshot {
-	if known, found := handle.identity.snapshots[prover.epoch]; found && prover.past {
+	known, found := handle.identity.snapshots[prover.epoch]
+	if found && prover.past {
 		return known
 	}
 
@@ -91,7 +94,11 @@ func (prover *prover) snapshotOf(handle *arrayHandle) *arraySnapshot {
 		return handle.snapshot
 	}
 
-	next := prover.nextSnapshot(handle, exposed)
+	next := known
+	if !found {
+		next = prover.laterSnapshot(handle, exposed)
+	}
+
 	prover.keepGroups(handle, next)
 
 	if prover.past {
@@ -109,6 +116,15 @@ func (prover *prover) snapshotOf(handle *arrayHandle) *arraySnapshot {
 	}
 
 	return next
+}
+
+// laterSnapshot is what is known in the current epoch about an array that was read before it.
+func (prover *prover) laterSnapshot(handle *arrayHandle, exposed bool) *arraySnapshot {
+	if followed := prover.followedSnapshot(handle); followed != nil {
+		return followed
+	}
+
+	return prover.nextSnapshot(handle, exposed)
 }
 
 // isExposed reports whether a reference without the contract of the array can
@@ -345,7 +361,11 @@ func anyMayBeAbsent(values []value) bool {
 // satisfies the facts of the elements when the index is in bounds, and is
 // undefined when it is not.
 func (prover *prover) indexRead(handle *arrayHandle, index int, node *shimast.Node) value {
-	snapshot := prover.snapshotOf(handle)
+	return prover.indexReadIn(prover.snapshotOf(handle), handle.label, index, node)
+}
+
+// indexReadIn is indexRead for what is known about an array at one time.
+func (prover *prover) indexReadIn(snapshot *arraySnapshot, array string, index int, node *shimast.Node) value {
 	if snapshot.literal {
 		return prover.literalIndexRead(snapshot, index, node)
 	}
@@ -354,7 +374,7 @@ func (prover *prover) indexRead(handle *arrayHandle, index int, node *shimast.No
 		return cached
 	}
 
-	label := handle.label + "[" + strconv.Itoa(index) + "]"
+	label := array + "[" + strconv.Itoa(index) + "]"
 	inBounds := smt.Compare(settings.LessThan, smt.Number(float64(index)), snapshot.length)
 	element, facts := snapshot.elementAt(index, node, label, inBounds)
 	prover.assume([]smt.Term{implies(inBounds, smt.And(facts...))}, label+": an element when the index is in bounds")
@@ -458,11 +478,15 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 		return unknown
 	}
 
+	made := madeIdentity()
+	made.isLocal = prover.isLocallyMade(node)
+
 	return arrayOf(&arrayHandle{
-		element: nil, given: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true,
-		identity: newIdentity(), split: spreadSplit(parts),
+		element: nil, given: nil, label: label, mutable: false, isInner: false, epoch: prover.epoch, fresh: true,
+		identity: made, split: spreadSplit(parts),
 		snapshot: &arraySnapshot{
-			literal: true, parts: parts, length: literalLength(parts), element: nil, indexed: map[int]value{},
+			literal: true, parts: parts, taken: nil, length: literalLength(parts), element: nil,
+			indexed:    map[int]value{},
 			quantified: nil, instantiating: false, read: nil, at: nil,
 		},
 	})

@@ -75,7 +75,7 @@ func (prover *prover) plainCall(
 	resolved := prover.analysedCallee(node, calleeName)
 	if resolved.declaration == nil {
 		prover.exposeUnanalysed(func() { prover.exposeArguments(arguments) })
-		prover.nextEpoch()
+		prover.runsElsewhere(unseenRun())
 
 		return prover.opaqueOf(node, resolved.reason)
 	}
@@ -95,24 +95,24 @@ func (prover *prover) plainCall(
 	prover.obligateLent(lent, declaration, calleeName, argumentNodes,
 		prover.withoutAdded(node, callee, receiver, arguments, lent))
 	prover.obligateArrayChange(node, callee, receiver, arguments)
+	prover.obligateCollection(node, callee, declaration, arguments)
 	prover.libraryWrites(node, callee, declaration, receiver, arguments)
 
 	prover.exposeReceiver(node, effects, receiver)
 
-	if !prover.analyzer.callsReader(node, callee) {
-		prover.changedByCall(effects, lent)
+	if !prover.analyzer.callsReader(node, callee) && !prover.changesNoObject(node, callee, declaration, receiver) {
+		change, before := prover.changedByMethod(node, callee, receiver, arguments), prover.epoch
+		prover.changedByCall(node, effects, lent)
+		prover.recordKnownChange(before, change)
 	}
 
 	prover.exposeAddedArguments(node, callee, receiver, arguments)
+	prover.followCollection(node, callee, declaration, arguments)
 	prover.obligateSettled(then)
 
-	result, found := prover.believedResult(node, func() (value, bool) { return resultOf(declaration, arguments) })
-	if found {
-		result = prover.withSplit(result, prover.resultSplit(node, callee, receiver))
-	} else {
-		result = prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
-		prover.awaitProvenByPackage(node, result)
-	}
+	result := prover.resultByDeclaration(node, callee, receiver, func() (value, bool) {
+		return resultOf(declaration, arguments)
+	})
 
 	prover.aliasResults(node, declaration, effects, result, receiver, arguments)
 	prover.aliasSettled(then, result)
@@ -123,6 +123,20 @@ func (prover *prover) plainCall(
 // callsReader reports whether a call only reads: a method of a text, or a plain function of the library.
 func (analyzer *Analyzer) callsReader(node, callee *shimast.Node) bool {
 	return analyzer.callsTextMethod(node, callee) || analyzer.callsPlainReader(node, callee)
+}
+
+// resultByDeclaration is what a call gives back by its declaration, or a value that nobody knows.
+func (prover *prover) resultByDeclaration(
+	node, callee *shimast.Node, receiver value, resultOf func() (value, bool),
+) value {
+	if result, found := prover.believedResult(node, resultOf); found {
+		return prover.withSplit(result, prover.resultSplit(node, callee, receiver))
+	}
+
+	result := prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
+	prover.awaitProvenByPackage(node, result)
+
+	return result
 }
 
 // calledOn is the value a method is called on, or the call of then whose
@@ -137,10 +151,11 @@ func (prover *prover) calledOn(node, callee *shimast.Node) (*thenCall, value) {
 	return nil, prover.receiverOf(callee)
 }
 
-// receiverOf is the value a method is called on, or an unknown value for any
-// other callee. It evaluates the whole callee, with the name in object[name].
+// receiverOf runs the callee, which comes before the arguments, with the name in object[name].
+// It is the value a method is called on, or an unknown value for any other callee.
 func (prover *prover) receiverOf(callee *shimast.Node) value {
-	if callee.Kind == shimast.KindPropertyAccessExpression || callee.Kind == shimast.KindElementAccessExpression {
+	switch callee.Kind {
+	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		receiver := prover.value(callee.Expression())
 		prover.recordChainStart(callee, receiver)
 
@@ -149,11 +164,10 @@ func (prover *prover) receiverOf(callee *shimast.Node) value {
 		}
 
 		return receiver
-	}
-
-	// What makes the function runs in front of the arguments, as take(-1) in take(-1)(2).
-	if callee.Kind != shimast.KindIdentifier && callee.Kind != shimast.KindSuperKeyword &&
-		callee.Kind != shimast.KindImportKeyword && !isFunctionExpression(callee) {
+	case shimast.KindIdentifier, shimast.KindImportKeyword:
+		// A name runs nothing.
+	default:
+		// What makes the function runs in front of the arguments, as take(-1) in take(-1)(2).
 		prover.value(callee)
 	}
 
@@ -161,13 +175,17 @@ func (prover *prover) receiverOf(callee *shimast.Node) value {
 }
 
 // changedByCall starts a new epoch after a call that can change something.
-func (prover *prover) changedByCall(effects *functionEffects, lent lending) {
+func (prover *prover) changedByCall(node *shimast.Node, effects *functionEffects, lent lending) {
 	if effects != nil && effects.disturbed.changesNothing() {
 		return
 	}
 
 	prover.exposeLentParts(lent)
-	prover.nextEpoch()
+
+	run := prover.runOfCallbacks(node)
+	run.isElsewhere = !prover.changesOwnList(node)
+	prover.startsRun(prover.epoch, run)
+
 	prover.lend(lent)
 }
 
@@ -498,7 +516,7 @@ func (prover *prover) callbackRan(node *shimast.Node, receiver value) {
 	}
 
 	if slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback) {
-		prover.nextEpoch()
+		prover.runsElsewhere(prover.runOfCallbacks(node))
 	}
 }
 
@@ -556,7 +574,7 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 			prover.noteSpread(node, spread)
 			prover.implicitRun(node)
 			prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), spread) })
-			prover.nextEpoch()
+			prover.runsElsewhere(unseenRun())
 			evaluated[index] = prover.opaqueOf(node, nodeText(prover.file, node))
 
 			continue

@@ -1,0 +1,44 @@
+=== correct: the first part by assignment
+export function a(text: string | undefined): PositiveOrZeroNumber { let first = ""; const parts = text?.split(","); [first] = parts!; return first === undefined ? -1 : 1; }
+
+=== correct: the first part by declaration
+export function a(text: string | undefined): PositiveOrZeroNumber { const parts = text?.split(","); const [first] = parts!; return first === undefined ? -1 : 1; }
+
+=== correct: the first part without a variable
+export function a(text: string | undefined): PositiveOrZeroNumber { const [first] = text?.split(",")!; return first === undefined ? -1 : 1; }
+
+=== the second part
+want: Contract violated: return value of a
+export function a(text: string | undefined): PositiveOrZeroNumber { const [, second] = text?.split(",")!; return second === undefined ? -1 : 1; }
+
+=== correct: the number of parts
+export function a(text: string | undefined): PositiveOrZeroNumber { const parts = text?.split(","); return parts!.length - 1; }
+
+=== the number of parts, wrong
+want: Contract violated: return value of a
+export function a(text: string | undefined): PositiveOrZeroNumber { const parts = text?.split(","); return parts!.length - 2; }
+
+=== a split that did not run
+want: Contract violated: return value of a
+export function a(text: string | undefined): PositiveOrZeroNumber { return text?.split(",") === undefined ? -1 : 1; }
+
+=== a slice that did not run
+want: Contract violated: return value of a
+export function a(text: string | undefined): PositiveOrZeroNumber { const part = text?.slice(1); return part === undefined ? -1 : 1; }
+
+=== correct: a trimmed text
+export function a(text: string | undefined): PositiveOrZeroNumber { return text?.trim() === undefined ? 1 : text.trim().length; }
+
+=== a trimmed text that is empty
+want: Contract violated: return value of a
+export function a(text: string | undefined): PositiveOrZeroNumber { const cut = text?.trim(); return cut === "" ? -1 : 1; }
+
+=== correct: a text with split halves that is no key
+export function a(): PositiveOrZeroNumber { const text: string = "\uD83D\
+\uDE00"; const other = { "\u{1F600}": 1 }; return text === "\u{1F600}" && other["\u{1F600}"] === 1 ? 1 : -1; }
+
+=== a key with split halves
+want: Contract not proven for field name \ud83d\ude00 in a
+want: Contract not proven for return value of a
+export function a(): PositiveOrZeroNumber { const key = "\uD83D\
+\uDE00"; const other: { "\u{1F600}": number } = { "\u{1F600}": -1 }; return other[key as "\u{1F600}"]; }

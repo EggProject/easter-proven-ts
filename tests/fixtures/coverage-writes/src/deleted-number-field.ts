@@ -22,3 +22,8 @@ export function ofALocalObject(item: Item): void {
     item.price = -1;
   }
 }
+export function counterpart(item: Item): void {
+  const offer: { discount?: PositiveOrZeroNumber } = { discount: 1 };
+  delete offer.discount;
+  item.price = offer.discount === undefined ? 1 : -1;
+}

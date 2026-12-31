@@ -73,6 +73,12 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/last-index-test.ts",
+        "line": 13,
+        "contains": ["Contract not proven for asserted value {"]
+      },
+      {
         "code": "CP403",
         "file": "src/last-index-test.ts",
         "line": 19,

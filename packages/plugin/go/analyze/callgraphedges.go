@@ -11,23 +11,23 @@ import (
 type runIndex struct {
 	graph *callGraph
 	// callers and sites have the edges that the graph has one by one.
-	callers map[*shimast.Node][]codeRun
-	sites   map[*shimast.Node][]codeRun
+	callers map[*shimast.Node][]graphRun
+	sites   map[*shimast.Node][]graphRun
 	// sharedCallers and sharedSites have the shared ones. They become single edges only
 	// where somebody asks for them.
 	sharedCallers map[*shimast.Node][]sharedRun
 	sharedSites   map[*shimast.Node][]sharedRun
 	// foundCallers and foundSites remember the answers.
-	foundCallers map[*shimast.Node][]codeRun
-	foundSites   map[*shimast.Node][]codeRun
+	foundCallers map[*shimast.Node][]graphRun
+	foundSites   map[*shimast.Node][]graphRun
 }
 
 // newRunIndex reads the edges of a graph without those that leaveOut accepts.
-func newRunIndex(graph *callGraph, leaveOut func(run codeRun) bool) *runIndex {
+func newRunIndex(graph *callGraph, leaveOut func(run graphRun) bool) *runIndex {
 	index := &runIndex{
-		graph: graph, callers: map[*shimast.Node][]codeRun{}, sites: map[*shimast.Node][]codeRun{},
+		graph: graph, callers: map[*shimast.Node][]graphRun{}, sites: map[*shimast.Node][]graphRun{},
 		sharedCallers: map[*shimast.Node][]sharedRun{}, sharedSites: map[*shimast.Node][]sharedRun{},
-		foundCallers: map[*shimast.Node][]codeRun{}, foundSites: map[*shimast.Node][]codeRun{},
+		foundCallers: map[*shimast.Node][]graphRun{}, foundSites: map[*shimast.Node][]graphRun{},
 	}
 
 	for _, runs := range graph.runs {
@@ -48,7 +48,7 @@ func newRunIndex(graph *callGraph, leaveOut func(run codeRun) bool) *runIndex {
 }
 
 // callersOf are the edges that run a code.
-func (index *runIndex) callersOf(code *shimast.Node) []codeRun {
+func (index *runIndex) callersOf(code *shimast.Node) []graphRun {
 	if runs, found := index.foundCallers[code]; found {
 		return runs
 	}
@@ -64,14 +64,14 @@ func (index *runIndex) callersOf(code *shimast.Node) []codeRun {
 	}
 
 	runs = onlyOnce(runs)
-	slices.SortStableFunc(runs, func(left, right codeRun) int { return index.graph.order(left.site, right.site) })
+	slices.SortStableFunc(runs, func(left, right graphRun) int { return index.graph.order(left.site, right.site) })
 	index.foundCallers[code] = runs
 
 	return runs
 }
 
 // runsAt are the edges of the call at a place.
-func (index *runIndex) runsAt(site *shimast.Node) []codeRun {
+func (index *runIndex) runsAt(site *shimast.Node) []graphRun {
 	if runs, found := index.foundSites[site]; found {
 		return runs
 	}
@@ -85,17 +85,17 @@ func (index *runIndex) runsAt(site *shimast.Node) []codeRun {
 	}
 
 	runs = onlyOnce(runs)
-	slices.SortStableFunc(runs, func(left, right codeRun) int { return index.graph.order(left.code, right.code) })
+	slices.SortStableFunc(runs, func(left, right graphRun) int { return index.graph.order(left.code, right.code) })
 	index.foundSites[site] = runs
 
 	return runs
 }
 
 // onlyOnce leaves out an edge that the graph has more than once.
-func onlyOnce(runs []codeRun) []codeRun {
-	known := map[codeRun]bool{}
+func onlyOnce(runs []graphRun) []graphRun {
+	known := map[graphRun]bool{}
 
-	return slices.DeleteFunc(runs, func(run codeRun) bool {
+	return slices.DeleteFunc(runs, func(run graphRun) bool {
 		isKnown := known[run]
 		known[run] = true
 

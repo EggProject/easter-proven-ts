@@ -50,9 +50,7 @@ func TestVariablesWhoseValuesAreNotFollowed(test *testing.T) {
 
 	for name, body := range map[string]reportedProgram{
 		"a pattern that assigns": {
-			// The pattern also stores second in a place of another type.
-			want:   []string{unprovenCode, violatedCode, unprovenCode},
-			source: "let box = first; [box] = [second]; box.set(-1);",
+			want: isViolated(), source: "let box = first; [box] = [second]; box.set(-1);",
 		},
 		"a loop that assigns": {
 			want: isViolated(), source: "let box = first; for (box of [second]) { box.set(-1); }",

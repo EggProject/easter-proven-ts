@@ -309,7 +309,7 @@ func (analyzer *Analyzer) namedSymbol(name *shimast.Node) *shimast.Symbol {
 // configuration excludes. Only the code of its class can name a member with a #.
 func (analyzer *Analyzer) everyNaming(name *shimast.Node, accepts func(node *shimast.Node) bool) bool {
 	if name.Kind != shimast.KindPrivateIdentifier {
-		return !slices.ContainsFunc(analyzer.writtenNames(nameText(name)), func(written *shimast.Node) bool {
+		return !slices.ContainsFunc(analyzer.placesNamed(nameText(name)), func(written *shimast.Node) bool {
 			return !accepts(written)
 		})
 	}
@@ -518,15 +518,15 @@ func (analyzer *Analyzer) keepsList(use *shimast.Node) bool {
 	case shimast.KindElementAccessExpression:
 		return parent.Expression() == use && callOf(parent) == nil
 	case shimast.KindPropertyAccessExpression:
-		return analyzer.keepsReceiver(parent)
+		return analyzer.accessKeepsReceiver(parent)
 	default:
 		return false
 	}
 }
 
-// keepsReceiver reports whether an access of a member, with the call of it, gives the
+// accessKeepsReceiver reports whether an access of a member, with the call of it, gives the
 // list in front of the member to nothing else.
-func (analyzer *Analyzer) keepsReceiver(access *shimast.Node) bool {
+func (analyzer *Analyzer) accessKeepsReceiver(access *shimast.Node) bool {
 	call := callOf(access)
 
 	return call == nil || call.Kind == shimast.KindCallExpression && analyzer.callsStandardLibrary(call) &&

@@ -151,6 +151,46 @@ function hit(g: { price: number }): void { g.price = -1; }
 export function change(all: Good): void { [all].values().forEach((one: { price: number }): void => { hit(one); }); }
 
 === nested field
-want: Contract not proven for parameter all.price of change when it returns
+want: Contract violated: parameter all.price of change when it returns
 function hit(g: { price: number }): void { g.price = -1; }
 export function change(all: Good): void { const other: { in: { all?: Good } } = { in: {} }; other.in.all = all; hit(other.in.all); }
+
+=== getter beside a loop over an array
+want: Contract not proven for return value of last
+interface Shelf { price: number }
+let count = 0;
+export const counted = { get price(): PositiveOrZeroNumber { count = count + 1; return 1; } };
+export function last(shelves: readonly Shelf[]): PositiveOrZeroNumber { if (!shelves.every((shelf: Shelf): boolean => shelf.price >= 0 && shelf.price < 9)) { return 0; } let found = 0; for (const shelf of shelves) { found = shelf.price; } return found; }
+
+=== ok loop over an array beside an iterator that writes
+export class Counting {
+  private index: number = 0;
+  public next(): { done: boolean; value: number } { this.index = this.index + 1; return { done: this.index > 3, value: this.index }; }
+  public [Symbol.iterator](): Counting { return this; }
+}
+export function same(prices: number[]): PositiveOrZeroNumber { if (prices.length !== 3) { return 0; } let sum = 0; for (const price of prices) { sum += price; } void sum; return prices.length === 3 ? 1 : -1; }
+
+=== ok copy of an array beside a generator that writes
+export class Emptying {
+  public readonly prices: number[] = [];
+  public *[Symbol.iterator](): Generator<number> { this.prices.push(1); yield 1; }
+}
+export function same(prices: number[]): PositiveOrZeroNumber { if (prices.length !== 3) { return 0; } const all = [...prices]; void all; return prices.length === 3 ? 1 : -1; }
+
+=== wrong copy of an array that an iterator of the project can stand behind
+want: Contract not proven for return value of same
+export class Emptying extends Array<number> {
+  public readonly prices: number[] = [];
+  public override *[Symbol.iterator](): ArrayIterator<number> { this.prices.push(1); yield 1; }
+}
+export function same(first: readonly number[], second: readonly number[]): PositiveOrZeroNumber { const before = first.length; const all = [...second]; void all; return first.length === before ? 1 : -1; }
+
+=== wrong copy of an object that an assertion hides behind an array
+want: Contract not proven for return value of same
+class Emptying {
+  public readonly prices: number[] = [];
+  public *[Symbol.iterator](): Generator<number> { this.prices.push(1); yield 1; }
+}
+interface Shelf { readonly first: readonly number[]; readonly second: readonly number[] }
+export function same(shelf: Shelf): PositiveOrZeroNumber { const before = shelf.first.length; const all = [...shelf.second]; void all; return shelf.first.length === before ? 1 : -1; }
+export function use(): PositiveOrZeroNumber { const emptying = new Emptying(); const first: readonly number[] = emptying.prices; return same({ first, second: emptying as unknown as readonly number[] }); }

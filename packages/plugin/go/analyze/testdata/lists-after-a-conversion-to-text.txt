@@ -1,0 +1,22 @@
+=== correct: a value of any type in a template
+export function run(u: unknown): PositiveOrZeroNumber { const list: number[] = [1]; list.push(0); void `${u}`; return list.length - 1; }
+
+=== correct: a chain in a template
+export function run(u: string | undefined): PositiveOrZeroNumber { const list: number[] = [1]; list.push(0); void `${u?.at(1)}`; return list.length - 1; }
+
+=== a list that the object in the template holds
+want: Contract violated: return value of run
+export function run(): PositiveOrZeroNumber { const list: number[] = []; list.push(1); const box: unknown = { l: list, toString(): string { (this as unknown as { l: number[] }).l.pop(); return ""; } }; void `${box}`; return list.length - 1; }
+
+=== an object in a template that changes itself
+want: Contract not proven for return value of run
+export function run(): PositiveOrZeroNumber { const box = { n: 1, toString(): string { box.n = -1; return ""; } }; void `${box}`; return box.n; }
+
+=== correct: a tag that does not get the list
+function tag(parts: TemplateStringsArray, n: number): string { return ""; }
+export function run(): PositiveOrZeroNumber { const list: number[] = []; list.push(1); void tag`${1}`; return list.length - 1; }
+
+=== a tag that gets the list
+want: Contract violated: return value of run
+function tag(parts: TemplateStringsArray, list: number[]): string { list.pop(); return ""; }
+export function run(): PositiveOrZeroNumber { const list: number[] = []; list.push(1); void tag`${list}`; return list.length - 1; }

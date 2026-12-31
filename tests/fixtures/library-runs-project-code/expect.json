@@ -246,10 +246,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of use"],
         "file": "src/map-callback-reads-getter.ts",
-        "line": 11,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "line": 11
       },
       {
         "code": "CP100",
@@ -313,6 +313,15 @@
         "file": "src/narrowed-by-predicate.ts",
         "line": 3,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/narrowed-by-predicate.ts",
+        "line": 6,
+        "contains": [
+          "Contract not proven for asserted value open as Box in lower",
+          "no object by its type, which the assertion gives the type of one"
+        ]
       },
       {
         "code": "CP401",
@@ -427,10 +436,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/view-of-part.ts",
         "line": 11,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -451,10 +460,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/view-of-static.ts",
         "line": 11,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for return value of use"]
       }
     ]
   }

@@ -23,6 +23,20 @@
         "contains": [
           "Contract not proven for asserted value item as unknown as number in keptPrice"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-behind-a-number.ts",
+        "line": 20,
+        "contains": [
+          "Contract not proven for asserted value hidden as unknown as Loose in keptPrice"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-behind-a-number.ts",
+        "line": 30,
+        "contains": ["Contract not proven for asserted value value as unknown as Loose in lowered"]
       }
     ]
   }

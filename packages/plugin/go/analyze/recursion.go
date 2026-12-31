@@ -14,7 +14,7 @@ import (
 type recursivePart struct {
 	codes []*shimast.Node
 	// runs are the edges between the codes, in the order of the source.
-	runs []codeRun
+	runs []graphRun
 }
 
 // findParts finds the strongly connected parts of the graph.
@@ -50,7 +50,7 @@ func (graph *callGraph) addPart(codes []*shimast.Node) {
 		return
 	}
 
-	slices.SortStableFunc(part.runs, func(left, right codeRun) int { return graph.order(left.site, right.site) })
+	slices.SortStableFunc(part.runs, func(left, right graphRun) int { return graph.order(left.site, right.site) })
 	graph.inOrder = append(graph.inOrder, part)
 
 	for _, code := range codes {
@@ -59,17 +59,17 @@ func (graph *callGraph) addPart(codes []*shimast.Node) {
 }
 
 // runsBetween are the edges between some codes.
-func (graph *callGraph) runsBetween(codes []*shimast.Node) []codeRun {
+func (graph *callGraph) runsBetween(codes []*shimast.Node) []graphRun {
 	inside := map[*shimast.Node]bool{}
 	for _, code := range codes {
 		inside[code] = true
 	}
 
-	var between []codeRun
+	var between []graphRun
 
 	for _, code := range codes {
 		if graph.runsOneOf(code, inside) {
-			between = append(between, slices.DeleteFunc(graph.runsOf(code), func(run codeRun) bool {
+			between = append(between, slices.DeleteFunc(graph.runsOf(code), func(run graphRun) bool {
 				return !inside[run.code]
 			})...)
 		}
@@ -81,7 +81,7 @@ func (graph *callGraph) runsBetween(codes []*shimast.Node) []codeRun {
 // runsOneOf reports whether a code has an edge to one of some codes. Most codes are alone in
 // their part and do not run themselves, so all their edges are not listed for the answer.
 func (graph *callGraph) runsOneOf(from *shimast.Node, inside map[*shimast.Node]bool) bool {
-	return slices.ContainsFunc(graph.runs[from], func(run codeRun) bool { return inside[run.code] }) ||
+	return slices.ContainsFunc(graph.runs[from], func(run graphRun) bool { return inside[run.code] }) ||
 		slices.ContainsFunc(graph.shared[from], func(shared sharedRun) bool {
 			return slices.ContainsFunc(shared.runs.codes, func(code *shimast.Node) bool { return inside[code] })
 		})

@@ -789,7 +789,7 @@ func (flow *programFlow) onceFor(run *libraryRun) {
 //
 // A place that only takes elements out of the page runs what happens to them, which can take out others:
 // this ends with the last element, unless code of the recursion makes or moves some.
-func (graph *callGraph) repeats(run codeRun) bool {
+func (graph *callGraph) repeats(run graphRun) bool {
 	if graph.leaving[run.code] && graph.removals[run.site] && graph.makes[run.site] == nil {
 		return graph.reaches(run.code, func(code *shimast.Node) bool { return graph.makers[code] })
 	}
@@ -804,7 +804,7 @@ func (graph *callGraph) repeats(run codeRun) bool {
 func (graph *callGraph) repeated(part *recursivePart) []*recursivePart {
 	isOrdered := graph.makesInOrder(part)
 
-	runs := slices.DeleteFunc(slices.Clone(part.runs), func(run codeRun) bool {
+	runs := slices.DeleteFunc(slices.Clone(part.runs), func(run graphRun) bool {
 		return isOrdered && graph.makes[run.site] != nil || !graph.repeats(run)
 	})
 	if len(runs) == len(part.runs) {

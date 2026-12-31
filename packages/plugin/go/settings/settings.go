@@ -166,6 +166,9 @@ const (
 	// find no more than two. Each further iteration adds a query for every
 	// obligation that no iteration breaks.
 	MaximumUnrolledIterations = 3
+	// MaximumFollowedChanges is how many writes and conditions one read of a field goes
+	// back through. Behind them, the field has only its type.
+	MaximumFollowedChanges = 1000
 	// CommonQuestions is how often the goals without a constant are proven in one
 	// question: once for all, and once more without those that are false. Every
 	// goal it does not prove gets a question of its own.
@@ -268,7 +271,7 @@ const (
 	// (fp.spacer.random_seed, default 0) next to the seeds of the SMT core and
 	// the SAT solver it uses.
 	HornOptions = "(set-option :fp.engine spacer)\n(set-option :fp.spacer.random_seed 0)\n"
-	// StringTactic decides a query that declares a string constant: the
+	// StringTactic decides a query whose formulas mention a string constant: the
 	// floating-point terms are bit-blasted first (fpa2bv), then the SMT core solves
 	// the bit-vector and string constraints. z3 5.5.0 made theory_nseq its only
 	// string solver (its RELEASE_NOTES.md, "Version 5.5.0"), and its default tactic,
@@ -295,10 +298,11 @@ const (
 	// GeneratedNamePrefix starts the name of every generated function, so that
 	// it meets no name of the checked code.
 	GeneratedNamePrefix = "__easterProvenTs_"
-	// GeneratedNameHashBytes is how many bytes of the hash of the file name
-	// follow the prefix, so that two files that a bundler joins get different
-	// names. Four bytes have 4,294,967,296 values: two of 1,000 files share one
-	// with a probability of about 1 in 8,600.
+	// GeneratedNameHashBytes is how many bytes of the hash of the path in the
+	// project and of the text of a file follow the prefix, so that two files
+	// that a bundler joins get different names. Four bytes have 4,294,967,296
+	// values: two of 1,000 files share one with a probability of about 1 in
+	// 8,600.
 	GeneratedNameHashBytes = 4
 	// ViolationPrefix starts the message of a violated contract, so that the
 	// reader sees where it comes from.

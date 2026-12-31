@@ -34,8 +34,8 @@ import (
 //   - undecided: the calls whose target or whose end is not known.
 type callGraph struct {
 	analyzer *Analyzer
-	runs     map[*shimast.Node][]codeRun
-	known    map[codeRun]bool
+	runs     map[*shimast.Node][]graphRun
+	known    map[graphRun]bool
 	// parts are the strongly connected parts by the codes in them.
 	parts   map[*shimast.Node]*recursivePart
 	files   map[*shimast.SourceFile]int
@@ -122,14 +122,14 @@ type sharedRun struct {
 }
 
 // edge is the edge of a shared one to one of its codes.
-func (graph *callGraph) edge(shared sharedRun, code *shimast.Node) codeRun {
+func (graph *callGraph) edge(shared sharedRun, code *shimast.Node) graphRun {
 	isDirect := shared.isCall && graph.analyzer.givesByPosition(shared.site, code)
 
-	return codeRun{from: shared.from, code: code, site: shared.site, direct: isDirect}
+	return graphRun{from: shared.from, code: code, site: shared.site, direct: isDirect}
 }
 
-// codeRun is an edge of the graph: from can run code at site.
-type codeRun struct {
+// graphRun is an edge of the graph: from can run code at site.
+type graphRun struct {
 	from *shimast.Node
 	code *shimast.Node
 	site *shimast.Node
@@ -158,7 +158,7 @@ func (analyzer *Analyzer) newCallGraph() *callGraph {
 	analyzer.newValueFlow(graph, files).follow(files)
 
 	for _, runs := range graph.runs {
-		slices.SortStableFunc(runs, func(left, right codeRun) int { return graph.order(left.site, right.site) })
+		slices.SortStableFunc(runs, func(left, right graphRun) int { return graph.order(left.site, right.site) })
 	}
 
 	slices.SortStableFunc(graph.undecided, func(left, right undecidedCall) int {
@@ -172,7 +172,7 @@ func (analyzer *Analyzer) newCallGraph() *callGraph {
 // newEmptyGraph is a graph without any edge.
 func newEmptyGraph(analyzer *Analyzer) *callGraph {
 	return &callGraph{
-		analyzer: analyzer, runs: map[*shimast.Node][]codeRun{}, known: map[codeRun]bool{},
+		analyzer: analyzer, runs: map[*shimast.Node][]graphRun{}, known: map[graphRun]bool{},
 		parts: map[*shimast.Node]*recursivePart{}, inOrder: nil, undecided: nil,
 		files: map[*shimast.SourceFile]int{}, reasons: map[undecidedPlace]bool{},
 		shared: map[*shimast.Node][]sharedRun{}, knownShared: map[sharedRun]bool{},
@@ -194,7 +194,7 @@ func (graph *callGraph) order(left, right *shimast.Node) int {
 }
 
 // add records an edge once.
-func (graph *callGraph) add(run codeRun) {
+func (graph *callGraph) add(run graphRun) {
 	if graph.known[run] {
 		return
 	}
@@ -213,12 +213,12 @@ func (graph *callGraph) addShared(run sharedRun) {
 }
 
 // has reports whether the graph has an edge, also as a shared one.
-func (graph *callGraph) has(run codeRun) bool {
+func (graph *callGraph) has(run graphRun) bool {
 	return graph.known[run] || graph.isShared(graph.shared[run.from], run)
 }
 
 // isShared reports whether one of some shared edges is an edge.
-func (graph *callGraph) isShared(shared []sharedRun, run codeRun) bool {
+func (graph *callGraph) isShared(shared []sharedRun, run graphRun) bool {
 	return slices.ContainsFunc(shared, func(each sharedRun) bool {
 		return each.site == run.site && each.runs.known[run.code] && graph.edge(each, run.code) == run
 	})
@@ -262,26 +262,26 @@ func (graph *callGraph) runningCodes() []*shimast.Node {
 }
 
 // runsOf are the edges that start from a code, in the order of the source.
-func (graph *callGraph) runsOf(code *shimast.Node) []codeRun {
+func (graph *callGraph) runsOf(code *shimast.Node) []graphRun {
 	shared, count := graph.shared[code], len(graph.runs[code])
 	for _, each := range shared {
 		count += len(each.runs.codes)
 	}
 
-	runs := append(make([]codeRun, settings.EmptyLength, count), graph.runs[code]...)
+	runs := append(make([]graphRun, settings.EmptyLength, count), graph.runs[code]...)
 
 	for index, each := range shared {
 		runs = graph.withShared(runs, shared[:index], each)
 	}
 
-	slices.SortStableFunc(runs, func(left, right codeRun) int { return graph.order(left.site, right.site) })
+	slices.SortStableFunc(runs, func(left, right graphRun) int { return graph.order(left.site, right.site) })
 
 	return runs
 }
 
 // withShared adds the edges of a shared one that are neither known nor among the shared ones
 // before it.
-func (graph *callGraph) withShared(runs []codeRun, before []sharedRun, shared sharedRun) []codeRun {
+func (graph *callGraph) withShared(runs []graphRun, before []sharedRun, shared sharedRun) []graphRun {
 	for _, target := range shared.runs.codes {
 		run := graph.edge(shared, target)
 		if !graph.known[run] && !graph.isShared(before, run) {
