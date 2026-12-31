@@ -62,6 +62,8 @@ type prover struct {
 	madeNames map[*shimast.Symbol]bool
 	// localNames remembers which variables only their own function names (isLocalName).
 	localNames map[holderName]bool
+	// undecidedSnapshots are what stands for the arrays that undecidedArray was asked about.
+	undecidedSnapshots map[undecidedSnapshot]*arraySnapshot
 	// outside is what the function knows about variables that it does not declare.
 	outside    *sharedMap[*shimast.Symbol, value]
 	declared   map[*shimast.Symbol]*shape
@@ -213,7 +215,7 @@ func (analyzer *Analyzer) newProver(
 		readByIndex: false, inferredField: nil, groups: nil, awaited: nil, carryingLoops: settings.EmptyLength,
 
 		objectTypes: map[*shimast.Node]*shape{}, resolving: nil, readConstants: map[*shimast.Symbol]bool{},
-		variables: newAssignedVariables(),
+		variables: newAssignedVariables(), undecidedSnapshots: map[undecidedSnapshot]*arraySnapshot{},
 
 		unrolledPosition: notUnrolling,
 	}
@@ -382,7 +384,7 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 	switch {
 	case name == nil || parameter.Type() == nil:
 		prover.standsIn(parameter.Initializer())
-		prover.runPattern(name, prover.standsIn)
+		prover.runPattern(name, func(standard *shimast.Node) { prover.standsIn(standard) })
 	case isPattern(name):
 		prover.bindParameterPattern(parameter)
 	case name.Kind == shimast.KindIdentifier:
@@ -404,14 +406,15 @@ func (prover *prover) bindNamedParameter(parameter, name *shimast.Node) {
 		return
 	}
 
-	prover.obligateDefault(declaration.Initializer, declared, "parameter "+name.Text())
+	received := prover.analyzer.receivedShape(parameter)
+	prover.obligateDefault(declaration.Initializer, received, "parameter "+name.Text())
 
 	if declaration.QuestionToken != nil {
 		return
 	}
 
 	prover.declared[symbol] = declared
-	prover.state.set(symbol, prover.assumeFresh(declared, name.Text(), name))
+	prover.state.set(symbol, prover.assumeFresh(received, name.Text(), name))
 	prover.escape(name.Text(), prover.state.at(symbol))
 	prover.observeValue(name.Text(), prover.state.at(symbol))
 	prover.recordBorrowed("parameter "+name.Text(), declared, prover.state.at(symbol))
@@ -446,13 +449,14 @@ func (prover *prover) recordBorrowed(name string, declared *shape, bound value) 
 }
 
 // obligateDefault records the obligations of the default value of a parameter,
-// or of a name in a pattern.
-func (prover *prover) obligateDefault(fallback *shimast.Node, declared *shape, name string) {
+// or of a name in a pattern, and returns this value.
+func (prover *prover) obligateDefault(fallback *shimast.Node, declared *shape, name string) value {
 	if fallback == nil {
-		return
+		return unknownValue()
 	}
 
-	prover.obligateShape(declared, prover.value(fallback), place{
+	standard := prover.value(fallback)
+	prover.obligateShape(declared, standard, place{
 		node:      fallback,
 		target:    target("default value of "+name, "", "defaults to", ""),
 		path:      "",
@@ -461,6 +465,8 @@ func (prover *prover) obligateDefault(fallback *shimast.Node, declared *shape, n
 		written:   false,
 	})
 	prover.havoc(fallback, defaultLeftOut)
+
+	return standard
 }
 
 func (prover *prover) symbolOf(identifier *shimast.Node) *shimast.Symbol {

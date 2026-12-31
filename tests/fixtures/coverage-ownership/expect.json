@@ -53,6 +53,108 @@
         "line": 21
       },
       {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 27,
+        "contains": ["Contract not proven for argument item after lower in"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 28,
+        "contains": ["Contract not proven for variable item.price of"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 34,
+        "contains": ["Contract not proven for argument item after lower in"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 35,
+        "contains": ["Contract not proven for variable item.price of"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 41,
+        "contains": ["Contract not proven for argument item after lower in"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 42,
+        "contains": ["Contract not proven for variable item.price of"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 48,
+        "contains": ["Contract not proven for argument item after lower in"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 49,
+        "contains": ["Contract not proven for variable item.price of"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 55,
+        "contains": ["Contract not proven for argument item after lower in"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 56,
+        "contains": ["Contract not proven for variable item.price of"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 61,
+        "contains": ["Contract not proven for variable item.price of"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 61,
+        "contains": ["Contract not proven for argument item after lower in"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 66,
+        "contains": ["Contract not proven for argument item after lower in"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 67,
+        "contains": ["Contract not proven for variable item.price of"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 72,
+        "contains": ["Contract not proven for variable item.price of"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 72,
+        "contains": ["Contract not proven for argument item after lower in"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/borrowed-in-callback.ts",
+        "line": 72,
+        "contains": ["Contract not proven for variable item.price of"]
+      },
+      {
         "code": "CP403",
         "contains": [
           "item is used after it was captured by the function at src/callback-under-its-name.ts:25, which can run after firstValueWrong returns"
@@ -89,6 +191,158 @@
         "contains": ["Contract not proven for return value of changedByANamedCallback"],
         "file": "src/change-in-array-callback.ts",
         "line": 100
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-in-every-callback.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of mapped"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-in-every-callback.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of filtered"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-in-every-callback.ts",
+        "line": 29,
+        "contains": ["Contract not proven for return value of flattened"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-in-every-callback.ts",
+        "line": 38,
+        "contains": ["Contract not proven for return value of testedAll"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-in-every-callback.ts",
+        "line": 47,
+        "contains": ["Contract not proven for return value of testedSome"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-in-every-callback.ts",
+        "line": 56,
+        "contains": ["Contract not proven for return value of found"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-in-every-callback.ts",
+        "line": 65,
+        "contains": ["Contract not proven for return value of reduced"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-in-every-callback.ts",
+        "line": 74,
+        "contains": ["Contract not proven for return value of reducedFromTheEnd"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-in-every-callback.ts",
+        "line": 80,
+        "contains": ["Contract not proven for return value of inOneExpression"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-in-every-callback.ts",
+        "line": 89,
+        "contains": ["Contract not proven for return value of inAnAsyncCallback"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-in-every-callback.ts",
+        "line": 98,
+        "contains": ["Contract not proven for return value of inACallbackWithAPattern"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/change-in-every-callback.ts",
+        "line": 117,
+        "contains": [
+          "item is used after it was moved into parameter item of Trap at src/change-in-every-callback.ts:116, which stores it at src/change-in-every-callback.ts:105"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/change-in-every-callback.ts",
+        "line": 117,
+        "contains": [
+          "item is used after it was moved into parameter item of Trap at src/change-in-every-callback.ts:116, which stores it at src/change-in-every-callback.ts:105"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/change-in-every-callback.ts",
+        "line": 124,
+        "contains": [
+          "item is used after it was moved into parameter item of Trap at src/change-in-every-callback.ts:116, which stores it at src/change-in-every-callback.ts:105"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/change-in-every-callback.ts",
+        "line": 124,
+        "contains": ["Contract violated: return value of inAText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-of-an-element.ts",
+        "line": 8,
+        "contains": ["Contract not proven for parameter pairs[] of ofTuples when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-of-an-element.ts",
+        "line": 15,
+        "contains": [
+          "Contract not proven for parameter pairs[] of ofTuplesInAPattern when it returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-of-an-element.ts",
+        "line": 21,
+        "contains": [
+          "Contract not proven for parameter pairs[] of ofTuplesOfNumbers when it returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-of-an-element.ts",
+        "line": 28,
+        "contains": ["Contract not proven for parameter items[] of ofAUnion when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-of-an-element.ts",
+        "line": 35,
+        "contains": ["Contract not proven for parameter shelves[] of ofMaps when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-of-an-element.ts",
+        "line": 42,
+        "contains": ["Contract not proven for parameter shelves[] of ofSets when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-of-an-element.ts",
+        "line": 56,
+        "contains": [
+          "Contract not proven for parameter shelves[] of ofMapsInAForEach when it returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-of-an-element.ts",
+        "line": 57,
+        "contains": [
+          "Contract not proven for parameter shelves[] of ofMapsInAForEach when it calls shelf.set"
+        ]
       },
       {
         "code": "CP100",

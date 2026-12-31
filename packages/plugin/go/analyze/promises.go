@@ -348,7 +348,8 @@ func (prover *prover) listedArray(values []value, label string) *arrayHandle {
 	}
 
 	return &arrayHandle{
-		element: nil, given: nil, label: label, mutable: false, isInner: false, epoch: prover.epoch, fresh: true,
+		element: nil, given: nil, label: label, mutable: false, isInner: false, undecided: "",
+		epoch: prover.epoch, fresh: true,
 		identity: madeIdentity(), split: nil,
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, taken: nil, length: smt.Number(float64(len(parts))), element: nil,

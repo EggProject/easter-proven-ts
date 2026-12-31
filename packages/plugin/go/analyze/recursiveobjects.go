@@ -149,7 +149,7 @@ func (prover *prover) keepsField(declared *shape, object *objectValue, declaredF
 		})
 	}
 
-	if object.isLiteral || object.unordered || prover.shapeNow(object) != declared {
+	if object.isLiteral || object.undecided != "" || prover.shapeNow(object) != declared {
 		return false
 	}
 
