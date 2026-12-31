@@ -20,6 +20,8 @@ const (
 	dataOfLimits = inPackage + "limits.json"
 	limitsFile   = inPackage + "limits.js"
 	wrongLimit   = `{ "limit": -5 }`
+	// configurationOfBundlers is one that TypeScript does not read when it checks the project.
+	configurationOfBundlers = "jsconfig.json"
 )
 
 // projectWithPackage is a project with the package pricing, whose one function is right.
@@ -40,11 +42,17 @@ func projectsWithOtherFiles() map[string]temporaryProject {
 		"paths of tsconfig.json": projectWithPackage(map[string]string{
 			inLibrary + ".d.ts": importOfLibrary + declaredClamp, inLibrary + ".js": wrongClamp,
 		}, paths),
+		"a file in baseUrl of a configuration for bundlers": projectWithPackage(map[string]string{
+			configurationOfBundlers: "{ \"compilerOptions\": { \"baseUrl\": \"./own\" } }",
+			"own/pricing.ts": importOfLibrary +
+				"export function priceOf(amount: number): number { return -amount; }\n",
+		}, nil),
 		"a package.json of the project for browsers": projectWithPackage(map[string]string{
 			manifestOfProject: `{ "browser": { "pricing": "pricing-lite" } }`,
 		}, nil),
 		"a file of the package that the project replaces": projectWithPackage(map[string]string{
 			manifestOfProject: `{ "browser": { "./node_modules/pricing/index.js": "./src/lite.js" } }`,
+			"src/lite.ts":     "export function priceOf(amount: number): number { return -amount; }\n",
 		}, nil),
 		"another name for a package": projectWithPackage(map[string]string{
 			manifestOfProject: `{ "alias": { "pricing": "pricing-lite" } }`,
@@ -111,6 +119,10 @@ func TestFilesBesideTheRunningOneStayHarmless(test *testing.T) {
 			`"type": "module", "types": "./index.d.ts", "exports": "./index.js", "main": "./index.js" }`}, nil),
 		"paths for another name": projectWithPackage(nil,
 			map[string]any{"paths": map[string]any{"own/*": []string{"./src/*"}}}),
+		"baseUrl of a configuration for bundlers without the package": projectWithPackage(map[string]string{
+			configurationOfBundlers: "{ \"compilerOptions\": { \"baseUrl\": \".\", " +
+				"\"paths\": { \"*\": [\"./types/*\"] } } }",
+		}, nil),
 		"a package.json for another package": projectWithPackage(map[string]string{
 			manifestOfProject: `{ "browser": { "other": false }, "dependencies": { "pricing": "1.0.0" }, ` +
 				`"scripts": { "pricing": "a" } }`,

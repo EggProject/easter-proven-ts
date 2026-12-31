@@ -418,6 +418,7 @@ func createElementMessages(
 	project.files[pageFile] = page
 	project.files[folder+"/jsx-runtime.ts"] = runtimeInTypeScript
 	project.files[folder+"/jsx-dev-runtime.ts"] = runtimeInTypeScript
+	project.roots = append(project.roots, folder+"/jsx-dev-runtime.ts")
 
 	return analyzeProject(test, project)
 }

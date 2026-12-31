@@ -72,6 +72,9 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/ttsc-diagnostics.mjs",
         "$TURBO_ROOT$/tests/fixtures.test.mjs",
+        "$TURBO_ROOT$/{jsconfig,tsconfig}.json",
+        "$TURBO_ROOT$/tests/{jsconfig,tsconfig}.json",
+        "$TURBO_ROOT$/tests/fixtures/{jsconfig,tsconfig}.json",
         "$TURBO_ROOT$/packages/types/*.{ts,tsx}",
         "$TURBO_ROOT$/packages/types/package.json"
       ],
@@ -160,7 +163,9 @@
         "$TURBO_ROOT$/tests/go-virtual-project/**",
         "$TURBO_ROOT$/tests/library-runs/programs.json",
         "$TURBO_ROOT$/tests/package.json",
-        "$TURBO_ROOT$/tests/wrong-programs/programs.json"
+        "$TURBO_ROOT$/tests/wrong-programs/programs.json",
+        "$TURBO_ROOT$/{jsconfig,tsconfig}.json",
+        "$TURBO_ROOT$/tests/{jsconfig,tsconfig}.json"
       ],
       "outputLogs": "new-only"
     },
@@ -453,6 +458,9 @@
         "packages/types/*.{ts,tsx}",
         "packages/types/package.json",
         "tests/go-virtual-project/**",
+        "{jsconfig,tsconfig}.json",
+        "tests/{jsconfig,tsconfig}.json",
+        "tests/fixtures/{jsconfig,tsconfig}.json",
         "tests/language-*.mjs",
         "tests/language-programs/**"
       ],
@@ -536,6 +544,8 @@
       "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
       "inputs": [
         "{browserslist,.browserslistrc}",
+        "{jsconfig,tsconfig}.json",
+        "examples/{jsconfig,tsconfig}.json",
         "{lerna,now}.json",
         "examples/{lerna,now}.json",
         "examples/nextjs/**",
