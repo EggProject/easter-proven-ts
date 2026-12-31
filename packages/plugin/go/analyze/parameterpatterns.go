@@ -7,6 +7,7 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
@@ -310,6 +311,38 @@ func (prover *prover) bindParameterPattern(parameter *shimast.Node) {
 			prover.assumeBound(bound, text)
 		}
 	}
+
+	prover.borrowPattern(parameter.Name(), declared)
+}
+
+// borrowPattern records the object behind a destructured parameter as borrowed, where a
+// name of the pattern is a part of it under a type that allows more writes: no name stands
+// for the object itself.
+func (prover *prover) borrowPattern(pattern *shimast.Node, declared *shape) {
+	if !prover.exposedByPattern(pattern) {
+		return
+	}
+
+	text := nodeText(prover.file, pattern)
+	name := "parameter " + text
+	whole := prover.assumeFresh(declared, text, pattern)
+
+	if identityOf(whole) == nil {
+		// A tuple or a union is no object that the prover follows.
+		prover.obligateUnknown(declared, place{
+			node:      pattern,
+			target:    target(name, diagnostic.WhenItReturns, "leaves "+text, equalsText),
+			path:      "",
+			condition: nil,
+			optional:  false,
+			written:   false,
+		}, text+" (a value the prover does not analyse, of which a getter gives a part under a weaker type)")
+
+		return
+	}
+
+	prover.recordBorrowed(name, declared, whole)
+	prover.exposeValue(whole)
 }
 
 // assumeBound gives a name of a destructured parameter what its check proves.

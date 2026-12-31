@@ -12,7 +12,7 @@ import (
 // name of such a type would hide the object from both.
 
 // obligateHeldAssertion records that an asserted value is of the asserted type, where something
-// keeps the value under that type and the types show that it is not.
+// keeps the value under that type, or reads a member of it, and the types show that it is not.
 func (prover *prover) obligateHeldAssertion(assertion *shimast.Node, result value) {
 	if !isHeld(assertion) || !prover.hidesObject(assertion, result) {
 		return
@@ -32,16 +32,20 @@ func (prover *prover) obligateHeldAssertion(assertion *shimast.Node, result valu
 }
 
 // isHeld reports whether the value of an expression stays in use under the type of the
-// expression: a name, a field or a result gets it. What a call gets is checked there, and an
-// operator reads it once.
+// expression: a name, a field or a result gets it, or a method of that type is called on it,
+// which can keep a callback. What a call gets is checked there, and an operator reads it once.
 func isHeld(expression *shimast.Node) bool {
 	placed := outerParent(expression)
 
 	switch placed.parent.Kind {
 	case shimast.KindVariableDeclaration, shimast.KindPropertyDeclaration, shimast.KindPropertyAssignment,
 		shimast.KindArrayLiteralExpression, shimast.KindReturnStatement, shimast.KindArrowFunction,
-		shimast.KindBindingElement, shimast.KindParameter:
+		shimast.KindBindingElement, shimast.KindParameter, shimast.KindYieldExpression, shimast.KindExportAssignment:
 		return true
+	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
+		return placed.parent.Expression() == placed.child
+	case shimast.KindNonNullExpression, shimast.KindSatisfiesExpression:
+		return isHeld(placed.parent)
 	case shimast.KindConditionalExpression:
 		return placed.parent.AsConditionalExpression().Condition != placed.child && isHeld(placed.parent)
 	case shimast.KindBinaryExpression:
@@ -55,13 +59,18 @@ func isHeld(expression *shimast.Node) bool {
 }
 
 // hidesObject reports whether the asserted type hides the object that a value is: behind a
-// primitive type, or behind a collection of the library that it is not.
+// primitive type or never, or behind a collection of the library that it is not. A value that a
+// comparison has shown to be no object, such as undefined, is none.
 func (prover *prover) hidesObject(assertion *shimast.Node, result value) bool {
 	checker := prover.analyzer.checker
 	asserted := checker.GetTypeAtLocation(assertion)
 	own := checker.GetTypeAtLocation(skipOuter(assertion))
 
-	if !mayBeObject(asserted) {
+	if !mayBeObject(own) {
+		return false
+	}
+
+	if !mayBeObject(asserted) || asserted.Flags()&shimchecker.TypeFlagsNever != noFlags {
 		return result.object != nil || result.array != nil || isOnlyObject(own)
 	}
 

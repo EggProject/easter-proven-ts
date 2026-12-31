@@ -143,6 +143,8 @@ type occurrenceAnswers struct {
 	enumTypes    map[*shimchecker.Type]bool
 	enumPairs    map[typePair]bool
 	enumerations *bool
+	// conditioned remembers functionsWithConditions.
+	conditioned map[*shimast.Node]bool
 }
 
 // resolvedTypes is what is known about the types that are resolved from annotations.
@@ -422,6 +424,7 @@ func newOccurrenceAnswers() occurrenceAnswers {
 		enumTypes:    map[*shimchecker.Type]bool{},
 		enumPairs:    map[typePair]bool{},
 		enumerations: nil,
+		conditioned:  nil,
 	}
 }
 

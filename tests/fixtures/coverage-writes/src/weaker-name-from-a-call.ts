@@ -25,6 +25,10 @@ function best(shop: Shop): Good {
 export function read(shop: Shop): number {
   return best(shop).price;
 }
+export function readUnderTheWeakerType(shop: Shop): PositiveOrZeroNumber {
+  const one = chosen(shop, true);
+  return one.price > 1 ? 1 : shop.best.price;
+}
 export function givenWrong(shop: Shop): PositiveOrZeroNumber {
   const one = chosen(shop, true);
   one.price = -1;
@@ -38,4 +42,7 @@ export function patternWrong(shelf: Shelf): PositiveOrZeroNumber {
   const { chosen: one } = shelf;
   one.price = -1;
   return shelf.best.price;
+}
+export function parameterPatternWrong({ chosen: one }: Shelf): void {
+  one.price = -1;
 }

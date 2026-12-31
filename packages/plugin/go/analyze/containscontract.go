@@ -52,6 +52,8 @@ func feedsCall(function *shimast.Node) bool {
 		case shimast.KindCallExpression, shimast.KindNewExpression:
 			return true
 		case shimast.KindParenthesizedExpression, shimast.KindAsExpression, shimast.KindSatisfiesExpression,
+			shimast.KindTypeAssertionExpression, shimast.KindNonNullExpression, shimast.KindBinaryExpression,
+			shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression,
 			shimast.KindConditionalExpression, shimast.KindPropertyAssignment,
 			shimast.KindObjectLiteralExpression, shimast.KindArrayLiteralExpression, shimast.KindSpreadElement:
 			around = around.Parent

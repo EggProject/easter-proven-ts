@@ -391,6 +391,11 @@ func (analyzer *Analyzer) patternPartType(element *shimast.Node) *shape {
 		return nil
 	}
 
+	return analyzer.readPartType(element)
+}
+
+// readPartType is the type of the part that a name in a pattern reads, without its default value.
+func (analyzer *Analyzer) readPartType(element *shimast.Node) *shape {
 	around := analyzer.declarationType(element.Parent.Parent)
 	if around == nil {
 		return analyzer.givenPartType(element)

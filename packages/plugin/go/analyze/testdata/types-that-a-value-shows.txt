@@ -4,6 +4,16 @@ The programs of types that no annotation at the place shows: typeof a constant, 
 want: Contract not proven for return value of wrong
 const sample = [1].map((): PositiveOrZeroNumber => 1);
 export function wrong(): typeof sample { return [-1]; }
+=== typeof the result of a callback behind another form
+want: Contract not proven for return value of present
+want: Contract not proven for return value of asserted
+want: Contract not proven for return value of chosen
+const presentSample = [1].map(((): PositiveOrZeroNumber => 1)!);
+const assertedSample = [1].map(<() => PositiveOrZeroNumber>((): number => 1));
+const chosenSample = [1].map((Math.random() > 1 && ((): PositiveOrZeroNumber => 1)) || ((): number => 1));
+export function present(): typeof presentSample { return [-1]; }
+export function asserted(): typeof assertedSample { return [-1]; }
+export function chosen(): typeof chosenSample { return [-1]; }
 === typeof the result of a generic call
 want: Contract violated: return value.price of wrong
 function same<Type>(value: Type): Type { return value; }
@@ -51,6 +61,27 @@ export function wrong(): void { tools[0]?.({ price: -1 }); }
 function keep<Type>(value: Type): Type { return value; }
 const tools = [keep<Item>];
 export function right(): void { tools[0]?.({ price: -1 }); }
+=== functions without a condition in their type arguments where the plugin does not follow them
+function keep<Type>(value: Type): Type { return value; }
+function other<Type>(value: Type): Type { return value; }
+const keepItem = keep<Item>;
+const keepGood = other<Good>;
+const several = [keep<Item>, keep<number | Item>];
+const short = { keepItem };
+const { keepItem: part } = { keepItem: keep<Item> };
+export function right(isItem: boolean, given: typeof keep<Item>): void {
+  several[0]?.({ price: -1 });
+  short.keepItem({ price: -1 });
+  part({ price: -1 });
+  given({ price: -1 });
+  (isItem ? keep<Item> : keep<number | Item>)({ price: -1 });
+  keepGood({ price: 1 });
+}
+=== a function with its type arguments in a pattern
+want: Contract not proven for argument value of part in wrong
+function keep<Type>(value: Type): Type { return value; }
+const { keepGood: part } = { keepGood: keep<Good> };
+export function wrong(): void { part({ price: -1 }); }
 === a tag with its type arguments in a constant
 want: argument value.price of keepGood in wrong
 function keep<Type>(parts: TemplateStringsArray, value: Type): Type { void parts; return value; }

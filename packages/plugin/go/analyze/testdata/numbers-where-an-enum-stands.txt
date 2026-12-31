@@ -12,7 +12,6 @@ want: Contract not proven for item in whole
 want: Contract not proven for values in list
 want: Contract not proven for ...values in spread
 want: Contract not proven for { ...item } in spreadObject
-want: Contract not proven for item in spreadObject
 want: Contract not proven for value in variable
 want: Contract not proven for value in assigned
 want: Contract not proven for item.level += 1 in added
@@ -154,6 +153,46 @@ export function tupleRest(values: [string, ...number[]]): [string, ...Level[]] {
 export function destructuredParameter({ level }: { level: number }): Level { return level; }
 export function restParameter({ ...item }: { level: number }): Ranked { return item; }
 
+=== a number that a step gives, or that a call takes through other parameters
+want: Contract not proven for value++ in returned
+want: Contract not proven for count += 1 in summed
+want: Contract not proven for count++ in argument
+want: Contract not proven for value in afterThis
+want: Contract not proven for values in inList
+want: Contract not proven for value in inRest
+want: Contract not proven for values in spread
+want: Contract not proven for value in tagged
+want: Contract not proven for value in nested
+want: Contract not proven for take in called
+want: Contract not proven for take in bound
+want: Contract not proven for rest in restFunction
+want: Contract not proven for use in toRest
+want: Contract not proven for sink in sinkOfNumbers
+enum Level { Low = 1, High = 2 }
+interface Sink<Value> { put: (value: Value) => void }
+function take(level: Level): void { void level; }
+function rest(...levels: Level[]): number { return levels.length; }
+function own<Value extends Level>(this: void, value: Value): void { void value; }
+function list<Value extends Level>(values: readonly Value[]): void { void values; }
+function all<Value extends Level>(...values: Value[]): void { void values; }
+function pair<Value extends Level>(text: string, value: Value): void { void text; void value; }
+function tag<Value extends Level>(parts: TemplateStringsArray, value: Value): void { void parts; void value; }
+function inside<Value extends { level: Level }>(value: { items: Value[] }): void { void value; }
+export function returned(value: number): Level { return value++; }
+export function summed(value: number): Level { let count: number = value; return (count += 1); }
+export function argument(value: number): void { let count: number = value; take(count++); }
+export function afterThis(value: number): void { own(value); }
+export function inList(values: number[]): void { list(values); }
+export function inRest(value: number): void { all(value); }
+export function spread(values: [string, number]): void { pair(...values); }
+export function tagged(value: number): void { tag`a${value}`; }
+export function nested(value: { items: { level: number }[] }): void { inside(value); }
+export function called(value: number): void { take.call(undefined, value); }
+export function bound(value: number): void { take.bind(undefined, value)(); }
+export function restFunction(): (value: number) => number { return rest; }
+export function toRest(use: (level: Level) => void): (...values: number[]) => void { return use; }
+export function sinkOfNumbers(sink: Sink<Level>): Sink<number> { return sink; }
+
 === a value of an enum that is a member, compared with one, or made of them
 enum Level { Low = 1, High = 2 }
 enum Text { A = "a", B = "b" }
@@ -217,3 +256,58 @@ export function getter(): Ranked { return { get level(): Level { return Level.Hi
 function constrained<Value extends Level>(value: Value): Value { return value; }
 export function call(level: Level): Level { return constrained(level); }
 export function* delegated(values: Level[]): Generator<Level> { yield* values; }
+
+=== a step, a call and a function type with values of an enum
+enum Level { Low = 1, High = 2 }
+interface Ranked { level: Level }
+interface Sink<Value> { put: (value: Value) => void }
+function take(level: Level): void { void level; }
+function rest(...levels: Level[]): number { return levels.length; }
+function own<Value extends Level>(this: void, value: Value): void { void value; }
+function list<Value extends Level>(values: readonly Value[]): void { void values; }
+function all<Value extends Level>(...values: Value[]): void { void values; }
+function pair<Value extends Level>(count: number, value: Value): void { void count; void value; }
+function inside<Value extends Ranked>(value: { items: Value[] }): void { void value; }
+export function combined(level: Level): Level { let next: Level = level; return (next |= Level.High); }
+export function counted(value: number): number { let count: number = value; return count++; }
+export function passed(level: Level, count: number): void { let next: Level = level; take((next &= Level.Low)); own(level); list([level]); all(level, Level.Low); pair(count, level); inside({ items: [{ level }] }); }
+export function called(level: Level): void { take.call(undefined, level); take.bind(undefined, level)(); }
+export function restFunction(): (level: Level) => number { return rest; }
+export function sinkOfMembers(sink: Sink<number>): Sink<Level> { return sink; }
+
+=== a number that an assignment gives, or that a type parameter in a union gets
+want: Contract not proven for count = value in assigned
+want: Contract not proven for count ??= value in assignedLater
+want: Contract not proven for count = value in chained
+want: Contract not proven for value in optionalParameter
+want: Contract not proven for value in orNull
+want: Contract not proven for value in constrained
+want: Contract not proven for count in placed
+want: Contract not proven for { ...row, ...better } in perhapsReplaced
+want: Contract not proven for Object.assign({}, item, { level: value }) in merged
+enum Level { Low = 1, High = 2 }
+interface Named { level: Level; name: string }
+function maybe<Value extends Level>(value?: Value): void { void value; }
+function nullable<Value extends Level>(value: Value | null): void { void value; }
+export function assigned(value: number): Level { let count: number = 0; return (count = value); }
+export function assignedLater(value: number, given: number | undefined): Level { let count: number | undefined = given; return (count ??= value); }
+export function chained(value: number): Level { let count: number = 0; let level: Level = Level.Low; level = count = value; void count; return level; }
+export function optionalParameter(value: number): void { maybe(value); }
+export function orNull(value: number): void { nullable(value); }
+export function constrained<Value extends number>(value: Value | undefined): Level | undefined { return value; }
+export function placed(level: Level | undefined, count: number): Level { return level ?? count; }
+export function perhapsReplaced(row: { level: number; name: string }, better: { level?: Level }): Named { return { ...row, ...better }; }
+export function merged(item: Named, value: number): Named { return Object.assign({}, item, { level: value }); }
+
+=== a number beside a value of an enum, where no enum is asked for
+enum Level { Low = 1, High = 2 }
+interface Named { level: Level; name: string }
+function either<Value>(value: Level | Value): void { void value; }
+export function fallback(level: Level | undefined, count: number): string { const shown = level ?? count; return String(shown); }
+export function condition(level: Level | undefined, count: number): boolean { if (level || count) { return true; } return false; }
+export function fallbackObject(item: { level: Level } | undefined, count: number): number { const shown = item ?? { level: count }; return shown.level; }
+export function replaced(row: { level: number; name: string }): Named { return { ...row, level: Level.Low }; }
+export function replacedByCopy(row: { level: number; name: string }, better: { level: Level }): Named { return { ...row, ...better }; }
+export function free(value: number): void { either(value); }
+export function assigned(level: Level): Level { let count: number = 0; return (count = level); }
+export function combined(level: Level): Level { let next: Level = level; return (next = level | Level.High); }

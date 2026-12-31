@@ -199,6 +199,7 @@ func (reader *groupReader) declaration(node *shimast.Node) {
 func (reader *groupReader) bindingElement(node *shimast.Node) {
 	if node.Initializer() != nil && node.Name() != nil {
 		reader.bind(node.Name(), reader.groupOf(node.Initializer()))
+		reader.defaultUnder(reader.analyzer.readPartType(node), node.Initializer())
 	}
 }
 
@@ -522,6 +523,8 @@ func (reader *groupReader) assignPart(part *shimast.Node, group *valueGroup, pla
 
 		if value := part.AsShorthandPropertyAssignment().ObjectAssignmentInitializer; value != nil {
 			reader.assignName(part.Name(), reader.groupOf(value), value)
+			reader.defaultUnder(reader.analyzer.bindingType(
+				reader.analyzer.checker.GetShorthandAssignmentValueSymbol(part)), value)
 		}
 	case shimast.KindSpreadAssignment, shimast.KindSpreadElement:
 		reader.assign(part.Expression(), group, place)

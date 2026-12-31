@@ -1332,45 +1332,53 @@
       },
       {
         "code": "CP200",
-        "file": "src/weaker-name-from-a-call.ts",
-        "line": 31,
         "contains": [
           "Contract not proven for parameter shop.best.price of givenWrong when it returns"
-        ]
+        ],
+        "file": "src/weaker-name-from-a-call.ts",
+        "line": 35
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for return value of givenWrong"],
         "file": "src/weaker-name-from-a-call.ts",
-        "line": 31,
-        "contains": ["Contract not proven for return value of givenWrong"]
+        "line": 35
       },
       {
         "code": "CP200",
-        "file": "src/weaker-name-from-a-call.ts",
-        "line": 35,
         "contains": [
           "Contract not proven for parameter shelf.best.price of getterWrong when it returns"
-        ]
+        ],
+        "file": "src/weaker-name-from-a-call.ts",
+        "line": 39
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for return value of getterWrong"],
         "file": "src/weaker-name-from-a-call.ts",
-        "line": 35,
-        "contains": ["Contract not proven for return value of getterWrong"]
+        "line": 39
       },
       {
         "code": "CP200",
-        "file": "src/weaker-name-from-a-call.ts",
-        "line": 40,
         "contains": [
           "Contract not proven for parameter shelf.best.price of patternWrong when it returns"
-        ]
+        ],
+        "file": "src/weaker-name-from-a-call.ts",
+        "line": 44
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for return value of patternWrong"],
         "file": "src/weaker-name-from-a-call.ts",
-        "line": 40,
-        "contains": ["Contract not proven for return value of patternWrong"]
+        "line": 44
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for parameter { chosen: one }.best.price of parameterPatternWrong when it returns"
+        ],
+        "file": "src/weaker-name-from-a-call.ts",
+        "line": 47
       },
       {
         "code": "CP100",

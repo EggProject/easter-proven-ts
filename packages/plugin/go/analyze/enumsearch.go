@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -44,7 +45,7 @@ func (search *enumSearch) isNumberIn(given, expected *shimchecker.Type) bool {
 
 	isNumber := !search.isEndless() &&
 		slices.ContainsFunc(search.analyzer.valuesOf(given), func(member *shimchecker.Type) bool {
-			return search.isMemberIn(member, membersOfUnion(expected))
+			return search.isMemberIn(member, search.analyzer.valuesOf(expected))
 		})
 
 	if search.isEndless() {
@@ -87,45 +88,77 @@ func isTypeOfObject(current *shimchecker.Type) bool {
 	return current.Flags()&shimchecker.TypeFlagsObject != noFlags
 }
 
-// valuesOf are the types of the values that a type stands for: for a type parameter those
-// of what it extends.
+// valuesOf are the types of the values that a type stands for: for a type parameter, also for
+// one in a union, those of what it extends. The parts of an intersection stand on their own: in
+// what Object.assign({}, item, { level: value }) gives, TypeScript calls the level a Level.
 func (analyzer *Analyzer) valuesOf(current *shimchecker.Type) []*shimchecker.Type {
 	if current.Flags()&shimchecker.TypeFlagsInstantiable != noFlags {
-		if constraint := analyzer.checker.GetBaseConstraintOfType(current); constraint != nil {
-			current = constraint
+		constraint := analyzer.checker.GetBaseConstraintOfType(current)
+		if constraint == nil || constraint.Flags()&shimchecker.TypeFlagsInstantiable != noFlags {
+			return []*shimchecker.Type{current}
 		}
+
+		current = constraint
 	}
 
-	return membersOfUnion(current)
+	if current.Flags()&shimchecker.TypeFlagsUnionOrIntersection == noFlags {
+		return []*shimchecker.Type{current}
+	}
+
+	var values []*shimchecker.Type
+	for _, member := range current.Types() {
+		values = append(values, analyzer.valuesOf(member)...)
+	}
+
+	return values
 }
 
-// takesEveryNumber reports whether a type is number, or an enum with a member whose
-// value the compiler does not compute.
+// takesEveryNumber reports whether a type is number, a type parameter that extends nothing, or
+// an enum with a member whose value the compiler does not compute.
 func takesEveryNumber(current *shimchecker.Type) bool {
-	return current.Flags()&(shimchecker.TypeFlagsNumber|shimchecker.TypeFlagsEnum) != noFlags ||
+	const everything = shimchecker.TypeFlagsNumber | shimchecker.TypeFlagsEnum | shimchecker.TypeFlagsAnyOrUnknown |
+		shimchecker.TypeFlagsTypeParameter
+
+	return current.Flags()&everything != noFlags ||
 		current.Flags()&shimchecker.TypeFlagsEnumLiteral != noFlags &&
 			current.Flags()&shimchecker.TypeFlagsNumberLiteral != noFlags && !isEnumNumber(current)
 }
 
 // isInObject is isNumberIn for two types of objects.
 func (search *enumSearch) isInObject(given, expected *shimchecker.Type) bool {
-	if search.analyzer.listTheSame(given, expected) {
+	switch {
+	case isLibraryType(given) && isLibraryType(expected):
 		return search.isInArguments(given, expected)
+	case search.analyzer.listTheSame(given, expected):
+		return false
+	default:
 	}
 
 	return search.isInFields(given, expected) || search.isUnderKeys(given, expected) ||
 		search.isInSignatures(given, expected)
 }
 
-// listTheSame reports whether the type arguments of two types show all that has to be
-// compared: both are of the library, or of one generic declaration.
+// listTheSame reports whether two types are of one generic declaration and differ in no
+// type argument with an enum. Where they do, the members are compared: an argument can
+// stand for what a function gets, and then number is right for the enum, and not the other
+// way around.
 func (analyzer *Analyzer) listTheSame(given, expected *shimchecker.Type) bool {
-	if isLibraryType(given) && isLibraryType(expected) {
-		return true
+	if given.Symbol() == nil || given.Symbol() != expected.Symbol() || shimchecker.IsTupleType(expected) {
+		return false
 	}
 
-	return given.Symbol() != nil && given.Symbol() == expected.Symbol() && !shimchecker.IsTupleType(expected) &&
-		len(analyzer.typeArguments(expected)) > settings.EmptyLength
+	own, asked := analyzer.typeArguments(given), analyzer.typeArguments(expected)
+	if len(asked) == settings.EmptyLength || len(own) != len(asked) {
+		return false
+	}
+
+	for position := range asked {
+		if analyzer.haveEnum(typePair{first: own[position], second: asked[position]}) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // isInArguments is isNumberIn for the type arguments of two types. Those of the library
@@ -285,15 +318,50 @@ func (search *enumSearch) isInCall(given, asked *shimchecker.Signature) bool {
 		return false
 	}
 
-	for position, parameter := range given.Parameters() {
-		if position < len(asked.Parameters()) && search.isNumberIn(
-			shimchecker.Checker_getTypeOfSymbol(checker, asked.Parameters()[position]),
-			shimchecker.Checker_getTypeOfSymbol(checker, parameter)) {
+	for position := range max(len(given.Parameters()), len(asked.Parameters())) {
+		if search.isNumberIn(search.analyzer.takenAt(asked, position), search.analyzer.takenAt(given, position)) {
 			return true
 		}
 	}
 
 	return false
+}
+
+// takenAt is the type of the argument that a function takes at a position, also through a
+// rest parameter, or nil.
+func (analyzer *Analyzer) takenAt(signature *shimchecker.Signature, position int) *shimchecker.Type {
+	parameters := signature.Parameters()
+
+	single := len(parameters)
+	if signature.HasRestParameter() {
+		single--
+	}
+
+	if position < single {
+		return shimchecker.Checker_getTypeOfSymbol(analyzer.checker, parameters[position])
+	}
+
+	if single == len(parameters) {
+		return nil
+	}
+
+	return analyzer.typeAtPosition(
+		shimchecker.Checker_getTypeOfSymbol(analyzer.checker, parameters[single]), position-single)
+}
+
+// typeAtPosition is the type of one element of the list that a rest parameter gets, or nil.
+func (analyzer *Analyzer) typeAtPosition(rest *shimchecker.Type, position int) *shimchecker.Type {
+	if shimchecker.IsTupleType(rest) {
+		if element := analyzer.checker.GetPropertyOfType(rest, strconv.Itoa(position)); element != nil {
+			return shimchecker.Checker_getTypeOfSymbol(analyzer.checker, element)
+		}
+	}
+
+	if values := analyzer.typesUnderKeys(rest); len(values) > settings.EmptyLength {
+		return values[settings.FirstElement]
+	}
+
+	return nil
 }
 
 // haveEnum reports whether two types differ and an enum stands in one of them: a function
@@ -332,7 +400,7 @@ func (search *typeSearch) findsEnum(current *shimchecker.Type) bool {
 		return false
 	case analyzer.enumTypes[current]:
 		return true
-	case slices.ContainsFunc(membersOfUnion(current), isEnumNumber):
+	case slices.ContainsFunc(analyzer.valuesOf(current), isEnumNumber):
 		return true
 	case search.leaves(current):
 		return false
@@ -344,17 +412,27 @@ func (search *typeSearch) findsEnum(current *shimchecker.Type) bool {
 		return true
 	}
 
-	parts := analyzer.partsOfType(current)
-	if current.Flags()&shimchecker.TypeFlagsObject != noFlags && !isLibraryType(current) {
-		parts = append(parts, analyzer.memberTypes(current)...)
-	}
-
-	found := slices.ContainsFunc(parts, search.findsEnum)
+	found := slices.ContainsFunc(analyzer.comparedParts(current), search.findsEnum)
 	if found && !search.isEndless() {
 		analyzer.enumTypes[current] = true
 	}
 
 	return found
+}
+
+// comparedParts are the types in a type that isNumberIn can reach: what it is written with,
+// what a type parameter extends, and the members of an object that is not of the library.
+func (analyzer *Analyzer) comparedParts(current *shimchecker.Type) []*shimchecker.Type {
+	parts := analyzer.partsOfType(current)
+
+	switch {
+	case current.Flags()&shimchecker.TypeFlagsInstantiable != noFlags:
+		return append(parts, analyzer.valuesOf(current)...)
+	case isTypeOfObject(current) && !isLibraryType(current):
+		return append(parts, analyzer.memberTypes(current)...)
+	default:
+		return parts
+	}
 }
 
 // memberTypes are the types of the fields of an object, of the values under its keys, and

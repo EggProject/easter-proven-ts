@@ -102,7 +102,8 @@ func (analyzer *Analyzer) writesTypeArguments(call *shimast.Node) bool {
 
 // hidesTypeArguments reports whether a call goes to a generic function whose type arguments were
 // written somewhere the plugin does not follow, as in tools[0](item) for [keep<Item>, keep<Row>]. The type of
-// what is called has no type parameters then, and TypeScript has dropped the conditions.
+// what is called has no type parameters then, and TypeScript has dropped the conditions. Where no
+// type arguments of the function have a condition, nothing is dropped.
 func (analyzer *Analyzer) hidesTypeArguments(call *shimast.Node) bool {
 	signature := analyzer.checker.GetResolvedSignature(call)
 	if signature == nil || signature.Declaration() == nil || analyzer.writesTypeArguments(call) {
@@ -122,7 +123,9 @@ func (analyzer *Analyzer) hidesTypeArguments(call *shimast.Node) bool {
 	return slices.ContainsFunc(typeParts(analyzer.checker.GetTypeAtLocation(calleeOf(call))),
 		func(called *shimchecker.Type) bool {
 			return slices.ContainsFunc(shimchecker.Checker_getSignaturesOfType(analyzer.checker, called, kind),
-				isInstantiated)
+				func(signature *shimchecker.Signature) bool {
+					return isInstantiated(signature) && analyzer.functionsWithConditions()[signature.Declaration()]
+				})
 		})
 }
 
@@ -130,4 +133,39 @@ func (analyzer *Analyzer) hidesTypeArguments(call *shimast.Node) bool {
 func isInstantiated(signature *shimchecker.Signature) bool {
 	return signature.Declaration() != nil && len(signature.TypeParameters()) == settings.EmptyLength &&
 		len(signature.Declaration().TypeParameters()) > settings.EmptyLength
+}
+
+// functionsWithConditions are the declarations of the generic functions that get type arguments
+// away from a call, keep<Good> or typeof keep<Good>, one of which can have a condition.
+func (analyzer *Analyzer) functionsWithConditions() map[*shimast.Node]bool {
+	if analyzer.conditioned == nil {
+		analyzer.conditioned = map[*shimast.Node]bool{}
+
+		for _, file := range analyzer.program.TSProgram.SourceFiles() {
+			if !isStandardLibraryFile(file) {
+				visitAll(file.AsNode(), analyzer.addWithConditions)
+			}
+		}
+	}
+
+	return analyzer.conditioned
+}
+
+func (analyzer *Analyzer) addWithConditions(node *shimast.Node) {
+	if node.Kind != shimast.KindExpressionWithTypeArguments && node.Kind != shimast.KindTypeQuery ||
+		!slices.ContainsFunc(node.TypeArguments(), func(argument *shimast.Node) bool {
+			return analyzer.isOpen(argument) || analyzer.containsContract(argument)
+		}) {
+		return
+	}
+
+	named := analyzer.checker.GetTypeAtLocation(node)
+	for _, signature := range slices.Concat(
+		shimchecker.Checker_getSignaturesOfType(analyzer.checker, named, shimchecker.SignatureKindCall),
+		shimchecker.Checker_getSignaturesOfType(analyzer.checker, named, shimchecker.SignatureKindConstruct),
+	) {
+		if signature.Declaration() != nil {
+			analyzer.conditioned[signature.Declaration()] = true
+		}
+	}
 }

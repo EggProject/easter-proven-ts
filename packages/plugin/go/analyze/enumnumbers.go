@@ -26,7 +26,12 @@ func (analyzer *Analyzer) checkEnumNumber(file *shimast.SourceFile, node *shimas
 
 	switch {
 	case isStep(node):
-		check.step(node)
+		// What a step gives can stand where an enum is asked for, too: return count++.
+		if !check.step(node) && !passesContext(node) {
+			check.value(node)
+		}
+	case isStored(node):
+		check.stored(node)
 	case isValueNode(node) && !passesContext(node):
 		check.value(node)
 	default:
@@ -43,11 +48,15 @@ type enumCheck struct {
 	file *shimast.SourceFile
 }
 
-// number reports an expression whose type has a number where the expected one has an enum.
-func (check *enumCheck) number(node *shimast.Node, expected *shimchecker.Type) {
-	if check.newEnumSearch().isNumberIn(check.typeOf(node), expected) {
+// number reports an expression whose type has a number where the expected one has an enum,
+// and whether it did.
+func (check *enumCheck) number(node *shimast.Node, expected *shimchecker.Type) bool {
+	isNumber := check.newEnumSearch().isNumberIn(check.typeOf(node), expected)
+	if isNumber {
 		check.reportEnumNumber(node)
 	}
+
+	return isNumber
 }
 
 // list is number for each value that an expression gives when it is iterated.
@@ -63,9 +72,9 @@ func (check *enumCheck) listed(node *shimast.Node) {
 	case shimast.KindForOfStatement:
 		check.loop(node.AsForInOrOfStatement())
 	case shimast.KindSpreadElement:
-		check.list(node.Expression(), check.checker.GetContextualType(node, wholeContext))
+		check.list(node.Expression(), check.expectedAt(node))
 	case shimast.KindShorthandPropertyAssignment:
-		check.number(node.Name(), check.checker.GetContextualType(node.Name(), wholeContext))
+		check.number(node.Name(), check.expectedAt(node.Name()))
 	default:
 	}
 }
@@ -77,7 +86,7 @@ func (check *enumCheck) members(node *shimast.Node) {
 		check.methods(node)
 	case shimast.KindYieldExpression:
 		check.yielded(node)
-	case shimast.KindCallExpression, shimast.KindNewExpression:
+	case shimast.KindCallExpression, shimast.KindNewExpression, shimast.KindTaggedTemplateExpression:
 		check.arguments(node)
 	case shimast.KindClassDeclaration, shimast.KindClassExpression:
 		check.fields(node)
@@ -87,17 +96,17 @@ func (check *enumCheck) members(node *shimast.Node) {
 
 // value is number for the place that an expression is written in.
 func (check *enumCheck) value(node *shimast.Node) {
-	expected := check.checker.GetContextualType(node, wholeContext)
+	expected := check.expectedAt(node)
 	if expected != nil && !check.combinesMembers(node, expected) {
 		check.number(node, expected)
 	}
 }
 
 // step is number for ++, -- and an operator such as +=.
-func (check *enumCheck) step(node *shimast.Node) {
-	if target, isCombined := check.enumStep(node); !isCombined {
-		check.number(node, target)
-	}
+func (check *enumCheck) step(node *shimast.Node) bool {
+	target, isCombined := check.enumStep(node)
+
+	return !isCombined && check.number(node, target)
 }
 
 // loop is list for a variable that stands before the loop: for (level of numbers).
@@ -110,7 +119,7 @@ func (check *enumCheck) loop(loop *shimast.ForInOrOfStatement) {
 // methods reports the methods and getters of an object that give a number where the type
 // of the object has an enum. The other parts of the object are expressions.
 func (check *enumCheck) methods(object *shimast.Node) {
-	expected := check.checker.GetContextualType(object, wholeContext)
+	expected := check.expectedAt(object)
 	if expected == nil {
 		return
 	}
@@ -143,40 +152,85 @@ func (check *enumCheck) yielded(node *shimast.Node) {
 }
 
 // arguments reports what the context of an argument does not show: Object.assign writes
-// the fields of its sources into its target, and a type parameter that extends an enum
-// gets the type number from the argument itself.
+// the fields of its sources into its target, a type parameter that extends an enum gets
+// the type number from the argument itself, and call and bind get the types of the
+// parameters from the arguments.
 func (check *enumCheck) arguments(call *shimast.Node) {
-	arguments := call.Arguments()
-	if len(arguments) > singleMember && writerName(calleeOf(call)) == assignMethod && check.callsStandardLibrary(call) {
-		for _, source := range arguments[singleMember:] {
-			check.number(source, check.typeOf(arguments[settings.FirstElement]))
-		}
-	}
+	check.assigned(call)
 
 	signature := check.checker.GetResolvedSignature(call)
 	if signature == nil || signature.Declaration() == nil {
 		return
 	}
 
-	parameters := signature.Declaration().Parameters()
-	for position := range min(len(parameters), len(arguments)) {
-		check.number(arguments[position], check.constraintOf(parameters[position]))
+	if receiver := signature.ThisParameter(); receiver != nil && isMemberAccess(calleeOf(call)) {
+		check.number(calleeOf(call).Expression(), shimchecker.Checker_getTypeOfSymbol(check.checker, receiver))
+	}
+
+	check.constrained(argumentsOf(call), argumentParameters(signature.Declaration()))
+}
+
+// assigned reports the sources of Object.assign.
+func (check *enumCheck) assigned(call *shimast.Node) {
+	arguments := argumentsOf(call)
+	if len(arguments) <= singleMember || writerName(calleeOf(call)) != assignMethod ||
+		!check.callsStandardLibrary(call) {
+		return
+	}
+
+	for _, source := range arguments[singleMember:] {
+		check.number(source, check.typeOf(arguments[settings.FirstElement]))
 	}
 }
 
-// constraintOf is the type that the type parameter extends that a parameter is declared
-// with, or nil.
-func (analyzer *Analyzer) constraintOf(parameter *shimast.Node) *shimchecker.Type {
-	if parameter.Symbol() == nil {
+// constrained reports the arguments that give a number to a type parameter that extends
+// an enum. A spread one can go to every parameter from its position on, and so can what
+// follows it.
+func (check *enumCheck) constrained(arguments, parameters []*shimast.Node) {
+	for position, argument := range arguments {
+		switch parameter := parameterAt(parameters, position); {
+		case parameter == nil:
+			return
+		case argument == nil:
+			// The texts of a tagged template.
+		case isSpread(argument):
+			check.spread(argument, parameters[min(position, len(parameters)-singleMember):])
+
+			return
+		default:
+			for _, declared := range check.openTypes(parameter) {
+				check.number(argument, declared)
+			}
+		}
+	}
+}
+
+func (check *enumCheck) spread(argument *shimast.Node, parameters []*shimast.Node) {
+	for _, parameter := range parameters {
+		for _, declared := range check.openTypes(parameter) {
+			check.list(argument.Expression(), declared)
+		}
+	}
+}
+
+// openTypes are the types that a parameter is declared with for one argument, where a type
+// parameter is in them. The context of the argument shows every other one.
+func (analyzer *Analyzer) openTypes(parameter *shimast.Node) []*shimchecker.Type {
+	if parameter.Symbol() == nil || parameter.Type() == nil || !analyzer.isOpen(parameter.Type()) {
 		return nil
 	}
 
 	declared := shimchecker.Checker_getTypeOfSymbol(analyzer.checker, parameter.Symbol())
-	if declared.Flags()&shimchecker.TypeFlagsTypeParameter == noFlags {
-		return nil
+	if !isRestParameter(parameter) {
+		return []*shimchecker.Type{declared}
 	}
 
-	return analyzer.checker.GetBaseConstraintOfType(declared)
+	var elements []*shimchecker.Type
+	for _, list := range analyzer.valuesOf(declared) {
+		elements = append(elements, analyzer.iterated(list)...)
+	}
+
+	return elements
 }
 
 // fields reports a field of a class that is a number where the type the class extends or

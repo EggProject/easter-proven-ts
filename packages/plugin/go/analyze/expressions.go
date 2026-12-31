@@ -344,7 +344,7 @@ func (prover *prover) propertyAccess(node *shimast.Node) value {
 	object := prover.value(access.Expression)
 	prover.obligateTakenMethod(node)
 	prover.recordChainStart(node, object)
-	prover.givenByAccessor(object, prover.analyzer.disturbedByMember(node))
+	prover.givenByAccessor(object, node)
 
 	if access.QuestionDotToken != nil || access.Name() == nil {
 		return prover.opaqueOf(node, nodeText(prover.file, node))
@@ -386,7 +386,7 @@ func (prover *prover) elementAccess(node *shimast.Node) value {
 	object := prover.value(access.Expression)
 	prover.obligateTakenMethod(node)
 	prover.recordChainStart(node, object)
-	prover.givenByAccessor(object, prover.analyzer.disturbedByMember(node))
+	prover.givenByAccessor(object, node)
 
 	index := skipOuter(access.ArgumentExpression)
 
