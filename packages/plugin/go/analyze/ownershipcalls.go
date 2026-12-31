@@ -348,14 +348,15 @@ func (walker *ownershipWalker) outsideCall(node *shimast.Node) {
 		}
 	}
 
-	for index := range lent {
-		walker.applyEffect(node, &lent[index])
-	}
-
-	// Code that is not visible can read every field of what it gets.
+	// Code that is not visible can read every field of what it gets. This goes
+	// first, because the message names the last move, and that is the one of the call.
 	for _, argument := range walker.analyzer.givenObjects(node) {
 		getters := walker.analyzer.everyAccessor(walker.analyzer.checker.GetTypeAtLocation(argument), getterMember)
 		walker.implicitly(argument, getters, nodeText(walker.file, calleeOf(node)))
+	}
+
+	for index := range lent {
+		walker.applyEffect(node, &lent[index])
 	}
 }
 
