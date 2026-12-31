@@ -155,7 +155,8 @@ func (analyzer *Analyzer) configurationsOf(importing *shimast.SourceFile) []*shi
 }
 
 // optionsAbove returns the options of the configurations above a folder that count for a file,
-// without the known ones and those of the project that is checked.
+// without the known ones. The file of the project that is checked is one of them: the adapter of a
+// bundler can check it with other options than those that stand in it and that the bundler reads.
 func (analyzer *Analyzer) optionsAbove(
 	folder string,
 	importing *shimast.SourceFile,
@@ -165,13 +166,11 @@ func (analyzer *Analyzer) optionsAbove(
 
 	name := string(importing.FileName())
 	actual := realPath(analyzer.program, name)
-	checked := optionsOf(analyzer.program, importing)
 
 	for _, nearer := range analyzer.projectFiles.configurations.above(folder) {
 		options := nearer.parsed.CompilerOptions()
-		isKnown := options.ConfigFilePath == checked.ConfigFilePath || slices.Contains(known, options)
 
-		if !isKnown && (nearer.countsFor(name) || nearer.countsFor(actual)) {
+		if !slices.Contains(known, options) && (nearer.countsFor(name) || nearer.countsFor(actual)) {
 			found = append(found, options)
 		}
 	}

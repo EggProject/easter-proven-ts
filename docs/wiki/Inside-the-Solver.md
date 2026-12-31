@@ -4,7 +4,8 @@ How the plugin finds, verifies and runs z3, how JavaScript values are written in
 
 ```mermaid
 flowchart TD
-  A["solvers.Locate: the package z3-&lt;platform&gt;, found as Node resolves a dependency of the plugin"] --> B{"Are all files there?"}
+  P["driver.PluginConfigBaseDir: the folder of the project"] --> A["solvers.Locate: the package z3-&lt;platform&gt;, found as Node resolves a dependency of the plugin"]
+  A --> B{"Are all files there?"}
   B -->|no| C["CP900, no solver runs"]
   B -->|yes| Q{"Does the program need a query?"}
   Q -->|"at the first one"| D["Binary.Isolate: copy the files into a new directory of this user, hash the bytes while writing"]
@@ -19,6 +20,7 @@ flowchart TD
 ```
 
 - **The pins are one file,** [binaries.json](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/binaries.json): for each platform the wheel of `z3-solver` on PyPI, its SHA-256, and the files with theirs. The plugin has it compiled in. [build-solver-packages.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/build-solver-packages.mjs) (`npm run solvers:build`) reads the same file, downloads the wheels and extracts the files. They are not in git.
+- **The search starts in the folder of the project,** which is not always that of the `tsconfig.json` that the plugin gets ([a configuration that the adapter wrote](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Plugin#a-tsconfigjson-outside-of-the-project)). `PluginConfigBaseDir` of ttsc reads that folder from the environment. A wrong folder there leads to no other z3, because the digests are compiled into the plugin.
 - **Nothing in a project chooses another z3:** no option, no environment variable, no `PATH`. A program that answers `unsat` to everything would prove every condition ([solver.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/solver.test.mjs)).
 - **The plugin runs the copy and never the file in the package.** `Locate` checks no digest, so nothing may run the file it names. A file that was replaced is found by the digest of the copied bytes, or it is not read any more (`TestIsolateRejectsASwapAfterLocate` and `TestIsolatedCopyIsNotAffectedByASwap` in [solvers_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/solvers_test.go)).
 - **The environment of z3 is empty** (`runScript` in [solver.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go)). On Windows, Go adds `SYSTEMROOT`.

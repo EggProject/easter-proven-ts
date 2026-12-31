@@ -124,7 +124,8 @@ jobs:
   test-go:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # On a slow runner ten minutes pass before the tests of analyze start, and go test ends those itself after twenty.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

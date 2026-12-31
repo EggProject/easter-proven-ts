@@ -188,6 +188,18 @@ func exitCodeOf(test *testing.T, command, compilerOptions string) int {
 		"export const Counter = class { private count = 0; };\n")
 }
 
+// linkPackages gives a project the packages of the repository.
+func linkPackages(test *testing.T, project string) {
+	test.Helper()
+
+	linkError := os.Symlink(
+		filepath.Join(testenvironment.RepositoryRoot(), "node_modules"), filepath.Join(project, "node_modules"),
+	)
+	if linkError != nil {
+		test.Fatal(linkError)
+	}
+}
+
 // exitCodeOfFile runs a command on a project with one file and returns its exit code.
 func exitCodeOfFile(test *testing.T, command, compilerOptions, text string) int {
 	test.Helper()
@@ -206,12 +218,7 @@ func exitCodeOfFile(test *testing.T, command, compilerOptions, text string) int 
 		}
 	}
 
-	linkError := os.Symlink(
-		filepath.Join(testenvironment.RepositoryRoot(), "node_modules"), filepath.Join(directory, "node_modules"),
-	)
-	if linkError != nil {
-		test.Fatal(linkError)
-	}
+	linkPackages(test, directory)
 
 	return run([]string{command, "--cwd=" + directory})
 }
@@ -260,6 +267,42 @@ func TestAnErrorInTheConfigurationEndsTheRun(test *testing.T) {
 	for _, command := range []string{checkCommand, buildCommand, transformCommand} {
 		if code := exitCodeOf(test, command, `"target": "ES1492"`); code != exitErrors {
 			test.Errorf(exitCodeMessage, command, exitErrors, code)
+		}
+	}
+}
+
+// TestAGeneratedConfigurationStandsForThatOfTheProject verifies that the plugin finds z3 and the
+// packages of the types in the project when it gets a tsconfig.json from another folder, as the
+// adapter for Vite writes one for "resolve.alias", and that a wrong program is still an error.
+// ttsc names the project in environment variables, so the test does not run in parallel.
+func TestAGeneratedConfigurationStandsForThatOfTheProject(test *testing.T) {
+	testenvironment.Z3(test)
+
+	project, generated := test.TempDir(), test.TempDir()
+	authored := filepath.Join(project, settings.ConfigurationFile)
+
+	writeFiles(test, project, map[string]string{
+		settings.ConfigurationFile: `{ "compilerOptions": { "strict": true, "types": ["node"] },` +
+			` "files": ["main.ts"] }`,
+	})
+	writeFiles(test, generated, map[string]string{
+		settings.ConfigurationFile: `{ "extends": "` + filepath.ToSlash(authored) + `" }`,
+	})
+	linkPackages(test, project)
+	test.Setenv(driver.PluginConfigDirEnv, project)
+	test.Setenv(driver.SemanticConfigPathEnv, authored)
+
+	for text, want := range map[string]int{
+		"export function add(first: number, second: number): number { return first + second; }\n": exitSuccess,
+		"export function first(texts: readonly string[]): string { return texts[0]!; }\n":         exitErrors,
+	} {
+		writeFiles(test, project, map[string]string{"main.ts": text})
+
+		code := run([]string{
+			transformCommand, "--cwd=" + project, "--tsconfig=" + filepath.Join(generated, settings.ConfigurationFile),
+		})
+		if code != want {
+			test.Errorf(exitCodeMessage, text, want, code)
 		}
 	}
 }

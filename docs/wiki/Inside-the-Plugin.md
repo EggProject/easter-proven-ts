@@ -54,6 +54,24 @@ flowchart TD
 - **With `graph`, the adapter compares only what the JSON names,** and no longer every file of the project. A file that the analysis reads and nobody names would leave an old result in use. `programGraph` in [programgraph.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/programgraph.go) therefore takes every question that was asked of the file system of the program from ttsc (`CompilerObservations`), with its answer, also "there is no such file". New code of the analysis needs no list of its own as long as it asks `program.FS` (`TestWhatTheAnalysisAsksIsInTheGraph`). The program for the JavaScript of packages has another file system, so its files stand in `hostInputs` ([Inside the prover](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover)).
 - **The list of a folder counts only when the analysis asked for it.** TypeScript lists every folder of the project to find its files, and a bundler writes files there during a build, for example `.next`. As an input, such a list would change in every build, so `programGraph` does not add it (`TestAFolderThatOnlyTypeScriptListedIsNotInTheGraph`). `askedQuestions` tells the two apart: it stands in `program.FS`, because the document in which ttsc keeps what a build has read answers the second list of a folder itself (`TestWhatTheAnalysisAsksIsInTheGraphOfABuild`). ttsc itself gives the list with a folder that is also the place of an import, and the adapter leaves it out. In a project with content mappers, `CompilerObservations` calls its answers incomplete in every run and leaves out a path with two answers, so there `programGraph` looks for a question of the analysis that has no answer (`TestAContentMapperHidesNoChangedInput`). A new source file is found by the patterns of `include`, which ttsc puts into `graph.membership`.
 
+### A `tsconfig.json` outside of the project
+
+With [`resolve.alias`](https://vite.dev/config/shared-options.html#resolve-alias) of Vite, or with the option `compilerOptions` of the adapter, the adapter of ttsc [writes a `tsconfig.json`](https://github.com/samchon/ttsc/blob/v0.41.2/packages/unplugin/src/core/transform/tsconfig/createTransformTsconfig.ts) into a temporary folder. It extends that of the project and adds the paths of the alias, but [none for a regular expression, a relative path or the name of a package](https://github.com/samchon/ttsc/blob/v0.41.2/packages/unplugin/src/core/transform/alias/createAliasPaths.ts). The plugin gets it as `--tsconfig`, and ttsc names the project in two environment variables:
+
+```mermaid
+flowchart TD
+  A["The adapter has an alias or compilerOptions"] --> B["It writes a tsconfig.json into a temporary folder"]
+  B --> C["TTSC_SEMANTIC_CONFIG_PATH: the tsconfig.json of the project"]
+  B --> D["TTSC_PLUGIN_CONFIG_DIR: its folder"]
+  C --> E["loadProgram: TypeScript takes the options of the written file, and the folder of the one of the project"]
+  D --> F["solvers.Locate starts there"]
+```
+
+- **Never take the folder of `--tsconfig` for that of the project.** z3 was looked for there, and the build ended with `CP900`. TypeScript looked for the packages of [`types`](https://www.typescriptlang.org/tsconfig/types.html) there, and the build ended with `TS2688`.
+- **ttsc reads neither variable by itself for a plugin with a program of its own.** `loadProgram` and `analyzeProgram` in [main.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go) do it, for the analysed program and for the one that is written. The program for the JavaScript of packages has a configuration of its own and gets neither.
+- **The options of the written file do not replace those that a bundler reads.** The program has the options of the written file under the name of the `tsconfig.json` of the project, and Rolldown [reads that file itself](https://rolldown.rs/reference/InputOptions.tsconfig). `optionsAbove` in [nearerconfigurations.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/nearerconfigurations.go) therefore follows the options that stand in it too, such as `paths` (`TestConfigurationWithReplacedOptions`).
+- `TestAGeneratedConfigurationStandsForThatOfTheProject` in [main_internal_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main_internal_test.go) holds both, and the example [vanilla-vite](https://github.com/EggProject/easter-proven-ts/blob/main/examples/vanilla-vite/vite.config.ts) builds with an alias.
+
 ## The parts
 
 | Part                                                                                                                        | Task                                                                                                                                                                                 |
