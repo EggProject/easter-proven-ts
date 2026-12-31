@@ -19,6 +19,9 @@ type endAnswers struct {
 	otherGrowths map[*shimast.Node]*growth
 	// uses remembers for each file where its variables are named (usesOf).
 	uses map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node
+	// pageWriting are the functions that change only what the platform keeps, nil until they are asked
+	// for (changesPage).
+	pageWriting map[string]endingFunction
 	// accessors are the places that give a member code of its own, by its name, once
 	// read.
 	accessors map[string][]memberCode
@@ -70,6 +73,7 @@ func newEndAnswers() endAnswers {
 		growths:          map[*shimast.Node]*growth{},
 		otherGrowths:     map[*shimast.Node]*growth{},
 		uses:             map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node{},
+		pageWriting:      nil,
 		accessors:        nil,
 		hiding:           map[*shimast.Node]bool{},
 		givenGlobals:     map[string]bool{},

@@ -40,5 +40,14 @@ func coupledPrograms() []growingProgram {
 			end: "export function sum(values: number[], way: Way): number {\n  let count = 0;\n" +
 				"  for (const value of values) { count = call#(values, way, value); }\n  return count;\n}\n",
 		},
+		{
+			name: "a circle of functions that walk a tree", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "interface Part { readonly name: string; readonly parts: readonly Part[] }\n" +
+				"export function count0(part: Part): number { return last(part); }\n",
+			step: "export function count#(part: Part): number {\n  let sum = part.name.length;\n" +
+				"  for (const inner of part.parts) { sum += count#-(inner); }\n  return sum;\n}\n",
+			end: "function last(part: Part): number {\n  let sum = 0;\n" +
+				"  for (const inner of part.parts) { sum += count#(inner); }\n  return sum;\n}\n",
+		},
 	}
 }

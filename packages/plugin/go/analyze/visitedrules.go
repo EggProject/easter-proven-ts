@@ -705,16 +705,31 @@ func (found *structures) recursionEndsVisited(part *recursivePart) bool {
 	}
 
 	proof, runs := newVisitedProof(walk), found.runsOf(part)
+	calling := partsAround(runs)
 	unpaid := slices.DeleteFunc(slices.Clone(runs), func(run graphRun) bool {
-		return proof.isPaid(run.site, map[*shimast.Node]bool{}) || proof.isPaidInside(run, runs)
+		return proof.isPaid(run.site, map[*shimast.Node]bool{}) || proof.isPaidInside(run, calling)
 	})
 
 	return len(unpaid) < len(runs) && !hasCircle(unpaid)
 }
 
+// partsAround are the places of some calls and every node around them, so that a node with a call in it is
+// found at once. The part of the call graph can have as many calls as functions.
+func partsAround(runs []graphRun) map[*shimast.Node]bool {
+	around := map[*shimast.Node]bool{}
+
+	for _, run := range runs {
+		for node := run.site; node != nil && !around[node]; node = node.Parent {
+			around[node] = true
+		}
+	}
+
+	return around
+}
+
 // isPaidInside reports whether a call gives a value that is not in a Set to a function that puts it
-// there before it makes a call of the walk.
-func (proof *visitedProof) isPaidInside(run graphRun, runs []graphRun) bool {
+// there before it makes a call of the walk. The calls stand in the nodes of calling.
+func (proof *visitedProof) isPaidInside(run graphRun, calling map[*shimast.Node]bool) bool {
 	if !run.direct || !isCode(run.code) || run.site.Kind != shimast.KindCallExpression ||
 		run.code.Body().Kind != shimast.KindBlock || makesGenerator(run.code) {
 		return false
@@ -723,9 +738,7 @@ func (proof *visitedProof) isPaidInside(run graphRun, runs []graphRun) bool {
 	// The first statement that pays or goes on decides.
 	statements := run.code.Body().AsBlock().Statements.Nodes
 	index := slices.IndexFunc(statements, func(statement *shimast.Node) bool {
-		return proof.paysAt(run, statement) || slices.ContainsFunc(runs, func(other graphRun) bool {
-			return isInside(other.site, statement)
-		})
+		return proof.paysAt(run, statement) || calling[statement]
 	})
 
 	return index != notFound && proof.paysAt(run, statements[index])
@@ -796,15 +809,14 @@ func (proof *visitedProof) givenBy(run graphRun, read reading) (reading, bool) {
 // hasCircle reports whether some calls can follow each other without an end.
 func hasCircle(runs []graphRun) bool {
 	following := map[*shimast.Node][]*shimast.Node{}
-	for _, run := range runs {
+	codes := make([]*shimast.Node, len(runs))
+
+	for index, run := range runs {
+		codes[index] = run.from
 		following[run.from] = append(following[run.from], run.code)
 	}
 
-	return slices.ContainsFunc(runs, func(start graphRun) bool {
-		reached := reachedFrom([]*shimast.Node{start.code}, func(code *shimast.Node) []*shimast.Node {
-			return following[code]
-		})
+	parts := partsOfCalls(codes, following)
 
-		return reached[start.from]
-	})
+	return slices.ContainsFunc(runs, func(run graphRun) bool { return parts[run.from] == parts[run.code] })
 }

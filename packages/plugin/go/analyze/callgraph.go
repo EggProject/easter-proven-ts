@@ -102,9 +102,9 @@ func (runs *sharedRuns) add(code *shimast.Node) {
 	}
 }
 
-// join adds the codes, also the later ones, to other shared edges.
+// join adds the codes, also the later ones, to other shared edges. Nobody joins the same two again.
 func (runs *sharedRuns) join(outer *sharedRuns) {
-	if runs != outer && !slices.Contains(runs.outer, outer) {
+	if runs != outer {
 		runs.outer = append(runs.outer, outer)
 		for _, code := range runs.codes {
 			outer.add(code)
@@ -396,17 +396,31 @@ func (graph *callGraph) newRuns(code *shimast.Node, seen map[*shimast.Node]bool)
 	}
 
 	var found []*shimast.Node
+
 	for _, run := range graph.runs[code] {
-		found = append(found, run.code)
+		if !wasSeen(run.code) {
+			found = append(found, run.code)
+		}
 	}
 
 	for _, shared := range graph.shared[code] {
 		if !wasSeen(shared.runs.place) {
-			found = append(found, shared.runs.codes...)
+			found = appendUnless(found, shared.runs.codes, wasSeen)
 		}
 	}
 
-	return slices.DeleteFunc(found, wasSeen)
+	return found
+}
+
+// appendUnless appends the codes for which leaves is false.
+func appendUnless(found, codes []*shimast.Node, leaves func(code *shimast.Node) bool) []*shimast.Node {
+	for _, code := range codes {
+		if !leaves(code) {
+			found = append(found, code)
+		}
+	}
+
+	return found
 }
 
 // component is the strongly connected part of a code, or nil when the code

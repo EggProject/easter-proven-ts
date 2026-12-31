@@ -21,12 +21,7 @@ import (
 
 // endsByStates decides the size-change principle for the truth values beside the sizes of some changes,
 // which stand in the order of the calls.
-func (found *structures) endsByStates(runs []graphRun, changesOf func() []*sizeChange) bool {
-	given := make([][]stateChange, settings.EmptyLength, len(runs))
-	for _, run := range runs {
-		given = append(given, found.statesGiven(run))
-	}
-
+func endsByStates(given [][]stateChange, changesOf func() []*sizeChange) bool {
 	numbers := &stateNumbers{reached: reachedValues(slices.Concat(given...)), known: map[stateSize]int{}}
 	if len(numbers.reached) == settings.EmptyLength {
 		return false
@@ -41,6 +36,16 @@ func (found *structures) endsByStates(runs []graphRun, changesOf func() []*sizeC
 	}
 
 	return alwaysFalls(changes)
+}
+
+// statesOf are the changes of the parameters at each of some calls.
+func (found *structures) statesOf(runs []graphRun) [][]stateChange {
+	given := make([][]stateChange, len(runs))
+	for index, run := range runs {
+		given[index] = found.statesGiven(run)
+	}
+
+	return given
 }
 
 // stateNumbers gives each truth value a number of its own beside those of the sizes.

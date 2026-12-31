@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"slices"
+	"sync"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -31,7 +32,7 @@ func (found *structures) provesPart(part *recursivePart) (bool, *obstacle) {
 
 	runs := found.runsOf(part)
 
-	arcs := neededArcs(part, found.arcsOf(part), func(arcs []partArc) bool { return found.heightsFall(runs, arcs) })
+	arcs := neededArcs(part, found.arcsOf(part), found.heightsFall(runs))
 	if arcs == nil {
 		return false, nil
 	}
@@ -109,21 +110,39 @@ func neededArcs(part *recursivePart, arcs []partArc, endsWith func(arcs []partAr
 		return nil
 	}
 
-	for _, code := range part.codes {
-		for _, parameter := range variablesGiven(code) {
-			if fewer := arcsWithout(arcs, parameter); endsWith(fewer) {
-				arcs = fewer
-			}
+	for _, parameter := range parametersIn(part, arcs) {
+		if fewer := arcsWithout(arcs, parameter); endsWith(fewer) {
+			arcs = fewer
 		}
 	}
 
 	return arcs
 }
 
-// heightsFall reports whether the heights of the parameters, with what the calls do once, end the calls.
-func (found *structures) heightsFall(runs []graphRun, arcs []partArc) bool {
-	return alwaysFalls(heightChanges(runs, arcs)) ||
-		found.endsByStates(runs, func() []*sizeChange { return heightChanges(runs, arcs) })
+// parametersIn are the parameters of a part that get or give something.
+func parametersIn(part *recursivePart, arcs []partArc) []*shimast.Node {
+	named := map[*shimast.Node]bool{}
+	for _, arc := range arcs {
+		named[arc.from], named[arc.into] = true, true
+	}
+
+	parameters := make([]*shimast.Node, settings.EmptyLength, len(named))
+	for _, code := range part.codes {
+		parameters = append(parameters, variablesGiven(code)...)
+	}
+
+	return slices.DeleteFunc(parameters, func(parameter *shimast.Node) bool { return !named[parameter] })
+}
+
+// heightsFall gives the question whether the heights of the parameters, with what the calls do once, end the
+// calls. It is asked again for each parameter that is left out, and what the calls do once stays the same.
+func (found *structures) heightsFall(runs []graphRun) func(arcs []partArc) bool {
+	states := sync.OnceValue(func() [][]stateChange { return found.statesOf(runs) })
+
+	return func(arcs []partArc) bool {
+		return alwaysFalls(heightChanges(runs, arcs)) ||
+			endsByStates(states(), func() []*sizeChange { return heightChanges(runs, arcs) })
+	}
 }
 
 // arcsWithout leaves out what a parameter gets and gives.
@@ -138,13 +157,16 @@ func arcsWithout(arcs []partArc, parameter *shimast.Node) []partArc {
 func heightChanges(runs []graphRun, arcs []partArc) []*sizeChange {
 	changes := make([]*sizeChange, settings.EmptyLength, len(runs))
 
+	arcsOfRun := map[graphRun][]partArc{}
+	for _, arc := range arcs {
+		arcsOfRun[arc.run] = append(arcsOfRun[arc.run], arc)
+	}
+
 	for _, run := range runs {
 		change := &sizeChange{from: run.from, into: run.code, arcs: map[changeArc]bool{}}
 
-		for _, arc := range arcs {
-			if arc.run == run {
-				change.arcs[changeArc{from: positionOf(arc.from), into: positionOf(arc.into)}] = arc.isLower
-			}
+		for _, arc := range arcsOfRun[run] {
+			change.arcs[changeArc{from: positionOf(arc.from), into: positionOf(arc.into)}] = arc.isLower
 		}
 
 		changes = append(changes, change)

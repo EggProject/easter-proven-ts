@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -20,11 +21,16 @@ const pageLibrary = "lib.dom."
 func (analyzer *Analyzer) changesPage(call, object *shimast.Node) bool {
 	name := analyzer.libraryCall(call)
 
-	return name != "" && slices.ContainsFunc(pageWriters(), func(group endingGroup) bool {
-		_, isWriter := group.members()[name]
+	if analyzer.pageWriting == nil {
+		analyzer.pageWriting = map[string]endingFunction{}
+		for _, group := range pageWriters() {
+			maps.Copy(analyzer.pageWriting, group.members())
+		}
+	}
 
-		return isWriter
-	}) && analyzer.belongsToPage(object) && analyzer.givenFlow().isChecked(object)
+	_, isWriter := analyzer.pageWriting[name]
+
+	return isWriter && analyzer.belongsToPage(object) && analyzer.givenFlow().isChecked(object)
 }
 
 // writesPage reports whether a write gives a member of the page, such as textContent, a value that
