@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -28,6 +27,49 @@ type contextArgument struct {
 	isLater bool
 }
 
+// parameterMeaning is what one parameter stands for in the code of a called function: an argument, or
+// nil when it can stand for every value, and whether that is a value of a later call.
+type parameterMeaning struct {
+	parameter *shimast.Symbol
+	argument  *shimast.Node
+	isLater   bool
+}
+
+// lend gives the parameters of a called function their meaning, and returns what they stood for before.
+// Only what changes is written down, as the trail of Prolog does it
+// (https://arxiv.org/abs/cs/0601003): a copy of all parameters at every call made the
+// work grow with the square of the depth of the calls.
+func (growth *growthSearch) lend(meanings []parameterMeaning) []parameterMeaning {
+	before := make([]parameterMeaning, settings.EmptyLength, len(meanings))
+
+	for _, meaning := range meanings {
+		symbol := meaning.parameter
+		before = append(before, parameterMeaning{
+			parameter: symbol, argument: growth.lent[symbol], isLater: growth.laterValues[symbol],
+		})
+		growth.mean(meaning)
+	}
+
+	slices.Reverse(before)
+
+	return before
+}
+
+// mean writes down what one parameter stands for.
+func (growth *growthSearch) mean(meaning parameterMeaning) {
+	if meaning.argument == nil {
+		delete(growth.lent, meaning.parameter)
+	} else {
+		growth.lent[meaning.parameter] = meaning.argument
+	}
+
+	if meaning.isLater {
+		growth.laterValues[meaning.parameter] = true
+	} else {
+		delete(growth.laterValues, meaning.parameter)
+	}
+}
+
 // inFunction searches the code of a function that is called, with its parameters
 // standing for the arguments.
 func (growth *growthSearch) inFunction(call, function *shimast.Node) {
@@ -35,14 +77,13 @@ func (growth *growthSearch) inFunction(call, function *shimast.Node) {
 		return
 	}
 
-	lent, arguments := growth.lentTo(call, function)
-	laterValues := growth.laterValuesOf(call, function)
+	meanings, arguments := growth.lentTo(call, function)
 
-	growth.inContext(function, lent, arguments, func() {
-		outer, wasLater := growth.laterValues, growth.isLaterCall
-		growth.laterValues, growth.isLaterCall = laterValues, wasLater || growth.isAroundTraversal(function)
+	growth.inContext(function, meanings, arguments, func() {
+		wasLater := growth.isLaterCall
+		growth.isLaterCall = wasLater || growth.isAroundTraversal(function)
 
-		defer func() { growth.laterValues, growth.isLaterCall = outer, wasLater }()
+		defer func() { growth.isLaterCall = wasLater }()
 
 		if function.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags {
 			growth.inSettled(call)
@@ -61,34 +102,38 @@ func (growth *growthSearch) inHidden(function *shimast.Node, search func()) {
 	wasHidden := growth.isHidden
 	growth.isHidden = true
 
-	lent := maps.Clone(growth.lent)
+	var meanings []parameterMeaning
 
 	if shimast.IsFunctionLike(function) {
 		for _, parameter := range function.Parameters() {
-			delete(lent, parameter.Symbol())
+			symbol := parameter.Symbol()
+			meanings = append(meanings, parameterMeaning{
+				parameter: symbol, argument: nil, isLater: growth.laterValues[symbol],
+			})
 		}
 	}
 
-	growth.inContext(function, lent, nil, search)
+	growth.inContext(function, meanings, nil, search)
 
 	growth.isHidden = wasHidden
 }
 
 // inContext searches the code of a function for one meaning of its parameters, once.
 func (growth *growthSearch) inContext(
-	function *shimast.Node, lent map[*shimast.Symbol]*shimast.Node, arguments []contextArgument, search func(),
+	function *shimast.Node, meanings []parameterMeaning, arguments []contextArgument, search func(),
 ) {
 	if !growth.entersWith(function, arguments) {
 		return
 	}
 
-	outer, context, wasRunning := growth.lent, growth.context, growth.running[function]
+	before, context, wasRunning := growth.lend(meanings), growth.context, growth.running[function]
 	growth.contexts++
-	growth.lent, growth.context, growth.running[function] = lent, growth.contexts, true
+	growth.context, growth.running[function] = growth.contexts, true
 
 	search()
 
-	growth.lent, growth.context, growth.running[function] = outer, context, wasRunning
+	growth.context, growth.running[function] = context, wasRunning
+	growth.lend(before)
 }
 
 // enters reports whether the code of a class still has to be searched, and records that it was.
@@ -123,12 +168,10 @@ func (growth *growthSearch) entersWith(code *shimast.Node, arguments []contextAr
 // lentTo is what the parameters stand for in the code of a function that a call runs. A function
 // that calls itself gets further values with every call, so a parameter is known there only when
 // it hands on what it has got.
-func (growth *growthSearch) lentTo(
-	call, function *shimast.Node,
-) (map[*shimast.Symbol]*shimast.Node, []contextArgument) {
-	lent := maps.Clone(growth.lent)
+func (growth *growthSearch) lentTo(call, function *shimast.Node) ([]parameterMeaning, []contextArgument) {
 	isFull := len(growth.functions[function])+len(growth.hidden[function]) >= contextLimit
 
+	meanings := make([]parameterMeaning, settings.EmptyLength, len(function.Parameters()))
 	arguments := make([]contextArgument, settings.EmptyLength, len(function.Parameters()))
 
 	for _, parameter := range function.Parameters() {
@@ -137,16 +180,12 @@ func (growth *growthSearch) lentTo(
 			argument = nil
 		}
 
-		if argument == nil {
-			delete(lent, symbol)
-		} else {
-			lent[symbol] = argument
-		}
-
-		arguments = append(arguments, growth.identified(argument).with(growth.isLaterArgument(call, parameter)))
+		isLater := growth.isLaterArgument(call, parameter)
+		meanings = append(meanings, parameterMeaning{parameter: symbol, argument: argument, isLater: isLater})
+		arguments = append(arguments, growth.identified(argument).with(isLater))
 	}
 
-	return lent, arguments
+	return meanings, arguments
 }
 
 // with says of an argument whether it is a value of a later call. One that is not followed is none.
@@ -176,19 +215,6 @@ func (growth *growthSearch) isOfLaterCall(expression *shimast.Node) bool {
 	default:
 		return growth.isLaterCall && root.symbol == growth.root.symbol
 	}
-}
-
-// laterValuesOf are the parameters of a function that get a value of a later call.
-func (growth *growthSearch) laterValuesOf(call, function *shimast.Node) map[*shimast.Symbol]bool {
-	later := maps.Clone(growth.laterValues)
-
-	for _, parameter := range function.Parameters() {
-		if symbol := parameter.Symbol(); symbol != nil {
-			later[symbol] = growth.isLaterArgument(call, parameter)
-		}
-	}
-
-	return later
 }
 
 // isLaterArgument is isOfLaterCall for what a call gives a parameter.
