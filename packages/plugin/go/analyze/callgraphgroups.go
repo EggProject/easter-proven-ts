@@ -290,10 +290,21 @@ func (flow *programFlow) listGroup(group *entity) *entity {
 	reached := newCell()
 	lists := flow.groupOf(reached)
 	flow.groups.lists[group], flow.groups.lists[lists] = lists, lists
-	flow.move(group.held.cell, reached)
-	flow.each(reached, func(held *entity) {
+
+	// A group in it has the elements of its own lists already, so nobody walks them again here.
+	add := func(held *entity) {
+		if held.kind == groupEntity {
+			held = flow.listGroup(held)
+		}
+
+		if held != lists {
+			flow.put(reached, held)
+		}
+	}
+	flow.eachOrGroup(group.held.cell, add)
+	flow.eachOrGroup(reached, func(held *entity) {
 		if flow.convertsElements(held) {
-			flow.move(flow.member(held, elementsName), reached)
+			flow.eachOrGroup(flow.member(held, elementsName), add)
 		}
 	})
 
@@ -306,7 +317,7 @@ func (flow *programFlow) groupContents(group *entity) *valueCell {
 	if !found {
 		contents = newCell()
 		flow.groups.contents[group] = contents
-		flow.each(group.held.cell, func(held *entity) { flow.membersOf(held, contents) })
+		flow.eachOrGroup(group.held.cell, func(held *entity) { flow.membersOf(held, contents) })
 	}
 
 	return contents
@@ -318,7 +329,7 @@ func (flow *programFlow) groupElements(group *entity) *valueCell {
 	if !found {
 		elements = newCell()
 		flow.groups.elements[group] = elements
-		flow.each(group.held.cell, func(held *entity) { flow.elementsOf(held, elements) })
+		flow.eachOrGroup(group.held.cell, func(held *entity) { flow.elementsOf(held, elements) })
 	}
 
 	return elements
