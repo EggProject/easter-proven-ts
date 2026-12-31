@@ -1,0 +1,1 @@
+export function f(items: number[]): number { function* more(): Generator<number> { items.push(1); yield 1; } let n = 0; for (const item of items) { const [one] = more(); n += item + (one ?? 0); } return n; }

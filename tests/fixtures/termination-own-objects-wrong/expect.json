@@ -493,6 +493,50 @@
         "file": "src/collection-taken.ts",
         "line": 1,
         "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-adds.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-generator-push.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over items in f."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/first-generator-push.ts",
+        "line": 1,
+        "contains": [
+          "items is used after it was captured by the function at src/first-generator-push.ts:1, which can run after f returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-other.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-second.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-unknown.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over items in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-values.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in f."]
       }
     ]
   }
