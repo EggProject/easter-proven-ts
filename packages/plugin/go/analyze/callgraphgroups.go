@@ -441,7 +441,8 @@ func (flow *programFlow) share(calls *sharedCalls, function *entity, receivers *
 	call := &callFlow{
 		site: function.node, runner: function.node, receiver: receivers, result: calls.result,
 		entered: nil, values: nil, arguments: calls.arguments, missing: nil,
-		known: false, outside: false, unknown: false, spread: function.bound, direct: false, constructs: false,
+		known: false, outside: false, unknown: false, runsGroup: false, spread: function.bound, direct: false,
+		constructs: false,
 	}
 
 	calls.runs.add(function.node)

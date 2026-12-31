@@ -449,3 +449,12 @@ export function f(): void { window.addEventListener('go', run); run(); }
 want: [CP200] End not proven for
 function run(): void { const made: Node = document.implementation.createDocument("http://www.w3.org/1999/xhtml", "html:script").firstChild!; document.body.append(made); made.textContent = 'window.dispatchEvent(new Event("go"))'; }
 export function f(): void { window.addEventListener('go', run); run(); }
+
+=== click of own elements behind functions of the library
+want: [CP200] End not proven for the recursion (anonymous function) -> click -> (anonymous function)
+let press: () => void = (): void => {};
+export function connect(given: { readonly element: HTMLElement }): void { const button: HTMLElement = given.element; press = (): void => { button.click(); }; }
+export class Plain extends HTMLElement { public override click: () => void = Date.now; }
+export class First extends HTMLElement { public first: number = 1; public override click: () => void = Date.now; }
+export class Second extends HTMLElement { public second: number = 1; public override click: () => void = (): void => { press(); }; }
+export class Third extends HTMLElement { public third: number = 1; public override click: () => void = (): void => { press(); }; }

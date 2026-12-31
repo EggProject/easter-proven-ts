@@ -29,6 +29,9 @@ type callFlow struct {
 	known   bool
 	outside bool
 	unknown bool
+	// runsGroup says that it runs functions of the project which a group has. They run by shared edges and
+	// do not stand in values.
+	runsGroup bool
 	// spread says that every argument can go to every parameter.
 	spread bool
 	direct bool
@@ -47,7 +50,8 @@ func (flow *programFlow) newCall(site *shimast.Node, receiver, result *valueCell
 	return &callFlow{
 		site: site, runner: flow.runnerOf(site), receiver: receiver, result: result,
 		entered: nil, values: nil, arguments: noArguments(), missing: nil,
-		known: false, outside: false, unknown: false, spread: false, direct: false, constructs: false,
+		known: false, outside: false, unknown: false, runsGroup: false, spread: false, direct: false,
+		constructs: false,
 	}
 }
 
@@ -822,7 +826,7 @@ func (flow *programFlow) enterTogether(call *callFlow, group *entity) {
 		flow.move(argument, calls.arguments[position])
 	}
 
-	flow.each(calls.functions, func(*entity) { call.known = true })
+	flow.each(calls.functions, func(*entity) { call.known, call.runsGroup = true, true })
 	flow.move(calls.result, call.result)
 	flow.each(together.others, func(target *entity) { flow.enter(call, target) })
 	flow.graph.addShared(sharedRun{from: call.runner, site: call.site, runs: calls.runs, isCall: call.direct})

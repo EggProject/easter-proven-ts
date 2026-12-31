@@ -49,7 +49,7 @@ func (graph *callGraph) callsAt(site *shimast.Node) *placeCalls {
 func (flow *programFlow) noteCall(call *callFlow) {
 	isOutside := func(held *entity) bool { return held.kind == outsideEntity }
 
-	if slices.ContainsFunc(call.values, func(held *entity) bool {
+	if call.runsGroup || slices.ContainsFunc(call.values, func(held *entity) bool {
 		return held.kind != libraryEntity && held.kind != objectEntity
 	}) {
 		// Another function than the one of the page can run there.
