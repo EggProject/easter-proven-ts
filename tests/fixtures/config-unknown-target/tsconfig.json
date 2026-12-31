@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target": "ES1492",
+    "module": "commonjs",
+    "strict": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "plugins": [{ "transform": "@easter-proven-ts/plugin" }]
+  },
+  "include": ["src"]
+}

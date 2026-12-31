@@ -294,12 +294,17 @@ func TestDeclarationErrorBehindTextOfAnotherPlugin(test *testing.T) {
 
 	loadOptions.SourcePreamble = "/** A banner.\n */\n"
 
-	program, _, loadError := driver.LoadProgram(
+	program, parseDiagnostics, loadError := driver.LoadProgram(
 		directory, filepath.Join(directory, settings.ConfigurationFile), loadOptions,
 	)
 	if loadError != nil {
 		test.Fatal(loadError)
 	}
+
+	if len(parseDiagnostics) > settings.EmptyLength {
+		test.Fatalf("configuration diagnostics: %+v", parseDiagnostics)
+	}
+
 	defer closeProgram(test, program)
 
 	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}

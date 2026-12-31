@@ -1,6 +1,7 @@
 package main
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -8,6 +9,7 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
+	"github.com/samchon/ttsc/packages/ttsc/driver/diagnosticcompletion"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/analyze"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
@@ -137,38 +139,45 @@ func TestTheBuildParsesOnlyTheRewrittenFiles(test *testing.T) {
 
 	commandFlags := writtenProject(test)
 
+	files := newReadOnceFiles()
+
 	var loadOptions driver.LoadProgramOptions
 
-	loaded, found := loadProgram(commandFlags, &loadOptions)
+	loadOptions.FS = files
+
+	program, found := loadProgram(commandFlags, &loadOptions, diagnosticcompletion.Request{})
 	if !found {
 		test.Fatal("the program does not load")
 	}
-	defer loaded.close()
+	defer closeProgram(program)
 
 	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
-	analyzer := analyze.New(loaded.program, commandFlags.workingDirectory, configuration.Defaults(), solver)
+	analyzer := analyze.New(program, commandFlags.workingDirectory, configuration.Defaults(), solver)
 	analyzer.TypeScriptDiagnostics()
 
-	rewritten, found := loadRewritten(commandFlags, loaded.program, analyzer.Run())
+	rewritten, found := loadRewritten(commandFlags, program, files, analyzer.Run())
 	if !found {
 		test.Fatal("the rewritten program does not load")
 	}
-	defer rewritten.close()
+	defer closeProgram(rewritten)
 
 	foreign := filepath.ToSlash(filepath.Join(commandFlags.workingDirectory, foreignFile))
 	checked := filepath.ToSlash(filepath.Join(commandFlags.workingDirectory, checkedFile))
-	analysed, files := filesOf(loaded.program), filesOf(rewritten.program)
+	analysed, emitted := filesOf(program), filesOf(rewritten)
 
 	if file := analysed[foreign]; file == nil || file.CheckJsDirective != nil {
 		test.Error("want the file of the package in the program, without a directive")
 	}
 
 	for name, file := range analysed {
-		if isShared := files[name] == file; isShared == (name == checked) {
+		if isShared := emitted[name] == file; isShared == (name == checked) {
 			test.Errorf("%s: the build has the analysed file: %t", name, isShared)
 		}
 	}
 }
+
+// exitCodeMessage is the message for a command that ends with another exit code.
+const exitCodeMessage = "%s: want exit code %d, got %d"
 
 // exitCodeOf runs a command on a project with one file, which gives an error only to a
 // declaration file, and returns its exit code.
@@ -219,7 +228,7 @@ func TestTheBundlerCommandWritesNoDeclarationFile(test *testing.T) {
 		`"declaration": true, "noEmit": true`: exitErrors,
 	} {
 		if code := exitCodeOf(test, transformCommand, options); code != want {
-			test.Errorf("%s: want exit code %d, got %d", options, want, code)
+			test.Errorf(exitCodeMessage, options, want, code)
 		}
 	}
 }
@@ -238,17 +247,111 @@ func TestTheChecksBuildWithTheLibraryOfTheProject(test *testing.T) {
 		options := `"noEmitOnError": true, "outDir": "dist", "rootDir": ".", "module": "esnext", ` +
 			`"target": "` + target + `"`
 		if code := exitCodeOfFile(test, buildCommand, options, text); code != exitSuccess {
-			test.Errorf("%s: want exit code %d, got %d", target, exitSuccess, code)
+			test.Errorf(exitCodeMessage, target, exitSuccess, code)
 		}
 	}
 }
 
-// TestAnErrorInTheConfigurationEndsTheRun verifies that a configuration without a
-// program is reported, and that closing the missing program does not panic.
+// TestAnErrorInTheConfigurationEndsTheRun verifies that every command reports a
+// configuration without a program, and does not use the missing program.
 func TestAnErrorInTheConfigurationEndsTheRun(test *testing.T) {
 	test.Parallel()
 
-	if code := exitCodeOf(test, checkCommand, `"listFilesOnly": true`); code != exitErrors {
-		test.Errorf("want exit code %d, got %d", exitErrors, code)
+	for _, command := range []string{checkCommand, buildCommand, transformCommand} {
+		if code := exitCodeOf(test, command, `"target": "ES1492"`); code != exitErrors {
+			test.Errorf(exitCodeMessage, command, exitErrors, code)
+		}
+	}
+}
+
+// buildResult is the exit code of a build and the files that it wrote.
+type buildResult struct {
+	written map[string]string
+	code    int
+}
+
+// builtAfterAChange analyses the project, writes other files into it, and builds it from
+// the files that the function chooses.
+func builtAfterAChange(
+	test *testing.T, changed map[string]string, choose func(analysed *readOnceFiles) *readOnceFiles,
+) buildResult {
+	test.Helper()
+
+	commandFlags := writtenProject(test)
+	files := newReadOnceFiles()
+
+	var loadOptions driver.LoadProgramOptions
+
+	loadOptions.FS = files
+
+	program, found := loadProgram(commandFlags, &loadOptions, diagnosticcompletion.Request{})
+	if !found {
+		test.Fatal("the project does not load")
+	}
+	defer closeProgram(program)
+
+	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
+	result := analyze.New(program, commandFlags.workingDirectory, configuration.Defaults(), solver).Run()
+
+	writeFiles(test, commandFlags.workingDirectory, changed)
+
+	code := emit(commandFlags, program, choose(files), result)
+	written := map[string]string{}
+
+	paths, globError := filepath.Glob(filepath.Join(commandFlags.outputDirectory, "*"))
+	if globError != nil {
+		test.Fatal(globError)
+	}
+
+	for _, name := range paths {
+		text, readError := os.ReadFile(filepath.Clean(name))
+		if readError != nil {
+			test.Fatal(readError)
+		}
+
+		written[filepath.Base(name)] = string(text)
+	}
+
+	return buildResult{written: written, code: code}
+}
+
+// TestTheBuildWritesOnlyWhatWasAnalysed verifies that a source, a new file and a
+// configuration that somebody writes after the analysis do not reach the JavaScript: no
+// proof covers them.
+func TestTheBuildWritesOnlyWhatWasAnalysed(test *testing.T) {
+	test.Parallel()
+
+	const unproven = "export function unproven(first: number): number { return first; }\n"
+
+	theAnalysed := func(analysed *readOnceFiles) *readOnceFiles { return analysed }
+
+	want := builtAfterAChange(test, map[string]string{}, theAnalysed)
+	if len(want.written) == settings.EmptyLength {
+		test.Fatal("want JavaScript")
+	}
+
+	for name, changed := range map[string]map[string]string{
+		"a source":        {plainFile: unproven},
+		"a new file":      {settings.ConfigurationFile: `{ "files": ["checked.ts", "new.ts"] }`, "new.ts": unproven},
+		"a configuration": {settings.ConfigurationFile: `{ "compilerOptions": { "target": "ES1492" } }`},
+	} {
+		got := builtAfterAChange(test, changed, theAnalysed)
+		if got.code != exitSuccess || !maps.Equal(got.written, want.written) {
+			test.Errorf("%s: got %v, want %v", name, got, want)
+		}
+	}
+}
+
+// TestAnErrorOfTheSecondLoadEndsTheBuild verifies that the build does not use the
+// program that is missing when only its second load finds an error in the configuration.
+func TestAnErrorOfTheSecondLoadEndsTheBuild(test *testing.T) {
+	test.Parallel()
+
+	got := builtAfterAChange(
+		test, map[string]string{settings.ConfigurationFile: `{ "compilerOptions": { "target": "ES1492" } }`},
+		func(*readOnceFiles) *readOnceFiles { return newReadOnceFiles() },
+	)
+	if got.code != exitErrors || len(got.written) != settings.EmptyLength {
+		test.Errorf("want exit code %d and no JavaScript, got %v", exitErrors, got)
 	}
 }
