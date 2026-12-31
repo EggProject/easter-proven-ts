@@ -109,6 +109,11 @@ export function undefinedDefault(
 ): PositiveOrZeroNumber {
   return price as PositiveOrZeroNumber;
 }
+export function undefinedHidden(
+  other: PositiveOrZeroNumber | undefined, price: PositiveOrZeroNumber | undefined = other as PositiveOrZeroNumber,
+): PositiveOrZeroNumber {
+  return price;
+}
 export function undefinedWritten(price: PositiveOrZeroNumber | undefined = 0): PositiveOrZeroNumber {
   price = undefined;
   return price as unknown as PositiveOrZeroNumber;
@@ -119,6 +124,7 @@ export function undefinedWritten(price: PositiveOrZeroNumber | undefined = 0): P
 		messages,
 		"[CP100] Contract violated: return value of paidWrong",
 		"[CP100] Contract violated: return value of undefinedDefault",
+		"[CP100] Contract violated: default value of parameter price in undefinedHidden",
 		"[CP200] Contract not proven for return value of undefinedWritten",
 	)
 }

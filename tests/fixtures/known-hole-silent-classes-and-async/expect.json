@@ -56,6 +56,16 @@
       "module": "accessor-decorator-of-any-class.js",
       "expression": "new module.Item().price",
       "returns": -1
+    },
+    {
+      "module": "field-read-before-its-value.js",
+      "expression": "new module.Item() && String(module.shelf.price)",
+      "returns": "undefined"
+    },
+    {
+      "module": "field-read-before-its-value.js",
+      "expression": "new module.Offer(1) && String(module.shelf.price)",
+      "returns": "undefined"
     }
   ]
 }

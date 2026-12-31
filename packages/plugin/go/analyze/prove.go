@@ -404,13 +404,13 @@ func (prover *prover) bindNamedParameter(parameter, name *shimast.Node) {
 		return
 	}
 
-	prover.obligateDefault(declaration.Initializer, declared, "parameter "+name.Text())
+	received := prover.analyzer.receivedShape(parameter)
+	prover.obligateDefault(declaration.Initializer, received, "parameter "+name.Text())
 
 	if declaration.QuestionToken != nil {
 		return
 	}
 
-	received := prover.analyzer.receivedShape(parameter)
 	prover.declared[symbol] = declared
 	prover.state.set(symbol, prover.assumeFresh(received, name.Text(), name))
 	prover.escape(name.Text(), prover.state.at(symbol))

@@ -17,13 +17,18 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// edit inserts text at position. Of two edits at the same position, the text of
-// the one with the smaller sequence stands first.
+// edit inserts text at position. Of two edits at the same position, the text of the one with the
+// larger opening stands first, and of two with the same opening the one with the smaller sequence.
 type edit struct {
 	text     string
 	position int
+	// opening is where the expression starts that the text closes, or opensNothing.
+	opening  int
 	sequence int
 }
+
+// opensNothing is the opening of a text that closes no check.
+const opensNothing = -1
 
 // fileEdits collects the runtime checks for one source file.
 type fileEdits struct {
@@ -54,6 +59,8 @@ type fileEdits struct {
 	checksCase bool
 	// visits is set when a helper checks a recursive type.
 	visits bool
+	// hasCheckedKey is set when a check stands in a computed key of a parameter.
+	hasCheckedKey bool
 }
 
 func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
@@ -77,22 +84,29 @@ func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
 		checksPatterns: false,
 		checksCase:     false,
 		visits:         false,
+		hasCheckedKey:  false,
 		recursions:     map[*shape]recursion{},
 		classes:        map[string]bool{},
 	}
 }
 
 func (edits *fileEdits) insert(position int, text string) {
-	edits.edits = append(edits.edits, edit{position: position, text: text, sequence: len(edits.edits)})
+	edits.edits = append(edits.edits, edit{
+		position: position, text: text, opening: opensNothing, sequence: len(edits.edits),
+	})
 }
 
-// insertClosing inserts the text that closes a check, before every closing text
-// inserted earlier at the same position. Two checked expressions that end at the
-// same position lie one inside the other, and visit reaches the function around
-// the other one first, so the later text belongs to the inner check, which has to
-// be closed first.
-func (edits *fileEdits) insertClosing(position int, text string) {
-	edits.edits = append(edits.edits, edit{position: position, text: text, sequence: -len(edits.edits)})
+// insertClosing inserts the text that closes the check of an expression. Two checked expressions
+// that end at the same position lie one inside the other, and the one that starts later is the inner
+// one, which has to be closed first. The order of the insertions does not say which one that is: visit
+// reaches a function in the initial value of a field before a constructor that stands after it.
+func (edits *fileEdits) insertClosing(expression *shimast.Node, text string) {
+	edits.edits = append(edits.edits, edit{
+		position: expression.End(),
+		text:     text,
+		opening:  skipTrivia(edits.file.Text(), expression.Pos()),
+		sequence: len(edits.edits),
+	})
 }
 
 // javaScriptString renders text as a JavaScript string literal. TypeScript keeps
@@ -194,59 +208,6 @@ func (edits *fileEdits) exitHelper(returns returnTypeContracts) string {
 	return edits.prefix + checkHelper
 }
 
-// entryChecks renders the check of every parameter whose declared type has
-// a condition.
-func (analyzer *Analyzer) entryChecks(edits *fileEdits, functionNode *shimast.Node, name string) []string {
-	var entry []string
-
-	for _, parameter := range functionNode.Parameters() {
-		if isPattern(parameter.Name()) && parameter.Type() != nil {
-			entry = append(entry, analyzer.patternChecks(edits, parameter, name)...)
-
-			continue
-		}
-
-		if call, checked := analyzer.entryCheck(edits, parameter, name); checked {
-			entry = append(entry, call)
-		}
-	}
-
-	return entry
-}
-
-// entryCheck renders the check of a parameter whose declared type has a
-// condition, or reports false.
-func (analyzer *Analyzer) entryCheck(edits *fileEdits, parameter *shimast.Node, name string) (string, bool) {
-	parameterDeclaration := parameter.AsParameterDeclaration()
-	if parameterDeclaration.Type == nil || parameter.Name() == nil ||
-		parameter.Name().Kind != shimast.KindIdentifier || analyzer.isUnusedReceiver(parameter) {
-		return "", false
-	}
-
-	parameterShape := analyzer.shapeOf(parameterDeclaration.Type)
-	if parameterShape.kind == shapeScalar && parameterShape.contract.DefinitionError != nil {
-		return "", false
-	}
-
-	parameterName := parameter.Name().Text()
-
-	call := edits.checkCall(
-		parameterShape,
-		parameterName,
-		name+" parameter "+parameterName,
-		analyzer.location(edits.file, parameter),
-	)
-	if call == "" {
-		return "", false
-	}
-
-	if parameterDeclaration.QuestionToken != nil {
-		return settings.OpenParenthesis + parameterName + " === undefined || " + call + settings.CloseParenthesis, true
-	}
-
-	return call, true
-}
-
 // isUnusedReceiver reports whether a parameter is this: void, also through an alias. It says that the
 // function does not use this, and any object can be there.
 func (analyzer *Analyzer) isUnusedReceiver(parameter *shimast.Node) bool {
@@ -267,9 +228,9 @@ func (analyzer *Analyzer) instrumentBlock(
 	if len(entry) > settings.EmptyLength {
 		checks := strings.Join(entry, endStatement) + ";"
 
-		if first := statementBeforeChecks(functionNode); first != nil {
+		if last := lastDirective(body); last != nil {
 			// The semicolon ends a statement that is written without one.
-			edits.insert(first.End(), endStatement+checks)
+			edits.insert(last.End(), endStatement+checks)
 		} else {
 			edits.insert(skipTrivia(edits.file.Text(), body.Pos())+len("{"), " "+checks)
 		}
@@ -300,46 +261,31 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 	if checker := edits.checkerName(returns.shape); checker != "" {
 		edits.insert(start, prefix.String()+edits.exitHelper(returns)+"((")
 		location := analyzer.location(edits.file, body)
-		edits.insertClosing(body.End(), "), "+edits.returnCheckArguments(checker, name, location)+"))")
+		edits.insertClosing(body, "), "+edits.returnCheckArguments(checker, name, location)+"))")
 
 		return
 	}
 
 	if len(entry) > settings.EmptyLength {
 		edits.insert(start, prefix.String()+settings.OpenParenthesis)
-		edits.insertClosing(body.End(), "))")
+		edits.insertClosing(body, "))")
 	}
 }
 
-// statementBeforeChecks is the last statement of a function that has to stay
-// before the checks, or nil: a directive such as "use server", which counts only
-// before every other statement, or a leading super(...) call.
-func statementBeforeChecks(functionNode *shimast.Node) *shimast.Node {
+// lastDirective is the last directive of a function, such as "use server", or nil. It stays before the
+// checks, because it counts only before every other statement.
+func lastDirective(body *shimast.Node) *shimast.Node {
 	var last *shimast.Node
 
-	for _, statement := range functionNode.Body().AsBlock().Statements.Nodes {
-		switch {
-		case isDirective(statement):
-			last = statement
-		case functionNode.Kind == shimast.KindConstructor && isSuperCall(statement):
-			return statement
-		default:
-			return last
+	for _, statement := range body.AsBlock().Statements.Nodes {
+		if !isDirective(statement) {
+			break
 		}
+
+		last = statement
 	}
 
 	return last
-}
-
-func isSuperCall(node *shimast.Node) bool {
-	if node.Kind != shimast.KindExpressionStatement {
-		return false
-	}
-
-	expression := node.AsExpressionStatement().Expression
-
-	return expression.Kind == shimast.KindCallExpression &&
-		expression.AsCallExpression().Expression.Kind == shimast.KindSuperKeyword
 }
 
 func (analyzer *Analyzer) wrapReturns(
@@ -384,7 +330,7 @@ func (analyzer *Analyzer) wrapReturn(
 	checker := edits.checkerName(returns.shape)
 	edits.insert(start, edits.exitHelper(returns)+"((")
 	edits.insertClosing(
-		expression.End(),
+		expression,
 		"), "+edits.returnCheckArguments(
 			checker,
 			name,
@@ -437,7 +383,11 @@ func (edits *fileEdits) render() string {
 	}
 
 	slices.SortFunc(edits.edits, func(first, second edit) int {
-		return cmp.Or(cmp.Compare(first.position, second.position), cmp.Compare(first.sequence, second.sequence))
+		return cmp.Or(
+			cmp.Compare(first.position, second.position),
+			cmp.Compare(second.opening, first.opening),
+			cmp.Compare(first.sequence, second.sequence),
+		)
 	})
 
 	text := edits.file.Text()

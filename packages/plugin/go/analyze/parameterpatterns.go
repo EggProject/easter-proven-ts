@@ -262,12 +262,15 @@ func mayBeUndefined(current *shimchecker.Type) bool {
 	return current.Flags()&undefinedFlags != noFlags
 }
 
-// patternChecks renders the checks of the names of a destructured parameter.
-func (analyzer *Analyzer) patternChecks(edits *fileEdits, parameter *shimast.Node, functionText string) []string {
+// patternChecks renders the check of each name of a destructured parameter that asks for one.
+func (analyzer *Analyzer) patternChecks(
+	edits *fileEdits,
+	parameter *shimast.Node,
+	functionText string,
+) map[*shimast.Node]string {
 	names, _ := analyzer.patternNames(parameter.Name(), analyzer.receivedShape(parameter))
 	location := analyzer.location(edits.file, parameter)
-
-	var checks []string
+	checks := map[*shimast.Node]string{}
 
 	for _, bound := range names {
 		if isPattern(bound.name) {
@@ -285,7 +288,7 @@ func (analyzer *Analyzer) patternChecks(edits *fileEdits, parameter *shimast.Nod
 			call = settings.OpenParenthesis + text + " === undefined || " + call + settings.CloseParenthesis
 		}
 
-		checks = append(checks, call)
+		checks[bound.name] = call
 	}
 
 	return checks

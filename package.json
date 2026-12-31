@@ -161,6 +161,7 @@
     "tests/fixtures/returned-arrow-functions",
     "tests/fixtures/rule1-missing-types",
     "tests/fixtures/rule2-foreign-contract",
+    "tests/fixtures/runtime-before-fields",
     "tests/fixtures/runtime-everywhere",
     "tests/fixtures/runtime-import-cycle",
     "tests/fixtures/runtime-javascript",
