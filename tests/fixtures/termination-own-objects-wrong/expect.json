@@ -451,6 +451,48 @@
         "contains": [
           "one and two are passed to one.addFrom together, and parameter this of one.addFrom can change them."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-for.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-given.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion run -> f -> run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-grows-kept.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over all in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-map.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-object.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over kept.values() in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-object.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-taken.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion f -> f."]
       }
     ]
   }

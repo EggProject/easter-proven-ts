@@ -1,0 +1,1 @@
+const run = (all: ReadonlySet<(value: number) => number>, value: number): number => { let sum = 0; for (const one of all) { sum += one(value); } return sum; }; export function f(value: number): number { return run(new Set([f]), value); }

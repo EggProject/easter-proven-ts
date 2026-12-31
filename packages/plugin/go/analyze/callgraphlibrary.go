@@ -111,7 +111,7 @@ func (flow *programFlow) runListed(run *libraryRun, owner string) {
 
 	switch {
 	case givesPrimitive(run.target):
-	case flow.givesNewError(owner):
+	case flow.givesNewError(owner), run.makesCollection():
 		flow.put(call.result, flow.madeBy(call.site))
 	default:
 		flow.move(run.contents, call.result)
@@ -122,20 +122,11 @@ func (flow *programFlow) runListed(run *libraryRun, owner string) {
 // that extends the collection can have its own
 // (https://tc39.es/ecma262/multipage/keyed-collections.html#sec-map-iterable).
 func (flow *programFlow) runEntries(run *libraryRun) {
-	owner, _, _ := strings.Cut(run.name, memberSeparator)
-	collection, isConstructor := strings.CutSuffix(owner, constructorSuffix)
-
-	if !isConstructor || !run.call.constructs {
-		return
-	}
-
-	for adding, collections := range map[string]string{setMethod: "Map WeakMap", addMethod: "Set WeakSet"} {
-		if slices.Contains(strings.Fields(collections), collection) {
-			entry := flow.entriesGiven(run.call, adding)
-			flow.runMember(
-				run.call.site, run.call.receiver, adding, []*valueCell{entry, entry}, flow.ignored,
-			)
-		}
+	if adding := run.addingMethod(); adding != "" {
+		entry := flow.entriesGiven(run.call, adding)
+		flow.runMember(
+			run.call.site, run.call.receiver, adding, []*valueCell{entry, entry}, flow.ignored,
+		)
 	}
 }
 
@@ -230,6 +221,32 @@ type libraryRun struct {
 	isListed bool
 }
 
+// addingMethod is the method with which a constructor of a collection adds each entry, or
+// nothing for every other function.
+func (run *libraryRun) addingMethod() string {
+	owner, _, _ := strings.Cut(run.name, memberSeparator)
+	collection, isConstructor := strings.CutSuffix(owner, constructorSuffix)
+
+	switch {
+	case !isConstructor || !run.call.constructs:
+		return ""
+	case slices.Contains([]string{"Map", "WeakMap"}, collection):
+		return setMethod
+	case slices.Contains([]string{"Set", "WeakSet"}, collection):
+		return addMethod
+	default:
+		return ""
+	}
+}
+
+// makesCollection reports whether a call makes a Map or a Set. It gives nothing but the new
+// object, and never one of its entries: when these counted as the Set too, an add to it wrote
+// to every one of them, also to the one entity for all values from outside, and so joined the
+// lists of all functions of the program.
+func (run *libraryRun) makesCollection() bool {
+	return run.addingMethod() != ""
+}
+
 // throws reports whether the function throws its argument at a place of the program: in a
 // generator, or where a Promise is awaited.
 func (run *libraryRun) throws() bool {
@@ -287,7 +304,7 @@ func (flow *programFlow) makeResult(run *libraryRun) {
 		flow.move(run.read, run.contents)
 	}
 
-	if run.behaviour.simple {
+	if run.behaviour.simple || run.makesCollection() {
 		flow.put(run.call.result, made)
 	} else {
 		flow.put(run.contents, made)

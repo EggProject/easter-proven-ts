@@ -96,6 +96,11 @@
       "module": "class-variable.js",
       "expression": "module.f([1])",
       "returns": 2
+    },
+    {
+      "module": "collection-plain.js",
+      "expression": "module.f([1, 2, 1])",
+      "returns": 2
     }
   ]
 }

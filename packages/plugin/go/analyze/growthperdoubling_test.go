@@ -283,6 +283,14 @@ func loopPrograms() []growingProgram {
 				"  let sum = 0;\n  while (waiting.length > 0) { sum += waiting.pop() ?? 0; }\n  return sum;\n}\n",
 			end: "",
 		},
+		{
+			name: "functions that put an element of a list into a set", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "interface Tree { readonly children: readonly Tree[] }\n",
+			step: "export function put#(root: Tree): number {\n  const open: Tree[] = [root];\n" +
+				"  const seen = new Set<Tree>();\n  const tree = open.pop();\n" +
+				"  if (tree !== undefined) { seen.add(tree); }\n  return seen.size;\n}\n",
+			end: "",
+		},
 	}
 }
 
