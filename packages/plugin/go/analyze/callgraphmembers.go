@@ -650,7 +650,8 @@ func (*programFlow) inheritedBy(held *entity, use *memberUse) *valueCell {
 }
 
 // runByMethod are the members that a method of the library runs or reads of its own object,
-// by the name of the method.
+// by the name of the method. An iterator is disposed of by its member return
+// (https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-iterator.prototype-%symbol.dispose%).
 func runByMethod(name string) []string {
 	switch name {
 	case toStringMember:
@@ -661,6 +662,8 @@ func runByMethod(name string) []string {
 		return []string{thenMethod}
 	case testMethod:
 		return []string{execMethod}
+	case symbolMember("dispose"), symbolMember(asyncDisposeName):
+		return []string{returnMember}
 	case flagsName:
 		return strings.Fields("hasIndices global ignoreCase multiline dotAll unicode unicodeSets sticky")
 	default:

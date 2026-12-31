@@ -62,6 +62,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/iterator-that-disposes-of-itself.ts",
+        "line": 6,
+        "contains": ["End not proven for the recursion Steps.return -> Steps.return."]
+      },
+      {
+        "code": "CP200",
         "file": "src/locale-of-list.ts",
         "line": 3,
         "contains": ["End not proven for the recursion Row.toLocaleString -> Row.toLocaleString."]
