@@ -955,7 +955,7 @@ func (analyzer *Analyzer) isNamespace(callee *shimast.Node) bool {
 // of the standard library that the project does not replace.
 func (analyzer *Analyzer) isLibraryName(node *shimast.Node) bool {
 	return node.Kind == shimast.KindIdentifier && inStandardLibrary(analyzer.valueSymbol(node)) &&
-		!analyzer.isPlacedOver(node.Text(), analyzer.globalObjectTypes())
+		!analyzer.replacesGlobal(node.Text())
 }
 
 // namesLibrary reports whether the callee of a call names the function itself

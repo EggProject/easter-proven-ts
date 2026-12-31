@@ -164,6 +164,10 @@ type memberIndex struct {
 	concealedFor map[concealedRun]bool
 	// concealedIn remembers which types can have a concealed function by a copy (canGetConcealed).
 	concealedIn map[*shimchecker.Type]bool
+	// replacedGlobals remembers which names of the global object can hold a function of the project
+	// (replacesGlobal), and fillsGlobal says whether a copy can bring a concealed one there.
+	replacedGlobals map[string]bool
+	fillsGlobal     func() bool
 	// kinds are the same functions by what runs them.
 	kinds map[memberKind][]memberFunction
 	// reached are the transfers that can bring a concealed function into another object, and
@@ -777,7 +781,8 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		transfers: nil, reached: sync.OnceValue(analyzer.collectReached),
 		fillsLibrary: sync.OnceValue(analyzer.fillsLibrary),
 		concealed:    nil, taking: map[*shimast.Node]bool{}, concealedFor: map[concealedRun]bool{},
-		concealedIn: map[*shimchecker.Type]bool{},
+		concealedIn: map[*shimchecker.Type]bool{}, replacedGlobals: map[string]bool{},
+		fillsGlobal: sync.OnceValue(analyzer.fillsGlobal),
 		owners:      map[string][]*shimast.Node{},
 		complete:    false, copies: false, retargets: false, rebasings: nil, rebased: map[*shimast.Node]bool{},
 		writtenInto: map[string][]memberFunction{},

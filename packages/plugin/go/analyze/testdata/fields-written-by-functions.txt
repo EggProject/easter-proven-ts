@@ -193,7 +193,8 @@ export function run(): number {
   return new Shop().run();
 }
 
-=== this define correct
+=== this define of a value that is not proven at the return
+want: Contract not proven for this.price of Shop.run when it returns
 class Shop {
   public price: PositiveOrZeroNumber = 1;
   public run(): number {
@@ -748,7 +749,7 @@ export function run(): PositiveOrZeroNumber {
 }
 
 === deleted by the operator
-want: Contract not proven for return value of run
+want: Contract violated: return value of run can break PositiveOrZeroNumber
 export function run(): PositiveOrZeroNumber {
   const box: { size?: number } = { size: 1 };
   delete box.size;
@@ -1559,3 +1560,71 @@ class Problem extends Error {
 export function run(): number {
   return new Problem().fee();
 }
+
+=== target error correct beside a hidden value in a new object
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+interface Held { readonly size: number }
+export const held: Held = Object.create({ get size(): number { return 2; } }) as Held;
+interface Row { size: number }
+export function f(k: string, all: Row[]): Record<string, Row[]> { const r: Record<string, Row[]> = {}; r[k] = all; return r; }
+
+=== target error correct beside a hidden value in a parameter
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+interface Held { readonly size: number }
+export const held: Held = Object.create({ get size(): number { return 2; } }) as Held;
+interface Row { size: number }
+export function f(r: Record<string, Row[]>, k: string, all: Row[]): void { r[k] = all; }
+
+=== target error wrong with a hidden class in the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+class Evil { public constructor() { return JSON.parse("{}") as Evil; } }
+interface Bag { readonly size: number }
+export const held: Bag = Object.create({ get size(): number { return 2; } }) as Bag;
+function hide(): object { return Evil; }
+export function f(k: string): void { const all = globalThis as unknown as Record<string, object>; all[k] = hide(); }
+
+=== target error wrong with a hidden class copied into the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+class Evil { public constructor() { return JSON.parse("{}") as Evil; } }
+interface Bag { readonly size: number }
+export const held: Bag = Object.create({ get size(): number { return 2; } }) as Bag;
+function hide(): object { return Evil; }
+export function f(k: string): void { const r: Record<string, object> = {}; r[k] = hide(); Object.assign(globalThis, r); }
+
+=== target error wrong with a hidden class in the prototype of the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+class Evil { public constructor() { return JSON.parse("{}") as Evil; } }
+interface Bag { readonly size: number }
+export const held: Bag = Object.create({ get size(): number { return 2; } }) as Bag;
+function hide(): object { return Evil; }
+export function f(k: string): void { const r: Record<string, object> = {}; r[k] = hide(); Object.setPrototypeOf(globalThis, r); }
+
+=== target error wrong with a hidden class behind a new object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+class Evil { public constructor() { return JSON.parse("{}") as Evil; } }
+interface Bag { readonly size: number }
+export const held: Bag = Object.create({ get size(): number { return 2; } }) as Bag;
+function hide(): object { return Evil; }
+export function f(k: string): void { const r: Record<string, object> = {}; r[k] = hide(); const made: object = Object.create(r) as object; Object.setPrototypeOf(globalThis, made); }
+
+=== target error wrong with a constructor that returns the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+interface Bag { readonly size: number }
+export const held: Bag = Object.create({ get size(): number { return 2; } }) as Bag;
+export function f(k: string, all: object): Record<string, object> { const r: Record<string, object> = {}; r[k] = all; return r; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+class Turned { public constructor() { return globalThis as unknown as Turned; } }
+export class Second extends Turned { public constructor(r: object) { super(); Object.setPrototypeOf(this, r); } }
+
+=== target error wrong with another base class
+want: Contract not proven for value assigned to this[] in Failure.constructor
+interface Bag { readonly size: number }
+export const held: Bag = Object.create({ get size(): number { return 2; } }) as Bag;
+export function f(k: string, all: object): Record<string, object> { const r: Record<string, object> = {}; r[k] = all; return r; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+class Turned { public constructor() { return globalThis as unknown as Turned; } }
+Object.setPrototypeOf(Failure, Turned);

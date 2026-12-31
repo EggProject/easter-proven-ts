@@ -25,6 +25,8 @@ type transfer struct {
 	to   *shimchecker.Type
 	// object is the object that gets them, or nil when it is not known (knownObject).
 	object *shimast.Node
+	// instance is the class whose constructor gives this as the object, or nil.
+	instance *shimast.Node
 	// makes is set when the object is a new one.
 	makes bool
 }
@@ -45,10 +47,10 @@ func (analyzer *Analyzer) collectTransfers(writer string, arguments []*shimast.N
 
 	switch {
 	case writer == createMethod:
-		analyzer.addTransfers(transfer{from: nil, to: nil, object: nil, makes: true}, first)
+		analyzer.addTransfers(transfer{from: nil, to: nil, object: nil, makes: true, instance: nil}, first)
 	case writer == constructMethod && !analyzer.movesMembers(writer, arguments):
 	case writer == constructMethod:
-		analyzer.addTransfer(transfer{from: nil, to: nil, object: nil, makes: false})
+		analyzer.addTransfer(transfer{from: nil, to: nil, object: nil, makes: false, instance: nil})
 	case isSpread(first):
 		analyzer.collectSpreadTransfers(arguments)
 	default:
@@ -60,15 +62,21 @@ func (analyzer *Analyzer) collectTransfers(writer string, arguments []*shimast.N
 // the object that is written and the ones that are read.
 func (analyzer *Analyzer) collectSpreadTransfers(arguments []*shimast.Node) {
 	for _, target := range analyzer.givenTypes(arguments[settings.FirstElement]) {
-		analyzer.addTransfers(transfer{from: nil, to: target, object: nil, makes: false}, arguments...)
+		analyzer.addTransfers(transfer{from: nil, to: target, object: nil, makes: false, instance: nil}, arguments...)
 	}
 }
 
 // transferInto is a transfer into the object that an expression gives.
 func (analyzer *Analyzer) transferInto(object *shimast.Node) transfer {
-	return transfer{
+	made := transfer{
 		from: nil, to: analyzer.holderOfUnnamed(object), object: analyzer.knownObject(object), makes: false,
+		instance: nil,
 	}
+	if this := skipOuter(object); this.Kind == shimast.KindThisKeyword && isMadeObject(this) {
+		made.instance = classAround(this)
+	}
+
+	return made
 }
 
 // addTransfers records that an object gets the members of each of some arguments.
@@ -404,6 +412,69 @@ func (analyzer *Analyzer) globalObjectTypes() []*shimchecker.Type {
 	}
 
 	return types
+}
+
+// replacesGlobal reports whether the project can put a function under a name into the global
+// object. Unlike another object of its type, that one is never made by Object.create: it is
+// created before any code runs (https://tc39.es/ecma262/multipage/global-object.html#sec-global-object),
+// so a concealed function comes into it only by a write or a copy into an object that exists.
+func (analyzer *Analyzer) replacesGlobal(name string) bool {
+	index := analyzer.memberIndex()
+
+	replaced, found := index.replacedGlobals[name]
+	if !found {
+		replaced = slices.ContainsFunc(analyzer.runMembers(memberKey{name: name, kind: placedMember}),
+			func(member memberFunction) bool {
+				return !member.isConcealed() || member.placed || index.fillsGlobal() ||
+					analyzer.isSeenAsGlobal(member.into)
+			})
+		index.replacedGlobals[name] = replaced
+	}
+
+	return replaced
+}
+
+// fillsGlobal reports whether a copy can bring a concealed function into the global object.
+func (analyzer *Analyzer) fillsGlobal() bool {
+	return slices.ContainsFunc(analyzer.memberIndex().reached(), func(current transfer) bool {
+		return !current.makes && !analyzer.makesInstance(current.instance) && analyzer.isSeenAsGlobal(current.to)
+	})
+}
+
+// isSeenAsGlobal reports whether an object of a type can be the global object (isSeenAs).
+func (analyzer *Analyzer) isSeenAsGlobal(made *shimchecker.Type) bool {
+	return slices.ContainsFunc(analyzer.globalObjectTypes(), func(global *shimchecker.Type) bool {
+		return analyzer.isSeenAs(made, global)
+	})
+}
+
+// makesInstance reports whether super(...) in a class gives a new object: no constructor returns
+// another value, none gets another prototype, and the last base is a class of the library that
+// makes one. What the project puts in the place of that class does not count here: the transfer or
+// the write that put it there is found itself, and before it ran, the class was the one of the library.
+func (analyzer *Analyzer) makesInstance(class *shimast.Node) bool {
+	if class == nil {
+		return false
+	}
+
+	for seen := map[*shimast.Node]bool{}; !seen[class]; {
+		seen[class] = true
+		base := extendedBy(class)
+
+		switch next := analyzer.projectClass(base); {
+		case constructorReturns(class) || analyzer.isRebased(class):
+			return false
+		case base == nil:
+			return true
+		case next == nil:
+			return base.Kind == shimast.KindIdentifier && inStandardLibrary(analyzer.valueSymbol(base)) &&
+				!slices.Contains(append(codeMakers(), writerOwners()...), base.Text())
+		default:
+			class = next
+		}
+	}
+
+	return false
 }
 
 // isPlacedOver reports whether the project can put a function under a name into an object of
