@@ -44,5 +44,3 @@ export function fTryInFrontWrong(set: Set<number>): void { while (set.size > 0) 
 export function fUnionOfSetAndMapWrong(set: Set<number> | Map<number, number>): void { while (set.size > 0) { const key = set.values().next().value; if (key === undefined) { break; } set.delete(key); } }
 
 export function fValueForKeyWrong(map: Map<number, number>): void { while (map.size > 0) { const key = map.values().next().value; if (key === undefined) { break; } map.delete(key); } }
-
-export async function fWithAnAwaitWrong(set: Set<number>, wait: () => Promise<void>): Promise<void> { while (set.size > 0) { const [key] = set; if (key === undefined) { break; } set.delete(key); await wait(); } }

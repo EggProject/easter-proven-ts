@@ -5,6 +5,27 @@
       {
         "severity": "warning",
         "code": "CP201",
+        "file": "src/await-index.ts",
+        "line": 1,
+        "contains": ["Not proven that byIndex goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-index.ts",
+        "line": 2,
+        "contains": ["Not proven that byTaking goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-index.ts",
+        "line": 3,
+        "contains": ["Not proven that byKey goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
         "file": "src/await-stopped.ts",
         "line": 1,
         "contains": ["Not proven that f goes on after this await."]
@@ -29,6 +50,34 @@
     "exit": 0
   },
   "runtime": [
+    {
+      "module": "await-index.js",
+      "expression": "(() => { const list = [1, 2]; return module.byIndex(list, async () => { if (list.length < 5) { list.push(3); } }).then(() => list.length); })()",
+      "resolves": 5
+    },
+    {
+      "module": "await-index.js",
+      "expression": "(() => { const list = [1]; return module.byIndex(list, async () => { list.push(1); }); })()",
+      "rejects": "ContractViolation",
+      "message": "the loop that reads"
+    },
+    {
+      "module": "await-index.js",
+      "expression": "(() => { const list = [1]; return module.byTaking(list, async () => { list.push(1); }); })()",
+      "rejects": "ContractViolation",
+      "message": "the loop that reads"
+    },
+    {
+      "module": "await-index.js",
+      "expression": "(() => { const left = new Set([\"a\"]); let added = 0; return module.byKey(left, async () => { added += 1; if (added < 5) { left.add(`b${added}`); } }).then(() => added); })()",
+      "resolves": 5
+    },
+    {
+      "module": "await-index.js",
+      "expression": "(() => { const left = new Set([\"a\"]); let added = 0; return module.byKey(left, async () => { added += 1; left.add(`b${added}`); }); })()",
+      "rejects": "ContractViolation",
+      "message": "the loop that reads"
+    },
     {
       "module": "await.js",
       "expression": "module.f(globalThis.a=[\"a\",\"b\"], async () => { if (globalThis.a.length < 5) { globalThis.a.push(\"b\"); } }).then(() => \"ends\")",

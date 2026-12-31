@@ -1,0 +1,3 @@
+export async function byIndex(list: number[], save: (value: number | undefined) => Promise<void>): Promise<void> { for (let index = 0; index < list.length; index++) { await save(list[index]); } }
+export async function byTaking(list: number[], save: (value: number) => Promise<void>): Promise<void> { let value: number | undefined; while ((value = list.pop()) !== undefined) { await save(value); } }
+export async function byKey(left: Set<string>, save: (value: string) => Promise<void>): Promise<void> { while (left.size > 0) { const [one] = left; if (one === undefined) { break; } left.delete(one); await save(one); } }

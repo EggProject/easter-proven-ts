@@ -293,15 +293,6 @@
         "line": 69
       },
       {
-        "code": "CP200",
-        "file": "src/waiting.ts",
-        "line": 78,
-        "contains": [
-          "end of the for loop in growsWhileWaitingByIndex",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
         "code": "CP201",
         "severity": "warning",
         "file": "src/waiting.ts",

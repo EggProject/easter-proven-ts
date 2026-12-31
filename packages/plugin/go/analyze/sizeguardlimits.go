@@ -44,9 +44,10 @@ func (found *growth) isSteadyLength(node *shimast.Node) bool {
 }
 
 // checksAdded is checksLength for a loop that calls functions which code outside of the program
-// gives, and that makes the list longer in no other way. The emitted code lets the length rise by the
-// elements that such a function may add, so the limit of the loop stays below a number that no
-// round moves. The length may decide only this limit: nothing else may read it.
+// gives or that waits, and that makes the list longer in no other way. The emitted code lets the length
+// rise by the elements that such a function, or other code during the wait, may add, so the limit of
+// the loop stays below a number that no round moves. The length may decide only this limit: nothing
+// else may read it.
 func (found *growth) checksAdded(node *shimast.Node) bool {
 	if !found.unknown || found.sideInCondition(node, found.sideOfLength) != neverRises ||
 		found.readsOutsideCondition(node) {
@@ -55,7 +56,7 @@ func (found *growth) checksAdded(node *shimast.Node) bool {
 
 	others := found.analyzer.growthWithoutGiven(found.loop)
 
-	return others.callsGiven && !others.shortens() && others.numberedLength(node.Expression()) == settings.Zero &&
+	return others.leavesOut() && !others.shortens() && others.numberedLength(node.Expression()) == settings.Zero &&
 		others.keepsSize(node.Expression()) && found.checks(node, risesLittle)
 }
 

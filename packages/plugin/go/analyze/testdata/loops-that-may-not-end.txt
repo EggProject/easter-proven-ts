@@ -1517,7 +1517,7 @@ want: [CP200]
 class Basket { static readonly #items: number[] = [1]; public addFrom(other: typeof Basket): void { for (const value of other.#items) { Basket.#items.push(value); } } } export function f(): void { new Basket().addFrom(Basket); }
 
 === objects swapped await index
-want: [CP200]
+want: [CP401]
 class Basket { readonly #items: number[] = [1]; public async addFrom(other: Basket): Promise<void> { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); await Promise.resolve(); } } } export async function f(): Promise<void> { const first = new Basket(); const second = new Basket(); const one = first.addFrom(second); const two = second.addFrom(first); await one; await two; }
 
 === objects swapped await
@@ -1839,10 +1839,6 @@ export function f(set: Set<number> | Map<number, number>): void { while (set.siz
 === keys value for key
 want: [CP200]
 export function f(map: Map<number, number>): void { while (map.size > 0) { const key = map.values().next().value; if (key === undefined) { break; } map.delete(key); } }
-
-=== keys with an await
-want: [CP200]
-export async function f(set: Set<number>, wait: () => Promise<void>): Promise<void> { while (set.size > 0) { const [key] = set; if (key === undefined) { break; } set.delete(key); await wait(); } }
 
 === numbered also pushed
 want: [CP200]

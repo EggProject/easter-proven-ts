@@ -23,13 +23,14 @@ type takenList struct {
 	// list is the expression in the condition of the loop: a variable, or a path such as
 	// this.#waiting.
 	list *shimast.Node
-	// isOpen says that the loop calls a function that code outside of the program gives, which can add
-	// elements.
+	// isOpen says that the loop calls a function that code outside of the program gives, or waits, so
+	// that other code can add elements.
 	isOpen bool
 }
 
 // growthOfTaking is what the code of a loop can make larger, and whether a function that code outside of
-// the program gives can do more. It is nil when other code runs that the search does not know.
+// the program gives, or other code during a wait, can do more. It is nil when other code runs that the
+// search does not know.
 func (analyzer *Analyzer) growthOfTaking(loop *shimast.Node) (*growth, bool) {
 	found := analyzer.growthIn(loop)
 	if !found.unknown {
@@ -37,7 +38,7 @@ func (analyzer *Analyzer) growthOfTaking(loop *shimast.Node) (*growth, bool) {
 	}
 
 	found = analyzer.growthWithoutGiven(loop)
-	if found.unknown || !found.callsGiven {
+	if found.unknown || !found.leavesOut() {
 		return nil, false
 	}
 

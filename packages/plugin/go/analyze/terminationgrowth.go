@@ -76,9 +76,11 @@ type growth struct {
 	// unknown says that code runs that the search does not know.
 	unknown bool
 	// skipsGiven says that the search leaves out what a function does that code outside of the program
-	// gives, and callsGiven that it has left out one.
+	// gives, and what other code does while the loop waits. callsGiven says that it has left out such a
+	// function, and waits that it has left out such a wait.
 	skipsGiven bool
 	callsGiven bool
+	waits      bool
 	// foreign says that code can run in the loop that the program does not show, such
 	// as a setter of an object that another program gives.
 	foreign bool
@@ -99,7 +101,7 @@ func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 }
 
 // growthWithoutGiven is growthIn without what the functions do that code outside of the program
-// gives.
+// gives, and without what other code does at an await of the loop.
 func (analyzer *Analyzer) growthWithoutGiven(loop *shimast.Node) *growth {
 	if known, found := analyzer.otherGrowths[loop]; found {
 		return known
@@ -141,6 +143,7 @@ func (analyzer *Analyzer) searchGrowth(loop *shimast.Node, skipsGiven bool) *gro
 		unknown:          false,
 		skipsGiven:       skipsGiven,
 		callsGiven:       false,
+		waits:            false,
 		foreign:          !analyzer.runsNoOtherCode(loop),
 		limits:           map[*shimast.Node]limitGuard{},
 	}
@@ -159,6 +162,9 @@ func (analyzer *Analyzer) searchGrowth(loop *shimast.Node, skipsGiven bool) *gro
 
 	return found
 }
+
+// leavesOut reports whether the search has left out code that can make a list longer in every round.
+func (found *growth) leavesOut() bool { return found.callsGiven || found.waits }
 
 // isNone reports whether nothing at all gets larger in the loop.
 func (found *growth) isNone() bool {
@@ -357,7 +363,7 @@ func (found *growth) runsUnseenCode(node *shimast.Node) bool {
 	case shimast.KindSuperKeyword:
 		return !callsBaseClass(node.Parent)
 	case shimast.KindAwaitExpression:
-		return !found.waitsLater(node)
+		return !found.waitsLater(node) && !found.leavesOutWait(node)
 	case shimast.KindYieldExpression:
 		return !found.yieldsInside(node)
 	case shimast.KindClassDeclaration, shimast.KindClassExpression:
@@ -426,6 +432,22 @@ func (found *growth) waitsLater(wait *shimast.Node) bool {
 
 	return found.isSearched(function) && !isInside(found.loop, function) &&
 		!isInside(function, found.loop) && found.analyzer.isKnownValue(wait.Expression())
+}
+
+// leavesOutWait reports whether the search leaves out what other code does at an await of the loop,
+// and notes it. What the await reads from its value runs in the loop, so it is searched.
+func (found *growth) leavesOutWait(wait *shimast.Node) bool {
+	if !found.skipsGiven || !found.analyzer.isKnownValue(wait.Expression()) {
+		return false
+	}
+
+	found.waits = true
+
+	for _, name := range settledMembers() {
+		found.inAccessors(name, readAccess)
+	}
+
+	return true
 }
 
 // saysNothing reports whether a type does not say what a value is.

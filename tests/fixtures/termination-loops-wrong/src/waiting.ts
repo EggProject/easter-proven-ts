@@ -60,7 +60,7 @@ export async function asyncLoop(): Promise<void> {
   }
 }
 
-// Whoever gave the list can add to it while the loop waits.
+// Whoever gave the list can add to it while the loop waits: the emitted code counts that.
 export async function growsWhileWaiting(
   values: readonly number[],
   store: (value: number) => Promise<void>,

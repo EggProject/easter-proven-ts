@@ -1070,12 +1070,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/keys.ts",
-        "line": 48,
-        "contains": ["Contract not proven for end of the while loop in fWithAnAwaitWrong."]
-      },
-      {
-        "code": "CP200",
         "file": "src/lengths.ts",
         "line": 4,
         "contains": ["Contract not proven for end of the for loop in runMapGrowsWrong."]
@@ -2427,13 +2421,6 @@
         "file": "src/waiting.ts",
         "line": 42,
         "contains": ["Contract not proven for end of the for loop in fWrappedCallbackWrong."]
-      },
-      {
-        "severity": "warning",
-        "code": "CP201",
-        "file": "src/keys.ts",
-        "line": 48,
-        "contains": ["Not proven that fWithAnAwaitWrong goes on after this await"]
       },
       {
         "severity": "warning",

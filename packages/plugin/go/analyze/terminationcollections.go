@@ -98,13 +98,14 @@ func (taken *takenKeys) getsNoKey() bool {
 		func(part *shimast.Node) bool { return part == nil },
 	)
 
-	if !analyzer.isHeldAlone(analyzer.rootOf(taken.list)) &&
-		(analyzer.runsOthers(code, taken.found.loop) || !taken.readersAddNoKey(code)) {
+	isShared := !analyzer.isHeldAlone(analyzer.rootOf(taken.list))
+	if isShared && !taken.readersAddNoKey(code) {
 		return false
 	}
 
+	// The emitted code counts what other code adds while the loop waits.
 	added, isOpen := analyzer.addsKey(taken.found.loop, taken.list, code)
-	taken.isOpen = isOpen
+	taken.isOpen = isOpen || isShared && analyzer.runsOthers(code, taken.found.loop)
 
 	return added == nil
 }

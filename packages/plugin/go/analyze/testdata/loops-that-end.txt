@@ -1126,3 +1126,25 @@ export function f(text: string): number { const pattern = /a/g; let n = 0; while
 
 === exec loosely compared with undefined
 export function f(text: string): number { const pattern = /a/g; let n = 0; while (pattern.exec(text) != undefined) { n = (n + 1) % 5; } return n; }
+
+=== waits without a call
+export async function f(list: readonly number[]): Promise<void> {
+  let at = 0;
+  while (at < list.length) {
+    at += 1;
+    await Promise.resolve();
+  }
+}
+
+=== waits at an index
+export async function f(list: readonly string[]): Promise<number> {
+  let total = 0;
+  for (let index = 0; index < list.length; index++) {
+    const answer = await fetch(list[index] ?? "");
+    total += answer.status;
+  }
+  return total;
+}
+
+=== keys with an await
+export async function f(set: Set<number>, wait: () => Promise<void>): Promise<void> { while (set.size > 0) { const [key] = set; if (key === undefined) { break; } set.delete(key); await wait(); } }

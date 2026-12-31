@@ -4,6 +4,71 @@
     "diagnostics": [
       {
         "code": "CP200",
+        "file": "src/await-index.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the for loop in byAGetter."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-index.ts",
+        "line": 4,
+        "contains": ["Not proven that byAGetter goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/await-index.ts",
+        "line": 5,
+        "contains": ["Contract not proven for end of the for loop in inTheBody."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-index.ts",
+        "line": 5,
+        "contains": ["Not proven that inTheBody goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/await-index.ts",
+        "line": 8,
+        "contains": ["Contract not proven for end of the for loop in withAnIndexOfTheModule."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-index.ts",
+        "line": 8,
+        "contains": ["Not proven that withAnIndexOfTheModule goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/await-index.ts",
+        "line": 11,
+        "contains": ["Contract not proven for end of the for loop in withALimitOfTheModule."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-index.ts",
+        "line": 11,
+        "contains": ["Not proven that withALimitOfTheModule goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/await-index.ts",
+        "line": 12,
+        "contains": ["Contract not proven for end of the while loop in aKeyInTheBody."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-index.ts",
+        "line": 12,
+        "contains": ["Not proven that aKeyInTheBody goes on after this await."]
+      },
+      {
+        "code": "CP200",
         "file": "src/body-length.ts",
         "line": 1,
         "contains": ["Contract not proven for end of the while loop in f."]
@@ -102,12 +167,6 @@
         "contains": [
           "walk(kid, visit) is changed or given away while visit still uses it: that call was started before, and can go on after an await, because its body is not visible."
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/tree-async-index.ts",
-        "line": 2,
-        "contains": ["Contract not proven for end of the for loop in walk."]
       },
       {
         "code": "CP403",
