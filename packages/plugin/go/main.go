@@ -208,6 +208,8 @@ func execute(command string, arguments []string) int {
 
 	var loadOptions driver.LoadProgramOptions
 
+	folders := newListedFolders()
+	loadOptions.FS = folders
 	applyOutputFlags(commandFlags, &loadOptions)
 
 	loaded, found := loadProgram(commandFlags, &loadOptions)
@@ -215,6 +217,8 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 	defer loaded.close()
+
+	folders.isAnalysis.Store(true)
 
 	if len(loaded.parseDiagnostics) > settings.EmptyLength {
 		report.Report(os.Stderr, func(writer io.Writer) {
@@ -247,7 +251,7 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
-	code := write(command, commandFlags, loaded.program, result, binary)
+	code := write(command, commandFlags, loaded.program, folders, result, binary)
 	if code == exitSuccess && driver.CountErrors(typeScriptDiagnostics) > noErrors {
 		return exitErrors
 	}
@@ -411,6 +415,7 @@ func write(
 	command string,
 	commandFlags flags,
 	analysed *driver.Program,
+	folders *listedFolders,
 	result *analyze.Result,
 	binary *solvers.Binary,
 ) int {
@@ -418,7 +423,9 @@ func write(
 	case buildCommand:
 		return emit(commandFlags, analysed, result)
 	case transformCommand:
-		return transform(commandFlags, result, binary)
+		graph := programGraph(analysed, commandFlags, folders)
+
+		return transform(commandFlags, graph, result, binary)
 	}
 
 	return exitSuccess
@@ -592,19 +599,27 @@ func discard(shimtspath.RootedFilePath, string, *shimcompiler.WriteFileData) err
 	return nil
 }
 
-// transform prints the source-to-source envelope used by bundler adapters. It
+// transform prints the source-to-source envelope used by bundler adapters. The graph
+// has the files of the program and what the analysis asked for (programGraph). It
 // declares the files of the solver binary and those of the installed packages whose
 // code was read as host inputs with their digests and real paths, the proof ttsc
 // asks of a host input, so a bundler that keeps transform results runs the plugin
 // again, and checks the binary again, when one of them changes.
-func transform(commandFlags flags, result *analyze.Result, binary *solvers.Binary) int {
+func transform(
+	commandFlags flags,
+	graph *driver.TransformGraph,
+	result *analyze.Result,
+	binary *solvers.Binary,
+) int {
 	inputs := hostInputs(result, binary)
 	envelope := struct {
-		TypeScript         map[string]string  `json:"typescript"`
-		HostInputHashes    map[string]*string `json:"hostInputHashes"`
-		HostInputRealpaths map[string]*string `json:"hostInputRealpaths"`
-		HostInputs         []string           `json:"hostInputs"`
+		Graph              *driver.TransformGraph `json:"graph"`
+		TypeScript         map[string]string      `json:"typescript"`
+		HostInputHashes    map[string]*string     `json:"hostInputHashes"`
+		HostInputRealpaths map[string]*string     `json:"hostInputRealpaths"`
+		HostInputs         []string               `json:"hostInputs"`
 	}{
+		Graph:              graph,
 		TypeScript:         map[string]string{},
 		HostInputHashes:    map[string]*string{},
 		HostInputRealpaths: map[string]*string{},
