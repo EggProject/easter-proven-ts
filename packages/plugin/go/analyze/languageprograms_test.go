@@ -35,7 +35,7 @@ func TestLanguagePrograms(test *testing.T) {
 	}
 
 	programs := readLanguagePrograms(test, path)
-	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
+	solverPath := testenvironment.Z3(test)
 	messages := make([][]string, len(programs))
 
 	test.Run("each", func(test *testing.T) {
@@ -43,6 +43,9 @@ func TestLanguagePrograms(test *testing.T) {
 			test.Run(strconv.Itoa(index), func(test *testing.T) {
 				test.Parallel()
 
+				// A solver keeps the answers of z3, so two programs that run at the same time cannot
+				// share one.
+				solver := &smt.Solver{Path: solverPath, Rlimit: settings.ResourceLimit}
 				messages[index] = languageMessages(test, program, solver)
 			})
 		}
