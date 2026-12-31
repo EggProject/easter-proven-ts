@@ -242,16 +242,31 @@ func (flow *programFlow) isTyped(declaration *shimast.Node) bool {
 		return true
 	}
 
+	return flow.isCheckedConstant(declaration)
+}
+
+// isCheckedConstant reports whether a declaration makes a constant with a checked value. Each
+// one is asked once, because a constant can use the one before it twice. While the answer is
+// not found, it is no, so a constant that leads back to itself is not checked.
+func (flow *programFlow) isCheckedConstant(declaration *shimast.Node) bool {
 	list := declaration.Parent
 	if list.Flags&shimast.NodeFlagsConst == noFlags {
 		return false
 	}
 
-	if list.Parent.Kind == shimast.KindForOfStatement {
-		return flow.isChecked(list.Parent.Expression())
+	if typed, found := flow.typed[declaration]; found {
+		return typed
 	}
 
-	return declaration.Initializer() != nil && flow.isChecked(declaration.Initializer())
+	value := declaration.Initializer()
+	if list.Parent.Kind == shimast.KindForOfStatement {
+		value = list.Parent.Expression()
+	}
+
+	flow.typed[declaration] = false
+	flow.typed[declaration] = value != nil && flow.isChecked(value)
+
+	return flow.typed[declaration]
 }
 
 // givesChecked reports whether a call gives a checked value: a function of the

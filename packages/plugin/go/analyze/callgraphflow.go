@@ -80,6 +80,8 @@ type programFlow struct {
 	patterns map[*shimast.Node]*valueCell
 	// plain are the types of which no value has a method of the project, or can have one.
 	plain map[*shimchecker.Type]bool
+	// typed keeps for a constant whether its value has the declared type.
+	typed map[*shimast.Node]bool
 	// waiting are the cells with watchers that do not know all entities.
 	waiting []*valueCell
 	calls   []*callFlow
@@ -169,6 +171,7 @@ func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.Source
 		trees:            nil,
 		runners:          map[*shimast.Node]*shimast.Node{},
 		plain:            map[*shimchecker.Type]bool{},
+		typed:            map[*shimast.Node]bool{},
 	}
 	flow.put(flow.thrown, flow.outside)
 	flow.ownLists = analyzer.hasOwnLists(files)
