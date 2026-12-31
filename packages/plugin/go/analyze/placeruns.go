@@ -22,7 +22,7 @@ type placeCalls struct {
 	// turns are the calls that start a new turn of the function around them. They are no edges,
 	// because the function does not run itself again before it ends, but a round of a loop
 	// runs its code up to the first await.
-	turns []codeRun
+	turns []graphRun
 	// isOpen says that the place calls a value that code outside of the project gives.
 	isOpen bool
 	// isUndecided says that the target or the end of the call is not known.
@@ -84,7 +84,7 @@ func (flow *programFlow) isOwnObject(held *entity) bool {
 // placeRun is what a place runs.
 type placeRun struct {
 	// runs are the edges to the code of the project.
-	runs []codeRun
+	runs []graphRun
 	// library are the names of the functions of the library, in the order of the alphabet.
 	library []string
 }
@@ -116,7 +116,7 @@ func (analyzer *Analyzer) runsAtPlace(site *shimast.Node) (placeRun, bool) {
 // graphRuns are all edges of the call graph, by their places and by what they run.
 func (analyzer *Analyzer) graphRuns() *runIndex {
 	if analyzer.places == nil {
-		analyzer.places = newRunIndex(analyzer.recursion.graph, func(codeRun) bool { return false })
+		analyzer.places = newRunIndex(analyzer.recursion.graph, func(graphRun) bool { return false })
 	}
 
 	return analyzer.places
@@ -140,12 +140,12 @@ func (analyzer *Analyzer) libraryAtPlace(site *shimast.Node) ([]string, bool) {
 // withoutElements leaves out what a method of a list cannot run. The call graph keeps all
 // values that stand behind one name of a collection together, so it can take a value in the
 // list for the method. What the method itself calls back is not direct.
-func (analyzer *Analyzer) withoutElements(site *shimast.Node, runs []codeRun) []codeRun {
+func (analyzer *Analyzer) withoutElements(site *shimast.Node, runs []graphRun) []graphRun {
 	if !analyzer.callsMethodOfList(site) {
 		return runs
 	}
 
-	return slices.DeleteFunc(slices.Clone(runs), func(run codeRun) bool { return run.direct })
+	return slices.DeleteFunc(slices.Clone(runs), func(run graphRun) bool { return run.direct })
 }
 
 // callsUnknown reports whether a place can run a function that the program does not show.
@@ -278,7 +278,7 @@ func (analyzer *Analyzer) canReplaceMethod(method *shimast.Node) bool {
 
 	name, instance := nameText(method.Name()), analyzer.givenFlow().class(method.Parent).instance
 
-	if slices.ContainsFunc(analyzer.writtenNames(name), func(written *shimast.Node) bool {
+	if slices.ContainsFunc(analyzer.placesNamed(name), func(written *shimast.Node) bool {
 		access := written.Parent
 
 		return isMemberAccess(access) && accessedName(access) == written && isWriteTarget(access) &&
@@ -294,9 +294,9 @@ func (analyzer *Analyzer) canReplaceMethod(method *shimast.Node) bool {
 	})
 }
 
-// writtenNames are the identifiers and the texts of the program that are equal to a text, also
+// placesNamed are the identifiers and the texts of the program that are equal to a text, also
 // those of a file that the configuration excludes.
-func (analyzer *Analyzer) writtenNames(text string) []*shimast.Node {
+func (analyzer *Analyzer) placesNamed(text string) []*shimast.Node {
 	if analyzer.namings == nil {
 		analyzer.namings = analyzer.collectNamings(analyzer.isProjectFile)
 	}

@@ -221,7 +221,7 @@ func (proof *visitedProof) isPaidByCallers(function *shimast.Node, seen map[*shi
 
 	seen[function] = true
 
-	return !slices.ContainsFunc(callers, func(run codeRun) bool { return !proof.isPaid(run.site, seen) })
+	return !slices.ContainsFunc(callers, func(run graphRun) bool { return !proof.isPaid(run.site, seen) })
 }
 
 // shortenedList is a list of which every round of a loop leaves one element behind, and the loop ends
@@ -705,7 +705,7 @@ func (found *structures) recursionEndsVisited(part *recursivePart) bool {
 	}
 
 	proof, runs := newVisitedProof(walk), found.runsOf(part)
-	unpaid := slices.DeleteFunc(slices.Clone(runs), func(run codeRun) bool {
+	unpaid := slices.DeleteFunc(slices.Clone(runs), func(run graphRun) bool {
 		return proof.isPaid(run.site, map[*shimast.Node]bool{}) || proof.isPaidInside(run, runs)
 	})
 
@@ -714,7 +714,7 @@ func (found *structures) recursionEndsVisited(part *recursivePart) bool {
 
 // isPaidInside reports whether a call gives a value that is not in a Set to a function that puts it
 // there before it makes a call of the walk.
-func (proof *visitedProof) isPaidInside(run codeRun, runs []codeRun) bool {
+func (proof *visitedProof) isPaidInside(run graphRun, runs []graphRun) bool {
 	if !run.direct || !isCode(run.code) || run.site.Kind != shimast.KindCallExpression ||
 		run.code.Body().Kind != shimast.KindBlock || makesGenerator(run.code) {
 		return false
@@ -723,7 +723,7 @@ func (proof *visitedProof) isPaidInside(run codeRun, runs []codeRun) bool {
 	// The first statement that pays or goes on decides.
 	statements := run.code.Body().AsBlock().Statements.Nodes
 	index := slices.IndexFunc(statements, func(statement *shimast.Node) bool {
-		return proof.paysAt(run, statement) || slices.ContainsFunc(runs, func(other codeRun) bool {
+		return proof.paysAt(run, statement) || slices.ContainsFunc(runs, func(other graphRun) bool {
 			return isInside(other.site, statement)
 		})
 	})
@@ -733,7 +733,7 @@ func (proof *visitedProof) isPaidInside(run codeRun, runs []codeRun) bool {
 
 // paysAt reports whether a statement of a function puts the value of a call into a Set that did not have
 // it when the call was made.
-func (proof *visitedProof) paysAt(run codeRun, statement *shimast.Node) bool {
+func (proof *visitedProof) paysAt(run graphRun, statement *shimast.Node) bool {
 	if statement.Kind != shimast.KindExpressionStatement {
 		return false
 	}
@@ -745,7 +745,7 @@ func (proof *visitedProof) paysAt(run codeRun, statement *shimast.Node) bool {
 
 // isAbsentBefore reports whether a call was tested to give a value that a Set does not have, and the
 // function keeps this until it puts the value there.
-func (proof *visitedProof) isAbsentBefore(run codeRun, inserted *insertion, statement *shimast.Node) bool {
+func (proof *visitedProof) isAbsentBefore(run graphRun, inserted *insertion, statement *shimast.Node) bool {
 	test := proof.walk.newTest(inserted.value, inserted.kept)
 	if test == nil {
 		return false
@@ -766,7 +766,7 @@ func (proof *visitedProof) isAbsentBefore(run codeRun, inserted *insertion, stat
 }
 
 // givenBy is what a reading in a function reads where the function is called.
-func (proof *visitedProof) givenBy(run codeRun, read reading) (reading, bool) {
+func (proof *visitedProof) givenBy(run graphRun, read reading) (reading, bool) {
 	found := proof.walk.found
 
 	var given *shimast.Node
@@ -794,13 +794,13 @@ func (proof *visitedProof) givenBy(run codeRun, read reading) (reading, bool) {
 }
 
 // hasCircle reports whether some calls can follow each other without an end.
-func hasCircle(runs []codeRun) bool {
+func hasCircle(runs []graphRun) bool {
 	following := map[*shimast.Node][]*shimast.Node{}
 	for _, run := range runs {
 		following[run.from] = append(following[run.from], run.code)
 	}
 
-	return slices.ContainsFunc(runs, func(start codeRun) bool {
+	return slices.ContainsFunc(runs, func(start graphRun) bool {
 		reached := reachedFrom([]*shimast.Node{start.code}, func(code *shimast.Node) []*shimast.Node {
 			return following[code]
 		})

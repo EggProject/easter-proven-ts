@@ -638,14 +638,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
-        "file": "src/captured-indirectly-written.ts",
-        "line": 5,
-        "contains": [
-          "Contract violated: return value.price of checked can break PositiveOrZeroNumber"
-        ]
-      },
-      {
         "code": "CP200",
         "file": "src/captured-indirectly-written.ts",
         "line": 9,
@@ -664,14 +656,6 @@
         "file": "src/captured-module-written.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/captured-module-written.ts",
-        "line": 5,
-        "contains": [
-          "Contract violated: return value.price of checked can break PositiveOrZeroNumber"
-        ]
       },
       {
         "code": "CP200",
@@ -712,14 +696,6 @@
         "file": "src/captured-nested-written.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/captured-nested-written.ts",
-        "line": 5,
-        "contains": [
-          "Contract violated: return value.price of checked can break PositiveOrZeroNumber"
-        ]
       },
       {
         "code": "CP200",
@@ -2685,12 +2661,6 @@
       },
       {
         "code": "CP100",
-        "file": "src/narrowed-to-another-class.ts",
-        "line": 22,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP100",
         "file": "src/nested-later.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
@@ -3832,12 +3802,6 @@
       {
         "code": "CP200",
         "file": "src/report-coalesce.ts",
-        "line": 18,
-        "contains": ["Contract not proven for value assigned to c in use"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/report-coalesce.ts",
         "line": 19,
         "contains": ["Contract not proven for argument item of keep in use"]
       },
@@ -4730,12 +4694,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/weaker-override-part.ts",
-        "line": 27,
-        "contains": ["Contract not proven for argument item.price of t.step in use"]
-      },
-      {
         "code": "CP401",
         "file": "src/weaker-override-part.ts",
         "line": 28,
@@ -5204,6 +5162,72 @@
         "file": "src/never-type.ts",
         "line": 9,
         "contains": ["Contract not proven for asserted value item as never in f"]
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value.price of checked"],
+        "file": "src/captured-indirectly-written.ts",
+        "line": 5
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value.price of checked"],
+        "file": "src/captured-module-written.ts",
+        "line": 5
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value.price of checked"],
+        "file": "src/captured-nested-written.ts",
+        "line": 5
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument item.price of run in use"],
+        "file": "src/closure-then-assigned.ts",
+        "line": 20
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of f"],
+        "file": "src/module-alias.ts",
+        "line": 19
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of use"],
+        "file": "src/narrowed-to-another-class.ts",
+        "line": 22
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: value assigned to kept in store"],
+        "file": "src/outer-variable-by-array-pattern.ts",
+        "line": 10
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for value assigned to kept in use"],
+        "file": "src/pattern-default.ts",
+        "line": 15
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of f"],
+        "file": "src/report-closure-alias.ts",
+        "line": 18
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for value assigned to kept.item in (anonymous function)"],
+        "file": "src/shorthand-captured-stored.ts",
+        "line": 16
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument item.price of run in use"],
+        "file": "src/shorthand-stored.ts",
+        "line": 21
       }
     ]
   }

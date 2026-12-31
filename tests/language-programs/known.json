@@ -1,7 +1,7 @@
 {
   "assigned": {
     "crashed": [],
-    "issues": [34],
+    "issues": [],
     "refused": [
       "objectMethod",
       "objectGetter",
@@ -103,12 +103,8 @@
       "jsxMember",
       "jsxAttributeElement",
       "jsxGeneric",
-      "jsxGenericElement"
-    ],
-    "silent": [
+      "jsxGenericElement",
       "instanceofRight",
-      "whileCondition",
-      "forCondition",
       "classField",
       "classFieldInferred",
       "classFieldText",
@@ -123,7 +119,8 @@
       "classIndexSignature",
       "classSemicolon",
       "classModifiers"
-    ]
+    ],
+    "silent": []
   },
   "called": {
     "crashed": [],
@@ -157,7 +154,6 @@
       "functionSignature",
       "variableSignature",
       "expressionSignature",
-      "written",
       "field",
       "fieldInConstructor",
       "methodSignature",
@@ -195,10 +191,7 @@
       "taggedTemplateObject",
       "arraySpread",
       "arrayHole",
-      "arrayWrite",
       "propertyNumber",
-      "propertyWrite",
-      "elementWrite",
       "propertyOptionalChain",
       "elementOptionalChain",
       "objectMethod",
@@ -237,22 +230,16 @@
       "logicalOrEquals",
       "logicalAndEquals",
       "coalesceEquals",
-      "compoundProperty",
       "objectPatternDefault",
       "objectPatternNested",
       "objectPatternRest",
-      "arrayPattern",
-      "arrayPatternHole",
       "arrayPatternDefault",
       "arrayPatternRest",
       "objectAssignmentDefault",
       "objectAssignmentShorthandDefault",
       "objectAssignmentRest",
-      "objectAssignmentProperty",
-      "arrayAssignment",
       "arrayAssignmentDefault",
       "arrayAssignmentRest",
-      "arrayAssignmentElement",
       "whileConditionValue",
       "forInitializerDeclaration",
       "forInBody",
@@ -360,8 +347,18 @@
     ],
     "silent": []
   },
-  "stored": { "crashed": [], "issues": [], "silent": [] },
-  "storedInPairs": { "crashed": [], "issues": [], "silent": [] },
+  "stored": {
+    "crashed": [],
+    "issues": [35],
+    "silent": [
+      "jsxAttribute: plain parenthesized alias aliasGenericPlain unionUndefined intersectionUnknown conditionalPlain conditionalInfer conditionalInferConstraint indexedAccess indexedAccessElement indexedAccessKeyof typeofQuery qualifiedAlias extract exclude nonNullable returnType awaited noInfer importTypeAlias"
+    ]
+  },
+  "storedInPairs": {
+    "crashed": [],
+    "issues": [],
+    "silent": []
+  },
   "tested": {
     "crashed": [],
     "issues": [],
@@ -373,10 +370,7 @@
       "taggedTemplateObject",
       "arraySpread",
       "arrayHole",
-      "arrayWrite",
       "propertyNumber",
-      "propertyWrite",
-      "elementWrite",
       "propertyOptionalChain",
       "elementOptionalChain",
       "objectMethod",
@@ -415,18 +409,13 @@
       "objectPatternDefault",
       "objectPatternNested",
       "objectPatternRest",
-      "arrayPattern",
-      "arrayPatternHole",
       "arrayPatternDefault",
       "arrayPatternRest",
       "objectAssignmentDefault",
       "objectAssignmentShorthandDefault",
       "objectAssignmentRest",
-      "objectAssignmentProperty",
-      "arrayAssignment",
       "arrayAssignmentDefault",
       "arrayAssignmentRest",
-      "arrayAssignmentElement",
       "whileConditionValue",
       "forInitializerDeclaration",
       "forInBody",

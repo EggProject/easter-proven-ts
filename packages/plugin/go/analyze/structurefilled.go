@@ -16,8 +16,8 @@ import (
 // of let every value that an assignment gives it. So a path to such a variable leads to all of these
 // values. What a list already held can go into it again: it was a part before, so it is one now.
 
-// listContents is what a variable that holds a list gets after its declaration.
-type listContents struct {
+// filledContents is what a variable that holds a list gets after its declaration.
+type filledContents struct {
 	// growths are the calls and the assignments to an element that put values into the list.
 	growths []listGrowth
 	// others are the places that use the list for something else.
@@ -31,7 +31,7 @@ type listGrowth struct {
 	place  *shimast.Node
 	values *handedParts
 	// run is the call of a function that puts values into the list, which it gets as the parameter.
-	run       *codeRun
+	run       *graphRun
 	parameter *shimast.Node
 	// isAssigned says that the place gives the variable another list.
 	isAssigned bool
@@ -40,12 +40,12 @@ type listGrowth struct {
 }
 
 // filledBy is what a variable gets after its declaration.
-func (found *structures) filledBy(symbol *shimast.Symbol) *listContents {
+func (found *structures) filledBy(symbol *shimast.Symbol) *filledContents {
 	if known, isKnown := found.filled[symbol]; isKnown {
 		return known
 	}
 
-	filled := &listContents{growths: nil, others: nil, isKnown: false}
+	filled := &filledContents{growths: nil, others: nil, isKnown: false}
 	found.filled[symbol] = filled
 
 	places, isKnown := found.analyzer.placesNaming(symbol)
@@ -63,7 +63,7 @@ func (found *structures) filledBy(symbol *shimast.Symbol) *listContents {
 }
 
 // add sorts a use of the list, with what it puts there.
-func (filled *listContents) add(mention *shimast.Node, growth *listGrowth) {
+func (filled *filledContents) add(mention *shimast.Node, growth *listGrowth) {
 	switch {
 	case growth == nil && isWriteTarget(mention):
 		filled.isKnown = false
@@ -168,7 +168,7 @@ func (search *stepSearch) ofList(symbol *shimast.Symbol, first func() *structura
 
 // ofFilled is ofList for a list that gets something after its declaration.
 func (search *stepSearch) ofFilled(
-	declaration *shimast.Node, filled *listContents, first func() *structuralPath,
+	declaration *shimast.Node, filled *filledContents, first func() *structuralPath,
 ) *structuralPath {
 	outer := *search
 	search.isInBranch, search.isInList, search.isSpread, search.isFilled = false, false, false, false
@@ -314,7 +314,7 @@ func (filled *filledPath) added(growth listGrowth, given *structuralPath) *struc
 
 // closed is the path to a list that gets nothing further. The root has to be the variable of the run
 // that made the list, because another run has another root.
-func (search *stepSearch) closed(filled *filledPath, contents *listContents) *structuralPath {
+func (search *stepSearch) closed(filled *filledPath, contents *filledContents) *structuralPath {
 	path := filled.path
 	if path == nil || path.root == nil || !isInside(filled.list, scopeOf(path.root)) {
 		return nil
@@ -345,7 +345,7 @@ func roundWith(variable *shimast.Node) *shimast.Node {
 // isObjectBefore reports whether a root is an object before anything reads a list. An empty list is
 // lower than it then.
 func (search *stepSearch) isObjectBefore(
-	root *shimast.Symbol, list *shimast.Node, contents *listContents,
+	root *shimast.Symbol, list *shimast.Node, contents *filledContents,
 ) bool {
 	if search.mayBeList(root) {
 		return false

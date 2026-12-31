@@ -183,11 +183,6 @@
       "returns": -1
     },
     {
-      "module": "default-of-callback-parameter.js",
-      "expression": "module.byAWrite([undefined])",
-      "returns": -1
-    },
-    {
       "module": "merged-interface.js",
       "expression": "module.ofShop()",
       "returns": -1

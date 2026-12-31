@@ -140,29 +140,39 @@ func (prover *prover) haveTypes(asked []*shape, given []*shimast.Node) bool {
 }
 
 // obligateCollected records the conditions of what a call puts into a Map or a Set, when they are
-// those of what the get of a class returns. A collection with another condition is not proven
-// anywhere, so nothing relies on what it holds.
+// those of what the get of a class returns. For every other condition obligateCollection does it.
 func (prover *prover) obligateCollected(node, callee *shimast.Node, arguments []value) {
 	prover.obligateMethodGivenOn(node, callee)
 
+	collection := prover.collectionOfGets(node, callee)
+
+	switch {
+	case collection == nil:
+	case node.Kind == shimast.KindNewExpression:
+		prover.obligateEntries(collection, node)
+	default:
+		for position := range min(len(collection.members), len(arguments)) {
+			prover.obligateCollectedPart(collection.members[position], node.Arguments()[position], arguments[position])
+		}
+	}
+}
+
+// collectionOfGets is the type of the Map or Set into which a call puts something, when its only
+// conditions are those of what the get of a class returns, or nil.
+func (prover *prover) collectionOfGets(node, callee *shimast.Node) *shape {
 	collection := prover.collectionChanged(node, callee)
 	if !prover.asksWhatIsPut(collection) {
-		return
+		return nil
 	}
 
-	if node.Kind == shimast.KindNewExpression {
-		prover.obligateEntries(collection, node)
-
-		return
+	if node.Kind != shimast.KindNewExpression {
+		method, known := prover.analyzer.accessedName(callee)
+		if known && method != addMethod && method != setMethod {
+			return nil
+		}
 	}
 
-	if method, known := prover.analyzer.accessedName(callee); known && method != addMethod && method != setMethod {
-		return
-	}
-
-	for position := range min(len(collection.members), len(arguments)) {
-		prover.obligateCollectedPart(collection.members[position], node.Arguments()[position], arguments[position])
-	}
+	return collection
 }
 
 // collectionChanged is the type of the Map or Set that new makes, or that a method is called on,
@@ -193,8 +203,13 @@ func (prover *prover) presentType(declared *shape) *shape {
 // asksWhatIsPut reports whether a type is that of a Map or a Set in which only the gets of
 // classes have conditions: what is put into it is asked for them at the call.
 func (prover *prover) asksWhatIsPut(collection *shape) bool {
+	return prover.holdsConditions(collection) && prover.analyzer.asksOnlyGets(collection)
+}
+
+// holdsConditions reports whether a type is that of a Map or a Set whose contents have conditions.
+func (prover *prover) holdsConditions(collection *shape) bool {
 	return collection != nil && (collection.kind == shapeMap || collection.kind == shapeSet) &&
-		prover.analyzer.hasConditions(collection) && prover.analyzer.asksOnlyGets(collection)
+		prover.analyzer.hasConditions(collection)
 }
 
 // obligateTakenMethod leaves a method undecided that puts values into a collection and is read
@@ -228,7 +243,7 @@ func (prover *prover) obligateTakenName(element *shimast.Node) {
 
 func (prover *prover) obligateTakenFrom(source, method *shimast.Node) {
 	collection := prover.presentType(prover.objectType(source))
-	if !prover.asksWhatIsPut(collection) || !prover.analyzer.putsValues(method) {
+	if !prover.holdsConditions(collection) || !prover.analyzer.putsValues(method) {
 		return
 	}
 
@@ -248,7 +263,7 @@ func (prover *prover) obligateMethodGivenOn(node, callee *shimast.Node) {
 	}
 
 	for _, argument := range node.Arguments() {
-		if collection := prover.presentType(prover.objectType(argument)); prover.asksWhatIsPut(collection) {
+		if collection := prover.presentType(prover.objectType(argument)); prover.holdsConditions(collection) {
 			prover.obligateTaken(argument, collection)
 		}
 	}
@@ -267,8 +282,8 @@ func (prover *prover) obligateTaken(taken *shimast.Node, collection *shape) {
 	}, text+" (what a method that is read without a call puts into the collection is not known)")
 }
 
-// putsValues reports whether an expression can be the method add or set of the library, also
-// when it can be undefined: all?.add.
+// putsValues reports whether an expression can be a method of the library that puts a value into
+// a collection, also when it can be undefined: all?.add.
 func (analyzer *Analyzer) putsValues(expression *shimast.Node) bool {
 	current := analyzer.checker.GetTypeAtLocation(expression)
 
@@ -278,7 +293,7 @@ func (analyzer *Analyzer) putsValues(expression *shimast.Node) bool {
 }
 
 func putsValuesByName(method *shimast.Symbol) bool {
-	return method != nil && (method.Name() == addMethod || method.Name() == setMethod) &&
+	return method != nil && slices.Contains(append(collectionStores(), insertComputedMethod), method.Name()) &&
 		slices.ContainsFunc(method.Declarations(), func(declaration *shimast.Node) bool {
 			return isStandardLibraryFile(sourceFileOf(declaration))
 		})

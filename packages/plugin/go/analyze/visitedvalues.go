@@ -265,7 +265,7 @@ func (walk *visitedWalk) everyArgument(parameter *shimast.Node, answers givenAns
 
 	return (parameter.Initializer() == nil || answers.ofValue(parameter.Initializer())) &&
 		!walk.isRunUnseen(function) &&
-		!slices.ContainsFunc(walk.callersIn(function), func(run codeRun) bool {
+		!slices.ContainsFunc(walk.callersIn(function), func(run graphRun) bool {
 			return !walk.givesTo(run, parameter, answers)
 		})
 }
@@ -299,7 +299,7 @@ func (walk *visitedWalk) callbackOfList(function *shimast.Node) *callbackCall {
 }
 
 // givesTo is everyArgument for one call.
-func (walk *visitedWalk) givesTo(run codeRun, parameter *shimast.Node, answers givenAnswers) bool {
+func (walk *visitedWalk) givesTo(run graphRun, parameter *shimast.Node, answers givenAnswers) bool {
 	switch argument := walk.found.argumentOf(run, parameter); {
 	case argument.value == nil:
 		return argument.isKnown
@@ -327,7 +327,7 @@ func (walk *visitedWalk) ofReceiver(this *shimast.Node, path valuePath) bool {
 		return false
 	}
 
-	return !slices.ContainsFunc(walk.callersIn(method), func(run codeRun) bool {
+	return !slices.ContainsFunc(walk.callersIn(method), func(run graphRun) bool {
 		object := walk.receiverOf(run)
 
 		return object == nil || !walk.leadsToOld(object, path)
@@ -335,7 +335,7 @@ func (walk *visitedWalk) ofReceiver(this *shimast.Node, path valuePath) bool {
 }
 
 // receiverOf is the object on which a call runs a method, or nil when the program does not show it.
-func (walk *visitedWalk) receiverOf(run codeRun) *shimast.Node {
+func (walk *visitedWalk) receiverOf(run graphRun) *shimast.Node {
 	if !run.direct || run.site.Kind != shimast.KindCallExpression ||
 		walk.found.analyzer.declarationOfCall(run.site) == nil {
 		return nil
@@ -569,7 +569,7 @@ func (walk *visitedWalk) everyAnswer(call *shimast.Node, holds func(value *shima
 		(len(runs) == settings.EmptyLength || areKnown(runs))
 
 	return isKnown && !walk.found.analyzer.isUndecidedCall(call) &&
-		!slices.ContainsFunc(runs, func(run codeRun) bool {
+		!slices.ContainsFunc(runs, func(run graphRun) bool {
 			return !walk.found.givesResultsAtOnce(run.code) || !allHold(resultsIn(run.code), holds)
 		})
 }

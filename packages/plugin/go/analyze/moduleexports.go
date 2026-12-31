@@ -76,7 +76,7 @@ func exportedNames(scope *shimast.Node) []string {
 
 	var names []string
 
-	for _, statement := range scope.AsSourceFile().Statements.Nodes {
+	for _, statement := range exportedStatements(scope.AsSourceFile().Statements.Nodes) {
 		if statement.Kind == shimast.KindVariableStatement && isNamedElsewhere(statement, scope) {
 			names = append(names, textsOf(declaredNames(statement))...)
 		}

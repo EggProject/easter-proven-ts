@@ -14,24 +14,40 @@ const firstEpoch = 0
 
 // assignMember stores a value in a field or an element: the declared type of
 // the field, or the element type of the array, has obligations for it. A
-// destructuring assignment writes every target of its pattern. Any of them can
+// destructuring assignment writes every target of its pattern. A write can
 // change a value other references see, so it starts a new epoch.
-func (prover *prover) assignMember(assigned *shimast.Node, stored value) {
+func (prover *prover) assignMember(assigned *shimast.Node, given, stored value) {
+	if isMemberAccess(assigned) {
+		if _, isEvaluated := prover.targets[assigned.Expression()]; !isEvaluated {
+			defer prover.forgetTarget(prover.evaluateTarget(assigned))
+		}
+	}
+
 	written := prover.writtenLengthOf(assigned)
+	record := func(int) {}
 
 	switch assigned.Kind {
 	case shimast.KindPropertyAccessExpression:
-		prover.assignProperty(assigned, stored)
+		record = prover.writeOf(assigned, stored)
+		prover.assignProperty(assigned, given)
+		prover.forgetsOutside(assigned)
 	case shimast.KindElementAccessExpression:
-		prover.assignElement(assigned, stored)
+		record = prover.writeOf(assigned, stored)
+		prover.assignElement(assigned, given)
+		prover.forgetsOutside(assigned)
 	case shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression:
 		prover.patternRun(assigned)
 		prover.assignPattern(assigned, stored)
 		prover.patternRun(assigned)
+
+		// Each member in the pattern was a write of its own.
+		return
 	default:
 	}
 
+	before := prover.epoch
 	prover.nextOwnEpoch()
+	record(before)
 	prover.noteWrittenLength(assigned, written, stored)
 }
 
@@ -216,6 +232,81 @@ func (prover *prover) declaredBinding(identifier *shimast.Node) *shape {
 	return prover.declared[symbol]
 }
 
+// declaredOf is the type a variable is declared with, or nil. The prover has met the
+// declaration of a variable of its own scope; the type of any other one, which a function
+// around it, the file, a namespace or declare global has, stands in the declaration.
+func (prover *prover) declaredOf(symbol *shimast.Symbol) *shape {
+	if declared, found := prover.declared[symbol]; found {
+		return declared
+	}
+
+	for _, declaration := range symbol.Declarations() {
+		if declared := prover.analyzer.declaredVariable(declaration); declared != nil {
+			return declared
+		}
+	}
+
+	return nil
+}
+
+// declaredVariable is the type that the declaration of a variable or a parameter gives it,
+// also through the pattern in which its name stands, or nil.
+func (analyzer *Analyzer) declaredVariable(declaration *shimast.Node) *shape {
+	switch declaration.Kind {
+	case shimast.KindVariableDeclaration:
+		return analyzer.annotatedShape(declaration)
+	case shimast.KindParameter:
+		declared := analyzer.annotatedShape(declaration)
+		if declared != nil && declaration.QuestionToken() != nil {
+			return optionalShape(declared)
+		}
+
+		return declared
+	case shimast.KindBindingElement:
+		return analyzer.declaredInPattern(declaration)
+	default:
+	}
+
+	return nil
+}
+
+// annotatedShape is the type that is written at a declaration, or nil.
+func (analyzer *Analyzer) annotatedShape(declaration *shimast.Node) *shape {
+	if declaration.Type() == nil {
+		return nil
+	}
+
+	return analyzer.shapeOf(declaration.Type())
+}
+
+// declaredInPattern is the type that the annotation of a whole pattern gives one of its
+// names, or nil when it has none.
+func (analyzer *Analyzer) declaredInPattern(element *shimast.Node) *shape {
+	whole := element
+	for whole.Kind == shimast.KindBindingElement {
+		whole = whole.Parent.Parent
+	}
+
+	if whole.Type() == nil {
+		return nil
+	}
+
+	names, _ := analyzer.patternNames(whole.Name(), analyzer.shapeOf(whole.Type()))
+	for _, bound := range names {
+		if bound.name != element.Name() {
+			continue
+		}
+
+		if bound.isMissable {
+			return optionalShape(bound.declared)
+		}
+
+		return bound.declared
+	}
+
+	return nil
+}
+
 // assignPattern writes every target of a destructuring assignment. A target
 // that a field of a known object is written to gets that field, and a target for
 // a part of split gets the part; any other one gets an unknown value of its type.
@@ -325,8 +416,40 @@ func (prover *prover) standsIn(standard *shimast.Node) {
 		return
 	}
 
+	if bound, found := prover.analyzer.defaultInDeclaration(standard); found {
+		prover.obligateDefault(standard, bound.declared, "variable "+nodeText(prover.file, bound.name))
+
+		return
+	}
+
 	prover.value(standard)
 	prover.havoc(standard, defaultLeftOut)
+}
+
+// defaultInDeclaration is what a default value in the pattern of a variable stands in for,
+// or false for one that has no declared type.
+func (analyzer *Analyzer) defaultInDeclaration(standard *shimast.Node) (patternName, bool) {
+	whole := standard.Parent
+	for whole.Kind == shimast.KindBindingElement {
+		whole = whole.Parent.Parent
+	}
+
+	if whole == standard.Parent || whole.Kind != shimast.KindVariableDeclaration || whole.Type() == nil {
+		return unnamedPart(), false
+	}
+
+	names, _ := analyzer.patternNames(whole.Name(), analyzer.shapeOf(whole.Type()))
+	for _, bound := range names {
+		if bound.fallback == standard {
+			return bound, true
+		}
+	}
+
+	return unnamedPart(), false
+}
+
+func unnamedPart() patternName {
+	return patternName{name: nil, declared: nil, fallback: nil, isMissable: false}
 }
 
 // takenValue is the value a part of an assignment pattern takes from the value
@@ -382,10 +505,10 @@ func patternTargetOf(part *shimast.Node) (patternTarget, bool) {
 	}
 }
 
-// takenPart is the element an array pattern takes from the result of split, which
-// is undefined for a position behind the last part.
+// takenPart is the element an array pattern takes, which is undefined for a position behind
+// the last one.
 func (prover *prover) takenPart(stored value, position int, target *shimast.Node) (value, bool) {
-	if stored.array == nil || stored.array.split == nil {
+	if stored.array == nil {
 		return unknownValue(), false
 	}
 
@@ -430,12 +553,13 @@ func (prover *prover) lacksField(name *shimast.Node) bool {
 }
 
 // declaresField reports whether a declaration makes a field: a parameter of a
-// constructor, a get and a set can be one too, and this.price = 1 in a JavaScript class.
+// constructor, a get and a set can be one too, and this.price = 1 in a JavaScript class. A
+// variable is a field of its namespace, Shop.price, and of globalThis.
 func declaresField(declaration *shimast.Node) bool {
 	return declaration.Kind == shimast.KindPropertySignature ||
 		declaration.Kind == shimast.KindPropertyDeclaration || declaration.Kind == shimast.KindParameter ||
 		declaration.Kind == shimast.KindGetAccessor || declaration.Kind == shimast.KindSetAccessor ||
-		declaration.Kind == shimast.KindBinaryExpression
+		declaration.Kind == shimast.KindBinaryExpression || declaration.Kind == shimast.KindVariableDeclaration
 }
 
 // The array methods that add elements to an array.
@@ -559,13 +683,13 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 	}
 
 	element := prover.changedElement(callee, receiver)
-	if element == nil || !prover.analyzer.hasConditions(element) {
+	if element == nil {
 		return
 	}
 
 	for index := added.first; index < added.end; index++ {
 		position := "items[" + strconv.Itoa(index-added.first) + "]"
-		prover.obligateAdded(element, receiver, arguments[index], place{
+		where := place{
 			node: node.Arguments()[index],
 			target: target(
 				argumentPrefix+position, ofCallee+nodeText(prover.file, callee), passesPrefix+position, equalsText),
@@ -573,7 +697,13 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 			condition: nil,
 			optional:  false,
 			written:   receiver.array == nil,
-		})
+		}
+
+		if prover.analyzer.hasConditions(element) {
+			prover.obligateAdded(element, receiver, arguments[index], where)
+		} else {
+			prover.obligateAddedSetters(element, arguments[index], where)
+		}
 	}
 }
 
@@ -690,7 +820,9 @@ func (prover *prover) obligateAdded(element *shape, receiver, argument value, wh
 	}
 
 	if isSpreadList {
-		if !prover.keepsWritten(element, where.node, argument) {
+		if prover.keepsWritten(element, where.node, argument) {
+			prover.obligateAddedSetters(element, argument, where)
+		} else {
 			prover.obligateUnknown(element, where, "the elements of "+nodeText(prover.file, where.node))
 		}
 
@@ -714,6 +846,8 @@ func (prover *prover) keepsWritten(declared *shape, expression *shimast.Node, ar
 		written = prover.analyzer.checkedElements(expression.Expression())
 	case !argument.isKnown():
 		written = prover.analyzer.checkedType(expression)
+	case argument.isScalar():
+		written = prover.analyzer.partWithDefault(expression)
 	default:
 	}
 

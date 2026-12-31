@@ -61,7 +61,7 @@ func parameterWith(given *shimast.Node) *shimast.Node {
 	return given
 }
 
-func (found *structures) arcIntoGiven(run codeRun, given *shimast.Node) *partArc {
+func (found *structures) arcIntoGiven(run graphRun, given *shimast.Node) *partArc {
 	if given.Kind == shimast.KindBindingElement {
 		return found.arcIntoField(run, given)
 	}
@@ -70,7 +70,7 @@ func (found *structures) arcIntoGiven(run codeRun, given *shimast.Node) *partArc
 }
 
 // arcIntoField is arcInto for a variable in the pattern of a parameter.
-func (found *structures) arcIntoField(run codeRun, field *shimast.Node) *partArc {
+func (found *structures) arcIntoField(run graphRun, field *shimast.Node) *partArc {
 	argument := found.argumentOf(run, parameterWith(field))
 	if argument.value == nil {
 		return nil

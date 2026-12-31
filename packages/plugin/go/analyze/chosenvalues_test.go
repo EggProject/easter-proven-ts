@@ -25,7 +25,8 @@ interface Item { price: number }
 
 // expectPrograms analyses every program of a file in testdata on its own and
 // looks for each text it wants among all its messages. A program that wants
-// none gets no message, except for the ends that it names.
+// none gets no message, except for the ends that it names. One whose name begins with Jsx is a
+// file with JSX.
 func expectPrograms(test *testing.T, file string) {
 	test.Helper()
 
@@ -44,27 +45,40 @@ func expectPrograms(test *testing.T, file string) {
 
 		program, rest, _ = strings.Cut(rest, lineEnd+programSign)
 
-		name, source, found := strings.Cut(program, lineEnd)
-		if !found {
-			test.Fatalf("%s has a program without a source: %q", file, program)
-		}
-
-		test.Run(name, func(test *testing.T) {
-			test.Parallel()
-			expectProgram(test, source)
-		})
+		runProgram(test, program)
 	}
 }
 
-// expectProgram analyses the source of one program, which begins with the texts
+// runProgram is the test of one program with its name.
+func runProgram(test *testing.T, program string) {
+	test.Helper()
+
+	name, source, found := strings.Cut(program, lineEnd)
+	if !found {
+		test.Fatalf("a program without a source: %q", program)
+	}
+
+	test.Run(name, func(test *testing.T) {
+		test.Parallel()
+
+		module := mainModule
+		if strings.HasPrefix(name, "Jsx") {
+			module = "main.tsx"
+		}
+
+		expectProgram(test, module, source)
+	})
+}
+
+// expectProgram analyses the source of one program, a module of that name, which begins with the texts
 // it wants.
-func expectProgram(test *testing.T, source string) {
+func expectProgram(test *testing.T, module, source string) {
 	test.Helper()
 
 	wanted := cutLines(source, wantSign)
 	cut := cutLines(wanted.program, endSign)
 
-	messages := analyzeSource(test, chosenTypes+cut.program)
+	messages := projectMessages(test, []moduleFile{{name: module, text: libraryImport + chosenTypes + cut.program}})
 	if len(wanted.texts) == settings.EmptyLength {
 		expectValuesAndEnds(test, messages, nil, cut.texts)
 	}
@@ -224,6 +238,13 @@ func TestFactsOfEveryElement(test *testing.T) {
 func TestCounterexamplesOfLoops(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "counterexamples-of-loops.txt")
+}
+
+// TestLoopsThatAreNotReached verifies that the invariant of a loop says nothing about a
+// run that takes another path, and nothing at all when no run reaches the loop.
+func TestLoopsThatAreNotReached(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "loops-that-are-not-reached.txt")
 }
 
 // TestAPassOfALoopSeesWhatTheOneBeforeChanged verifies that an object that the

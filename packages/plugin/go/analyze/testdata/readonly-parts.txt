@@ -1,0 +1,86 @@
+=== ro loop push ok
+export function f(items: readonly number[]): PositiveOrZeroNumber { const names: string[] = []; if (items.length !== 3) { return 0; } for (const item of items) { names.push(String(item)); } return items.length - 3; }
+
+=== ro loop push
+want: Contract violated: return value of f
+export function f(items: readonly number[], names: number[]): PositiveOrZeroNumber { if (items.length !== 3) { return 0; } for (const one of [1, 2]) { names.pop(); } return items.length - 3; }
+
+=== ro foreach push ok
+export function f(items: readonly number[]): PositiveOrZeroNumber { const names: string[] = []; if (items.length !== 3) { return 0; } items.forEach((item: number): void => { names.push(String(item)); }); return items.length - 3; }
+
+=== ro field loop ok
+interface Order { readonly total: number; done: boolean }
+export function f(order: Order, all: Order[]): PositiveOrZeroNumber { if (order.total !== 5) { return 0; } for (const one of all) { one.done = true; } return order.total - 5; }
+
+=== ro field loop
+want: Contract violated: return value of f
+interface Order { readonly total: number; done: boolean }
+export function f(order: Order, all: { total: number }[]): PositiveOrZeroNumber { if (order.total !== 5) { return 0; } for (const one of all) { one.total = 1; } return order.total - 5; }
+
+=== ro field map set ok
+interface Order { readonly total: number }
+export function f(order: Order, all: Map<string, number>): PositiveOrZeroNumber { if (order.total !== 5) { return 0; } all.set("a", 1); return order.total - 5; }
+
+=== ro field project call ok
+interface Order { readonly total: number; done: boolean }
+function finish(order: Order): void { order.done = true; }
+export function f(order: Order): PositiveOrZeroNumber { if (order.total !== 5) { return 0; } finish(order); return order.total - 5; }
+
+=== ro field project call
+want: Contract violated: return value of f
+interface Order { readonly total: number }
+function finish(order: { total: number }): void { order.total = 1; }
+export function f(order: Order, other: { total: number }): PositiveOrZeroNumber { if (order.total !== 5) { return 0; } finish(other); return order.total - 5; }
+
+=== ro public
+want: Contract not proven for return value of Shop.f
+export class Shop { public constructor(public readonly total: number) {} public f(change: () => void): PositiveOrZeroNumber { if (this.total !== 5) { return 0; } change(); return this.total - 5; } }
+
+=== ro array project call ok
+function show(text: string): number { return text.length; }
+export function f(items: readonly string[]): PositiveOrZeroNumber { if (items.length !== 3) { return 0; } show(items[0] ?? ""); return items.length - 3; }
+
+=== ro array writer call
+want: Contract violated: return value of f
+function cut(list: string[]): void { list.pop(); }
+export function f(items: readonly string[], list: string[]): PositiveOrZeroNumber { if (items.length !== 3) { return 0; } cut(list); return items.length - 3; }
+
+=== ro unknown call
+want: Contract violated: return value of f
+export function f(items: readonly string[], cut: () => void): PositiveOrZeroNumber { if (items.length !== 3) { return 0; } cut(); return items.length - 3; }
+
+=== ro unknown call in loop
+want: Contract violated: return value of f
+export function f(items: readonly string[], cut: () => void): PositiveOrZeroNumber { if (items.length !== 3) { return 0; } for (const one of [1, 2]) { cut(); } return items.length - 3; }
+
+=== ro try
+want: Contract violated: return value of f
+export function f(items: readonly string[], cut: () => void): PositiveOrZeroNumber { if (items.length !== 3) { return 0; } try { cut(); throw new Error("x"); } catch { return items.length - 3; } }
+
+=== ro made leaks
+want: Contract not proven for return value of f
+export function f(holder: { items: readonly string[] }): PositiveOrZeroNumber { const names: string[] = ["a", "b", "c"]; holder.items = names; if (holder.items.length !== 3) { return 0; } for (const one of [1, 2]) { names.pop(); } return holder.items.length - 3; }
+
+=== ro computed key
+want: Contract violated: return value of f
+interface Order { readonly total: number }
+export function f(order: Order, other: Record<string, number>, key: string): PositiveOrZeroNumber { if (order.total !== 5) { return 0; } for (const one of [1, 2]) { other[key] = 1; } return order.total - 5; }
+
+=== ro assign
+want: Contract violated: return value of f
+interface Order { readonly total: number }
+export function f(order: Order, other: { total: number }): PositiveOrZeroNumber { if (order.total !== 5) { return 0; } Object.assign(other, { total: 1 }); return order.total - 5; }
+
+=== ro increment
+want: Contract violated: return value of f
+interface Order { readonly total: number }
+export function f(order: Order, other: { total: number }): PositiveOrZeroNumber { if (order.total !== 5) { return 0; } for (const one of [1, 2]) { other.total--; } return order.total - 5; }
+
+=== ro both parts
+want: Contract not proven for return value of t
+type R = { readonly price: PositiveOrZeroNumber }; type O = { a: R; b: { price: PositiveOrZeroNumber } };
+function t(o: O): PositiveOrZeroNumber { const x = o.a.price; o.b.price = 0; return o.a.price - x; }
+export function go(): PositiveOrZeroNumber { const i = { price: 1 }; return t({ a: i, b: i }); }
+
+=== ro average ok
+export function f(items: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber { if (items.length === 0) { return 0; } const seen: string[] = []; let sum: PositiveOrZeroNumber = 0; for (const item of items) { seen.push("a"); sum = Math.max(sum, item); } return items.length === 0 ? -1 : sum; }

@@ -21,7 +21,7 @@ import (
 
 // endsByStates decides the size-change principle for the truth values beside the sizes of some changes,
 // which stand in the order of the calls.
-func (found *structures) endsByStates(runs []codeRun, changesOf func() []*sizeChange) bool {
+func (found *structures) endsByStates(runs []graphRun, changesOf func() []*sizeChange) bool {
 	given := make([][]stateChange, settings.EmptyLength, len(runs))
 	for _, run := range runs {
 		given = append(given, found.statesGiven(run))
@@ -118,7 +118,7 @@ func (state *stateChange) relation(values testedValues) sizeRelation {
 }
 
 // statesGiven are the changes of the parameters at a call.
-func (found *structures) statesGiven(run codeRun) []stateChange {
+func (found *structures) statesGiven(run graphRun) []stateChange {
 	search := found.newStateSearch(run)
 
 	switch {
@@ -148,7 +148,7 @@ func (found *structures) statesGiven(run codeRun) []stateChange {
 
 // callsInside reports whether a call runs a function that is written in it, for a method that calls it
 // at once: what the function reads of the function around it belongs to the call that made it.
-func (found *structures) callsInside(run codeRun) bool {
+func (found *structures) callsInside(run graphRun) bool {
 	return isFunctionExpression(run.code) && !run.direct && outerFunction(run.code) == bodyOwner(run.from) &&
 		isInside(run.code, run.site) && found.runsAtItsPlace(run.code)
 }
@@ -164,7 +164,7 @@ type stateSearch struct {
 	steps int
 }
 
-func (found *structures) newStateSearch(run codeRun) *stateSearch {
+func (found *structures) newStateSearch(run graphRun) *stateSearch {
 	search := &stateSearch{
 		found: found, site: run.site, steps: settings.StateQuestionLimit, own: map[*shimast.Symbol]testedValues{},
 	}
@@ -226,7 +226,7 @@ type givenState struct {
 }
 
 // givenTo is what a call gives to a parameter. A parameter with a default value never is undefined.
-func (search *stateSearch) givenTo(run codeRun, parameter *shimast.Node) (givenState, bool) {
+func (search *stateSearch) givenTo(run graphRun, parameter *shimast.Node) (givenState, bool) {
 	argument := search.found.argumentOf(run, parameter)
 	if parameter.Name().Kind != shimast.KindIdentifier || !argument.isKnown ||
 		search.found.getsOtherValues(parameter.Symbol()) {

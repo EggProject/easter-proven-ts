@@ -36,8 +36,8 @@ type growth struct {
 	fields map[*shimast.Symbol]bool
 	// ownFields are the expressions that read these fields where the list gets an element.
 	ownFields []*shimast.Node
-	// shortened are the variables whose value can lose an element.
-	shortened map[*shimast.Symbol]bool
+	// placeText are the variables whose value can lose an element.
+	placeText map[*shimast.Symbol]bool
 	// lostBy are the expressions of all lists that can lose an element.
 	lostBy []*shimast.Node
 	// inBounds are the expressions of the lists that get an element at an index which the
@@ -129,7 +129,7 @@ func (analyzer *Analyzer) searchGrowth(loop *shimast.Node, skipsGiven bool) *gro
 		enlarged:     map[*shimast.Symbol]bool{},
 		fields:       map[*shimast.Symbol]bool{},
 		ownFields:    nil,
-		shortened:    map[*shimast.Symbol]bool{},
+		placeText:    map[*shimast.Symbol]bool{},
 		lostBy:       nil,
 		inBounds:     nil,
 		atNumber:     map[*shimast.Symbol][]*shimast.Node{},
@@ -782,7 +782,7 @@ func (found *growth) shorten(list *shimast.Node) {
 	found.lostBy = append(found.lostBy, list)
 
 	if symbol := found.analyzer.variableOf(list); symbol != nil {
-		found.shortened[symbol] = true
+		found.placeText[symbol] = true
 	} else {
 		found.isShorteningPath = true
 	}

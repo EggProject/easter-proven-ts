@@ -450,10 +450,34 @@ func (analyzer *Analyzer) collectWriterUse(identifier *shimast.Node) {
 		return
 	}
 
-	used := usedByName(identifier)
+	used := analyzer.usedAsWriter(identifier)
 	if used != nil && (owner && !analyzer.showsWriter(used) || !owner && isCalled(used)) {
 		analyzer.addUnderAnyName()
 	}
+}
+
+// usedAsWriter is usedByName, or nil for a name that hides the object of the library.
+func (analyzer *Analyzer) usedAsWriter(identifier *shimast.Node) *shimast.Node {
+	used := usedByName(identifier)
+	if used == identifier && isNumberOrText(analyzer.valueSymbol(identifier)) {
+		return nil
+	}
+
+	return used
+}
+
+// isNumberOrText reports whether a name stands for a constant that is written as a number or as
+// a text, such as const Object = 5. It hides the object of the library with the same name.
+func isNumberOrText(symbol *shimast.Symbol) bool {
+	if symbol == nil || len(symbol.Declarations()) != singleMember || !isConstant(symbol) {
+		return false
+	}
+
+	initializer := symbol.ValueDeclaration().Initializer()
+
+	return initializer != nil && slices.Contains([]shimast.Kind{
+		shimast.KindNumericLiteral, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral,
+	}, initializer.Kind)
 }
 
 // usedByName is the expression that a name gives: the name itself, the member

@@ -9,10 +9,22 @@
         "contains": ["Cannot assign to 'value' because it is a read-only property"]
       },
       {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of read"],
+        "file": "shop/src/read.ts",
+        "line": 14
+      },
+      {
         "code": "TS2540",
         "file": "src/own.ts",
         "line": 11,
         "contains": ["Cannot assign to 'value' because it is a read-only property"]
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of read"],
+        "file": "src/own.ts",
+        "line": 12
       },
       {
         "code": "TS2322",

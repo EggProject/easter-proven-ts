@@ -23,6 +23,12 @@
       {
         "code": "CP200",
         "file": "src/changed-parts.ts",
+        "line": 49,
+        "contains": ["Contract not proven for asserted value first as unknown as null in falseNull"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/changed-parts.ts",
         "line": 59,
         "contains": ["End not proven for the recursion followNumbered -> followNumbered."]
       },

@@ -34,7 +34,7 @@ flowchart TD
   H -->|no| J["5. Leave the build red and report"]
 ```
 
-1. **`readonly` all the way down.** Each field and each array has to be `readonly`, also inside. Nobody can change such a value through that name, so it may have many holders (a mutable name of the same object can still change it, [#34](https://github.com/EggProject/easter-proven-ts/issues/34)). This function puts the item into a new cart, and the caller may go on using both:
+1. **`readonly` all the way down.** Each field and each array has to be `readonly`, also inside. Nobody can change such a value through that name, so it may have many holders (a mutable name of the same object can still change it, so the function knows only the declared type after code that can have such a name). This function puts the item into a new cart, and the caller may go on using both:
 
    ```ts
    export function addItem(cart: Cart, item: Item): Cart {

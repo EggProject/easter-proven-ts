@@ -781,8 +781,8 @@ func (analyzer *Analyzer) fieldsIndexed(current *shimchecker.Type, names nameSet
 	return found
 }
 
-// annotatedShape is the declared type of a member, or a shape without checks.
-func (analyzer *Analyzer) annotatedShape(property *shimast.Symbol) *shape {
+// shapeOfMember is the declared type of a member, or a shape without checks.
+func (analyzer *Analyzer) shapeOfMember(property *shimast.Symbol) *shape {
 	return cmp.Or(analyzer.annotatedType(property), anythingShape())
 }
 
@@ -793,7 +793,7 @@ func (analyzer *Analyzer) fieldTyped(property *shimast.Symbol) *definedField {
 
 	found := &definedField{
 		field: &field{
-			shape: analyzer.annotatedShape(property), name: property.Name(), optional: isOptional, readonly: false,
+			shape: analyzer.shapeOfMember(property), name: property.Name(), optional: isOptional, readonly: false,
 			private: false, numeric: false, method: isMethod, computed: false, inferred: false,
 		},
 		current:        current,

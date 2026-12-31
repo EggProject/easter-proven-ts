@@ -435,7 +435,7 @@ func startsWithBody(function *shimast.Node) bool {
 
 // noteCall wraps the last argument of a call, which is the last code that runs in front of
 // the function, or the callback of a method.
-func (found *structures) noteCall(edits *fileEdits, run codeRun) bool {
+func (found *structures) noteCall(edits *fileEdits, run graphRun) bool {
 	if run.site.Kind == shimast.KindTaggedTemplateExpression {
 		return false
 	}
@@ -467,7 +467,7 @@ type coverage struct {
 	seen   map[*shimast.Node]bool
 }
 
-func (covered *coverage) givesParts(run codeRun, obligations []*structureObligation) bool {
+func (covered *coverage) givesParts(run graphRun, obligations []*structureObligation) bool {
 	return !slices.ContainsFunc(obligations, func(obligation *structureObligation) bool {
 		arc := covered.found.arcInto(run, obligation.parameter)
 
@@ -492,7 +492,7 @@ func (covered *coverage) isChecked(parameter *shimast.Node, names []string) bool
 	covered.seen[parameter] = true
 
 	callers := covered.found.edges.callersOf(parameter.Parent)
-	isCovered := len(callers) > settings.EmptyLength && !slices.ContainsFunc(callers, func(run codeRun) bool {
+	isCovered := len(callers) > settings.EmptyLength && !slices.ContainsFunc(callers, func(run graphRun) bool {
 		return !covered.givesParts(run, []*structureObligation{{
 			parameter: parameter, names: names, isCounted: false,
 		}})

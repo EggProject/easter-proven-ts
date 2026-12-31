@@ -1,0 +1,37 @@
+=== prices[0] ? 1 : -1; }
+
+=== object that a field gives twice
+want: Contract not proven for argument item of want in f
+interface Offer { readonly price: PositiveOrZeroNumber }
+const owner = Object;
+void owner;
+function want(item: Offer): PositiveOrZeroNumber { return item.price; }
+export function f(box: { readonly item: Offer | undefined }): PositiveOrZeroNumber { return box.item === undefined ? 1 : want(box.item); }
+
+=== object that a field gives once ok
+interface Offer { readonly price: PositiveOrZeroNumber }
+const owner = Object;
+void owner;
+function want(item: Offer): PositiveOrZeroNumber { return item.price; }
+export function f(box: { readonly item: Offer | undefined }): PositiveOrZeroNumber { const item = box.item; return item === undefined ? 1 : want(item); }
+
+=== object of a field that is not there
+want: Contract violated: argument item of want in f
+interface Offer { readonly price: PositiveOrZeroNumber }
+const owner = Object;
+void owner;
+function want(item: Offer): PositiveOrZeroNumber { return item.price; }
+export function f(box: { readonly item: Offer | undefined }): PositiveOrZeroNumber { return want(box.item as Offer); }
+
+=== constant with the name of a global ok
+interface Chain { readonly value: number; readonly next: Chain | undefined }
+export function f(chain: Chain): number { const Reflect = 5; void Reflect; return chain.next === undefined ? 1 : 1 + f(chain.next); }
+
+=== list of a field in a loop beside a write under any name ok
+export function put(target: Record<string, unknown>, key: string, value: unknown): void { target[key] = value; }
+export function f(box: { readonly lines: number[] }): number { const groups: Record<string, number[]> = {}; for (let index: number = 0; index < box.lines.length; index += 1) { groups[String(index)] = [index]; } return 1; }
+
+=== list of a field that grows in a loop
+want: Contract not proven for end of the for loop in f
+export function put(target: Record<string, unknown>, key: string, value: unknown): void { target[key] = value; }
+export function f(box: { readonly lines: number[] }): number { for (let index: number = 0; index < box.lines.length; index += 1) { box.lines.push(index); } return 1; }

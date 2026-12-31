@@ -93,7 +93,7 @@ func (found *structures) readsValuesOf(call *shimast.Node) bool {
 func (found *structures) takesApart(call, argument *shimast.Node) bool {
 	runs := found.edges.runsAt(call)
 
-	return areKnown(runs) && len(runs) > settings.EmptyLength && !slices.ContainsFunc(runs, func(run codeRun) bool {
+	return areKnown(runs) && len(runs) > settings.EmptyLength && !slices.ContainsFunc(runs, func(run graphRun) bool {
 		parameter := found.analyzer.parameterGiven(call, run.code, argument)
 
 		return parameter == nil || takesOtherValues(parameter) || mentionsArguments(run.code) ||

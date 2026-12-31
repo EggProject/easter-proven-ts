@@ -55,7 +55,7 @@ type endAnswers struct {
 	earlyRuns map[*shimast.Node]firstRuns
 	// typeTested says of a variable whether typeof stands in front of its name (standsBehindTypeOf).
 	typeTested map[*shimast.Symbol]bool
-	// excludedNames are the places of the other files with code, by their text (writtenNames).
+	// excludedNames are the places of the other files with code, by their text (placesNamed).
 	excludedNames *namings
 	// bounds says for a write at an index whether it adds no element (staysInBounds).
 	bounds map[*shimast.Node]bool

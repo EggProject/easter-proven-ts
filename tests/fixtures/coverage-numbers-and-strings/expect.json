@@ -1290,12 +1290,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/string-split-changed.ts",
-        "line": 16,
-        "contains": ["Contract not proven for return value of poppedWrong"]
-      },
-      {
-        "code": "CP200",
         "file": "src/string-split-copies.ts",
         "line": 15,
         "contains": ["Contract not proven for return value of pushedWrong"]
@@ -1716,6 +1710,12 @@
         "file": "src/field-name-in-two-spellings.ts",
         "line": 10,
         "contains": ["Contract violated: return value.😀 of make"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-split-changed.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of poppedWrong"]
       }
     ]
   },

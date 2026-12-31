@@ -43,8 +43,8 @@ interface Item { price: PositiveOrZeroNumber } interface Weak { price: number }
 export function wrong({ item, weak }: { item: Item; weak: Weak }): PositiveOrZeroNumber { weak.price = -1; return item.price; }
 
 === a part under a weaker name
-want: Contract not proven for parameter item.price of wrong when it returns
-want: Contract not proven for return value of wrong
+want: Contract violated: parameter item.price of wrong when it returns
+want: Contract violated: return value of wrong
 interface Item { price: PositiveOrZeroNumber } interface Weak { price: number }
 export function wrong({ item }: { item: Item }): PositiveOrZeroNumber { const weak: Weak = item; weak.price = -1; return item.price; }
 

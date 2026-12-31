@@ -47,9 +47,3 @@ export function ofMap(item: Item, prices: readonly (PositiveOrZeroNumber | undef
 export function ofReduce(item: Item, prices: readonly (PositiveOrZeroNumber | undefined)[]): void {
   item.price = prices.reduce((last: number, price: number | undefined = -1): number => (price === undefined ? last : price), 0);
 }
-
-export function byAWrite(prices: readonly (number | undefined)[]): number {
-  let last: PositiveOrZeroNumber = 1;
-  prices.forEach((_price: number | undefined = (last = -1)): void => {});
-  return last;
-}

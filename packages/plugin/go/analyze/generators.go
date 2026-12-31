@@ -189,7 +189,7 @@ func (analyzer *Analyzer) endsAgain(function, call *shimast.Node) bool {
 
 	arguments, isKnown := analyzer.argumentsGiven(call)
 
-	return isKnown && slices.ContainsFunc(part.runs, func(run codeRun) bool {
+	return isKnown && slices.ContainsFunc(part.runs, func(run graphRun) bool {
 		return run.direct && run.code == function && run.site == call &&
 			!slices.ContainsFunc(parametersOf(function), func(parameter *shimast.Node) bool {
 				return !analyzer.keepsLoops(run, parameter, arguments)
@@ -200,7 +200,7 @@ func (analyzer *Analyzer) endsAgain(function, call *shimast.Node) bool {
 // keepsLoops reports whether a generator that gets an argument again can loop over it as over
 // the first one: it is the same value, a number or a text, a new list, a node to which a walk goes on
 // from the first one, or a part of the first one that nothing in the program changes.
-func (analyzer *Analyzer) keepsLoops(run codeRun, parameter *shimast.Node, arguments []*shimast.Node) bool {
+func (analyzer *Analyzer) keepsLoops(run graphRun, parameter *shimast.Node, arguments []*shimast.Node) bool {
 	position := slices.Index(parametersOf(run.code), parameter)
 	if position >= len(arguments) || isRestParameter(parameter) {
 		return false
@@ -544,7 +544,7 @@ func (analyzer *Analyzer) everyCallOfMethod(method *shimast.Node, accepts func(c
 
 			return accepts(call)
 		})
-	}) && !slices.ContainsFunc(analyzer.graphRuns().callersOf(method), func(run codeRun) bool {
+	}) && !slices.ContainsFunc(analyzer.graphRuns().callersOf(method), func(run graphRun) bool {
 		return !run.direct || !calls[run.site]
 	})
 }
@@ -803,12 +803,12 @@ func (analyzer *Analyzer) leadsTo(iterable, wanted *shimast.Node, visited map[*s
 // Every call of the part has to be such a yield*. With another one, a reader that
 // belongs to the part could run a whole generator inside of one step.
 func (proof *recursionProof) givesBetween(part *recursivePart) bool {
-	return !slices.ContainsFunc(part.runs, func(run codeRun) bool { return !proof.analyzer.passesOn(run) })
+	return !slices.ContainsFunc(part.runs, func(run graphRun) bool { return !proof.analyzer.passesOn(run) })
 }
 
 // passesOn reports whether a generator runs another one, or itself, as what it
 // passes on with yield*, behind an element of its own.
-func (analyzer *Analyzer) passesOn(run codeRun) bool {
+func (analyzer *Analyzer) passesOn(run graphRun) bool {
 	if !run.direct || run.site.Kind != shimast.KindCallExpression || !makesGenerator(run.from) ||
 		analyzer.calledGenerator(run.site) != run.code {
 		return false

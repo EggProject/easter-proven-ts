@@ -34,8 +34,10 @@ func mergeState(condition smt.Term, whenTrue, whenFalse *sharedMap[*shimast.Symb
 // map iteration, so the new constants get the same names on every run.
 func (prover *prover) havoc(node *shimast.Node, why string) {
 	if prover.analyzer.canChange(node) {
-		prover.nextEpoch()
+		prover.startsRun(prover.epoch, prover.runOf(node))
 	}
+
+	prover.forgetOutside()
 
 	assigned := prover.analyzer.assignedNames(node)
 

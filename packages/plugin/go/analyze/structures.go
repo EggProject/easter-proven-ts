@@ -39,7 +39,7 @@ type structures struct {
 	// shared remembers the variables that alone hold a list.
 	shared map[*shimast.Symbol]*variableList
 	// filled remembers what the variables with a list get after their declaration.
-	filled map[*shimast.Symbol]*listContents
+	filled map[*shimast.Symbol]*filledContents
 	// literals remembers the literal of each constant that literalOf was asked for.
 	literals map[*shimast.Symbol]*shimast.Node
 	// results and puts remember what a function gives back, and puts into a parameter (helperPath).
@@ -84,7 +84,7 @@ func newStructures(analyzer *Analyzer) *structures {
 		analyzer: analyzer, index: nil, stores: nil, openSites: nil,
 		codeParts: map[*shimast.Node]*codePart{}, unchanged: map[string]*partChanges{},
 		edges:  nil,
-		cycles: map[cycleQuestion]*obstacle{}, filled: map[*shimast.Symbol]*listContents{},
+		cycles: map[cycleQuestion]*obstacle{}, filled: map[*shimast.Symbol]*filledContents{},
 		literals: map[*shimast.Symbol]*shimast.Node{},
 		results:  map[*shimast.Node]helperPath{}, puts: map[*shimast.Node]helperPath{},
 		shared: map[*shimast.Symbol]*variableList{}, asked: nil, known: map[string]*structureObligation{},
@@ -101,20 +101,20 @@ func newStructures(analyzer *Analyzer) *structures {
 // its argument, and another edge says that it gets the elements of the list. The graph
 // adds the first one where it does not know the members of a value. A function has none of
 // the fields that a walk follows, so it is not higher than the list.
-func (found *structures) isCovered(run codeRun) bool {
+func (found *structures) isCovered(run graphRun) bool {
 	if !run.direct {
 		return false
 	}
 
 	given := found.callbackCall(run.site)
-	other := codeRun{from: run.from, code: run.code, site: run.site, direct: false}
+	other := graphRun{from: run.from, code: run.code, site: run.site, direct: false}
 
 	return given != nil && given.position == settings.FirstArgument && found.isCallback(given, run.code) &&
 		found.analyzer.recursion.graph.has(other)
 }
 
 // runsOf are the edges of a part of the call graph that a proof has to look at.
-func (found *structures) runsOf(part *recursivePart) []codeRun {
+func (found *structures) runsOf(part *recursivePart) []graphRun {
 	return slices.DeleteFunc(slices.Clone(part.runs), found.isCovered)
 }
 
@@ -122,7 +122,7 @@ func (found *structures) runsOf(part *recursivePart) []codeRun {
 func (found *structures) describe(place *obstacle) string {
 	file := sourceFileOf(place.node)
 
-	return shortened(file, place.node) + " at " + found.analyzer.location(file, place.node) + " " + place.reason
+	return placeText(file, place.node) + " at " + found.analyzer.location(file, place.node) + " " + place.reason
 }
 
 // withNames is a sorted list of names without a repetition.

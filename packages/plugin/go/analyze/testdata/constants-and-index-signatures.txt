@@ -36,7 +36,7 @@ function change(all: Box1<Good>): void { const other: readonly [Box1<Good>, numb
 export function use(): PositiveOrZeroNumber { const item: Good = { price: 5 }; change({ held: item }); return item.price; }
 
 === patt
-want: Contract not proven for parameter all.held.price of change when it returns
+want: Contract violated: parameter all.held.price of change when it returns
 interface Box1<One> { held: One }
 function hit(g: Box1<{ price: number }>): void { g.held.price = -1; }
 function change(all: Box1<Good>): void { const [other] = [all, 1] as const; hit(other); }

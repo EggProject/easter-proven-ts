@@ -1,5 +1,5 @@
 === push
-want: Contract not proven for parameter item.price of f when it returns
+want: Contract violated: parameter item.price of f when it returns
 export function f(item: Good): void { const all: Item[] = []; all.push(item); all[0]!.price = -1; }
 
 === push nonempty
@@ -28,7 +28,7 @@ want: Contract not proven for parameter item.price of f when it returns
 export function f(item: Good): void { const all: Item[] = []; all.push(item); all.pop()!.price = -1; }
 
 === unshift
-want: Contract not proven for parameter item.price of f when it returns
+want: Contract violated: parameter item.price of f when it returns
 export function f(item: Good): void { const all: Item[] = []; all.unshift(item); all[0]!.price = -1; }
 
 === splice
@@ -36,7 +36,7 @@ want: Contract not proven for parameter item.price of f when it returns
 export function f(item: Good): void { const all: Item[] = []; all.splice(0, 0, item); all[0]!.price = -1; }
 
 === fill
-want: Contract not proven for parameter item.price of f when it returns
+want: Contract violated: parameter item.price of f when it returns
 export function f(item: Good): void { const all: Item[] = [{ price: 1 }]; all.fill(item); all[0]!.price = -1; }
 
 === push this
@@ -49,7 +49,7 @@ want: Contract not proven for parameter item.price of f when it returns
 export function f(item: Good, c: boolean): void { const all: Item[] = []; if (c) { all.push(item); } all[0]!.price = -1; }
 
 === push two
-want: Contract not proven for parameter item.price of f when it returns
+want: Contract violated: parameter item.price of f when it returns
 export function f(item: Good, other: Item): void { const all: Item[] = []; all.push(other, item); all[1]!.price = -1; }
 
 === push spread
@@ -66,11 +66,11 @@ want: Contract violated: value assigned to all[0]!.price in f
 export function f(item: Good): void { const all = []; all.push(item); all[0]!.price = -1; }
 
 === push inferred
-want: Contract not proven for parameter item.price of f when it returns
+want: Contract violated: parameter item.price of f when it returns
 export function f(item: Good): void { const all = [{ price: 1 }]; all.push(item); all[1]!.price = -1; }
 
 === push any
-want: Contract not proven for parameter item.price of f when it returns
+want: Contract violated: parameter item.price of f when it returns
 export function f(item: Good): void { const all: any[] = []; all.push(item); all[0].price = -1; }
 
 === push key

@@ -109,7 +109,7 @@ func (found *growth) numberedLength(list *shimast.Node) float64 {
 
 // shortens reports whether a list can lose an element in the loop.
 func (found *growth) shortens() bool {
-	return found.isShorteningPath || len(found.shortened) > settings.EmptyLength
+	return found.isShorteningPath || len(found.placeText) > settings.EmptyLength
 }
 
 // checksNumber notes the check of a field that a loop reads, and reports whether there is

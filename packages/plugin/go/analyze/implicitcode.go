@@ -293,7 +293,21 @@ func (analyzer *Analyzer) disturbedByIteration(value *shimast.Node) disturbance 
 		return anyDisturbance()
 	}
 
+	if analyzer.stepsThroughArray(value) {
+		return analyzer.disturbedByLibrary([]*shimast.Node{value}, elementsMember)
+	}
+
 	return analyzer.disturbedByIterator([]*shimast.Node{value})
+}
+
+// stepsThroughArray reports whether the iterator of the library steps through a value: it has
+// the type of an array that no iterator of the project fits, and no assertion can hide one
+// behind it.
+func (analyzer *Analyzer) stepsThroughArray(value *shimast.Node) bool {
+	current := analyzer.checker.GetTypeAtLocation(value)
+
+	return !analyzer.memberIndex().disguised && !analyzer.hidesType(value) && analyzer.isArrayReceiver(current) &&
+		len(analyzer.iterationMembers(current)) == settings.EmptyLength
 }
 
 // madeByIterable reports whether a value is what a method of a collection of

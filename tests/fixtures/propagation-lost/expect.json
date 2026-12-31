@@ -26,12 +26,6 @@
       {
         "code": "CP200",
         "file": "src/main.ts",
-        "line": 26,
-        "contains": ["values[0] (an element of an array the prover does not analyse)"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/main.ts",
         "line": 35,
         "contains": ["current (assigned in a nested function)"]
       },

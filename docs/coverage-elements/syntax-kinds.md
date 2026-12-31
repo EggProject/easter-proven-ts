@@ -223,7 +223,7 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `ConditionalExpression`                        | [conditional-operator.ts](../../tests/fixtures/coverage-control-flow/src/conditional-operator.ts)                     |
 | `TemplateExpression`                           | [template-literal.ts](../../tests/fixtures/coverage-numbers-and-strings/src/template-literal.ts)                      |
 | `YieldExpression`                              | [generator-delegation.ts](../../tests/fixtures/coverage-classes-and-async/src/generator-delegation.ts)                |
-| `SpreadElement`                                | [array-spread.ts](../../tests/fixtures/coverage-objects/src/array-spread.ts)                                          |
+| `SpreadElement`                                | [array-spread.ts](../../tests/fixtures/coverage-objects-arrays/src/array-spread.ts)                                   |
 | `ClassExpression`                              | [class-expression.ts](../../tests/fixtures/coverage-classes-and-async/src/class-expression.ts)                        |
 | `OmittedExpression`                            | [array-literal-hole.ts](../../tests/fixtures/coverage-objects/src/array-literal-hole.ts)                              |
 | `ExpressionWithTypeArguments`                  | [overriding-field-type.ts](../../tests/fixtures/coverage-classes-and-async/src/overriding-field-type.ts)              |

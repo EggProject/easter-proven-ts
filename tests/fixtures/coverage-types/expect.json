@@ -1710,6 +1710,12 @@
         "file": "src/typeof-result-of-a-callback.ts",
         "line": 10,
         "contains": ["Contract not proven for return value of pricesWrong"]
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value.price of itemWrong"],
+        "file": "src/readonly-mutation.ts",
+        "line": 16
       }
     ]
   }

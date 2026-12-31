@@ -227,7 +227,7 @@ func (walk *visitedWalk) isUnusedDefault(value *shimast.Node) bool {
 
 	callers := walk.callersIn(parameter.Parent)
 
-	return len(callers) > settings.EmptyLength && !slices.ContainsFunc(callers, func(run codeRun) bool {
+	return len(callers) > settings.EmptyLength && !slices.ContainsFunc(callers, func(run graphRun) bool {
 		argument := walk.found.argumentOf(run, parameter)
 
 		return argument.value == nil || walk.canBeMissing(argument.value)
@@ -241,8 +241,8 @@ func (walk *visitedWalk) canBeMissing(expression *shimast.Node) bool {
 }
 
 // callersIn are the calls of a function that run in the walk.
-func (walk *visitedWalk) callersIn(function *shimast.Node) []codeRun {
-	return slices.DeleteFunc(slices.Clone(walk.found.edges.callersOf(codeOf(function))), func(run codeRun) bool {
+func (walk *visitedWalk) callersIn(function *shimast.Node) []graphRun {
+	return slices.DeleteFunc(slices.Clone(walk.found.edges.callersOf(codeOf(function))), func(run graphRun) bool {
 		return !walk.has(run.site)
 	})
 }

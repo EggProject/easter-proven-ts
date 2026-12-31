@@ -26,7 +26,7 @@ func (analyzer *Analyzer) isRunForever(expression *shimast.Node) bool {
 		specifier := analyzer.importedPart(expression, shimast.KindImportSpecifier)
 
 		return specifier != nil && analyzer.isDeclaredByLibrary(analyzer.checker.GetSymbolAtLocation(expression)) &&
-			analyzer.givesRunForever(analyzer.importedFile(specifier), nameInModule(specifier), nil)
+			analyzer.givesRunForever(analyzer.fileOfImport(specifier), nameInModule(specifier), nil)
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		module := skipOuter(expression.Expression())
 		namespace := cmp.Or(analyzer.importedPart(module, shimast.KindNamespaceImport),
@@ -34,7 +34,7 @@ func (analyzer *Analyzer) isRunForever(expression *shimast.Node) bool {
 		name, isKnown := analyzer.accessedName(expression)
 
 		return namespace != nil && isKnown && analyzer.isDeclaredByLibrary(analyzer.memberNamed(expression, name)) &&
-			analyzer.givesRunForever(analyzer.importedFile(namespace), name, nil)
+			analyzer.givesRunForever(analyzer.fileOfImport(namespace), name, nil)
 	default:
 		return false
 	}
@@ -90,9 +90,9 @@ func nameInModule(specifier *shimast.Node) string {
 	return specifier.Name().Text()
 }
 
-// importedFile is the file that the import declaration around a node names, or
+// fileOfImport is the file that the import declaration around a node names, or
 // nil when TypeScript finds none.
-func (analyzer *Analyzer) importedFile(node *shimast.Node) *shimast.SourceFile {
+func (analyzer *Analyzer) fileOfImport(node *shimast.Node) *shimast.SourceFile {
 	for node != nil && node.Kind != shimast.KindImportDeclaration && node.Kind != shimast.KindExportDeclaration &&
 		node.Kind != shimast.KindImportEqualsDeclaration {
 		node = node.Parent
@@ -157,7 +157,7 @@ func (analyzer *Analyzer) exportsRunForever(
 		return slices.ContainsFunc(file.Statements.Nodes, func(statement *shimast.Node) bool {
 			return statement.Kind == shimast.KindExportDeclaration &&
 				statement.AsExportDeclaration().ExportClause == nil &&
-				analyzer.givesRunForever(analyzer.importedFile(statement), name, visited)
+				analyzer.givesRunForever(analyzer.fileOfImport(statement), name, visited)
 		})
 	}
 
@@ -175,14 +175,14 @@ func (analyzer *Analyzer) passesRunForever(
 		return false
 	}
 
-	if source := analyzer.importedFile(specifier); source != nil {
+	if source := analyzer.fileOfImport(specifier); source != nil {
 		return analyzer.givesRunForever(source, nameInModule(specifier), visited)
 	}
 
 	imported := importNamed(file, nameInModule(specifier))
 
 	return imported != nil &&
-		analyzer.givesRunForever(analyzer.importedFile(imported), nameInModule(imported), visited)
+		analyzer.givesRunForever(analyzer.fileOfImport(imported), nameInModule(imported), visited)
 }
 
 func declaresFunction(file *shimast.SourceFile, name string) bool {
@@ -614,7 +614,7 @@ func (analyzer *Analyzer) functionsRun(call *shimast.Node) []*shimast.Node {
 }
 
 // functionsOf are the functions with a body that a call itself runs.
-func functionsOf(runs []codeRun) []*shimast.Node {
+func functionsOf(runs []graphRun) []*shimast.Node {
 	var functions []*shimast.Node
 
 	for _, run := range runs {

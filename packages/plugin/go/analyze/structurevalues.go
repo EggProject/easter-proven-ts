@@ -175,8 +175,9 @@ func (search *valueSearch) promised(function *shimast.Node) {
 }
 
 // areKnown reports whether calls run only functions that the program shows.
-func areKnown(runs []codeRun) bool {
-	return len(runs) > settings.EmptyLength && !slices.ContainsFunc(runs, func(run codeRun) bool { return !run.direct })
+func areKnown(runs []graphRun) bool {
+	return len(runs) > settings.EmptyLength &&
+		!slices.ContainsFunc(runs, func(run graphRun) bool { return !run.direct })
 }
 
 // from follows every value that a place hands on.
@@ -396,7 +397,7 @@ func (search *valueSearch) construction(call *shimast.Node) {
 
 	classes, isKnown := search.found.chainOf(class)
 
-	if !isKnown || slices.ContainsFunc(search.found.edges.runsAt(call), func(run codeRun) bool {
+	if !isKnown || slices.ContainsFunc(search.found.edges.runsAt(call), func(run graphRun) bool {
 		return isClass(run.code) && !slices.Contains(classes, run.code)
 	}) {
 		search.fail(call, unknownValueMade)

@@ -161,7 +161,7 @@ func (prover *prover) recordCall(node *shimast.Node, arguments []value) {
 
 	part := graph.component(prover.code)
 	if part == nil || graph.runner(node) != prover.code ||
-		!slices.ContainsFunc(part.runs, func(run codeRun) bool { return run.site == node && run.direct }) {
+		!slices.ContainsFunc(part.runs, func(run graphRun) bool { return run.site == node && run.direct }) {
 		return
 	}
 
@@ -196,7 +196,7 @@ func (proof *recursionProof) changes(part *recursivePart, pairs parameterPairs) 
 // changeOf is what one call does with the sizes: an arc holds only when it holds
 // at every moment in which the prover reaches the call. A call that no prover
 // reaches, such as the call of an accessor, has no arc.
-func (proof *recursionProof) changeOf(run codeRun, limits *partLimits, pairs parameterPairs) *sizeChange {
+func (proof *recursionProof) changeOf(run graphRun, limits *partLimits, pairs parameterPairs) *sizeChange {
 	change := &sizeChange{from: run.from, into: run.code, arcs: map[changeArc]bool{}}
 	if !run.direct || len(proof.calls[run.site]) == settings.EmptyLength {
 		return change
@@ -211,7 +211,7 @@ func (proof *recursionProof) changeOf(run codeRun, limits *partLimits, pairs par
 
 // comparedPositions are the positions of the parameters of the caller and of the called
 // function that are compared.
-func (proof *recursionProof) comparedPositions(run codeRun, pairs parameterPairs) []changeArc {
+func (proof *recursionProof) comparedPositions(run graphRun, pairs parameterPairs) []changeArc {
 	var positions []changeArc
 
 	for from := range proof.entries[run.from] {
@@ -226,7 +226,7 @@ func (proof *recursionProof) comparedPositions(run codeRun, pairs parameterPairs
 }
 
 // addArcs adds the arcs between the sizes of two parameters.
-func (proof *recursionProof) addArcs(change *sizeChange, run codeRun, limits *partLimits, positions changeArc) {
+func (proof *recursionProof) addArcs(change *sizeChange, run graphRun, limits *partLimits, positions changeArc) {
 	for size := range sizesOfAParameter {
 		relation := proof.relationOf(run, limits, comparedSize{from: positions.from, into: positions.into, size: size})
 		if relation != unrelatedSizes {
@@ -259,7 +259,7 @@ const (
 )
 
 // relationOf is the weakest relation over all moments in which a call is reached.
-func (proof *recursionProof) relationOf(run codeRun, limits *partLimits, compared comparedSize) sizeRelation {
+func (proof *recursionProof) relationOf(run graphRun, limits *partLimits, compared comparedSize) sizeRelation {
 	weakest := fallingSize
 
 	for _, call := range proof.calls[run.site] {
@@ -283,14 +283,14 @@ func (proof *recursionProof) relationOf(run codeRun, limits *partLimits, compare
 // trustsForeignList reports whether a call whose caller has left the stack gives a list that
 // another program can have made. Such a list can have a slice that never gives a shorter
 // one, and no full stack would stop the recursion.
-func (proof *recursionProof) trustsForeignList(run codeRun, before, after *sizedValue) bool {
+func (proof *recursionProof) trustsForeignList(run graphRun, before, after *sizedValue) bool {
 	return after.length.Text != "" && !after.isMade && !isSameValue(before, after) &&
 		proof.graph.component(run.from).leavesStack()
 }
 
 // changesBeforeStart reports whether a list can get longer between a call that makes a generator and
 // its first step, which is the first code that reads the list.
-func (proof *recursionProof) changesBeforeStart(run codeRun, position int) bool {
+func (proof *recursionProof) changesBeforeStart(run graphRun, position int) bool {
 	parameters := parametersOf(run.code)
 	if !makesGenerator(run.code) || isReadAtOnce(run.site) {
 		return false
@@ -307,7 +307,7 @@ func (proof *recursionProof) changesBeforeStart(run codeRun, position int) bool 
 
 // changesInWaiting reports whether the length of a list can move against a size between a call that
 // makes a generator and its first step. For the size that rises, taking an element out does that.
-func (proof *recursionProof) changesInWaiting(run codeRun, compared comparedSize) bool {
+func (proof *recursionProof) changesInWaiting(run graphRun, compared comparedSize) bool {
 	if compared.size == risingSize {
 		return makesGenerator(run.code) && !isReadAtOnce(run.site)
 	}
@@ -823,7 +823,7 @@ func (proof *recursionProof) limitsOf(part *recursivePart) *partLimits {
 
 		for position := range proof.entries[part.codes[settings.FirstElement]] {
 			found[risingSize-size][position] = proof.isNumber(part, position) &&
-				!slices.ContainsFunc(part.runs, func(run codeRun) bool {
+				!slices.ContainsFunc(part.runs, func(run graphRun) bool {
 					return !run.direct || len(proof.calls[run.site]) == settings.EmptyLength ||
 						proof.relationOf(run, limits, comparedSize{from: position, into: position, size: size}) ==
 							unrelatedSizes
@@ -868,7 +868,7 @@ func (proof *recursionProof) keptPositions(part *recursivePart) map[int]bool {
 	kept := map[int]bool{}
 
 	for position := range proof.entries[part.codes[settings.FirstElement]] {
-		kept[position] = !slices.ContainsFunc(part.runs, func(run codeRun) bool {
+		kept[position] = !slices.ContainsFunc(part.runs, func(run graphRun) bool {
 			calls := proof.calls[run.site]
 
 			return !run.direct || len(calls) == settings.EmptyLength ||

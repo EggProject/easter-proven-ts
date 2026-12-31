@@ -57,7 +57,7 @@ func (proof *recursionProof) reportUndecided(calls []undecidedCall) {
 	file := sourceFileOf(site)
 	report := diagnostic.UndecidedCallReport{
 		Location: proof.analyzer.location(file, site), Function: codeName(proof.graph.runner(site)),
-		Call: shortened(file, site), Reason: "", Waiting: true,
+		Call: placeText(file, site), Reason: "", Waiting: true,
 	}
 
 	var reasons []string
@@ -75,15 +75,15 @@ func (proof *recursionProof) reportUndecided(calls []undecidedCall) {
 	proof.analyzer.report(file, site, diagnostic.Unproven, report.Format())
 }
 
-// shortened is the text of a place in one line: a call over several lines, such as
+// placeText is the text of a place in one line: a call over several lines, such as
 // one that gets a function, is named by the function that it calls.
-func shortened(file *shimast.SourceFile, site *shimast.Node) string {
+func placeText(file *shimast.SourceFile, site *shimast.Node) string {
 	line, _, isLonger := strings.Cut(nodeText(file, site), "\n")
 	if !isLonger || site.Kind != shimast.KindCallExpression && site.Kind != shimast.KindNewExpression {
 		return line
 	}
 
-	callee := shortened(file, site.Expression()) + "(...)"
+	callee := placeText(file, site.Expression()) + "(...)"
 	if site.Kind == shimast.KindNewExpression {
 		return "new " + callee
 	}
@@ -124,7 +124,7 @@ func (proof *recursionProof) falls(part *recursivePart) bool {
 
 // reportRecursion reports one call of a part whose repetition is not proven to end, and gives
 // the call that has the message.
-func (proof *recursionProof) reportRecursion(part *recursivePart, first codeRun, missing *obstacle) codeRun {
+func (proof *recursionProof) reportRecursion(part *recursivePart, first graphRun, missing *obstacle) graphRun {
 	report := diagnostic.RecursionReport{
 		Location: "", Function: codeName(first.from), Chain: part.chain(first), IsEndless: false, Repeated: "",
 		Structure: "",
@@ -155,7 +155,7 @@ func (proof *recursionProof) reportRecursion(part *recursivePart, first codeRun,
 }
 
 // chain is a shortest chain of calls that starts with a call and leads back to its code.
-func (part *recursivePart) chain(first codeRun) []string {
+func (part *recursivePart) chain(first graphRun) []string {
 	cameFrom := part.shortestWays(first)
 
 	names := []string{codeName(first.from)}
@@ -171,7 +171,7 @@ func (part *recursivePart) chain(first codeRun) []string {
 
 // shortestWays says for the codes that a call reaches, up to the code that makes it, from
 // which code the shortest chain comes.
-func (part *recursivePart) shortestWays(first codeRun) map[*shimast.Node]*shimast.Node {
+func (part *recursivePart) shortestWays(first graphRun) map[*shimast.Node]*shimast.Node {
 	cameFrom := map[*shimast.Node]*shimast.Node{}
 	waiting := []*shimast.Node{first.code}
 	seen := map[*shimast.Node]bool{first.code: true}
@@ -206,7 +206,7 @@ func (part *recursivePart) reachedFrom(code *shimast.Node, seen map[*shimast.Nod
 // repeatedCall is a call that is reached again with the same arguments.
 type repeatedCall struct {
 	arguments string
-	chain     []codeRun
+	chain     []graphRun
 }
 
 // repeated finds a call that provably repeats itself for ever: a cycle of
@@ -229,7 +229,7 @@ func (proof *recursionProof) repeated(part *recursivePart) *repeatedCall {
 }
 
 // repeatedFrom continues a chain of calls that starts at a function.
-func (proof *recursionProof) repeatedFrom(part *recursivePart, start *shimast.Node, chain []codeRun) *repeatedCall {
+func (proof *recursionProof) repeatedFrom(part *recursivePart, start *shimast.Node, chain []graphRun) *repeatedCall {
 	for _, run := range part.runs {
 		if !proof.continues(start, chain, run) {
 			continue
@@ -245,18 +245,18 @@ func (proof *recursionProof) repeatedFrom(part *recursivePart, start *shimast.No
 
 // continues reports whether a call goes on with a chain of calls that starts at a
 // function, without a function that is in it already.
-func (proof *recursionProof) continues(start *shimast.Node, chain []codeRun, run codeRun) bool {
+func (proof *recursionProof) continues(start *shimast.Node, chain []graphRun, run graphRun) bool {
 	last := start
 	if len(chain) > settings.EmptyLength {
 		last = chain[len(chain)-singleMember].code
 	}
 
 	return run.from == last && run.direct && proof.isRepeatable(run.code) &&
-		!slices.ContainsFunc(chain, func(earlier codeRun) bool { return earlier.code == run.code })
+		!slices.ContainsFunc(chain, func(earlier graphRun) bool { return earlier.code == run.code })
 }
 
 // repeatedWith decides a chain that comes back to its start, and continues any other one.
-func (proof *recursionProof) repeatedWith(part *recursivePart, start *shimast.Node, chain []codeRun) *repeatedCall {
+func (proof *recursionProof) repeatedWith(part *recursivePart, start *shimast.Node, chain []graphRun) *repeatedCall {
 	if chain[len(chain)-singleMember].code == start {
 		return proof.repeats(chain)
 	}
@@ -279,7 +279,7 @@ func (analyzer *Analyzer) isExportedFunction(code *shimast.Node) bool {
 
 // repeats asks z3 for arguments with which a chain of calls comes back to its
 // first function with the arguments that it started with.
-func (proof *recursionProof) repeats(chain []codeRun) *repeatedCall {
+func (proof *recursionProof) repeats(chain []graphRun) *repeatedCall {
 	if slices.ContainsFunc(chain, proof.isReachedDifferently) || slices.ContainsFunc(chain, proof.reliesOnUnknown) {
 		return nil
 	}
@@ -321,7 +321,7 @@ func (proof *recursionProof) observed(start *shimast.Node, names map[string]smt.
 
 // addCall adds what holds at one call of a chain, and that its arguments are the values
 // with which the next call starts. It reports whether all of them are plain values.
-func (proof *recursionProof) addCall(query *smt.Query, chain []codeRun, position int) bool {
+func (proof *recursionProof) addCall(query *smt.Query, chain []graphRun, position int) bool {
 	run := chain[position]
 	call := proof.calls[run.site][settings.FirstElement]
 	names := proof.namesAt(chain, position)
@@ -352,13 +352,13 @@ func (proof *recursionProof) addCall(query *smt.Query, chain []codeRun, position
 }
 
 // namesAt are the names of the constants of the function that makes a call of a chain.
-func (proof *recursionProof) namesAt(chain []codeRun, position int) map[string]smt.Term {
+func (proof *recursionProof) namesAt(chain []graphRun, position int) map[string]smt.Term {
 	return renamedTerms(proof.calls[chain[position].site][settings.FirstElement].prover.declarations, position)
 }
 
 // isReachedDifferently reports whether the provers did not reach a call exactly once, with
 // one argument for each parameter. A call behind a return is never reached.
-func (proof *recursionProof) isReachedDifferently(run codeRun) bool {
+func (proof *recursionProof) isReachedDifferently(run graphRun) bool {
 	calls := proof.calls[run.site]
 
 	return len(calls) != singleMember ||
@@ -368,7 +368,7 @@ func (proof *recursionProof) isReachedDifferently(run codeRun) bool {
 // reliesOnUnknown reports whether a call, or one of its arguments, depends on a value of which the
 // prover knows only the type, such as the result of a call. The solver can give such a value one
 // that it never has.
-func (proof *recursionProof) reliesOnUnknown(run codeRun) bool {
+func (proof *recursionProof) reliesOnUnknown(run graphRun) bool {
 	call := proof.calls[run.site][settings.FirstElement]
 
 	return slices.ContainsFunc(append(slices.Clone(call.arguments), proof.entries[run.from]...),
@@ -470,8 +470,8 @@ func onlyCalculates(operator shimast.Kind) bool {
 func (proof *recursionProof) callsOwnPart(code, call *shimast.Node) bool {
 	runs := proof.graph.runsOf(code)
 
-	return slices.ContainsFunc(runs, func(run codeRun) bool { return run.site == call && run.direct }) &&
-		!slices.ContainsFunc(runs, func(run codeRun) bool {
+	return slices.ContainsFunc(runs, func(run graphRun) bool { return run.site == call && run.direct }) &&
+		!slices.ContainsFunc(runs, func(run graphRun) bool {
 			return run.site == call && proof.graph.component(run.code) != proof.graph.component(code)
 		})
 }

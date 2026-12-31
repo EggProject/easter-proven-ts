@@ -24,7 +24,7 @@ type helperPath struct {
 
 // helperAt is the only function that a call can run, when it stands in no other function and its code
 // has ended when the call has: the variables around it are then the same for each call.
-func (found *structures) helperAt(call *shimast.Node) *codeRun {
+func (found *structures) helperAt(call *shimast.Node) *graphRun {
 	if call.Kind != shimast.KindCallExpression {
 		return nil
 	}
@@ -59,7 +59,7 @@ func (search *stepSearch) ofHelper(call *shimast.Node) *structuralPath {
 }
 
 // composed puts the argument of a call in the place of the parameter at which a path begins.
-func (search *stepSearch) composed(run *codeRun, path *structuralPath) *structuralPath {
+func (search *stepSearch) composed(run *graphRun, path *structuralPath) *structuralPath {
 	argument := search.found.argumentOf(*run, path.root.ValueDeclaration())
 	if argument.value == nil {
 		return nil

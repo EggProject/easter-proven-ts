@@ -209,7 +209,7 @@ func (search *traversalSearch) stepsEnd(literal, next *shimast.Node) bool {
 	specification := &loopSpecification{
 		iteration:       func() bool { return prover.runStep(next) },
 		iterationLength: nil, node: next, guard: nil, kind: "", unrollReason: "",
-		carried: carried, guardAfterBody: false, changes: false,
+		carried: carried, guardAfterBody: false, changes: false, run: unseenRun(), entered: prover.epoch,
 	}
 	current := prover.startLoop(specification)
 	prover.runMainIteration(current, specification)

@@ -69,10 +69,10 @@
         "contains": ["Contract not proven for return value of parsed."]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/conditions.ts",
         "line": 13,
-        "contains": ["Contract not proven for return value of held."]
+        "contains": ["Contract violated: return value of held"]
       },
       {
         "code": "CP200",
@@ -251,6 +251,14 @@
       {
         "code": "CP200",
         "file": "src/lengths-of-fields.ts",
+        "line": 3,
+        "contains": [
+          "Contract not proven for asserted value new Own() as unknown as readonly number[] in own"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths-of-fields.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of Private.size."]
       },
@@ -289,6 +297,12 @@
         "file": "src/lengths-of-fields.ts",
         "line": 12,
         "contains": ["Contract not proven for return value of Assigned.size."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths-of-fields.ts",
+        "line": 12,
+        "contains": ["Contract not proven for this.size of Assigned.set when it returns"]
       },
       {
         "code": "CP200",
