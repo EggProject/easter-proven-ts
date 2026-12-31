@@ -53,14 +53,6 @@
         ]
       },
       {
-        "code": "CP403",
-        "file": "src/callback-under-its-name.ts",
-        "line": 29,
-        "contains": [
-          "item is used after it was captured by the function at src/callback-under-its-name.ts:25, which can run after firstValueWrong returns"
-        ]
-      },
-      {
         "code": "CP200",
         "file": "src/change-in-array-callback.ts",
         "line": 48,
@@ -101,6 +93,14 @@
         "file": "src/changed-by-the-pass-before.ts",
         "line": 16,
         "contains": ["Contract not proven for argument item.price of read in readWrong."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/class-written-into-a-member.ts",
+        "line": 39,
+        "contains": [
+          "shared is passed to changeWhileReplaced, which runs code that can change shared"
+        ]
       },
       {
         "code": "CP403",

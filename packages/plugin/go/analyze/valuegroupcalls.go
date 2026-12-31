@@ -859,7 +859,8 @@ func (reader *groupReader) ranByConstructor(call *groupCall) {
 // object a constructor of the library makes.
 func (reader *groupReader) ranByLibraryUnder(call *groupCall, kind memberKind, names ...string) {
 	for _, name := range names {
-		disturbed := reader.analyzer.disturbanceByName(memberKey{name: name, kind: kind})
+		disturbed := reader.analyzer.disturbanceByName(reader.analyzer.shownFor(
+			memberKey{name: name, kind: kind}, reader.analyzer.checker.GetTypeAtLocation(call.node)))
 		// An element the method gets can be a function.
 		reader.others = reader.others || disturbed.others || disturbed.hands
 		call.receiver.disturb(disturbed.receiver)
@@ -880,9 +881,12 @@ func (analyzer *Analyzer) disturbedByMethod(callee *shimast.Node, name string) d
 		kind = placedMember
 	}
 
-	disturbed := analyzer.disturbanceByName(memberKey{name: name, kind: kind})
+	owners := analyzer.ownersOfMethod(callee)
+
+	disturbed := analyzer.disturbanceByName(analyzer.shownFor(memberKey{name: name, kind: kind}, owners...))
 	if name == localeTextMethod {
-		converted := analyzer.disturbanceByName(memberKey{name: convertMethod, kind: kind})
+		converted := analyzer.disturbanceByName(
+			analyzer.shownFor(memberKey{name: convertMethod, kind: kind}, owners...))
 		disturbed = disturbed.joined(&converted)
 	}
 
@@ -951,7 +955,7 @@ func (analyzer *Analyzer) isNamespace(callee *shimast.Node) bool {
 // of the standard library that the project does not replace.
 func (analyzer *Analyzer) isLibraryName(node *shimast.Node) bool {
 	return node.Kind == shimast.KindIdentifier && inStandardLibrary(analyzer.valueSymbol(node)) &&
-		len(analyzer.runMembers(memberKey{name: node.Text(), kind: placedMember})) == settings.EmptyLength
+		!analyzer.isPlacedOver(node.Text(), analyzer.globalObjectTypes())
 }
 
 // namesLibrary reports whether the callee of a call names the function itself

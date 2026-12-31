@@ -1,0 +1,43 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP403",
+        "file": "src/hidden-class-defined-in-a-plain-object.ts",
+        "line": 21,
+        "contains": ["shared is passed to change, which runs code that can change shared"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/hidden-class-defined.ts",
+        "line": 21,
+        "contains": ["shared is passed to change, which runs code that can change shared"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/hidden-class-in-a-namespace.ts",
+        "line": 22,
+        "contains": ["shared is passed to change, which runs code that can change shared"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/hidden-class-in-a-plain-object.ts",
+        "line": 21,
+        "contains": ["shared is passed to change, which runs code that can change shared"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/hidden-class-under-a-key.ts",
+        "line": 21,
+        "contains": ["shared is passed to change, which runs code that can change shared"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/hidden-function-called.ts",
+        "line": 19,
+        "contains": ["shared is passed to change, which runs code that can change shared"]
+      }
+    ]
+  }
+}

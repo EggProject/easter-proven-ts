@@ -123,7 +123,7 @@ func TestTypeThatGrowsEndsTheFacts(test *testing.T) {
   Value extends [readonly unknown[]] ? [[...Value[0], number]] : [[number]]> }`,
 		"a union of texts": growingBox +
 			"readonly next: Box<Value extends string ? Value | `a${Value}` : \"a\"> }",
-		"a template": growingBox +
+		aTemplate: growingBox +
 			"readonly next: Box<Value extends string ? `${Value}${number}` : `${number}`> }",
 		"a text": growingBox +
 			"readonly next: Box<Value extends string ? `a longer part of a text ${Value}` : \"a\"> }",

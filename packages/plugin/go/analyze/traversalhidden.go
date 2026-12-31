@@ -65,10 +65,12 @@ func readsItsIterator(name string) bool {
 // (https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-iterator-interface),
 // map and take (https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-iterator.prototype.map),
 // the iterator itself, its disposal, which calls return, and what every object has. Every other method of an
-// iterator counts as one that reads it to its end.
+// iterator counts as one that reads it to its end. A symbol has the name that the call graph gives it and the
+// one that the code around it gives it (nameOfKey).
 func takesOneStep(method string) bool {
 	return slices.Contains([]string{
-		nextName, returnMember, throwMember, mapMethod, takeMethod, "[Symbol.iterator]", "[Symbol.dispose]",
+		nextName, returnMember, throwMember, mapMethod, takeMethod,
+		"[Symbol.iterator]", iteratorSymbol, "[Symbol.dispose]", symbolNameSign + "dispose",
 		toStringMember, toLocaleStringMember, valueOfMember, "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable",
 	}, method)
 }

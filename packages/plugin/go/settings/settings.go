@@ -498,6 +498,8 @@ const (
 	Zero = 0
 	// NoNumber stands where a number is asked for and there is none.
 	NoNumber = 0
+	// LowestBit is a word in which only the bit with the number 0 is set.
+	LowestBit = 1
 	// DoubleBits is the size of a JavaScript number in bits.
 	DoubleBits = 64
 	// Halves is the number of parts of something that is cut in the middle.

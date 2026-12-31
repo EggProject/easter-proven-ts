@@ -242,3 +242,22 @@ export function f(): void {
   const join: (l: ReadonlySetLike<number>) => Set<number> = set.union.bind(set);
   void join(like);
 }
+
+=== an iterator gives itself and is disposed
+export function f(prices: readonly number[]): boolean {
+  const source = prices.values();
+  source[Symbol.dispose]();
+  return source[Symbol.iterator]() === source;
+}
+
+=== the steps of an iterator under the name of its own one
+want: [CP200] End not proven for the call
+function* ones(): Generator<number, undefined, undefined> {
+  while (true) {
+    yield 1;
+  }
+}
+export function f(): number {
+  const source: IteratorObject<number> = ones();
+  return source[Symbol.iterator]().toArray().length;
+}

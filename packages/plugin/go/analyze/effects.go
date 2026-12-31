@@ -442,12 +442,17 @@ type joinedKey struct {
 	// foreign is the type of the value when an object of another kind can stand
 	// behind it (foreignMembers), or nil.
 	foreign *shimchecker.Type
-	member  memberKey
-	byName  bool
+	// holder is the object that has the member, where the project writes a function into it
+	// under a name that is not known, or nil, and apart is set where no other object counts
+	// (behindHolder).
+	holder *shimast.Node
+	member memberKey
+	byName bool
 	// elsewhere is set for the functions of a name as those that nobody can name
 	// (storedElsewhere).
 	elsewhere bool
 	ofArray   bool
+	apart     bool
 }
 
 // effectsAsker is who uses an effect of the round before: a function whose body
@@ -459,7 +464,7 @@ type effectsAsker struct {
 
 func functionAsker(function *shimast.Node) effectsAsker {
 	return effectsAsker{function: function, member: joinedKey{
-		resolved: nil, foreign: nil, byName: false, elsewhere: false, ofArray: false,
+		resolved: nil, foreign: nil, holder: nil, apart: false, byName: false, elsewhere: false, ofArray: false,
 		member: memberKey{name: anyName, kind: calledMember},
 	}}
 }
