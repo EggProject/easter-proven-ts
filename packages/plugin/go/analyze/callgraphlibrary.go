@@ -23,6 +23,8 @@ type callbackRuns struct {
 // function that runs.
 func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 	if !shimast.IsFunctionLike(target.node) {
+		call.makeIterator(target.node)
+
 		return
 	}
 
@@ -59,6 +61,16 @@ func (flow *programFlow) enterLibrary(call *callFlow, target *entity) {
 	case !flow.runCollection(run):
 		flow.runListed(run, owner)
 	default:
+	}
+}
+
+// makeIterator is a call of the constructor of the class Iterator, which makes an object and runs no
+// code of the program
+// (https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-iterator-constructor).
+// TypeScript does not declare it, so the variable stands for it.
+func (call *callFlow) makeIterator(library *shimast.Node) {
+	if call.constructs && library != nil && libraryName(library) == iteratorClass {
+		call.known = true
 	}
 }
 

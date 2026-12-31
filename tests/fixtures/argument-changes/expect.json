@@ -5272,9 +5272,15 @@
         ]
       },
       {
+        "code": "CP100",
+        "file": "src/defined-under-a-number.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
         "code": "CP200",
         "file": "src/defined-under-a-number.ts",
-        "line": 5,
+        "line": 6,
         "contains": ["Contract not proven for value assigned to target[\"0\"] in asPlain."]
       },
       {
