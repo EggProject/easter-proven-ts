@@ -9,6 +9,7 @@ import (
 
 	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
+	"github.com/samchon/ttsc/packages/ttsc/driver/diagnosticcompletion"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -77,16 +78,16 @@ func graphWithConfiguration(
 		loadOptions.TsgoArgs = []string{"--runExternalCode"}
 	}
 
-	loaded, found := loadProgram(commandFlags, &loadOptions)
+	program, found := loadProgram(commandFlags, &loadOptions, diagnosticcompletion.Request{})
 	if !found {
 		test.Fatal("the program does not load")
 	}
-	defer loaded.close()
+	defer closeProgram(program)
 
-	questions := noteQuestions(loaded.program)
-	ask(filepath.ToSlash(folder), loaded.program)
+	questions := noteQuestions(program)
+	ask(filepath.ToSlash(folder), program)
 
-	return programGraph(loaded.program, commandFlags, questions)
+	return programGraph(program, commandFlags, questions)
 }
 
 // TestAFileOutsideOfIncludeIsInTheGraph holds that a bundler learns of an imported file

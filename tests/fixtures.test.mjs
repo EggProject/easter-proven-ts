@@ -1,6 +1,6 @@
 // Fixture-based integration test, started in the folder of a fixture by the task check:fixtures of its package.json: the fixture is checked with `ttsc check`, optionally built with `ttsc build --emit`, and the emitted JavaScript is executed with node.
 //
-// The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains, and crashes, a text the output of a check that crashes contains), the exact multiset of (code, file, line); build (exit, and notWritten, the emitted files a failed build must not write), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module; hasByteMarkers, optional, true when a marker such as {{ED A0 80}} in a file stands for bytes that are not valid UTF-8, which the test writes into a copy of the fixture; packages, optional, the files of installed packages by the name of the package, which the test writes beside a copy of the fixture. resolves and rejects require a promise: an async function rejects instead of throwing.
+// The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains, and crashes, a text the output contains when the check crashes, and the build too when there is one), the exact multiset of (code, file, line); build (exit, and notWritten, the emitted files a failed build must not write), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module; hasByteMarkers, optional, true when a marker such as {{ED A0 80}} in a file stands for bytes that are not valid UTF-8, which the test writes into a copy of the fixture; packages, optional, the files of installed packages by the name of the package, which the test writes beside a copy of the fixture. resolves and rejects require a promise: an async function rejects instead of throwing.
 import {
   FIXTURES_PATH,
   NODE_MODULES_PATH,
@@ -9,7 +9,7 @@ import {
   PROJECT_NAME,
 } from "#scripts/settings.mjs";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
-import { parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
+import { hasExpectedCrash, parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
@@ -18,10 +18,8 @@ import { test } from "node:test";
 import vm from "node:vm";
 
 /**
- * @typedef {import("#scripts/ttsc-diagnostics.mjs").ExpectedDiagnostic} ExpectedDiagnostic
  * @typedef {import("#scripts/ttsc-diagnostics.mjs").RuntimeCall} RuntimeCall
  * @typedef {import("#scripts/ttsc-diagnostics.mjs").Expectation} Expectation
- * @typedef {import("#scripts/ttsc-diagnostics.mjs").PrintedDiagnostic} PrintedDiagnostic
  */
 
 const SINGLE_ELEMENT = 1;
@@ -45,17 +43,19 @@ const keyOf = (diagnostic) =>
   `${diagnostic.code} ${diagnostic.file ?? ""}:${diagnostic.line ?? NO_LINE}`;
 
 /**
- * Compares the printed diagnostics with the expected ones: the same multiset of keys, and every expected text in its diagnostic.
- * @param {readonly PrintedDiagnostic[]} actual - The printed diagnostics.
- * @param {readonly ExpectedDiagnostic[]} expected - The expected diagnostics.
- * @param {string} output - The output, for the failure message.
+ * Compares what a command printed with the expect.json: the same multiset of keys, every expected text in its diagnostic, and a crash only when it names one.
+ * @param {string} output - What the command printed.
+ * @param {Expectation["check"]} check - The check of the expect.json.
  */
-const assertDiagnostics = (actual, expected, output) => {
+const assertOutput = (output, { crashes, diagnostics: expected }) => {
+  const actual = parseDiagnostics(output);
   assert.deepEqual(
     actual.map((diagnostic) => keyOf(diagnostic)).toSorted(compareText),
     expected.map((diagnostic) => keyOf(diagnostic)).toSorted(compareText),
     `diagnostics differ.\n--- output ---\n${output}`,
   );
+  // The diagnostics and the exit code do not show a crash after the right error.
+  assert.ok(hasExpectedCrash(output, crashes), `ttsc crashed, or not as expected\n${output}`);
   // Several diagnostics can share a code, file and line (a return value and a borrowed parameter when the function returns): each expected one is matched with a printed one of its own that contains all its texts.
   const unmatched = [...actual];
   for (const diagnostic of expected) {
@@ -149,7 +149,7 @@ const buildAndRun = async (expectation, directory, outputDirectory) => {
     directory,
   );
   // Only the build writes the runtime checks, and writing them reports nothing.
-  assertDiagnostics(parseDiagnostics(build.output), expectation.check.diagnostics, build.output);
+  assertOutput(build.output, expectation.check);
   assert.equal(build.status, expectation.build?.exit, `ttsc build exit code\n${build.output}`);
   if (expectation.build?.notWritten) {
     const written = new Set(await readdir(outputDirectory, { recursive: true }));
@@ -222,12 +222,8 @@ const writeCopyWithBytes = async (directory, copy) => {
  */
 const checkDirectory = async (expectation, name, directory) => {
   const check = await runTtsc(["check", "--cwd", directory], directory);
-  assertDiagnostics(parseDiagnostics(check.output), expectation.check.diagnostics, check.output);
+  assertOutput(check.output, expectation.check);
   assert.equal(check.status, expectation.check.exit, `ttsc check exit code\n${check.output}`);
-  assert.ok(
-    check.output.includes(expectation.check.crashes ?? ""),
-    `ttsc check should crash with ${expectation.check.crashes ?? ""}\n${check.output}`,
-  );
   if ("build" in expectation) {
     await checkBuild(expectation, name, directory);
   }

@@ -1,10 +1,10 @@
 // TypeScript finds an error of a declaration file only while it makes the file, or with noEmit. ttsc check makes none, so the plugin has to ask for these errors: it must report every one that ttsc check reports without the plugin.
 import { NODE_MODULES_PATH, PLUGIN_CACHE_PATH, PROJECT_NAME } from "#scripts/settings.mjs";
+import { hasCrash, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
-import { runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import { test } from "node:test";
 
 // The class has a private member and no name, and the type of the constant comes from a package that only another package can import. The plugin writes a runtime check in front of the class, in the same line.
@@ -122,6 +122,8 @@ const resultOf = async (command, project) => {
       [...command, "--cwd", directory, "--cache-dir", PLUGIN_CACHE_PATH],
       directory,
     );
+    // The plugin can print the right errors and crash after them.
+    assert.ok(!hasCrash(output), output);
     // Without the plugin ttsc prints "src/main.ts(3,14): error TS2883", because its output is no terminal.
     const header =
       /^(?<file>src\/[^\s(:]+)[(:](?<line>\d+)[,:](?<column>\d+)(?:\):| -) error (?<code>TS\d+)/gmu;
