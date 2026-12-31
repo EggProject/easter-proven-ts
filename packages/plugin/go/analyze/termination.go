@@ -126,6 +126,8 @@ func (prover *prover) endOf(current *loop, node *shimast.Node) loopEnd {
 		return provenEnd()
 	case prover.analyzer.structures.ofLoop(node).isEnded:
 		return provenEnd()
+	case prover.analyzer.endsOnPage(node):
+		return provenEnd()
 	default:
 		return prover.unprovenEnd(current, node)
 	}

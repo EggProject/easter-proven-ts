@@ -10,7 +10,7 @@ import (
 
 // callbackWay is what a function of the library does with the functions that it
 // gets.
-type callbackWay int
+type callbackWay uint8
 
 const (
 	// runsCallbacks calls them before it returns, or in the queue of microtasks,
@@ -35,8 +35,11 @@ type endingFunction struct {
 	// clause is the clause of the specification that shows it: a clause of
 	// ECMAScript (https://tc39.es/ecma262/), or a full address.
 	clause string
+	// events are the names of the events of a page that it raises, for raisesNamed.
+	events string
 	// calls are the names of the methods that it calls on what it gets.
-	calls     string
+	calls string
+	// callbacks is what it does with the functions that it gets.
 	callbacks callbackWay
 	// converts says that it converts or reads what it gets, so that toString,
 	// valueOf, toJSON, an accessor or an iterator of the project runs.
@@ -47,6 +50,10 @@ type endingFunction struct {
 	// apart says that it reads and gives its arguments only, and never what the object of the call
 	// holds: createElement makes the same element whatever stands in the document.
 	apart bool
+	// empty says that it gives a new object that holds nothing yet, and nothing else: what the program
+	// puts into the element later is no result of createElement
+	// (https://dom.spec.whatwg.org/#concept-create-element).
+	empty bool
 	// overrides says that it calls other methods of the object, which a class of
 	// the project can override.
 	overrides bool
@@ -74,8 +81,8 @@ type endingFunction struct {
 	copies bool
 	// defines says that it writes the members or the prototype of an object by their names.
 	defines bool
-	// alone says that only a call without arguments ends.
-	alone bool
+	// plainFrom is the position from which on an argument leaves a call undecided (isPlainCall).
+	plainFrom uint8
 	// raises are the events of a page whose listeners it runs before it returns.
 	raises raisedEvents
 }
@@ -95,12 +102,22 @@ func (group *endingGroup) members() map[string]endingFunction {
 	for _, owner := range listedNames(group.owners) {
 		for _, name := range listedNames(group.names) {
 			function := group.behaviour
-			function.clause = group.prefix + strings.ToLower(name)
+			function.clause = group.prefix + anchorOf(group.prefix, name)
 			functions[owner+memberSeparator+name] = function
 		}
 	}
 
 	return functions
+}
+
+// anchorOf is the end of the address of a function. The standards write it in small letters, and only the
+// one of the files keeps the letters of the name (https://w3c.github.io/FileAPI/#dfn-readAsText).
+func anchorOf(prefix, name string) string {
+	if strings.HasPrefix(prefix, settings.FileAddress) {
+		return name
+	}
+
+	return strings.ToLower(name)
 }
 
 // listedNames are the names in a list that spaces separate.
@@ -130,6 +147,12 @@ func (function endingFunction) finding() endingFunction {
 
 func (function endingFunction) standingApart() endingFunction {
 	function.apart = true
+
+	return function
+}
+
+func (function endingFunction) makingEmpty() endingFunction {
+	function.apart, function.empty = true, true
 
 	return function
 }
@@ -214,10 +237,11 @@ func (function endingFunction) overriding() endingFunction {
 
 func behaving(way callbackWay) endingFunction {
 	return endingFunction{
-		clause: "", callbacks: way, converts: false, texts: false, apart: false,
+		clause: "", callbacks: way, converts: false, texts: false, apart: false, empty: false,
 		overrides: false, species: false, deep: false, held: false,
 		named: false, reveals: false, simple: false, calls: "", flattens: false, maps: false,
-		indexed: false, copies: false, defines: false, alone: false, raises: raisesNothing,
+		indexed: false, copies: false, defines: false, plainFrom: settings.EmptyLength, raises: raisesNothing,
+		events: "",
 	}
 }
 
@@ -230,15 +254,22 @@ func endingFunctions() map[string]endingFunction {
 	for _, group := range slices.Concat(
 		listFunctions(), collectionFunctions(), bufferFunctions(), textFunctions(), numberFunctions(),
 		languageFunctions(), timeFunctions(), objectFunctions(), promiseFunctions(), webFunctions(), pageFunctions(),
-		exchangeFunctions(), canvasFunctions(),
+		exchangeFunctions(), canvasFunctions(), treeReaders(), stateReaders(),
 	) {
 		maps.Copy(functions, group.members())
 	}
 
-	for _, group := range slices.Concat(
+	addWhole(functions, slices.Concat(
 		constructingFunctions(), symbolFunctions(), plainFunctions(), platformFunctions(), webConstructors(),
-		pageConstructors(), nodeFunctions(),
-	) {
+		pageConstructors(), objectConstructors(), nodeFunctions(), pageCollectionFunctions(),
+	))
+
+	return functions
+}
+
+// addWhole adds functions whose names have their owner already, and whose prefix is the whole address.
+func addWhole(functions map[string]endingFunction, groups []endingGroup) {
+	for _, group := range groups {
 		function := group.behaviour
 		function.clause = group.prefix
 
@@ -246,8 +277,6 @@ func endingFunctions() map[string]endingFunction {
 			functions[name] = function
 		}
 	}
-
-	return functions
 }
 
 // followedFunctions are all functions that end, by their names.
@@ -257,7 +286,8 @@ func followedFunctions() map[string]endingFunction {
 		maps.Copy(functions, group.members())
 	}
 
-	functions["FormData.new"] = emptyFormData()
+	addWhole(functions, raisingConstructors())
+
 	for _, name := range listedNames("scroll scrollBy scrollTo") {
 		functions[name] = functions["Window"+memberSeparator+name]
 	}
@@ -868,7 +898,7 @@ func webFunctions() []endingGroup {
 				"time timeEnd timeLog trace warn",
 			reads.runningOwn().readingTrees(),
 		},
-		{"ParentNode", document + "parentnode-", "querySelector querySelectorAll", reads.finding()},
+		{parentTypeName, document + "parentnode-", "querySelector querySelectorAll", reads.finding()},
 		{"Document NonElementParentNode", document + "nonelementparentnode-", "getElementById", reads.finding()},
 		{
 			searchParametersName, address + "urlsearchparams-", "append delete get getAll has set sort",

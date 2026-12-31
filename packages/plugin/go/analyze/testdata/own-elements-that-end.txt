@@ -1,0 +1,95 @@
+=== app
+interface Item { readonly name: string; }
+class MyItem extends HTMLElement { public name: string = ""; public connectedCallback(): void { this.innerHTML = `<p>${this.name}</p>`; } }
+class MyList extends HTMLElement { public items: readonly Item[] = []; public connectedCallback(): void { for (const item of this.items) { const row = new MyItem(); row.name = item.name; this.append(row); } } }
+class MyApp extends HTMLElement { public connectedCallback(): void { this.innerHTML = `<h1>${this.title}</h1><my-list></my-list>`; } }
+customElements.define("my-item", MyItem);
+customElements.define("my-list", MyList);
+customElements.define("my-app", MyApp);
+document.body.innerHTML = "<my-app></my-app>";
+
+=== assign
+class Box extends HTMLElement { public connectedCallback(): void { Object.assign(this.style, { color: "red" }); this.dataset["ready"] = "yes"; this.ariaLabel = "box"; this.id = "box"; } }
+customElements.define("my-box", Box);
+
+=== attribute guarded
+class Field extends HTMLElement { public static readonly observedAttributes = ["value"]; public get value(): string { return this.getAttribute("value") ?? ""; } public set value(text: string) { this.setAttribute("value", text); } public attributeChangedCallback(name: string, before: string | null, after: string | null): void { if (before !== after) { this.dispatchEvent(new CustomEvent("changed", { detail: name })); } } }
+customElements.define("my-field", Field);
+
+=== base
+abstract class Base extends HTMLElement { public connectedCallback(): void { this.innerHTML = this.render(); } protected abstract render(): string; }
+class Hello extends Base { protected render(): string { return "<p>hello</p>"; } }
+class Page extends Base { protected render(): string { return "<my-hello></my-hello>"; } }
+customElements.define("my-hello", Hello);
+customElements.define("my-page", Page);
+
+=== field
+class Toggle extends HTMLElement { readonly #button = document.createElement("button"); public static get observedAttributes(): string[] { return ["open"]; } public connectedCallback(): void { this.append(this.#button); this.onclick = (event: MouseEvent): void => { if (event.currentTarget instanceof Toggle) { event.currentTarget.toggleAttribute("open"); } }; } public attributeChangedCallback(): void { this.#button.textContent = this.hasAttribute("open") ? "close" : "open"; this.classList.toggle("is-open", this.hasAttribute("open")); } public disconnectedCallback(): void { this.replaceChildren(); } }
+customElements.define("my-toggle", Toggle);
+document.body.append(new Toggle());
+
+=== form
+class Field extends HTMLElement { public static readonly formAssociated = true; readonly #internals = this.attachInternals(); public formResetCallback(): void { this.#internals.setFormValue(""); } }
+customElements.define("my-field", Field);
+document.querySelector("form")?.reset();
+
+=== helper
+function register(name: string, element: CustomElementConstructor): void { if (customElements.get(name) === undefined) { customElements.define(name, element); } }
+function make(tag: "li" | "p", text: string): HTMLElement { const made = document.createElement(tag); made.textContent = text; return made; }
+class Names extends HTMLElement { public connectedCallback(): void { const lines: HTMLElement[] = []; for (const name of (this.getAttribute("names") ?? "").split(",")) { lines.push(make("li", name)); } this.append(...lines); } }
+register("my-names", Names);
+
+=== order append
+class Base extends HTMLElement { public connectedCallback(): void { this.append(...this.parts()); } protected parts(): HTMLElement[] { return []; } }
+class Row extends Base { protected override parts(): HTMLElement[] { return [document.createElement("b")]; } }
+class Rows extends Base { protected override parts(): HTMLElement[] { return [new Row(), document.createElement("my-item")]; } }
+customElements.define("my-item", Row);
+customElements.define("my-list", Rows);
+
+=== order
+abstract class Base extends HTMLElement { public connectedCallback(): void { this.show(this.render()); } private show(text: string): void { this.innerHTML = text; } protected abstract render(): string; }
+class Hello extends Base { protected render(): string { return "<p>a</p>"; } }
+class Page extends Base { protected render(): string { return "<my-hello></my-hello>"; } }
+customElements.define("my-hello", Hello);
+customElements.define("my-page", Page);
+
+=== template
+const template = document.createElement("template");
+template.innerHTML = "<style>p { color: red; }</style><p></p>";
+class Card extends HTMLElement { public constructor() { super(); this.attachShadow({ mode: "open" }).append(template.content.cloneNode(true)); } public connectedCallback(): void { const line = this.shadowRoot?.querySelector("p"); if (line) { line.textContent = this.getAttribute("name"); } } }
+customElements.define("my-card", Card);
+document.body.append(document.createElement("my-card"));
+
+=== define attribute
+class Own extends HTMLElement { public static readonly observedAttributes = ["open"]; public attributeChangedCallback(name: string): void { console.log(name); } public open(): void { this.setAttribute("open", ""); } }
+customElements.define("my-own", Own);
+
+=== define
+class Own extends HTMLElement { public connectedCallback(): void { this.textContent = "one"; } }
+customElements.define("my-own", Own);
+
+=== define inner
+class Own extends HTMLElement { public connectedCallback(): void { this.innerHTML = "<p>one</p>"; } }
+customElements.define("my-own", Own);
+
+=== define text inside
+class Own extends HTMLElement { public connectedCallback(): void { this.innerHTML = `<p>${this.getAttribute("name") ?? ""}</p>`; } }
+customElements.define("my-own", Own);
+
+=== define two
+class Item extends HTMLElement { public connectedCallback(): void { this.textContent = "one"; } }
+class List extends HTMLElement { public connectedCallback(): void { this.append(document.createElement("my-item")); } }
+customElements.define("my-item", Item);
+customElements.define("my-list", List);
+
+=== element attribute
+class Badge extends HTMLElement { public static readonly observedAttributes = ["count"]; public attributeChangedCallback(name: string, before: string | null, after: string | null): void { if (before !== after) { this.textContent = `${name}: ${after ?? ""}`; } } }
+customElements.define("my-badge", Badge);
+
+=== element list
+class NameList extends HTMLElement { public connectedCallback(): void { const list = document.createElement("ul"); for (const name of (this.getAttribute("names") ?? "").split(",")) { const line = document.createElement("li"); line.textContent = name; list.append(line); } this.replaceChildren(list); } }
+customElements.define("name-list", NameList);
+
+=== element shadow
+class Counter extends HTMLElement { #count = 0; public connectedCallback(): void { const root = this.attachShadow({ mode: "open" }); root.innerHTML = "<button>0</button>"; const button = root.querySelector("button"); button?.addEventListener("click", (): void => { this.#count += 1; button.textContent = String(this.#count); }); } }
+customElements.define("my-counter", Counter);

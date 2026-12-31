@@ -1,0 +1,166 @@
+=== app
+want: [CP200] End not proven for the recursion MyItem.connectedCallback -> MyApp.connectedCallback -> MyItem.connectedCallback
+class MyItem extends HTMLElement { public connectedCallback(): void { this.innerHTML = "<p></p>"; this.append(document.createElement("my-app")); } }
+class MyApp extends HTMLElement { public connectedCallback(): void { this.innerHTML = `<h1>${this.title}</h1><my-item></my-item>`; } }
+customElements.define("my-item", MyItem);
+customElements.define("my-app", MyApp);
+document.body.innerHTML = "<my-app></my-app>";
+
+=== base
+want: [CP200] End not proven for the recursion Base.connectedCallback -> Base.connectedCallback
+abstract class Base extends HTMLElement { public connectedCallback(): void { this.innerHTML = this.render(); } protected abstract render(): string; }
+class Hello extends Base { protected render(): string { return "<my-page></my-page>"; } }
+class Page extends Base { protected render(): string { return "<my-hello></my-hello>"; } }
+customElements.define("my-hello", Hello);
+customElements.define("my-page", Page);
+
+=== delete data
+want: [CP200] End not proven for the recursion Box.attributeChangedCallback -> Box.attributeChangedCallback
+class Box extends HTMLElement { public static readonly observedAttributes = ["data-a"]; public attributeChangedCallback(): void { this.dataset["a"] = "b"; delete this.dataset["a"]; } }
+customElements.define("my-box", Box);
+
+=== field
+want: [CP200] End not proven for the recursion Toggle.attributeChangedCallback -> Toggle.attributeChangedCallback
+class Toggle extends HTMLElement { public static get observedAttributes(): string[] { return ["class"]; } public attributeChangedCallback(): void { this.classList.toggle("is-open"); } }
+customElements.define("my-toggle", Toggle);
+
+=== form
+want: [CP200] End not proven for the recursion Field.formResetCallback -> Field.formResetCallback
+class Field extends HTMLElement { public static readonly formAssociated = true; public formResetCallback(): void { document.querySelector("form")?.reset(); } }
+customElements.define("my-field", Field);
+
+=== held
+want: [CP200] End not proven for the recursion Inner.connectedCallback -> Inner.connectedCallback
+class Inner extends HTMLElement { public connectedCallback(): void { const outer = document.querySelector("my-outer"); if (outer) { document.body.append(outer); } } }
+class Outer extends HTMLElement { readonly #list = document.createElement("ul"); public connectedCallback(): void { this.append(this.#list); } }
+customElements.define("my-inner", Inner);
+customElements.define("my-outer", Outer);
+export function f(): void { document.querySelector("ul")?.append(new Inner()); }
+
+=== helper
+want: [CP200] End not proven for the recursion make -> Names.connectedCallback -> make
+function register(name: string, element: CustomElementConstructor): void { customElements.define(name, element); }
+function make(tag: string): HTMLElement { return document.createElement(tag); }
+class Names extends HTMLElement { public connectedCallback(): void { const lines: HTMLElement[] = []; lines.push(make("my-names")); this.append(...lines); } }
+register("my-names", Names);
+
+=== move
+want: [CP200] End not proven for the recursion Box.connectedCallback -> Box.connectedCallback
+class Box extends HTMLElement { public connectedCallback(): void { document.body.append(this); } }
+customElements.define("my-box", Box);
+
+=== order append
+want: [CP200] End not proven for the recursion Base.connectedCallback -> Base.connectedCallback
+class Base extends HTMLElement { public connectedCallback(): void { this.append(...this.parts()); } protected parts(): HTMLElement[] { return []; } }
+class Row extends Base { protected override parts(): HTMLElement[] { return [document.createElement("my-list")]; } }
+class Rows extends Base { protected override parts(): HTMLElement[] { return [new Row(), document.createElement("my-item")]; } }
+customElements.define("my-item", Row);
+customElements.define("my-list", Rows);
+
+=== order
+want: [CP200] End not proven for the recursion Base.connectedCallback -> Base.show -> Base.connectedCallback
+abstract class Base extends HTMLElement { public connectedCallback(): void { this.show(this.render()); } private show(text: string): void { this.innerHTML = text; } protected abstract render(): string; }
+class Hello extends Base { protected render(): string { return "<p>a</p>"; } }
+class Page extends Base { protected render(): string { return "<my-hello></my-hello><my-page></my-page>"; } }
+customElements.define("my-hello", Hello);
+customElements.define("my-page", Page);
+
+=== tag type
+want: [CP200] End not proven for the recursion Box.connectedCallback -> fill -> Box.connectedCallback
+class Box extends HTMLElement { public connectedCallback(): void { fill(this, "my-box"); } }
+export function fill(node: Element, tag: "li" | "my-box"): void { node.append(document.createElement(tag)); }
+customElements.define("my-box", Box);
+
+=== template
+want: [CP200] End not proven for the recursion Card.connectedCallback -> Card.connectedCallback
+const template = document.createElement("template");
+template.innerHTML = "<my-card></my-card>";
+class Card extends HTMLElement { public connectedCallback(): void { this.append(template.content.cloneNode(true)); } }
+customElements.define("my-card", Card);
+
+=== text kept
+want: [CP200] End not proven for the recursion Box.connectedCallback -> Box.connectedCallback
+const parts: Map<string, string> = new Map([["body", "<my-box></my-box>"]]);
+class Box extends HTMLElement { public connectedCallback(): void { this.innerHTML = `<div>${parts.get("body") ?? ""}</div>`; } }
+customElements.define("my-box", Box);
+
+=== text parts
+want: [CP200] End not proven for the recursion Box.connectedCallback -> Box.connectedCallback
+const tag = "my-box";
+class Box extends HTMLElement { public connectedCallback(): void { this.innerHTML = "<" + tag + "></" + tag + ">"; } }
+customElements.define(tag, Box);
+
+=== define attribute
+want: [CP200] End not proven for the recursion Own.attributeChangedCallback -> Own.attributeChangedCallback
+class Own extends HTMLElement { public static readonly observedAttributes = ["open"]; public attributeChangedCallback(): void { this.setAttribute("open", "x"); } }
+customElements.define("my-own", Own);
+
+=== define circle
+want: [CP200] End not proven for the recursion Item.connectedCallback -> List.connectedCallback -> Item.connectedCallback
+class Item extends HTMLElement { public connectedCallback(): void { this.innerHTML = "<my-list></my-list>"; } }
+class List extends HTMLElement { public connectedCallback(): void { this.append(document.createElement("my-item")); } }
+customElements.define("my-item", Item);
+customElements.define("my-list", List);
+
+=== define clone
+want: [CP200] End not proven for the recursion new Own -> new Own
+class Own extends HTMLElement { public constructor() { super(); document.querySelector("my-own")?.cloneNode(true); } }
+customElements.define("my-own", Own);
+
+=== define connected inner
+want: [CP200] End not proven for the recursion Own.connectedCallback -> Own.connectedCallback
+class Own extends HTMLElement { public connectedCallback(): void { this.innerHTML = "<my-own></my-own>"; } }
+customElements.define("my-own", Own);
+
+=== define connected new
+want: [CP200] End not proven for the recursion Own.connectedCallback -> Own.connectedCallback
+class Own extends HTMLElement { public connectedCallback(): void { this.append(new Own()); } }
+customElements.define("my-own", Own);
+
+=== define connected
+want: [CP200] End not proven for the recursion Own.connectedCallback -> Own.connectedCallback
+class Own extends HTMLElement { public connectedCallback(): void { this.append(document.createElement("my-own")); } }
+customElements.define("my-own", Own);
+
+=== define constructor
+want: [CP200] End not proven for the recursion new Own -> new Own
+class Own extends HTMLElement { public constructor() { super(); document.createElement("my-own"); } }
+customElements.define("my-own", Own);
+
+=== define data member
+want: [CP200] End not proven for the recursion Own.attributeChangedCallback -> Own.attributeChangedCallback
+class Own extends HTMLElement { public static readonly observedAttributes = ["data-a"]; public attributeChangedCallback(): void { this.dataset["a"] = "b"; } }
+customElements.define("my-own", Own);
+
+=== define disconnected
+want: [CP200] End not proven for the recursion Own.disconnectedCallback -> Own.disconnectedCallback
+class Own extends HTMLElement { public disconnectedCallback(): void { document.body.append(this); this.remove(); } }
+customElements.define("my-own", Own);
+
+=== define hidden member
+want: [CP200] End not proven for the recursion Own.attributeChangedCallback -> Own.attributeChangedCallback
+class Own extends HTMLElement { public static readonly observedAttributes = ["hidden"]; public attributeChangedCallback(): void { this.hidden = true; } }
+customElements.define("my-own", Own);
+
+=== define id member
+want: [CP200] End not proven for the recursion Own.attributeChangedCallback -> Own.attributeChangedCallback
+class Own extends HTMLElement { public static readonly observedAttributes = ["id"]; public attributeChangedCallback(): void { this.id = "a"; } }
+customElements.define("my-own", Own);
+
+=== define list grows
+want: [CP200] End not proven for the for...of over list in f
+const list: string[] = ["a"];
+class Own extends HTMLElement { public connectedCallback(): void { list.push("b"); } }
+customElements.define("my-own", Own);
+export function f(node: Element): void { for (const name of list) { console.log(name); node.append(document.createElement("my-own")); } }
+
+=== define refills
+want: [CP200] End not proven for the recursion Own.disconnectedCallback -> Own.disconnectedCallback
+class Own extends HTMLElement { public disconnectedCallback(): void { document.body.append(document.createElement("my-own")); } }
+customElements.define("my-own", Own);
+export function f(): void { while (document.body.firstChild) { document.body.firstChild.remove(); } }
+
+=== define style member
+want: [CP200] End not proven for the recursion Own.attributeChangedCallback -> Own.attributeChangedCallback
+class Own extends HTMLElement { public static readonly observedAttributes = ["style"]; public attributeChangedCallback(): void { this.style.color = "red"; } }
+customElements.define("my-own", Own);

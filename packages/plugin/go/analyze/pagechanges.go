@@ -35,20 +35,53 @@ func (analyzer *Analyzer) writesPage(target *shimast.Node) bool {
 	symbol := analyzer.checker.GetTypeAtLocation(object).Symbol()
 
 	return written.Kind == shimast.KindBinaryExpression && analyzer.isPrimitive(written.AsBinaryExpression().Right) &&
-		analyzer.belongsToPage(object) && (symbol == nil || symbol.Name() != addressName) &&
-		analyzer.givenFlow().isChecked(object)
+		(analyzer.belongsToPage(object) || analyzer.writesOwnElement(target)) &&
+		(symbol == nil || symbol.Name() != addressName) && analyzer.givenFlow().isChecked(object)
 }
 
-// markupMembers are the members of an element that make other elements from a text and put them into
-// the page. The load event of a new frame runs there at once
-// (https://html.spec.whatwg.org/multipage/iframe-embed-object.html#process-the-iframe-attributes).
-func markupMembers() []string { return []string{"innerHTML", "outerHTML"} }
-
-// writesMarkup reports whether a write can put new elements into the page.
-func writesMarkup(target *shimast.Node) bool {
+// writesOwnElement reports whether a write gives a field that the page declares, of an object of a class
+// of the program, such as this.id in a class that extends HTMLElement.
+func (analyzer *Analyzer) writesOwnElement(target *shimast.Node) bool {
 	name := accessedName(target)
+	if name == nil {
+		return false
+	}
 
-	return name != nil && slices.Contains(markupMembers(), name.Text())
+	symbol := analyzer.checker.GetSymbolAtLocation(name)
+
+	return symbol != nil && isFieldOfPage(symbol, analyzer.checker.GetTypeAtLocation(target.Expression()))
+}
+
+// writesCode reports whether a member of the platform is written there, and code of the project can run.
+func (analyzer *Analyzer) writesCode(target *shimast.Node) bool {
+	return isWriteTarget(target) && (analyzer.writesMarkup(target) || analyzer.runsReaction(target))
+}
+
+// runsReaction reports whether a write to a member that the project does not declare, or its removal, runs
+// code of the project, such as the one that an own element runs when an attribute changes.
+func (analyzer *Analyzer) runsReaction(target *shimast.Node) bool {
+	return isMemberAccess(target) && !analyzer.writesOwnMember(target) &&
+		len(analyzer.graphRuns().runsAt(target)) > settings.EmptyLength
+}
+
+// writesMarkup reports whether a write can put new elements into the page, or run a script: the lists of
+// the fields say so, and a field that is in none of them can.
+func (analyzer *Analyzer) writesMarkup(target *shimast.Node) bool {
+	name := accessedName(target)
+	if name == nil {
+		return false
+	}
+
+	symbol := analyzer.checker.GetSymbolAtLocation(name)
+	if symbol == nil || !isFieldOfPage(symbol, analyzer.checker.GetTypeAtLocation(target.Expression())) ||
+		isInertField(symbol) {
+		return false
+	}
+
+	fields, isListed := analyzer.givenFlow().fields[symbol.Parent().Name()+memberSeparator+symbol.Name()]
+
+	return !isListed || fields.raises == insertsNodes ||
+		fields.raises == changesText && analyzer.givenFlow().events.makesScripts
 }
 
 // belongsToPage reports whether a page declares every type that an expression can have.

@@ -20,6 +20,8 @@ import (
 // (structuresteps.go). What other programs give is checked when a function starts.
 type structures struct {
 	analyzer *Analyzer
+	// changesOfTrees says for each code what it does with the nodes of a page.
+	changesOfTrees map[*shimast.Node]treeChange
 	// index are the places of the program that read or write parts.
 	index *partIndex
 	// stores are the places of the program that store values (storesIndex).
@@ -54,6 +56,8 @@ type structures struct {
 	asked []*structureObligation
 	// proven are the parts of the call graph that end because of a structure.
 	proven []*recursivePart
+	// pageWalks are the walks along the nodes of a page that the emitted code counts.
+	pageWalks []*pageWalk
 	// settled is the number of the obligations that are proven or reported.
 	settled int
 }
@@ -85,7 +89,7 @@ func newStructures(analyzer *Analyzer) *structures {
 		results:  map[*shimast.Node]helperPath{}, puts: map[*shimast.Node]helperPath{},
 		shared: map[*shimast.Symbol]*variableList{}, asked: nil, known: map[string]*structureObligation{},
 		settled: settings.EmptyLength, proven: nil, loops: map[*shimast.Node]loopStructure{},
-		givenInCall: nil, runners: nil,
+		givenInCall: nil, runners: nil, pageWalks: nil, changesOfTrees: nil,
 	}
 
 	found.edges = newRunIndex(analyzer.recursion.graph, found.isCovered)

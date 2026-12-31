@@ -49,6 +49,9 @@ func (found *structures) writeChecks(changes []*fileEdits) {
 		found.writeNotes(byFile, part, checks)
 	}
 
+	found.writeTurns(byFile)
+	found.writePageWalks(byFile)
+
 	for _, function := range found.inOrder(slices.Collect(maps.Keys(checks))) {
 		found.writeEntry(byFile[sourceFileOf(function)], checks[function])
 	}

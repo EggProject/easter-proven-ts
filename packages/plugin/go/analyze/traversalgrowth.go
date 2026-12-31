@@ -499,6 +499,8 @@ func (growth *growthSearch) inOther(node *shimast.Node) {
 		if growth.analyzer.runsOwnIterator(node) {
 			growth.inPlace(node, "")
 		}
+	case node.Kind == shimast.KindDeleteExpression && growth.analyzer.runsReaction(skipOuter(node.Expression())):
+		growth.inPlace(skipOuter(node.Expression()), "")
 	case node.Kind == shimast.KindDeleteExpression, node.Kind == shimast.KindAwaitExpression:
 		// A deletion adds nothing, and the traversal says itself that others run.
 	case growth.analyzer.runsUnseenCode(node):
@@ -525,6 +527,7 @@ func (analyzer *Analyzer) runsUnseenCode(node *shimast.Node) bool {
 func (analyzer *Analyzer) runsOwnIterator(node *shimast.Node) bool {
 	return analyzer.runsIterator(node) &&
 		!analyzer.isCollectionType(analyzer.checker.GetTypeAtLocation(iteratedPart(node))) &&
+		!analyzer.holdsPageCollection(analyzer.checker.GetTypeAtLocation(iteratedPart(node))) &&
 		analyzer.calledGenerator(skipOuter(iteratedPart(node))) == nil &&
 		!analyzer.givesListIterator(iteratedPart(node))
 }
@@ -1030,7 +1033,7 @@ func (growth *growthSearch) addsKey(code, key *shimast.Node) {
 // name of an object that can be one of these. The setter of an object of another
 // program, which can add an element too, is stopped by the check of guardGrowth.
 func (growth *growthSearch) inWrite(target *shimast.Node) {
-	if writesMarkup(target) {
+	if growth.analyzer.writesCode(target) {
 		growth.inPlace(target, "")
 	}
 

@@ -50,9 +50,9 @@ type judgedPart struct {
 // check is emitted for them.
 func (proof *recursionProof) wouldEnd(part *recursivePart) (bool, *obstacle) {
 	structures := proof.analyzer.structures
-	proven := slices.Clone(structures.proven)
+	proven, pageWalks := slices.Clone(structures.proven), slices.Clone(structures.pageWalks)
 	ends, missing := proof.ends(part)
-	structures.proven = proven
+	structures.proven, structures.pageWalks = proven, pageWalks
 
 	return ends, missing
 }

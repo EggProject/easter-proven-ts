@@ -1,0 +1,49 @@
+=== same
+want: [CP200] End not proven for the recursion walk -> walk
+export function walk(node: Element): void { for (const child of node.children) { walk(child.parentElement ?? child); } }
+
+=== up down
+want: [CP200] End not proven for the recursion walk -> walk
+export function walk(node: Element): void { if (node.parentElement !== null) { walk(node.parentElement); } for (const child of node.children) { walk(child); } }
+
+=== next previous
+want: [CP200] End not proven for the recursion walk -> walk
+export function walk(node: Element): void { if (node.nextElementSibling !== null) { walk(node.nextElementSibling); } if (node.previousElementSibling !== null) { walk(node.previousElementSibling); } }
+
+=== missing
+want: [CP200] End not proven for the recursion walk -> walk
+export function walk(node: Element | null): void { walk(node?.firstElementChild ?? null); }
+
+=== closest
+want: [CP200] End not proven for the recursion walk -> walk
+export function walk(node: Element): void { const outer = node.closest("div"); if (outer !== null) { walk(outer); } }
+
+=== start
+want: [CP200] End not proven for the recursion walk -> walk
+export function walk(node: Element): void { let child = node.firstElementChild; child = node; walk(child); }
+
+=== own
+want: [CP200] End not proven for the recursion walk -> walk
+class Loop extends HTMLElement { override get firstElementChild(): Element | null { return this; } }
+customElements.define("x-loop", Loop);
+export function walk(node: Element): void { const first = node.firstElementChild; if (first !== null) { walk(first); } }
+export function start(): void { walk(new Loop()); }
+
+=== reaction
+want: [CP200] End not proven for the recursion Growing.attributeChangedCallback -> Growing.attributeChangedCallback
+class Growing extends HTMLElement { static readonly observedAttributes: string[] = ["class"]; attributeChangedCallback(): void { this.append(new Growing()); } }
+customElements.define("x-growing", Growing);
+export function mark(node: Element): void { node.classList.add("seen"); for (const child of [...node.children]) { mark(child); } }
+export function start(): void { mark(new Growing()); }
+
+=== tree fake class
+want: [CP200] End not proven for the recursion walk -> walk
+class Plain { public readonly children: unknown[] = []; }
+export function walk(node: Element): void { for (const child of [...node.children]) { walk(child); } }
+const own = new Plain(); own.children.push(own); walk(own as unknown as Element);
+
+=== tree fake list
+want: [CP200] End not proven for the recursion walk -> walk
+const own: any = []; own.children = [own];
+export function walk(node: Element): void { for (const child of [...node.children]) { walk(child); } }
+walk(own as unknown as Element);

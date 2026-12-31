@@ -2358,14 +2358,6 @@
         "contains": ["End not proven for the call new Set<number>([0]).forEach(...) in program."]
       },
       {
-        "code": "CP200",
-        "file": "src/runs-state-of-set.ts",
-        "line": 18,
-        "contains": [
-          "End not proven for the recursion (anonymous function) -> (anonymous function)."
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/runs-state-of-set.ts",
         "line": 19,
@@ -2840,6 +2832,14 @@
         "line": 8,
         "contains": [
           "shared cannot be moved into parameter this of the iterator of shared, which stores it at src/round-inner-forever-behind-method.ts:13: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/traversal-class-returns-shared.ts",
+        "line": 9,
+        "contains": [
+          "Contract not proven for asserted value new Same() as unknown as Set<number> in run."
         ]
       },
       {

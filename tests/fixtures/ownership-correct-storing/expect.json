@@ -51,15 +51,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/copy-stored.ts",
-        "line": 4,
-        "contains": [
-          "End not proven for new Headers(...) in one",
-          "the code that gives its elements is not known, so it may never say that it is done"
-        ]
-      },
-      {
         "severity": "warning",
         "code": "CP201",
         "file": "src/copy-stored.ts",
@@ -106,28 +97,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/elements-of-page.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for the for...of over root.children in mark",
-          "the code that gives its elements is not known, so it may never say that it is done"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/elements-queried.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/elements-queried.ts",
-        "line": 6,
-        "contains": [
-          "End not proven for the for...of over root.querySelectorAll(\"a\") in mark",
-          "the code that gives its elements is not known, so it may never say that it is done"
-        ]
       },
       {
         "code": "CP100",
@@ -152,24 +125,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/fetch-form.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for new FormData(form) in send",
-          "FormData.new is not in the list of the functions that end"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/fetch-form.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for new FormData(...) in send",
-          "the code that gives its elements is not known, so it may never say that it is done"
-        ]
-      },
-      {
         "severity": "warning",
         "code": "CP201",
         "file": "src/fetch-form.ts",
@@ -177,15 +132,6 @@
         "contains": [
           "Not proven that send goes on after this await",
           "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/fetch-form.ts",
-        "line": 5,
-        "contains": [
-          "End not proven for form.reset() in send",
-          "HTMLFormElement.reset is not in the list of the functions that end"
         ]
       },
       {

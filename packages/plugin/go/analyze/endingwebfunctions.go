@@ -11,11 +11,24 @@ import (
 const (
 	elementTypeName = "Element"
 	itemFunction    = "item"
+	parentTypeName  = "ParentNode"
+	pageElementName = "HTMLElement"
+	markupMember    = "innerHTML"
+	childNodesList  = "childNodes"
+	childrenList    = "children"
+	appendMethod    = "append"
+	removeMethod    = "remove"
+	appendingChild  = "appendChild"
+	insertingBefore = "insertBefore"
+	removingChild   = "removeChild"
+	selectionReader = "getSelection"
+	validityMethods = "checkValidity reportValidity"
 	abortMethod     = "abort"
 	addressName     = "URL"
 	formDataName    = "FormData"
 	headersName     = "Headers"
 	nodeName        = "Node"
+	storageName     = "Storage"
 	documentPart    = "document-"
 	elementPart     = "element-"
 	nodePart        = "node-"
@@ -55,10 +68,10 @@ func pageWriters() []endingGroup {
 
 	reads, texts := behaving(readsCallbacks).converting(), behaving(readsCallbacks).convertingTexts()
 
-	return slices.Concat(elementWriters(), eventRaisers(), []endingGroup{
+	return slices.Concat(elementWriters(), treeChangers(), eventRaisers(), namedRaisers(), []endingGroup{
 		{headersName, settings.FetchAddress + "#dom-headers-", "append delete set", texts},
 		{formDataName, settings.FormDataAddress + "#dom-formdata-", "append delete set", texts},
-		{"Storage", pages + "webstorage.html#dom-storage-", "clear removeItem setItem", texts},
+		{storageName, pages + "webstorage.html#dom-storage-", "clear removeItem setItem", texts},
 		{
 			elementTypeName,
 			settings.LayoutViewAddress + "#dom-element-",
@@ -83,7 +96,7 @@ func elementWriters() []endingGroup {
 	const document = settings.DocumentAddress + "#dom-"
 
 	keeps := behaving(keepsCallbacks).converting()
-	makes := behaving(readsCallbacks).converting().standingApart()
+	makes := behaving(readsCallbacks).converting().makingEmpty()
 	texts := behaving(readsCallbacks).convertingTexts()
 	inserts := behaving(keepsCallbacks).convertingTexts()
 	inserts.raises = insertsNodes
@@ -94,9 +107,9 @@ func elementWriters() []endingGroup {
 		{nodeName, document + nodePart, "appendChild insertBefore replaceChild", inserts},
 		{nodeName, document + nodePart, "cloneNode", keeps},
 		{nodeName, document + nodePart, "normalize removeChild", texts},
-		{"ParentNode", document + "parentnode-", "append prepend replaceChildren", inserts},
+		{parentTypeName, document + "parentnode-", "append prepend replaceChildren", inserts},
 		{"ChildNode", document + "childnode-", "after before replaceWith", inserts},
-		{"ChildNode", document + "childnode-", "remove", texts},
+		{"ChildNode", document + "childnode-", removeMethod, texts},
 		{elementTypeName, document + elementPart, "insertAdjacentElement", inserts},
 		{
 			elementTypeName,
@@ -124,18 +137,9 @@ func eventRaisers() []endingGroup {
 	return []endingGroup{
 		{"EventTarget", settings.DocumentAddress + "#dom-eventtarget-", "dispatchEvent", raising(raisesGiven)},
 		{"AbortController", settings.DocumentAddress + "#dom-abortcontroller-", abortMethod, raising(raisesAbort)},
-		{"HTMLElement", pages, "click", raising(raisesAll)},
+		{pageElementName, pages, "click", raising(raisesAll)},
 		{"HTMLOrSVGOrMathMLElement", pages, "blur focus", raising(raisesFocus)},
 	}
-}
-
-// emptyFormData is the constructor of FormData. With a form it raises an event (https://
-// html.spec.whatwg.org/multipage/form-control-infrastructure.html#constructing-the-form-data-set).
-func emptyFormData() endingFunction {
-	making := behaving(readsCallbacks)
-	making.clause, making.alone = settings.FormDataAddress+"#dom-formdata", true
-
-	return making
 }
 
 // pageFunctions are the functions of a web page: its elements, its events, its requests and
@@ -159,7 +163,7 @@ func pageFunctions() []endingGroup {
 		{nodeName, document + nodePart, "compareDocumentPosition contains getRootNode hasChildNodes " +
 			"isDefaultNamespace isEqualNode isSameNode lookupNamespaceURI lookupPrefix", reads},
 		{documentTypeName, document + documentPart, "createAttribute createAttributeNS createComment " +
-			"createDocumentFragment createEvent createRange createTextNode", reads.standingApart()},
+			"createDocumentFragment createEvent createRange createTextNode", reads.makingEmpty()},
 		{documentTypeName, document + documentPart, "getElementsByClassName getElementsByTagName " +
 			"getElementsByTagNameNS", finds},
 		{documentTypeName, pages + "dom.html#dom-document-", "getElementsByName", finds},
@@ -207,7 +211,7 @@ func exchangeFunctions() []endingGroup {
 		{"Crypto", settings.CryptographyAddress + "#Crypto-method-", "randomUUID", reads},
 		{"SubtleCrypto", settings.CryptographyAddress + "#SubtleCrypto-method-", "decrypt deriveBits deriveKey " +
 			"digest encrypt exportKey generateKey importKey sign unwrapKey verify wrapKey", reads},
-		{"Storage", pages + "webstorage.html#dom-storage-", "getItem key", reads},
+		{storageName, pages + "webstorage.html#dom-storage-", "getItem key", reads},
 		{"History", pages + "nav-history-apis.html#dom-history-", "back forward go", reads},
 		{
 			performanceTypeName,

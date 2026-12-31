@@ -471,7 +471,7 @@ func (prover *prover) lengthOf(node, expression *shimast.Node, object value) val
 		return scalarValue(prover.whenPresent(node, absentTerm(object), length))
 	case object.array != nil:
 		return scalarValue(prover.snapshotOf(object.array).length)
-	case prover.analyzer.isCertainList(expression):
+	case prover.analyzer.isCertainList(expression) || prover.analyzer.isCertainPageLength(node):
 		// The elements are not known. The type of the length can be a union such as 0 | 2,
 		// which has no sort of its own.
 		length := prover.opaqueValue(smt.Float, nodeText(prover.file, node))

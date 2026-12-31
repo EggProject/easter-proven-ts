@@ -42,6 +42,8 @@ const (
 	WebPagesAddress = "https://html.spec.whatwg.org/multipage/"
 	// DocumentAddress is the standard of the document and of its events.
 	DocumentAddress = "https://dom.spec.whatwg.org/"
+	// InterfacesAddress is the specification of the iterators and of forEach of all of them.
+	InterfacesAddress = "https://webidl.spec.whatwg.org/"
 	// UniformResourceLocatorAddress is the standard of URL and URLSearchParams.
 	UniformResourceLocatorAddress = "https://url.spec.whatwg.org/"
 	FetchAddress                  = "https://fetch.spec.whatwg.org/"
@@ -62,6 +64,16 @@ const (
 	LayoutViewAddress = "https://drafts.csswg.org/cssom-view/"
 	StyleAddress      = "https://drafts.csswg.org/cssom/"
 	UserEventsAddress = "https://w3c.github.io/uievents/"
+	// SelectionAddress is the specification of what a person selected.
+	SelectionAddress  = "https://www.w3.org/TR/selection-api/"
+	AnimationsAddress = "https://drafts.csswg.org/web-animations-1/"
+	// AccessibilityAddress and the next ones are the specifications of single fields of elements.
+	AccessibilityAddress = "https://www.w3.org/TR/wai-aria-1.2/"
+	DrawingAddress       = "https://www.w3.org/TR/SVG2/types.html"
+	FileEntriesAddress   = "https://wicg.github.io/entries-api/"
+	GeometryAddress      = "https://www.w3.org/TR/geometry-1/"
+	MediaCaptureAddress  = "https://w3c.github.io/html-media-capture/"
+	ShadowAddress        = "https://drafts.csswg.org/css-shadow-1/"
 	// IdleCallbackAddress is the standard of requestIdleCallback.
 	IdleCallbackAddress   = "https://w3c.github.io/requestidlecallback/"
 	IntersectionAddress   = "https://w3c.github.io/IntersectionObserver/"
@@ -529,6 +541,10 @@ const (
 	// stopped before the memory is full: so many numbers, texts or small objects take 43 to 100 MB
 	// in V8, and StructureSizeLimit of them 0.2 to 1.7 GB.
 	AddedRoundsLimit = 1_000_000
+	// PageTurnLimit is the largest number of calls that a page may make for its own changes before its
+	// next task. A callback that takes one node out in each call needs as many as there are nodes, so the
+	// limit lies far above every page. A page reaches it in a few seconds, before its memory is full.
+	PageTurnLimit = 1<<20 - 1
 	// StructurePathLimit is the number of steps that the message of this check shows of the
 	// way to the cycle.
 	StructurePathLimit = 16

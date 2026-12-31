@@ -93,7 +93,7 @@ func (flow *programFlow) readStanding(group *entity, use *memberUse) {
 		return
 	}
 
-	view := flow.groupView(group, use.name)
+	view := flow.groupView(group, use)
 
 	flow.each(view.whole, func(held *entity) { flow.readWhole(held, use) })
 
@@ -189,7 +189,33 @@ func (flow *programFlow) readOwn(held *entity, use *memberUse) {
 		flow.readRunning(held, use)
 	}
 
-	flow.each(inherited, func(parent *entity) { flow.read(parent, use) })
+	flow.each(inherited, func(parent *entity) {
+		if !isClassEntity(held) || !flow.lacksMember(parent, use) {
+			flow.read(parent, use)
+		}
+	})
+}
+
+// isClassEntity reports whether an entity is a class of the project or one of its objects.
+func isClassEntity(held *entity) bool { return held.node != nil && isClass(held.node) }
+
+// lacksMember reports whether a class of the library, which a class of the project extends, has no member
+// with the name that a use reads: then the member is one of the project, such as an abstract method.
+func (flow *programFlow) lacksMember(library *entity, use *memberUse) bool {
+	if library.kind != libraryEntity || library.node.Kind != shimast.KindConstructSignature ||
+		library.node.Type() == nil || use.site == nil || use.site.Kind != shimast.KindPropertyAccessExpression ||
+		use.site.Name().Text() != use.name {
+		return false
+	}
+
+	checker := flow.graph.analyzer.checker
+
+	return all([]*shimast.Node{library.node.Type(), library.node.Parent}, func(declared *shimast.Node) bool {
+		known := checker.GetTypeAtLocation(declared)
+
+		return known != nil && known.Flags()&shimchecker.TypeFlagsObject != noFlags &&
+			checker.GetPropertyOfType(known, use.name) == nil
+	})
 }
 
 // accessorsNamed are the cells of the accessors that a use can run: those with its name and
@@ -399,7 +425,8 @@ func (flow *programFlow) writesList(site *shimast.Node) bool {
 // it could write this itself.
 func (flow *programFlow) refuseWritten(held, value *entity, use *memberUse) {
 	isGiven := value.kind == outsideEntity || value.kind == packageEntity
-	if (!isGiven || held.kind == libraryEntity) && !flow.isHandler(use) && !flow.addsGlobal(held, use) {
+	if (!isGiven || held.kind == libraryEntity) && !flow.isHandler(use) && !flow.setsField(use) &&
+		!flow.addsGlobal(held, use) {
 		flow.refuseShared(use.site, held)
 	}
 }
@@ -537,12 +564,12 @@ func (flow *programFlow) undecideOnce(site *shimast.Node, waiting bool, reason s
 // declaredMember adds what the declaration of a member gives. A member of a module or a
 // namespace is a variable, which its own code reads by its name.
 func (flow *programFlow) declaredMember(symbol *shimast.Symbol, use *memberUse) {
-	if symbol == nil {
-		return
-	}
-
 	if use.written != nil {
 		flow.writeDeclared(symbol, use)
+	}
+
+	if symbol == nil {
+		return
 	}
 
 	for _, declaration := range symbol.Declarations() {
@@ -573,6 +600,12 @@ func (flow *programFlow) isListedMethod(declaration *shimast.Node) bool {
 // writeDeclared gives a write to the variable of a module, or to a member that the platform
 // makes a text or a number of.
 func (flow *programFlow) writeDeclared(symbol *shimast.Symbol, use *memberUse) {
+	flow.writePage(symbol, use)
+
+	if symbol == nil {
+		return
+	}
+
 	if symbol.Flags()&shimast.SymbolFlagsVariable != noFlags {
 		flow.move(use.written, flow.variable(symbol))
 	}
@@ -580,10 +613,6 @@ func (flow *programFlow) writeDeclared(symbol *shimast.Symbol, use *memberUse) {
 	isPlatform := slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
 		return isPlatformFile(sourceFileOf(declaration))
 	})
-	if isPlatform && slices.Contains(markupMembers(), symbol.Name()) {
-		flow.runInserted(use.site)
-	}
-
 	if isPlatform && isPrimitiveType(flow.graph.analyzer.checker.GetTypeOfSymbol(symbol)) {
 		flow.convertValue(use.site, use.written)
 	}

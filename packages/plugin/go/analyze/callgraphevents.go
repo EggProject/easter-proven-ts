@@ -15,12 +15,9 @@ import (
 // abort raise an event, and an element that comes into the page can load or run something at
 // once. Such a function ends by itself, and the listeners that it can run are edges of the call
 // graph: it is part of a recursion without an end only when a listener comes back to it.
-//
-// The page registers no class for elements here: customElements.define is in no list, so a
-// program that defines one has a message already.
 
 // raisedEvents are the listeners that a function of the page runs before it returns.
-type raisedEvents int
+type raisedEvents uint8
 
 const (
 	// raisesNothing is every other function.
@@ -37,6 +34,11 @@ const (
 	// raisesAbort is the end of a signal, which has one event
 	// (https://dom.spec.whatwg.org/#abortsignal-signal-abort).
 	raisesAbort
+	// raisesNamed is every function whose standard names the events that it raises.
+	raisesNamed
+	// changesText gives a node another text. The text of a script runs at once
+	// (https://html.spec.whatwg.org/multipage/scripting.html#script-processing-model).
+	changesText
 	// insertsNodes puts elements into the page. An iframe with an empty page is loaded at once
 	// (https://html.spec.whatwg.org/multipage/iframe-embed-object.html#process-the-iframe-attributes),
 	// and the text of a script runs at once.
@@ -46,7 +48,6 @@ const (
 const (
 	clickEvent = "click"
 	loadEvent  = "load"
-	scriptTag  = "script"
 	// handlerPrefix begins the name of a member or an attribute that holds a listener.
 	handlerPrefix = "on"
 	// anyEvent stands for a listener whose event is not known.
@@ -63,8 +64,12 @@ type pageEvents struct {
 	objects map[*entity]bool
 	// every holds all listeners, and inserted those that an insertion can run.
 	every, inserted *valueCell
+	// scripts holds all listeners when the program can make a script, whose text can raise each event.
+	scripts *valueCell
 	// passed holds what other code got from the program: it can listen to every event.
 	passed *valueCell
+	// own are the elements that the program defines.
+	own *ownElements
 	// inserts are the calls that put nodes into a page, nodes is all that they put there, and
 	// holders are the entities to which nodes was given.
 	inserts map[*shimast.Node]bool
@@ -77,12 +82,14 @@ type pageEvents struct {
 	waiting []*valueCell
 	// isRaised says that a call raises an event.
 	isRaised bool
+	// makesScripts says that the program can make a script.
+	makesScripts bool
 }
 
 // listenerTexts are the texts of a program that can be attributes with a listener of some events.
 type listenerTexts struct {
-	// holds reports whether a text of the program has such an attribute.
-	holds func(text string) bool
+	// handlers finds the texts of the program that have such an attribute.
+	handlers *handlerTexts
 	// sites are the places that raise one of the events.
 	sites []*shimast.Node
 	// isRead says that the texts of the program were searched, and isFound that there is one.
@@ -91,10 +98,10 @@ type listenerTexts struct {
 
 func newPageEvents() *pageEvents {
 	return &pageEvents{
-		heard: map[string]*valueCell{}, every: newCell(), inserted: newCell(), passed: newCell(), waiting: nil,
-		isRaised:  false,
-		texts:     &listenerTexts{holds: holdsListener, sites: nil, isRead: false, isFound: false},
-		loadTexts: &listenerTexts{holds: holdsLoadListener, sites: nil, isRead: false, isFound: false},
+		heard: map[string]*valueCell{}, every: newCell(), inserted: newCell(), scripts: newCell(), makesScripts: false,
+		passed: newCell(), waiting: nil, isRaised: false, own: newOwnElements(),
+		texts:     &listenerTexts{handlers: listenersInTexts(), sites: nil, isRead: false, isFound: false},
+		loadTexts: &listenerTexts{handlers: loadListenersInTexts(), sites: nil, isRead: false, isFound: false},
 		inserts:   map[*shimast.Node]bool{}, nodes: newCell(), holders: map[*entity]bool{}, objects: map[*entity]bool{},
 	}
 }
@@ -112,6 +119,10 @@ func (events *pageEvents) listenersOf(name string) *valueCell {
 func (flow *programFlow) hear(name string, listener *valueCell) {
 	flow.move(listener, flow.events.listenersOf(name))
 	flow.move(listener, flow.events.every)
+
+	if name == slotEvent || name == anyEvent {
+		flow.countTurns(listener)
+	}
 }
 
 // hearInserted notes a listener that an object which can be a frame has: to insert the frame
@@ -154,7 +165,8 @@ func (flow *programFlow) canHearFrame(call *shimast.Node) bool {
 		return true
 	}
 
-	if options := call.Arguments(); len(options) > thirdArgument && !leavesCapture(skipOuter(options[thirdArgument])) {
+	if options := call.Arguments(); len(options) > thirdArgument &&
+		!flow.leavesCapture(skipOuter(options[thirdArgument])) {
 		return true
 	}
 
@@ -165,12 +177,17 @@ func (flow *programFlow) canHearFrame(call *shimast.Node) bool {
 }
 
 // leavesCapture reports whether the options of a listener are written and do not capture.
-func leavesCapture(options *shimast.Node) bool {
+func (flow *programFlow) leavesCapture(options *shimast.Node) bool {
 	return options.Kind == shimast.KindFalseKeyword ||
 		options.Kind == shimast.KindObjectLiteralExpression &&
 			all(options.AsObjectLiteralExpression().Properties.Nodes, func(property *shimast.Node) bool {
-				return property.Kind == shimast.KindPropertyAssignment && nameText(property.Name()) != "" &&
-					nameText(property.Name()) != "capture"
+				if property.Kind != shimast.KindPropertyAssignment {
+					return false
+				}
+
+				name, isKnown := flow.memberName(property.Name())
+
+				return isKnown && name != "capture"
 			})
 }
 
@@ -222,8 +239,17 @@ func (flow *programFlow) isPageObject(held *entity) bool {
 // element held everything as often as there are calls.
 func (flow *programFlow) insert(call *callFlow, argument *valueCell) {
 	nodes := flow.events.nodes
-	flow.move(argument, nodes)
-	flow.eachOrGroup(argument, func(held *entity) { flow.membersOf(held, nodes) })
+
+	// A function or a class is no node: the page takes its text.
+	filter := keepsEverything()
+	filter.functions, filter.classes = true, true
+	flow.moveFiltered(argument, nodes, filter)
+
+	// Behind a spread the argument is a list of nodes.
+	if call.spread {
+		flow.eachOrGroup(argument, func(held *entity) { flow.membersOf(held, nodes) })
+	}
+
 	flow.eachOrGroup(call.receiver, func(held *entity) {
 		if flow.events.holders[held] {
 			return
@@ -243,19 +269,15 @@ func (flow *programFlow) raise(run *libraryRun) {
 	switch run.behaviour.raises {
 	case raisesNothing:
 		return
-	case insertsNodes:
-		flow.runInserted(call.site)
+	case insertsNodes, changesText, raisesNamed:
+		flow.raiseFor(call.site, run.behaviour.raises, run.behaviour.events)
 
 		return
 	case raisesAll:
 		flow.runListeners(call.site, events.every)
 		flow.askTexts(call.site, events.texts)
 	case raisesFocus:
-		for _, name := range listedNames("blur change focus focusin focusout") {
-			flow.runListeners(call.site, events.listenersOf(name))
-		}
-
-		flow.askTexts(call.site, events.texts)
+		flow.runNamed(call.site, focusEvents)
 	case raisesAbort:
 		flow.runListeners(call.site, events.listenersOf(abortMethod))
 	case raisesGiven:
@@ -268,6 +290,17 @@ func (flow *programFlow) raise(run *libraryRun) {
 	flow.runListeners(call.site, events.listenersOf(anyEvent))
 	flow.runListeners(call.site, events.passed)
 	flow.passWaiting()
+}
+
+// runNamed runs the listeners of some events. An element can have a text as its listener.
+func (flow *programFlow) runNamed(site *shimast.Node, names string) {
+	for _, name := range listedNames(names) {
+		flow.runListeners(site, flow.events.listenersOf(name))
+	}
+
+	if slices.ContainsFunc(listedNames(names), func(name string) bool { return flow.hasAttribute(site, name) }) {
+		flow.askTexts(site, flow.events.texts)
+	}
 }
 
 // passWaiting gives other code the values that waited for the first event.
@@ -380,7 +413,7 @@ func (flow *programFlow) askTexts(site *shimast.Node, texts *listenerTexts) {
 
 	if !texts.isRead {
 		texts.isRead = true
-		if flow.graph.analyzer.hasText(texts.holds) {
+		if texts.handlers.areIn(flow.graph.analyzer) {
 			flow.findText(texts)
 		}
 	}
@@ -398,24 +431,64 @@ func (flow *programFlow) findText(texts *listenerTexts) {
 	}
 }
 
-// holdsListener reports whether a text has an attribute with a listener.
-func holdsListener(text string) bool {
-	return regexp.MustCompile(`(?i)(^|[\s"'/])on[a-z]+\s*=`).MatchString(text)
+// textGap stands in a text for a part that the program calculates.
+const textGap = "\x00"
+
+// handlerTexts finds the texts that give an element a listener. The expressions are compiled once,
+// because every text of the program is asked.
+type handlerTexts struct {
+	// written finds the attribute itself, and begun one whose name goes on with a calculated part, as
+	// in "<iframe on" + event + "=run()>".
+	written, begun *regexp.Regexp
+	// named finds a text that is nothing but such a name, and nameless an attribute whose whole name is
+	// calculated: "<iframe " + name + "=run()>". Only both together give a listener.
+	named, nameless *regexp.Regexp
+	// later are the elements that raise the event in a later task, and quoted the values of
+	// attributes: nothing in them is an attribute.
+	later, quoted *regexp.Regexp
 }
 
-// holdsLoadListener reports whether a text has an attribute with a listener of load that can run
-// while the element comes into the page. A picture, a script and a style raise load in a later task
+// listenersInTexts finds the listeners of every event.
+func listenersInTexts() *handlerTexts { return textsWithHandler(`[a-z]+`, `[^\s\S]`) }
+
+// loadListenersInTexts finds the listeners of load that can run while the element comes into the
+// page. A picture, a script and a style raise load in a later task
 // (https://html.spec.whatwg.org/multipage/images.html#update-the-image-data), and every other
 // element, such as an iframe, counts as one that does so at once.
-func holdsLoadListener(text string) bool {
-	const attribute = `(?i)(^|[\s"'/])onload\s*=`
-
-	later := regexp.MustCompile(`(?i)<(img|link|script|style)\s[^<>]*`)
-
-	return regexp.MustCompile(attribute).MatchString(later.ReplaceAllString(text, ""))
+func loadListenersInTexts() *handlerTexts {
+	return textsWithHandler(loadEvent, `(?i)<(img|link|script|style)\s[^<>]*`)
 }
 
-// hasText reports whether one of the texts of the program is one that is asked for.
+func textsWithHandler(events, later string) *handlerTexts {
+	const start = `<[a-z][^<>]*[\s"'/]`
+
+	return &handlerTexts{
+		written: regexp.MustCompile(`(?i)(^|[\s"'/])on` + events + `\s*=`),
+		begun: regexp.MustCompile(`(?i)` + start + `on?[a-z]*` + textGap + `[a-z` + textGap + `]*\s*=|` +
+			start + `on[a-z]*` + textGap),
+		named:    regexp.MustCompile(`(?i)^on` + events + `$`),
+		nameless: regexp.MustCompile(`(?i)` + start + textGap + `\s*=`),
+		later:    regexp.MustCompile(later),
+		quoted:   regexp.MustCompile(`=\s*("[^"]*"|'[^']*')`),
+	}
+}
+
+// areIn reports whether the texts of the program can give an element a listener.
+func (texts *handlerTexts) areIn(analyzer *Analyzer) bool {
+	return analyzer.hasText(texts.holds) ||
+		analyzer.hasText(texts.nameless.MatchString) && analyzer.hasText(texts.named.MatchString)
+}
+
+// holds reports whether a text gives an element a listener by itself.
+func (texts *handlerTexts) holds(text string) bool {
+	text = texts.later.ReplaceAllString(text, "")
+
+	return texts.written.MatchString(text) ||
+		strings.Contains(text, textGap) && texts.begun.MatchString(texts.quoted.ReplaceAllString(text, `=""`))
+}
+
+// hasText reports whether one of the texts of the program is one that is asked for. The parts of a
+// template and of a sum are also asked for as one text.
 func (analyzer *Analyzer) hasText(isMeant func(text string) bool) bool {
 	var has func(node *shimast.Node) bool
 
@@ -424,6 +497,8 @@ func (analyzer *Analyzer) hasText(isMeant func(text string) bool) bool {
 		case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral, shimast.KindTemplateHead,
 			shimast.KindTemplateMiddle, shimast.KindTemplateTail:
 			return isMeant(node.Text())
+		case shimast.KindTemplateExpression, shimast.KindBinaryExpression:
+			return !isPartOfSum(node) && isMeant(joinedText(node)) || node.ForEachChild(has)
 		default:
 			return node.ForEachChild(has)
 		}
@@ -434,8 +509,52 @@ func (analyzer *Analyzer) hasText(isMeant func(text string) bool) bool {
 	})
 }
 
+// isPartOfSum reports whether a longer sum has an expression as its left side.
+func isPartOfSum(node *shimast.Node) bool {
+	return isSum(node) && isSum(node.Parent) && node.Parent.AsBinaryExpression().Left == node
+}
+
+func isSum(node *shimast.Node) bool {
+	return node.Kind == shimast.KindBinaryExpression &&
+		node.AsBinaryExpression().OperatorToken.Kind == shimast.KindPlusToken
+}
+
+// joinedText is the text of a template or of a sum, with textGap for each part that is calculated.
+func joinedText(node *shimast.Node) string {
+	var parts []string
+
+	for isSum(node) {
+		parts = append(parts, joinedText(skipOuter(node.AsBinaryExpression().Right)))
+		node = skipOuter(node.AsBinaryExpression().Left)
+	}
+
+	switch node.Kind {
+	case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
+		parts = append(parts, node.Text())
+	case shimast.KindTemplateExpression:
+		template := node.AsTemplateExpression()
+		text := strings.Builder{}
+		text.WriteString(template.Head.Text())
+
+		for _, span := range template.TemplateSpans.Nodes {
+			text.WriteString(joinedText(skipOuter(span.Expression())))
+			text.WriteString(span.AsTemplateSpan().Literal.Text())
+		}
+
+		parts = append(parts, text.String())
+	default:
+		parts = append(parts, textGap)
+	}
+
+	slices.Reverse(parts)
+
+	return strings.Join(parts, "")
+}
+
 // makeForPage notes what a call makes that runs a text later: a script, or an attribute that
-// holds a listener. A name that is not known can be one of them.
+// holds a listener. A name that is not known can be one of them. The name of the attribute of a listener
+// always starts with on
+// (https://html.spec.whatwg.org/multipage/webappapis.html#event-handler-content-attributes).
 func (flow *programFlow) makeForPage(run *libraryRun) {
 	_, method, _ := strings.Cut(run.name, memberSeparator)
 	position, isElement := settings.FirstArgument, strings.HasPrefix(method, "createElement")
@@ -444,19 +563,58 @@ func (flow *programFlow) makeForPage(run *libraryRun) {
 		position = settings.SecondArgument
 	}
 
-	isScript := func(name string) bool {
-		return strings.ToLower(name[strings.LastIndex(name, ":")+singleMember:]) == scriptTag
-	}
+	isScript := func(name string) bool { return !flow.graph.analyzer.isInertElement(run.call.site, name) }
 
 	switch {
 	case isElement && !flow.namesNo(run.call, position, isScript):
-		flow.move(flow.events.every, flow.events.inserted)
+		flow.events.makesScripts = true
+		flow.move(flow.events.every, flow.events.scripts)
+		flow.move(flow.events.scripts, flow.events.inserted)
 	case slices.Contains([]string{
 		"createAttribute", "createAttributeNS", "setAttribute", "setAttributeNS", "toggleAttribute",
 	}, method):
 		flow.makeAttribute(run, position)
 	default:
 	}
+}
+
+// isInertElement reports whether an element with a name runs no text as code. The declarations name
+// every element of the standard with its type, and only the types of a script have a text that runs
+// (https://html.spec.whatwg.org/multipage/scripting.html#script-processing-model). A name with a hyphen
+// is one of a custom element, and any other name gives an unknown element, which does nothing
+// (https://html.spec.whatwg.org/multipage/dom.html#elements-in-the-dom). A name with a prefix counts
+// as one that is not known.
+func (analyzer *Analyzer) isInertElement(site *shimast.Node, name string) bool {
+	name = strings.ToLower(name)
+	if strings.Contains(name, nameHyphen) {
+		return true
+	}
+
+	elements := analyzer.elementsNamed(site, name)
+
+	return len(elements) > settings.EmptyLength && all(elements, func(element *shimchecker.Type) bool {
+		return element.Symbol() != nil && element.Symbol().Name() != "SVGScriptElement" &&
+			analyzer.checker.GetPropertyOfType(element, "noModule") == nil
+	})
+}
+
+// elementsNamed are the types of the elements that the declarations of a page know under a name.
+func (analyzer *Analyzer) elementsNamed(site *shimast.Node, name string) []*shimchecker.Type {
+	var elements []*shimchecker.Type
+
+	for _, declared := range listedNames("HTMLElementTagNameMap SVGElementTagNameMap MathMLElementTagNameMap") {
+		symbol := analyzer.checker.ResolveName(declared, site, shimast.SymbolFlagsType, false)
+		if symbol == nil {
+			return nil
+		}
+
+		names := analyzer.checker.GetDeclaredTypeOfSymbol(symbol)
+		if element := analyzer.checker.GetPropertyOfType(names, name); element != nil {
+			elements = append(elements, analyzer.checker.GetTypeOfSymbol(element))
+		}
+	}
+
+	return elements
 }
 
 // makeAttribute is makeForPage for an attribute, whose name is the argument at a position.
@@ -513,8 +671,26 @@ func (flow *programFlow) isNoneOf(text *shimast.Node, isName func(name string) b
 
 	symbol := flow.graph.analyzer.variableOf(text)
 
-	return symbol != nil && symbol.ValueDeclaration() != nil &&
+	return flow.readsPageName(text) || symbol != nil && symbol.ValueDeclaration() != nil &&
 		symbol.ValueDeclaration().Kind == shimast.KindParameter && flow.getsNoneOf(symbol, isName, seen)
+}
+
+// readsPageName reports whether an expression reads the name of an attribute or of a node. It never changes
+// (https://dom.spec.whatwg.org/#interface-attr, https://dom.spec.whatwg.org/#dom-node-nodename), so it
+// comes from outside, or from a place of the program that gave the name and is asked itself (makeForPage).
+func (flow *programFlow) readsPageName(expression *shimast.Node) bool {
+	name := accessedName(expression)
+	if name == nil {
+		return false
+	}
+
+	symbol := flow.graph.analyzer.checker.GetSymbolAtLocation(name)
+
+	return symbol != nil && symbol.Parent() != nil && isPlatformSymbol(symbol.Parent()) &&
+		slices.Contains(
+			listedNames("Attr.localName Attr.name Element.localName Element.tagName Node.nodeName"),
+			symbol.Parent().Name()+memberSeparator+symbol.Name()) &&
+		flow.isChecked(expression.Expression())
 }
 
 // getsNoneOf is isNoneOf for a parameter.
@@ -610,7 +786,14 @@ func (flow *programFlow) onceFor(run *libraryRun) {
 // repeats reports whether a call can run its code without an end. One that raises an event once
 // for each object can do so only when the recursion makes such objects again and again, so the
 // code that makes them has to run in it. The code of a file runs once.
+//
+// A place that only takes elements out of the page runs what happens to them, which can take out others:
+// this ends with the last element, unless code of the recursion makes or moves some.
 func (graph *callGraph) repeats(run codeRun) bool {
+	if graph.leaving[run.code] && graph.removals[run.site] && graph.makes[run.site] == nil {
+		return graph.reaches(run.code, func(code *shimast.Node) bool { return graph.makers[code] })
+	}
+
 	maker, isOnce := graph.once[run.site]
 
 	return !isOnce || maker.Kind != shimast.KindSourceFile &&
@@ -619,7 +802,11 @@ func (graph *callGraph) repeats(run codeRun) bool {
 
 // repeated are the parts that are left of a part without the calls that cannot repeat.
 func (graph *callGraph) repeated(part *recursivePart) []*recursivePart {
-	runs := slices.DeleteFunc(slices.Clone(part.runs), func(run codeRun) bool { return !graph.repeats(run) })
+	isOrdered := graph.makesInOrder(part)
+
+	runs := slices.DeleteFunc(slices.Clone(part.runs), func(run codeRun) bool {
+		return isOrdered && graph.makes[run.site] != nil || !graph.repeats(run)
+	})
 	if len(runs) == len(part.runs) {
 		return []*recursivePart{part}
 	}

@@ -193,12 +193,13 @@ const newMember = "Constructor" + memberSeparator + "new"
 // list of those that end, or calls any one of the library. An object that the library made has
 // it from its prototype, so none of its elements is it, unless the program names its members.
 func (flow *programFlow) readsMethod(held *entity, use *memberUse) bool {
-	if held.named || use.hidden || !use.platform {
-		return false
-	}
+	return !held.named && flow.isMethodOfLibrary(use)
+}
 
-	return use.method || flow.given != nil &&
-		use.site.Kind == shimast.KindPropertyAccessExpression && callOf(use.site) != nil
+// isMethodOfLibrary is readsMethod without the object.
+func (flow *programFlow) isMethodOfLibrary(use *memberUse) bool {
+	return !use.hidden && use.platform && (use.method || flow.given != nil &&
+		use.site.Kind == shimast.KindPropertyAccessExpression && callOf(use.site) != nil)
 }
 
 // keepsArguments reports whether an object of the library keeps the arguments of a call. An

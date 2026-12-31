@@ -542,6 +542,14 @@
       },
       {
         "code": "CP200",
+        "file": "src/text-field.ts",
+        "line": 1,
+        "contains": [
+          "Contract not proven for asserted value Object.fromEntries([[\"toString\", (): string => show()]]) as unknown as string in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/throw-of-a-class.ts",
         "line": 1,
         "contains": ["End not proven for the recursion Source.throw -> f -> g -> Source.throw."]

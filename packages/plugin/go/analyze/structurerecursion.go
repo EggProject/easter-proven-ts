@@ -29,7 +29,9 @@ func (found *structures) provesPart(part *recursivePart) (bool, *obstacle) {
 		return true, nil
 	}
 
-	arcs := found.neededArcs(part, found.runsOf(part), found.arcsOf(part))
+	runs := found.runsOf(part)
+
+	arcs := neededArcs(part, found.arcsOf(part), func(arcs []partArc) bool { return found.heightsFall(runs, arcs) })
 	if arcs == nil {
 		return false, nil
 	}
@@ -101,15 +103,15 @@ func isReadAtOnce(call *shimast.Node) bool {
 
 // neededArcs leaves out the parameters without which the calls still end, such as a list
 // that every call gives on: nobody has to prove anything about them. It gives nil when the
-// calls do not end.
-func (found *structures) neededArcs(part *recursivePart, runs []codeRun, arcs []partArc) []partArc {
-	if !found.heightsFall(runs, arcs) {
+// calls do not end, as endsWith says it.
+func neededArcs(part *recursivePart, arcs []partArc, endsWith func(arcs []partArc) bool) []partArc {
+	if !endsWith(arcs) {
 		return nil
 	}
 
 	for _, code := range part.codes {
 		for _, parameter := range variablesGiven(code) {
-			if fewer := arcsWithout(arcs, parameter); found.heightsFall(runs, fewer) {
+			if fewer := arcsWithout(arcs, parameter); endsWith(fewer) {
 				arcs = fewer
 			}
 		}

@@ -101,7 +101,9 @@ func (flow *programFlow) runListed(run *libraryRun, owner string) {
 	flow.passLater(run)
 	flow.noteTrees(run)
 	flow.raise(run)
+	flow.react(run)
 	flow.makeForPage(run)
+	flow.observe(run)
 
 	if listedName(run.name) == addingListener {
 		flow.listen(call)
@@ -110,12 +112,28 @@ func (flow *programFlow) runListed(run *libraryRun, owner string) {
 	flow.writeUnlisted(run, owner)
 
 	switch {
-	case givesPrimitive(run.target):
-	case flow.givesNewError(owner), run.makesCollection():
+	case givesPrimitive(run.target) || run.name == elementConstructor:
+	case flow.givesNewError(owner) || run.makesCollection() || run.isListed && run.behaviour.empty:
 		flow.put(call.result, flow.madeBy(call.site))
+	case flow.givesNodes(run):
+		filter := keepsEverything()
+		filter.functions, filter.classes = true, true
+		flow.moveFiltered(run.contents, call.result, filter)
 	default:
 		flow.move(run.contents, call.result)
 	}
+}
+
+// givesNodes reports whether a function of a page gives an object that is no function and no class, such
+// as a node, by the type of its result.
+func (flow *programFlow) givesNodes(run *libraryRun) bool {
+	given := presentMembers(flow.graph.analyzer.checker.GetTypeAtLocation(run.call.site))
+
+	return isOfPage(run.target) && len(given) > settings.EmptyLength && all(given, func(member *shimchecker.Type) bool {
+		return member.Flags()&shimchecker.TypeFlagsObject != noFlags &&
+			flow.countSignatures(member, shimchecker.SignatureKindCall) == settings.EmptyLength &&
+			flow.countSignatures(member, shimchecker.SignatureKindConstruct) == settings.EmptyLength
+	})
 }
 
 // runEntries runs the method with which a constructor of a collection adds each entry: a class
@@ -266,7 +284,7 @@ func (flow *programFlow) throwGiven(run *libraryRun) {
 // do everything, and nothing shows that it ends.
 func (flow *programFlow) libraryRun(call *callFlow, target *entity, name string) *libraryRun {
 	behaviour, isListed := flow.ending[listedName(name)]
-	isListed = isListed && (!behaviour.alone || len(call.arguments) == settings.EmptyLength)
+	isListed = isListed && behaviour.isPlainCall(call.site)
 
 	if isListed {
 		call.known = true
@@ -450,7 +468,7 @@ func (flow *programFlow) gatherReceiver(run *libraryRun, into *valueCell) {
 	if flow.given == nil {
 		flow.gather(run.call.receiver, into, run.behaviour)
 		flow.moveFiltered(run.call.receiver, into, groupFilter{
-			outside: false, library: false, packages: false, functions: false, methods: true,
+			outside: false, library: false, packages: false, functions: false, classes: false, methods: true,
 		})
 
 		return
@@ -514,31 +532,37 @@ const (
 // mix gives the members of every argument of Object.assign to the first one, and
 // runs the setters of the first one.
 func (flow *programFlow) mix(call *callFlow) {
+	setsFields := flow.writeAssigned(call.site)
+
 	for _, argument := range call.arguments {
 		given := newCell()
 		flow.put(given, flow.outside)
 		flow.eachOrGroup(argument, func(held *entity) { flow.membersOf(held, given) })
 
 		flow.each(call.arguments[settings.FirstArgument], func(target *entity) {
-			flow.refuseShared(call.site, target)
+			if !setsFields {
+				flow.refuseShared(call.site, target)
+			}
+
 			flow.writeListeners(call, target, given)
-			flow.each(argument, func(held *entity) {
-				flow.put(target.copies, held)
-				// It writes a member __proto__ as an assignment does.
-				flow.move(flow.member(held, ancestorMember), target.parents)
-				flow.move(flow.member(held, anyMember), target.parents)
-			})
-			flow.each(target.setters, func(accessor *entity) {
-				flow.runHidden(
-					call.site,
-					accessor,
-					call.arguments[settings.FirstArgument],
-					[]*valueCell{given},
-					flow.ignored,
-				)
-			})
+			flow.mixInto(call, target, argument, given)
 		})
 	}
+}
+
+// mixInto is mix for one target and one argument, whose members are given.
+func (flow *programFlow) mixInto(call *callFlow, target *entity, argument, given *valueCell) {
+	flow.each(argument, func(held *entity) {
+		flow.put(target.copies, held)
+		// It writes a member __proto__ as an assignment does.
+		flow.move(flow.member(held, ancestorMember), target.parents)
+		flow.move(flow.member(held, anyMember), target.parents)
+	})
+	flow.each(target.setters, func(accessor *entity) {
+		flow.runHidden(
+			call.site, accessor, call.arguments[settings.FirstArgument], []*valueCell{given}, flow.ignored,
+		)
+	})
 }
 
 // madeBy is the object that the library makes at a place. The names of its
@@ -633,8 +657,16 @@ func (flow *programFlow) gatherArgument(run *libraryRun, position int, argument 
 	switch behaviour.callbacks {
 	case runsCallbacks, defersCallbacks:
 		flow.moveFiltered(
-			argument, run.read,
-			groupFilter{outside: false, library: false, packages: false, functions: true, methods: false},
+			argument,
+			run.read,
+			groupFilter{
+				outside:   false,
+				library:   false,
+				packages:  false,
+				functions: true,
+				classes:   false,
+				methods:   false,
+			},
 		)
 	default:
 		flow.move(argument, run.read)
@@ -659,7 +691,7 @@ func (flow *programFlow) gatherElements(run *libraryRun, list *valueCell) {
 	)
 
 	flow.moveFiltered(elements, run.read, groupFilter{
-		outside: isPlain, library: false, packages: false, functions: false, methods: false,
+		outside: isPlain, library: false, packages: false, functions: false, classes: false, methods: false,
 	})
 }
 

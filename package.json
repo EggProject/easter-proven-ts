@@ -222,6 +222,8 @@
     "tests/fixtures/termination-own-objects-correct",
     "tests/fixtures/termination-own-objects-elsewhere",
     "tests/fixtures/termination-own-objects-wrong",
+    "tests/fixtures/termination-pages-correct",
+    "tests/fixtures/termination-pages-wrong",
     "tests/fixtures/termination-patterns-in-parameters",
     "tests/fixtures/termination-positions-assigned",
     "tests/fixtures/termination-positions-correct",

@@ -1,0 +1,23 @@
+=== counted observer that changes what it observes
+export function f(node: Element): void { const observer = new MutationObserver((): void => { node.append("x"); }); observer.observe(node, { childList: true }); }
+
+=== counted observer with a name
+export function f(node: Element): void { const again = (): void => { node.setAttribute("data-a", "b"); }; const observer = new MutationObserver(again); observer.observe(node, { attributes: true }); }
+
+=== counted observer without a block
+export function f(node: Element, count: Element): void { const observer = new MutationObserver((): void => count.replaceChildren(String(node.children.length))); observer.observe(node, { childList: true }); }
+
+=== counted slot
+export function f(host: HTMLElement, slot: HTMLSlotElement): void { slot.addEventListener("slotchange", (): void => { host.append(document.createElement("p")); }); }
+
+=== counted slot whose listener is an object
+export function f(host: HTMLElement, slot: HTMLSlotElement): void { slot.addEventListener("slotchange", { handleEvent(): void { host.append(document.createElement("p")); } }); }
+
+=== counted slot whose listener is a field
+export function f(host: HTMLElement, root: ShadowRoot): void { root.onslotchange = (): void => { host.append(document.createElement("p")); }; }
+
+=== left other event
+export function f(node: HTMLElement): void { node.addEventListener("click", (): void => { node.append("x"); }); }
+
+=== left other observer
+export function f(node: Element): void { const observer = new ResizeObserver((): void => { node.append("x"); }); observer.observe(node); }

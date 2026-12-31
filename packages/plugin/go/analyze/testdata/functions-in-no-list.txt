@@ -109,110 +109,25 @@ reason: It runs an iterator, which can be endless, and the rules for traversals 
 IteratorObject: chunks includes join
 
 reason: The rules for traversals do not know how long it runs: its object can grow meanwhile.
-AudioParamMap: forEach
-CSSKeyframesRule: [Symbol.iterator]
-CSSNumericArray: [Symbol.iterator] entries forEach keys values
-CSSRuleList: [Symbol.iterator]
-CSSStyleDeclaration: [Symbol.iterator]
-CSSTransformValue: [Symbol.iterator] entries forEach keys values
-CSSUnparsedValue: [Symbol.iterator] entries forEach keys values
 Cache: keys
 CacheStorage: keys
-CustomStateSet: forEach
-DOMRectList: [Symbol.iterator]
-DOMStringList: [Symbol.iterator]
-DOMTokenList: [Symbol.iterator] entries forEach keys values
-DataTransferItemList: [Symbol.iterator]
-EventCounts: forEach
-FileList: [Symbol.iterator]
 FileSystemDirectoryHandle: [Symbol.asyncIterator] entries keys values
 FileSystemDirectoryHandleAsyncIterator: [Symbol.asyncIterator]
-FontFaceSet: forEach
-FormData: [Symbol.iterator] entries forEach keys values
-FormDataIterator: [Symbol.iterator]
-GPUSupportedFeatures: forEach
-HTMLAllCollection: [Symbol.iterator]
-HTMLCollectionBase: [Symbol.iterator]
-HTMLCollectionOf: [Symbol.iterator]
-HTMLFormElement: [Symbol.iterator]
-HTMLSelectElement: [Symbol.iterator]
-Headers: [Symbol.iterator] entries forEach keys values
-HeadersIterator: [Symbol.iterator]
-Highlight: forEach
-HighlightRegistry: forEach
-ImageTrackList: [Symbol.iterator]
-MIDIInputMap: forEach
-MIDIOutputMap: forEach
-MediaKeyStatusMap: [Symbol.iterator] entries forEach keys values
-MediaKeyStatusMapIterator: [Symbol.iterator]
-MediaList: [Symbol.iterator]
-MimeTypeArray: [Symbol.iterator]
-NamedNodeMap: [Symbol.iterator]
 Navigation: entries
-NodeList: [Symbol.iterator] entries forEach keys values
-NodeListOf: [Symbol.iterator] entries forEach keys values
-Plugin: [Symbol.iterator]
-PluginArray: [Symbol.iterator]
-RTCStatsReport: forEach
 ReadableStream: [Symbol.asyncIterator] values
 ReadableStreamAsyncIterator: [Symbol.asyncIterator]
-SVGLengthList: [Symbol.iterator]
-SVGNumberList: [Symbol.iterator]
-SVGPointList: [Symbol.iterator]
-SVGStringList: [Symbol.iterator]
-SVGTransformList: [Symbol.iterator]
-SourceBufferList: [Symbol.iterator]
-SpeechRecognitionResult: [Symbol.iterator]
-SpeechRecognitionResultList: [Symbol.iterator]
-StylePropertyMapReadOnly: [Symbol.iterator] entries forEach keys values
-StylePropertyMapReadOnlyIterator: [Symbol.iterator]
-StyleSheetList: [Symbol.iterator]
-TextTrackCueList: [Symbol.iterator]
-TextTrackList: [Symbol.iterator]
-TouchList: [Symbol.iterator]
-URLSearchParams: [Symbol.iterator] entries forEach keys values
-URLSearchParamsIterator: [Symbol.iterator]
-ViewTransitionTypeSet: forEach
-WGSLLanguageFeatures: forEach
 
 reason: It waits for a person.
 -: alert confirm print prompt
 Window: alert confirm print prompt
 
 reason: It raises an event, and the listeners run before it returns.
--: dispatchEvent reportError
-ElementInternals: checkValidity reportValidity
-FileReader: abort
-HTMLButtonElement: checkValidity reportValidity
-HTMLElement: hidePopover showPopover togglePopover
-HTMLFieldSetElement: checkValidity reportValidity
-HTMLFormElement: checkValidity reportValidity requestSubmit
-HTMLInputElement: checkValidity reportValidity
-HTMLObjectElement: checkValidity reportValidity
-HTMLOutputElement: checkValidity reportValidity
-HTMLSelectElement: checkValidity reportValidity
-HTMLTextAreaElement: checkValidity reportValidity
-History: pushState replaceState
-Location: assign reload replace
+-: dispatchEvent
 Navigation: navigate reload
-WindowOrWorkerGlobalScope: reportError
-XMLHttpRequest: abort open send
 
 reason: It changes or copies a tree of elements, and the reactions of custom elements run before it returns ([CEReactions]).
-CustomElementRegistry: define initialize upgrade
 Document: close execCommand open write writeln
-Element: removeAttributeNode setAttributeNode setAttributeNodeNS setHTML setHTMLUnsafe
-HTMLDialogElement: close requestClose show showModal
-HTMLFormElement: reset
-HTMLOptionsCollection: add remove
-HTMLSelectElement: add remove
-HTMLTableElement: deleteCaption deleteRow deleteTFoot deleteTHead
-HTMLTableRowElement: deleteCell
-HTMLTableSectionElement: deleteRow
-NamedNodeMap: removeNamedItem removeNamedItemNS setNamedItem setNamedItemNS
-ParentNode: moveBefore
-Range: cloneContents createContextualFragment deleteContents extractContents insertNode surroundContents
-ShadowRoot: setHTMLUnsafe
+Range: createContextualFragment
 XSLTProcessor: transformToDocument transformToFragment
 
 reason: Its specification has not been read for the list, so a call of the constructor stays undecided.
@@ -225,7 +140,6 @@ AnimationEvent: new
 AnimationPlaybackEvent: new
 AnimationTimeline: new
 Attr: new
-Audio: new
 AudioBuffer: new
 AudioBufferSourceNode: new
 AudioContext: new
@@ -299,7 +213,6 @@ CSSStartingStyleRule: new
 CSSStyleDeclaration: new
 CSSStyleProperties: new
 CSSStyleRule: new
-CSSStyleSheet: new
 CSSStyleValue: new
 CSSSupportsRule: new
 CSSTransformComponent: new
@@ -321,14 +234,11 @@ ChannelMergerNode: new
 ChannelSplitterNode: new
 CharacterData: new
 Clipboard: new
-ClipboardEvent: new
 ClipboardItem: new
 CloseEvent: new
 CloseWatcher: new
 CommandEvent: new
-Comment: new
 CompileError: new
-CompositionEvent: new
 CompressionStream: new
 ConstantSourceNode: new
 ContentVisibilityAutoStateChangeEvent: new
@@ -366,18 +276,15 @@ DeviceMotionEvent: new
 DeviceOrientationEvent: new
 DigitalCredential: new
 Document: new
-DocumentFragment: new
 DocumentPictureInPicture: new
 DocumentPictureInPictureEvent: new
 DocumentTimeline: new
 DocumentType: new
-DragEvent: new
 DynamicsCompressorNode: new
 Element: new
 ElementInternals: new
 EncodedAudioChunk: new
 EncodedVideoChunk: new
-ErrorEvent: new
 EventCounts: new
 Exception: new
 External: new
@@ -394,7 +301,6 @@ FileSystemWritableFileStream: new
 FontFace: new
 FontFaceSet: new
 FontFaceSetLoadEvent: new
-FormDataEvent: new
 FragmentDirective: new
 GPU: new
 GPUAdapter: new
@@ -459,7 +365,6 @@ HTMLDialogElement: new
 HTMLDirectoryElement: new
 HTMLDivElement: new
 HTMLDocument: new
-HTMLElement: new
 HTMLEmbedElement: new
 HTMLFieldSetElement: new
 HTMLFontElement: new
@@ -517,7 +422,6 @@ HTMLTrackElement: new
 HTMLUListElement: new
 HTMLUnknownElement: new
 HTMLVideoElement: new
-HashChangeEvent: new
 Highlight: new
 HighlightRegistry: new
 History: new
@@ -534,7 +438,6 @@ IDBTransaction: new
 IDBVersionChangeEvent: new
 IIRFilterNode: new
 IdleDeadline: new
-Image: new
 ImageBitmap: new
 ImageBitmapRenderingContext: new
 ImageCapture: new
@@ -585,12 +488,10 @@ MediaStreamAudioSourceNode: new
 MediaStreamTrack: new
 MediaStreamTrackEvent: new
 Memory: new
-MessageEvent: new
 MessagePort: new
 MimeType: new
 MimeTypeArray: new
 Module: new
-MouseEvent: new
 MutationRecord: new
 NamedNodeMap: new
 NavigateEvent: new
@@ -612,13 +513,11 @@ OfflineAudioCompletionEvent: new
 OfflineAudioContext: new
 OffscreenCanvas: new
 OffscreenCanvasRenderingContext2D: new
-Option: new
 Origin: new
 OscillatorNode: new
 OverconstrainedError: new
 PageRevealEvent: new
 PageSwapEvent: new
-PageTransitionEvent: new
 PannerNode: new
 PaymentAddress: new
 PaymentMethodChangeEvent: new
@@ -644,10 +543,7 @@ PictureInPictureEvent: new
 PictureInPictureWindow: new
 Plugin: new
 PluginArray: new
-PointerEvent: new
-PopStateEvent: new
 ProcessingInstruction: new
-ProgressEvent: new
 PromiseRejectionEvent: new
 PublicKeyCredential: new
 PushManager: new
@@ -677,7 +573,6 @@ RTCSessionDescription: new
 RTCStatsReport: new
 RTCTrackEvent: new
 RadioNodeList: new
-Range: new
 ReadableByteStreamController: new
 ReadableStream: new
 ReadableStreamBYOBReader: new
@@ -813,20 +708,17 @@ SpeechSynthesisVoice: new
 StaticRange: new
 StereoPannerNode: new
 Storage: new
-StorageEvent: new
 StorageManager: new
 StylePropertyMap: new
 StylePropertyMapReadOnly: new
 StyleSheet: new
 StyleSheetList: new
-SubmitEvent: new
 SubtleCrypto: new
 Table: new
 Tag: new
 TaskController: new
 TaskPriorityChangeEvent: new
 TaskSignal: new
-Text: new
 TextDecoderStream: new
 TextEncoderStream: new
 TextEvent: new
@@ -836,14 +728,11 @@ TextTrackCue: new
 TextTrackCueList: new
 TextTrackList: new
 TimeRanges: new
-ToggleEvent: new
 Touch: new
-TouchEvent: new
 TouchList: new
 TrackEvent: new
 TransformStream: new
 TransformStreamDefaultController: new
-TransitionEvent: new
 TreeWalker: new
 URLPattern: new
 UserActivation: new
@@ -886,14 +775,12 @@ WebTransportDatagramDuplexStream: new
 WebTransportError: new
 WebTransportReceiveStream: new
 WebTransportSendStream: new
-WheelEvent: new
 Window: new
 Worklet: new
 WritableStream: new
 WritableStreamDefaultController: new
 WritableStreamDefaultWriter: new
 XMLDocument: new
-XMLHttpRequest: new
 XMLHttpRequestEventTarget: new
 XMLHttpRequestUpload: new
 XPathEvaluator: new
@@ -902,13 +789,10 @@ XPathResult: new
 XSLTProcessor: new
 
 reason: Its specification has not been read for the list, so a call stays undecided.
--:  blur captureEvents close createImageBitmap focus getSelection moveBy moveTo open releaseEvents resizeBy resizeTo stop toString
+-: blur captureEvents close createImageBitmap focus moveBy moveTo releaseEvents resizeBy resizeTo stop toString
 ANGLE_instanced_arrays: drawArraysInstancedANGLE drawElementsInstancedANGLE vertexAttribDivisorANGLE
 AbortSignal: throwIfAborted
 AnalyserNode: getByteFrequencyData getByteTimeDomainData getFloatFrequencyData getFloatTimeDomainData
-Animatable: animate getAnimations
-Animation: cancel commitStyles finish pause persist play reverse updatePlaybackRate
-AnimationEffect: getComputedTiming getTiming updateTiming
 AudioBuffer: copyFromChannel copyToChannel getChannelData
 AudioBufferSourceNode: start
 AudioContext: close createMediaElementSource createMediaStreamDestination createMediaStreamSource getOutputTimestamp resume suspend
@@ -926,9 +810,7 @@ CSS: Hz Q cap ch cm cqb cqh cqi cqmax cqmin cqw deg dpcm dpi dppx dvb dvh dvi dv
 CSSGroupingRule: deleteRule insertRule
 CSSKeyframesRule: appendRule deleteRule findRule
 CSSNumericValue: add div equals max min mul parse sub to toSum type
-CSSRuleList: item
-CSSStyleDeclarationBase: getPropertyPriority getPropertyValue item removeProperty setProperty
-CSSStyleSheet: addRule deleteRule insertRule removeRule replace replaceSync
+CSSStyleSheet: addRule removeRule
 CSSStyleValue: parse parseAll toString
 CSSTransformComponent: toMatrix toString
 CSSTransformValue: toMatrix
@@ -938,7 +820,6 @@ CanvasCaptureMediaStreamTrack: requestFrame
 CanvasSettings: getContextAttributes
 CanvasUserInterface: drawFocusIfNeeded
 CaretPosition: getClientRect
-CharacterData: appendData deleteData insertData replaceData substringData
 Clipboard: read write
 ClipboardItem: getType supports
 CloseWatcher: close destroy requestClose
@@ -949,9 +830,7 @@ CookieStore: delete get getAll set
 CookieStoreManager: getSubscriptions subscribe unsubscribe
 Credential: isConditionalMediationAvailable
 CredentialsContainer: create get preventSilentAccess store
-CustomElementRegistry: get getName whenDefined
 CustomEvent: initCustomEvent
-DOMImplementation: createDocument createDocumentType createHTMLDocument hasFeature
 DOMMatrix: fromFloat32Array fromFloat64Array fromMatrix invertSelf multiplySelf preMultiplySelf rotateAxisAngleSelf rotateFromVectorSelf rotateSelf scale3dSelf scaleSelf setMatrixValue skewXSelf skewYSelf translateSelf
 DOMMatrixReadOnly: flipX flipY fromFloat32Array fromFloat64Array fromMatrix inverse multiply rotate rotateAxisAngle rotateFromVector scale scale3d scaleNonUniform skewX skewY toFloat32Array toFloat64Array toJSON toString transformPoint translate
 DOMPoint: fromPoint
@@ -962,16 +841,11 @@ DOMRectList: item
 DOMRectReadOnly: fromRect toJSON
 DOMStringList: contains item
 DOMTokenList: toString
-DataTransfer: clearData getData setData setDragImage
-DataTransferItem: getAsFile getAsString webkitGetAsEntry
-DataTransferItemList: add clear remove
+DataTransferItem: getAsString webkitGetAsEntry
 DigitalCredential: toJSON userAgentAllowsProtocol
-Document: captureEvents caretPositionFromPoint caretRangeFromPoint clear createCDATASection createNodeIterator createProcessingInstruction createTreeWalker exitFullscreen exitPictureInPicture exitPointerLock getSelection hasStorageAccess parseHTMLUnsafe queryCommandEnabled queryCommandIndeterm queryCommandState queryCommandSupported queryCommandValue releaseEvents requestStorageAccess startViewTransition
-DocumentFragment: getElementById
-DocumentOrShadowRoot: elementFromPoint elementsFromPoint getAnimations
+Document: captureEvents caretRangeFromPoint clear exitFullscreen exitPictureInPicture exitPointerLock hasStorageAccess parseHTMLUnsafe queryCommandEnabled queryCommandIndeterm queryCommandState queryCommandSupported queryCommandValue releaseEvents requestStorageAccess startViewTransition
 DocumentPictureInPicture: requestWindow
-Element: attachShadow computedStyleMap getHTML hasPointerCapture releasePointerCapture requestFullscreen requestPointerLock setPointerCapture
-ElementInternals: setFormValue setValidity
+Element: computedStyleMap hasPointerCapture releasePointerCapture requestFullscreen requestPointerLock setPointerCapture
 EncodedAudioChunk: copyTo
 EncodedVideoChunk: copyTo
 Exception: getArg is
@@ -1010,28 +884,17 @@ GeolocationCoordinates: toJSON
 GeolocationPosition: toJSON
 Global: valueOf
 HTMLAllCollection: item namedItem
-HTMLButtonElement: setCustomValidity
 HTMLCanvasElement: captureStream transferControlToOffscreen
-HTMLElement: attachInternals
 HTMLEmbedElement: getSVGDocument
-HTMLFieldSetElement: setCustomValidity
-HTMLFormControlsCollection: namedItem
-HTMLFormElement: submit
 HTMLHyperlinkElementUtils: toString
 HTMLIFrameElement: getSVGDocument
 HTMLImageElement: decode
-HTMLInputElement: select setCustomValidity setRangeText setSelectionRange showPicker stepDown stepUp
+HTMLInputElement: showPicker
 HTMLMarqueeElement: start stop
-HTMLMediaElement: addTextTrack canPlayType captureStream fastSeek load pause play setMediaKeys setSinkId
-HTMLObjectElement: getSVGDocument setCustomValidity
-HTMLOutputElement: setCustomValidity
+HTMLMediaElement: addTextTrack captureStream setMediaKeys setSinkId
+HTMLObjectElement: getSVGDocument
 HTMLScriptElement: supports
-HTMLSelectElement: item namedItem setCustomValidity showPicker
-HTMLSlotElement: assign assignedElements assignedNodes
-HTMLTableElement: createCaption createTBody createTFoot createTHead insertRow
-HTMLTableRowElement: insertCell
-HTMLTableSectionElement: insertRow
-HTMLTextAreaElement: select setCustomValidity setRangeText setSelectionRange
+HTMLSelectElement: showPicker
 HTMLVideoElement: cancelVideoFrameCallback getVideoPlaybackQuality requestPictureInPicture requestVideoFrameCallback
 HighlightRegistry: highlightsFromPoint
 IDBCursor: advance continue continuePrimaryKey delete update
@@ -1088,7 +951,6 @@ NavigatorBadge: clearAppBadge setAppBadge
 NavigatorContentUtils: registerProtocolHandler
 NavigatorLogin: setStatus
 NavigatorPlugins: javaEnabled
-NodeIterator: detach nextNode previousNode
 Notification: close requestPermission
 OES_draw_buffers_indexed: blendEquationSeparateiOES blendEquationiOES blendFuncSeparateiOES blendFunciOES colorMaskiOES disableiOES enableiOES
 OES_vertex_array_object: bindVertexArrayOES createVertexArrayOES deleteVertexArrayOES isVertexArrayOES
@@ -1132,7 +994,6 @@ RTCRtpReceiver: getCapabilities getContributingSources getParameters getStats ge
 RTCRtpSender: getCapabilities getParameters getStats replaceTrack setParameters setStreams
 RTCRtpTransceiver: setCodecPreferences stop
 RTCSessionDescription: toJSON
-Range: cloneRange collapse compareBoundaryPoints comparePoint detach getBoundingClientRect getClientRects intersectsNode isPointInRange selectNode selectNodeContents setEnd setEndAfter setEndBefore setStart setStartAfter setStartBefore toString
 ReadableByteStreamController: close enqueue error
 ReadableStream: cancel getReader pipeThrough pipeTo tee
 ReadableStreamBYOBReader: read releaseLock
@@ -1163,7 +1024,6 @@ SVGTransformList: appendItem clear consolidate createSVGTransformFromMatrix getI
 Sanitizer: allowAttribute allowElement get removeAttribute removeElement removeUnsafe replaceElementWithChildren setComments setDataAttributes
 Scheduler: postTask yield
 ScreenOrientation: lock unlock
-Selection: addRange collapse collapseToEnd collapseToStart containsNode deleteFromDocument empty extend getComposedRanges getRangeAt modify removeAllRanges removeRange selectAllChildren setBaseAndExtent setPosition toString
 Serial: getPorts requestPort
 SerialPort: close forget getInfo getSignals open setSignals
 ServiceWorker: postMessage
@@ -1182,7 +1042,6 @@ StyleSheetList: item
 Table: get grow set
 TaskController: setPriority
 TaskSignal: any
-Text: splitText
 TextEvent: initTextEvent
 TextTrack: addCue removeCue
 TextTrackCueList: getCueById
@@ -1190,7 +1049,6 @@ TextTrackList: getTrackById
 TimeRanges: end start
 TouchList: item
 TransformStreamDefaultController: enqueue error terminate
-TreeWalker: firstChild lastChild nextNode nextSibling parentNode previousNode previousSibling
 UIEvent: initUIEvent
 URLPattern: exec test
 VTTCue: getCueAsHTML
@@ -1214,13 +1072,12 @@ WebGLRenderingContextOverloads: bufferData bufferSubData compressedTexImage2D co
 WebTransport: close createBidirectionalStream createUnidirectionalStream getStats
 WebTransportReceiveStream: getStats
 WebTransportSendStream: getStats
-Window: blur captureEvents close focus getSelection moveBy moveTo open releaseEvents resizeBy resizeTo stop
+Window: blur captureEvents close focus moveBy moveTo releaseEvents resizeBy resizeTo stop
 WindowOrWorkerGlobalScope: createImageBitmap
 Worklet: addModule
 WritableStream: abort close getWriter
 WritableStreamDefaultController: error
 WritableStreamDefaultWriter: abort close releaseLock write
-XMLHttpRequest: getAllResponseHeaders getResponseHeader overrideMimeType setRequestHeader
 XPathEvaluatorBase: createExpression createNSResolver evaluate
 XPathExpression: evaluate
 XPathResult: iterateNext snapshotItem
