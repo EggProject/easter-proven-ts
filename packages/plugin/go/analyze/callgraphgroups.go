@@ -212,6 +212,10 @@ func (flow *programFlow) shownMember(owner *entity, name string) *valueCell {
 		return flow.grouped(flow.member(owner, name))
 	}
 
+	if flow.given != nil && owner != flow.outside {
+		return flow.memberAt(owner, name)
+	}
+
 	return flow.member(owner, name)
 }
 

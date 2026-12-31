@@ -984,9 +984,13 @@ func (flow *programFlow) runGetters(site *shimast.Node, value, result *valueCell
 // eachGetter tells watch of all getters of an entity, also of those that it has from
 // others.
 func (flow *programFlow) eachGetter(held *entity, watch func(accessor *entity)) {
-	if flow.given == nil {
+	switch {
+	case flow.given == nil:
 		flow.each(flow.accessorsOf(held), watch)
-	} else {
+	case held.origin != nil:
+		// Every value from outside has the accessors, the parents and the copies of this one.
+		flow.each(flow.accessorsOf(flow.outside), watch)
+	default:
 		flow.family(held, map[*entity]bool{}, func(owner *entity) { flow.each(owner.getters, watch) })
 	}
 }

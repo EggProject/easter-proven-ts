@@ -37,6 +37,8 @@ type memberUse struct {
 	method bool
 	// hidden says that the language or the library reads the member.
 	hidden bool
+	// readsInherited says that the use has read what the values from outside inherit.
+	readsInherited bool
 }
 
 // readingPlace is what the syntax and the type of a place say about its read of a member.
@@ -52,7 +54,8 @@ type readingPlace struct {
 func (*programFlow) newUse(site *shimast.Node, receivers, into *valueCell) *memberUse {
 	return &memberUse{
 		site: site, receivers: receivers, into: into, written: nil, name: "", named: false, platform: false,
-		method: false, hidden: false, found: nil, seen: map[*entity]bool{}, inherited: map[*entity]bool{}, objects: nil,
+		method: false, hidden: false, readsInherited: false, found: nil, objects: nil,
+		seen: map[*entity]bool{}, inherited: map[*entity]bool{},
 		place: readingPlace{accessed: "", isPrimitive: false, isHidden: false},
 	}
 }
@@ -220,14 +223,7 @@ func (flow *programFlow) readOwn(held *entity, use *memberUse) {
 	use.seen[held] = true
 
 	flow.readWhole(held, use)
-
-	if use.named {
-		flow.move(flow.readable(held, use.name), use.into)
-		flow.move(flow.readable(held, anyMember), use.into)
-		flow.move(flow.writtenOutside(use.name), use.into)
-	} else {
-		flow.move(flow.everyReadable(held), use.into)
-	}
+	flow.readWritten(held, use)
 
 	for _, accessors := range flow.accessorsNamed(held, held.getters, getterPrefix, use) {
 		flow.useAccessors(accessors, use)
@@ -238,11 +234,47 @@ func (flow *programFlow) readOwn(held *entity, use *memberUse) {
 		flow.readRunning(held, use)
 	}
 
-	flow.each(inherited, func(parent *entity) {
+	if held.origin != nil {
+		flow.readInherited(use)
+	} else {
+		flow.readParents(held, inherited, use)
+	}
+}
+
+// readParents reads the entities from which one of the program inherits.
+func (flow *programFlow) readParents(held *entity, parents *valueCell, use *memberUse) {
+	flow.each(parents, func(parent *entity) {
 		if !isClassEntity(held) || !flow.lacksMember(parent, use) {
 			flow.read(parent, use)
 		}
 	})
+}
+
+// readWritten gives a use what the program and other code write to the member of an entity.
+func (flow *programFlow) readWritten(held *entity, use *memberUse) {
+	if use.named {
+		flow.move(flow.readable(held, use.name), use.into)
+		flow.move(flow.readable(held, anyMember), use.into)
+
+		// The view of a value from outside has this already.
+		if held.origin == nil {
+			flow.move(flow.writtenOutside(use.name), use.into)
+		}
+	} else {
+		flow.move(flow.everyReadable(held), use.into)
+	}
+}
+
+// readInherited reads the parents and the copies of a value from outside: all of these have the same ones, so
+// a use reads them once.
+func (flow *programFlow) readInherited(use *memberUse) {
+	if use.readsInherited {
+		return
+	}
+
+	use.readsInherited = true
+
+	flow.each(flow.given.inherited, func(relative *entity) { flow.read(relative, use) })
 }
 
 // isClassEntity reports whether an entity is a class of the project or one of its objects.
@@ -275,6 +307,10 @@ func (flow *programFlow) accessorsNamed(
 		return []*valueCell{every}
 	}
 
+	if flow.given != nil {
+		return []*valueCell{flow.accessorsAt(held, prefix, use.name)}
+	}
+
 	return []*valueCell{flow.member(held, prefix+use.name), flow.member(held, prefix+anyMember)}
 }
 
@@ -295,6 +331,8 @@ func (flow *programFlow) useAccessors(accessors *valueCell, use *memberUse) {
 // eachCopy reads the entities whose members were copied to another one.
 func (flow *programFlow) eachCopy(held *entity, use *memberUse) {
 	switch {
+	case held.origin != nil:
+		// readInherited has read them.
 	case flow.standsForMany(held) && !use.hidden:
 		flow.eachOrGroup(flow.grouped(held.copies), func(copied *entity) { flow.read(copied, use) })
 	case flow.given == nil:

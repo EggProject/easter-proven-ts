@@ -88,3 +88,22 @@ func (flow *programFlow) waysAt(key wayKey) *valueCell {
 
 	return cell
 }
+
+// memberWay is a place in the index of the members of the values from outside.
+type memberWay struct {
+	name string
+	way  wayKey
+}
+
+// membersAt holds the values at a place of the index that have a member of a name, because something
+// writes it. A view of a member asks only them: nearly every other value has nothing under the name, and a
+// cell of its own for each of these took a third of the work.
+func (flow *programFlow) membersAt(key memberWay) *valueCell {
+	cell, found := flow.given.members[key]
+	if !found {
+		cell = newCell()
+		flow.given.members[key] = cell
+	}
+
+	return cell
+}

@@ -372,11 +372,14 @@ func (flow *programFlow) cellOfMember(owner *entity, name string) *valueCell {
 	switch {
 	case strings.HasPrefix(name, getterPrefix):
 		flow.move(cell, owner.getters)
+		flow.noteAccessor(owner, getterPrefix, name, cell)
 	case strings.HasPrefix(name, setterPrefix):
 		flow.move(cell, owner.setters)
+		flow.noteAccessor(owner, setterPrefix, name, cell)
 	default:
 		flow.move(cell, owner.every)
 		flow.noteWritten(owner, name, cell)
+		flow.noteMember(owner, name, cell)
 	}
 
 	return cell

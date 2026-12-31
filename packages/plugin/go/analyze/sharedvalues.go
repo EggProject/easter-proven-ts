@@ -2,7 +2,9 @@ package analyze
 
 import (
 	"cmp"
+	"maps"
 	"slices"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -72,6 +74,16 @@ type givenValues struct {
 	parts map[givenKey]*entity
 	// families are the values that start from one root, by their ways.
 	families map[wayKey]*valueCell
+	// members are the values from outside that have a member of a name, by their ways.
+	members map[memberWay]*valueCell
+	// expected are the cells of memberAt.
+	expected map[givenKey]*valueCell
+	// accessors are the cells of accessorsAt.
+	accessors map[*entity]map[string]*valueCell
+	// inherited are the parents and the copies of the values from outside.
+	inherited *valueCell
+	// inheritedContents is the cell of the function with this name, or nil before it is asked for.
+	inheritedContents *valueCell
 	// views are what a read of a member of such a value can give.
 	views map[givenKey]*valueCell
 	// contents are the cells of contentsOf.
@@ -126,27 +138,32 @@ func (flow *programFlow) isLost() bool {
 
 func (flow *programFlow) followGiven() {
 	flow.given = &givenValues{
-		roots:       map[any]*entity{},
-		parts:       map[givenKey]*entity{},
-		families:    map[wayKey]*valueCell{},
-		views:       map[givenKey]*valueCell{},
-		meetings:    map[setMeeting]bool{},
-		sets:        map[string]int{},
-		numbers:     map[partOfCell]int{},
-		asked:       map[outsideCall]bool{},
-		contents:    map[*entity]*valueCell{},
-		handed:      map[*valueCell]*valueCell{},
-		answers:     newEntity(outsideEntity, nil),
-		returned:    nil,
-		kept:        newCell(),
-		handings:    nil,
-		writes:      nil,
-		unowned:     map[string]bool{},
-		waiting:     map[*entity][]func(){},
-		collections: collectionMethods(),
-		pairs:       map[*shimast.Node]*entity{},
-		bound:       map[*shimast.Node]*entity{},
-		steps:       settings.EmptyLength,
+		roots:             map[any]*entity{},
+		parts:             map[givenKey]*entity{},
+		families:          map[wayKey]*valueCell{},
+		members:           map[memberWay]*valueCell{},
+		expected:          map[givenKey]*valueCell{},
+		accessors:         map[*entity]map[string]*valueCell{},
+		inherited:         newCell(),
+		inheritedContents: nil,
+		views:             map[givenKey]*valueCell{},
+		meetings:          map[setMeeting]bool{},
+		sets:              map[string]int{},
+		numbers:           map[partOfCell]int{},
+		asked:             map[outsideCall]bool{},
+		contents:          map[*entity]*valueCell{},
+		handed:            map[*valueCell]*valueCell{},
+		answers:           newEntity(outsideEntity, nil),
+		returned:          nil,
+		kept:              newCell(),
+		handings:          nil,
+		writes:            nil,
+		unowned:           map[string]bool{},
+		waiting:           map[*entity][]func(){},
+		collections:       collectionMethods(),
+		pairs:             map[*shimast.Node]*entity{},
+		bound:             map[*shimast.Node]*entity{},
+		steps:             settings.EmptyLength,
 	}
 	flow.given.answers.origin = &givenOrigin{
 		root: flow.given.answers, steps: nil, isDeep: true, isAnswer: true, isReturned: false,
@@ -155,6 +172,8 @@ func (flow *programFlow) followGiven() {
 		&givenOrigin{root: flow.given.kept, steps: nil, isDeep: true, isAnswer: false, isReturned: true},
 	)
 	flow.move(flow.outside.every, flow.given.kept)
+	flow.move(flow.outside.parents, flow.given.inherited)
+	flow.move(flow.outside.copies, flow.given.inherited)
 	flow.each(flow.given.kept, func(held *entity) {
 		for _, act := range flow.given.waiting[held] {
 			act()
@@ -215,7 +234,16 @@ func (flow *programFlow) contentsOf(held *entity) *valueCell {
 	if !found {
 		contents = newCell()
 		flow.given.contents[held] = contents
-		flow.family(held, map[*entity]bool{}, func(owner *entity) { flow.move(flow.everyReadable(owner), contents) })
+
+		if held.origin != nil {
+			// Every value from outside has the same parents and copies.
+			flow.move(flow.everyReadable(held), contents)
+			flow.move(flow.inheritedContents(), contents)
+		} else {
+			flow.family(held, map[*entity]bool{}, func(owner *entity) {
+				flow.move(flow.everyReadable(owner), contents)
+			})
+		}
 
 		if held.kind != functionEntity {
 			flow.depthGiven(held, contents)
@@ -223,6 +251,22 @@ func (flow *programFlow) contentsOf(held *entity) *valueCell {
 	}
 
 	return contents
+}
+
+// inheritedContents holds the members that all values from outside have from other entities.
+func (flow *programFlow) inheritedContents() *valueCell {
+	if flow.given.inheritedContents == nil {
+		contents := newCell()
+		flow.given.inheritedContents = contents
+
+		seen := map[*entity]bool{}
+
+		flow.each(flow.given.inherited, func(relative *entity) {
+			flow.family(relative, seen, func(owner *entity) { flow.move(flow.everyReadable(owner), contents) })
+		})
+	}
+
+	return flow.given.inheritedContents
 }
 
 // depthGiven adds what other code gives behind an entity to a cell.
@@ -282,6 +326,8 @@ func (flow *programFlow) newGiven(origin *givenOrigin) *entity {
 	if origin.isBack() {
 		shared := *flow.given.answers
 		made, made.alone = &shared, nil
+		// It is an entity of its own in each set, also when the one that it copies stands in a set already.
+		made.number = settings.EmptyLength
 	}
 
 	made.origin = origin
@@ -309,6 +355,10 @@ func (flow *programFlow) writtenOwner(owner *entity) *entity {
 // of a value from outside.
 func (flow *programFlow) noteWritten(owner *entity, name string, cell *valueCell) {
 	if owner.origin != nil {
+		for _, way := range owner.origin.keysOf() {
+			flow.put(flow.membersAt(memberWay{way: way, name: name}), owner)
+		}
+
 		flow.move(cell, flow.cellOfMember(flow.outside, name))
 		flow.given.writes = append(flow.given.writes, givenWrite{owner: owner, values: cell})
 	}
@@ -334,7 +384,7 @@ func (flow *programFlow) readable(owner *entity, name string) *valueCell {
 	case owner.origin == nil:
 		return flow.shownMember(owner, name)
 	default:
-		return flow.viewOf(owner, name, func(other *entity) *valueCell { return flow.member(other, name) })
+		return flow.viewOfMember(owner, name)
 	}
 }
 
@@ -348,7 +398,7 @@ func (flow *programFlow) everyReadable(owner *entity) *valueCell {
 	case owner.origin == nil:
 		return owner.every
 	default:
-		return flow.viewOf(owner, "", func(other *entity) *valueCell { return other.every })
+		return flow.viewOfAll(owner)
 	}
 }
 
@@ -395,25 +445,138 @@ func (flow *programFlow) putKept(held *entity, name string, into *valueCell) {
 	})
 }
 
-func (flow *programFlow) viewOf(owner *entity, name string, cellOf func(other *entity) *valueCell) *valueCell {
-	key := givenKey{owner: owner, name: name, isDeep: name == ""}
+// viewOfMember is what a read of a member of a value from outside gives.
+func (flow *programFlow) viewOfMember(owner *entity, name string) *valueCell {
+	return flow.viewOf(givenKey{owner: owner, name: name, isDeep: false}, flow.member(flow.given.answers, name),
+		func(key wayKey) *valueCell { return flow.membersAt(memberWay{way: key, name: name}) },
+		func(other *entity) *valueCell { return flow.member(other, name) })
+}
+
+// viewOfAll is viewOfMember for a name that is not known.
+func (flow *programFlow) viewOfAll(owner *entity) *valueCell {
+	return flow.viewOf(givenKey{owner: owner, name: "", isDeep: true}, flow.given.answers.every, flow.waysAt,
+		func(other *entity) *valueCell { return other.every })
+}
+
+// viewOf joins what stands in the values that can be an owner. They are found under the ways that the
+// one of the owner leads to.
+func (flow *programFlow) viewOf(
+	key givenKey, answered *valueCell, foundAt func(way wayKey) *valueCell, cellOf func(other *entity) *valueCell,
+) *valueCell {
 	if view, found := flow.given.views[key]; found {
 		return view
 	}
 
 	view := newCell()
 	flow.given.views[key] = view
-	flow.move(flow.handedBack(cellOf(flow.given.answers)), view)
+	flow.move(flow.handedBack(answered), view)
 
-	for _, key := range owner.origin.keysLedTo() {
-		flow.each(flow.waysAt(key), func(other *entity) {
-			if owner.origin.leadsTo(other.origin) {
+	isFollowed := false
+
+	// Most names stand in no value of the root, so the single ways are followed when the first one does.
+	flow.each(foundAt(key.owner.origin.wayKey(nil, isAnyWay)), func(*entity) {
+		if !isFollowed {
+			isFollowed = true
+
+			flow.followWays(key.owner.origin, view, foundAt, cellOf)
+		}
+	})
+
+	return view
+}
+
+// followWays adds what stands in the values to which a way can lead to a view.
+func (flow *programFlow) followWays(
+	origin *givenOrigin, view *valueCell, foundAt func(way wayKey) *valueCell, cellOf func(other *entity) *valueCell,
+) {
+	for _, way := range origin.keysLedTo() {
+		flow.each(foundAt(way), func(other *entity) {
+			if origin.leadsTo(other.origin) {
 				flow.move(cellOf(other), view)
 			}
 		})
 	}
+}
 
-	return view
+// memberAt is the cell of a member for a read of it. An entity gets a cell for the name only when something
+// writes it: most reads ask for a name that the object does not have.
+func (flow *programFlow) memberAt(owner *entity, name string) *valueCell {
+	owner = flow.writtenOwner(owner)
+	if cell, isWritten := owner.members[name]; isWritten {
+		return cell
+	}
+
+	key := givenKey{owner: owner, name: name, isDeep: false}
+
+	expected, found := flow.given.expected[key]
+	if !found {
+		expected = newCell()
+		flow.given.expected[key] = expected
+	}
+
+	return expected
+}
+
+// noteMember gives the new cell of a member to the reads before it (memberAt).
+func (flow *programFlow) noteMember(owner *entity, name string, cell *valueCell) {
+	if flow.given == nil {
+		return
+	}
+
+	if expected, found := flow.given.expected[givenKey{owner: owner, name: name, isDeep: false}]; found {
+		flow.move(cell, expected)
+	}
+}
+
+// accessorsAt holds the accessors that an entity has under a name, and those whose name is not known. An
+// entity gets a cell for a name only when something defines an accessor there.
+func (flow *programFlow) accessorsAt(held *entity, prefix, name string) *valueCell {
+	held = flow.memberOwner(held)
+	name = prefix + name
+
+	accessors, found := flow.given.accessors[held][name]
+	if found {
+		return accessors
+	}
+
+	if flow.given.accessors[held] == nil {
+		flow.given.accessors[held] = map[string]*valueCell{}
+	}
+
+	accessors = newCell()
+	flow.given.accessors[held][name] = accessors
+
+	for _, defined := range []string{name, prefix + anyMember} {
+		if cell, isDefined := held.members[defined]; isDefined {
+			flow.move(cell, accessors)
+		}
+	}
+
+	return accessors
+}
+
+// memberOwner is the entity whose members an entity has: all answers of other code have those of one.
+func (flow *programFlow) memberOwner(held *entity) *entity {
+	held = flow.writtenOwner(held)
+	if held.origin != nil && held.origin.isBack() {
+		return flow.given.answers
+	}
+
+	return held
+}
+
+// noteAccessor gives the new cell of an accessor to the reads before it (accessorsAt).
+func (flow *programFlow) noteAccessor(owner *entity, prefix, name string, cell *valueCell) {
+	if flow.given == nil {
+		return
+	}
+
+	asked := flow.given.accessors[flow.memberOwner(owner)]
+	for _, read := range slices.Sorted(maps.Keys(asked)) {
+		if read == name || name == prefix+anyMember && strings.HasPrefix(read, prefix) {
+			flow.move(cell, asked[read])
+		}
+	}
 }
 
 // givenAt is the value that other code gives at a place: to a parameter, for example.

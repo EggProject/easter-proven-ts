@@ -198,16 +198,16 @@ func TestAPlaceRunsTheCodeFromOutsideOnce(test *testing.T) {
 	}
 }
 
+// twice is how many answers, or how many times the parents, a test has.
+const twice = 2
+
 // The tree of a value visits each entity with members once. Before, it visited all parents of an entity
 // again for each one that has them.
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestATreeVisitsEachParentOnce(test *testing.T) {
-	const (
-		// chainOfTest is how many parents the small tree has, and the large one has twice as many.
-		chainOfTest = 400
-		twice       = 2
-	)
+	// chainOfTest is how many parents the small tree has, and the large one has twice as many.
+	const chainOfTest = 400
 
 	flow := loaded(test, "export function own(): void {}\n").givenFlow()
 	visit := func(depth int) uint64 {
@@ -233,6 +233,30 @@ func TestATreeVisitsEachParentOnce(test *testing.T) {
 	small, large := visit(chainOfTest), visit(chainOfTest*twice)
 	if large > small*settings.LargestTestGrowthPerDoubling {
 		test.Errorf("%d parents take %d bytes, and twice as many %d", chainOfTest, small, large)
+	}
+}
+
+// Each answer of other code is a copy of one entity. When that one stood in a cell before, all answers had
+// its number, and a cell that held one of them lost every other one.
+func TestEachAnswerIsAnEntityOfItsOwn(test *testing.T) {
+	test.Parallel()
+
+	flow := loaded(test, "export function one(): void {}\nexport function other(): void {}\n").givenFlow()
+	answers := newCell()
+
+	flow.put(newCell(), flow.given.answers)
+
+	for _, name := range []string{"one", "other"} {
+		answer := flow.answerAt(flow.graph.analyzer.functionNamed(name).Name())
+		if !answer.origin.isBack() {
+			test.Fatalf("the value at %s is no answer", name)
+		}
+
+		flow.put(answers, answer)
+	}
+
+	if held := len(answers.inOrder); held != twice {
+		test.Errorf("the cell holds %d of the %d answers", held, twice)
 	}
 }
 
