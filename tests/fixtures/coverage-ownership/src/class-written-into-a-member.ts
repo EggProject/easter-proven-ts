@@ -7,19 +7,22 @@ class Raising {
 }
 class Replaced {}
 class Kept {}
+class Other {}
 const replaced = { Replaced };
-const others = { Kept };
+const others = { Other };
 const kept = { Kept };
+const intoReplaced: Record<string, object> = replaced;
+const intoOthers: Record<string, object> = others;
 const hidden: { readonly name: string } = Raising;
 
-function define(key: string): void {
-  Object.defineProperty(replaced, key, { value: hidden });
+function write(key: string): void {
+  intoReplaced[key] = hidden;
 }
-function defineElsewhere(key: string): void {
-  Object.defineProperty(others, key, { value: hidden });
+function writeElsewhere(key: string): void {
+  intoOthers[key] = hidden;
 }
-define("Replaced");
-defineElsewhere("Kept");
+write("Replaced");
+writeElsewhere("Kept");
 
 function changeWhileReplaced(counted: Counted): number {
   const before = counted.count;
@@ -32,9 +35,9 @@ function changeWhileKept(counted: Counted): number {
   return counted.count - before;
 }
 
-export function definedWrong(): number {
+export function writtenWrong(): number {
   return changeWhileReplaced(shared);
 }
-export function definedElsewhere(): number {
+export function writtenElsewhere(): number {
   return changeWhileKept(shared);
 }

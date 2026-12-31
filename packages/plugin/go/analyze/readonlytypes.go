@@ -142,14 +142,11 @@ func (analyzer *Analyzer) isMethodReplaced(name string) bool {
 // member, too.
 func (analyzer *Analyzer) isReplacedIn(name string, holder *shimast.Node) bool {
 	index := analyzer.memberIndex()
-	if !index.complete || analyzer.isCopied(name, holder) {
+	if analyzer.isCopied(name, holder) {
 		return true
 	}
 
-	current := analyzer.checker.GetTypeAtLocation(holder)
-	if symbol := analyzer.symbolOf(holder); symbol != nil {
-		current = shimchecker.Checker_getTypeOfSymbol(analyzer.checker, symbol)
-	}
+	current := analyzer.typeOfObject(holder)
 
 	return index.replacedIn(name, func(member memberFunction) bool {
 		return (member.declaration == nil || member.declaration.Kind != shimast.KindArrowFunction) &&
@@ -180,7 +177,7 @@ func (index *memberIndex) ownersOf(name string) []*shimast.Node {
 	}
 
 	for _, member := range index.under(memberKey{name: name, kind: calledMember}) {
-		if !slices.Contains(owners, member.owner) {
+		if !member.isConcealed() && !slices.Contains(owners, member.owner) {
 			owners = append(owners, member.owner)
 		}
 

@@ -140,6 +140,8 @@ func (analyzer *Analyzer) rebases(object, value *shimast.Node) {
 func (analyzer *Analyzer) rebasesByMember(object *shimast.Node, name string, value *shimast.Node) {
 	switch {
 	case name == prototypeName:
+		analyzer.effects.members.moves = true
+		analyzer.collectNewPrototype(object, value)
 		analyzer.rebases(object, value)
 	case name == anyName && analyzer.isClassValue(object):
 		analyzer.whenRun(value, name, func() { analyzer.rebases(object, value) })
@@ -344,13 +346,16 @@ func (analyzer *Analyzer) isOwnPlace(object *shimast.Node) bool {
 
 // collectMove finds a function of the library that gives an object the
 // members of another one, so that a function written into a class or a literal
-// can stand in an object of the library.
-func (analyzer *Analyzer) collectMove(writer string, arguments []*shimast.Node) {
-	index := analyzer.effects.members
+// can stand in an object of the library. A function nobody sees that has the name of one
+// that copies, or of Reflect.construct, can be it.
+func (analyzer *Analyzer) collectMove(node *shimast.Node, writer string) {
+	index, arguments := analyzer.effects.members, node.Arguments()
+	likely := cmp.Or(writer, analyzer.unseenName(node))
 
-	analyzer.collectRetarget(writer, arguments)
+	analyzer.collectRetarget(likely, arguments)
+	analyzer.collectTransfers(likely, arguments)
 
-	index.copies = index.copies || writer == assignMethod && len(arguments) > settings.EmptyLength &&
+	index.copies = index.copies || likely == assignMethod && len(arguments) > settings.EmptyLength &&
 		skipOuter(arguments[settings.FirstElement]).Kind != shimast.KindObjectLiteralExpression
 	index.moves = index.moves || analyzer.movesMembers(writer, arguments)
 }
@@ -400,16 +405,31 @@ func writerName(callee *shimast.Node) string {
 // collectWriterUse finds a use of Object, Reflect or Proxy that does not show
 // which of their functions is called where: const define =
 // Object.defineProperty, Object[name], call(Reflect), globalThis.Object; and a
-// text that is run as code.
-func (analyzer *Analyzer) collectWriterUse(identifier *shimast.Node) {
-	owner := slices.Contains(writerOwners(), identifier.Text())
-	if !owner && !slices.Contains(codeMakers(), identifier.Text()) {
+// text that is run as code. The use is a name, or a member in brackets.
+func (analyzer *Analyzer) collectWriterUse(use *shimast.Node) {
+	name := writerName(use)
+
+	owner := slices.Contains(writerOwners(), name)
+	if !owner && !slices.Contains(codeMakers(), name) {
 		return
 	}
 
-	used := usedByName(identifier)
+	used := analyzer.usedAsWriter(use)
 	if used != nil && (owner && !analyzer.showsWriter(used) || !owner && isCalled(used)) {
 		analyzer.addUnderAnyName()
+	}
+}
+
+// usedAsWriter is the expression that a use of a name gives (usedByName), or the member that
+// is read in brackets, or nil where that is no function: labels["Object"] can be a text.
+func (analyzer *Analyzer) usedAsWriter(use *shimast.Node) *shimast.Node {
+	switch {
+	case use.Kind == shimast.KindIdentifier:
+		return usedByName(use)
+	case analyzer.holdsFunction(use):
+		return use
+	default:
+		return nil
 	}
 }
 

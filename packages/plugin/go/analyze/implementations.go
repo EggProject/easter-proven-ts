@@ -58,6 +58,13 @@ const (
 // cannot stand in an object the library made.
 const onlyPlaced memberKind = 1 << 8
 
+// onlyShown, joined to one of the kinds above, leaves out the concealed functions, because
+// none of them can run for the object in question (shownFor).
+const onlyShown memberKind = 1 << 9
+
+// run is a kind without what is joined to it.
+func (kind memberKind) run() memberKind { return kind &^ (onlyPlaced | onlyShown) }
+
 // isRunByLibrary reports whether the language or the standard library runs the
 // members of a kind.
 func (kind memberKind) isRunByLibrary() bool { return kind >= libraryMember }
@@ -151,11 +158,23 @@ type memberIndex struct {
 	// concealed are the writes that count only when a function can have a type that
 	// cannot be called (collectConcealed).
 	concealed []concealedWrite
+	// taking remembers which objects get members of others (takesMembers), and concealedFor
+	// for which types a concealed function can run (runsConcealed).
+	taking       map[*shimast.Node]bool
+	concealedFor map[concealedRun]bool
 	// kinds are the same functions by what runs them.
 	kinds map[memberKind][]memberFunction
+	// reached are the transfers that can bring a concealed function into another object, and
+	// fillsLibrary reports whether one is of the library (concealedwrites.go).
+	reached      func() []transfer
+	fillsLibrary func() bool
 	// subclasses are the classes of the project that extend a class, also
 	// through another class.
 	subclasses map[*shimast.Node][]*shimast.Node
+	// bases are the classes that have subclasses, and importers the blocks of the namespaces
+	// that give a member of another one as their own, in the order of the files (isTakenAs).
+	bases     []*shimast.Node
+	importers []*shimast.Node
 	// declared are the functions a class declares.
 	declared map[*shimast.Node]map[memberKey]*shimast.Node
 	// names are the names of the members, in the order they are found.
@@ -249,6 +268,8 @@ type memberIndex struct {
 	thisUsers []*shimast.Node
 	// rebasings are the places where the project gives an object another prototype.
 	rebasings []rebasing
+	// transfers are the calls that copy members (concealedwrites.go).
+	transfers []transfer
 	// disguised is set when an assertion hides a function, or an object of the
 	// project, under the type of an object of the library (collectDisguise).
 	disguised bool
@@ -420,7 +441,8 @@ func (analyzer *Analyzer) effectsOfMember(
 
 		if refuses {
 			byName.elsewhere = true
-			others = slices.Concat(others, analyzer.acceptedMembers(key, receiver))
+			accepted := analyzer.acceptedMembers(key, receiver)
+			others = slices.Concat(others, analyzer.memberIndex().without(behind, accepted))
 		}
 
 		result.include(analyzer.effectsByName(byName, behind.always))
@@ -712,7 +734,7 @@ func (analyzer *Analyzer) disturbanceOfMember(member memberFunction, kind member
 	switch {
 	case !kind.isRunByLibrary():
 		return effects.disturbed
-	case kind&^onlyPlaced == speciesMember:
+	case kind.run() == speciesMember:
 		// A constructor writes the fields of the object it makes.
 		return effects.byLibrary.withoutValues()
 	default:
@@ -728,11 +750,14 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 
 	analyzer.effects.members = &memberIndex{
 		functions: map[memberKey][]memberFunction{}, kinds: map[memberKind][]memberFunction{},
-		subclasses: map[*shimast.Node][]*shimast.Node{},
-		declared:   map[*shimast.Node]map[memberKey]*shimast.Node{}, names: nil,
+		subclasses: map[*shimast.Node][]*shimast.Node{}, bases: nil, importers: nil,
+		declared: map[*shimast.Node]map[memberKey]*shimast.Node{}, names: nil,
 		runs: map[memberKey][]memberFunction{}, inheriting: nil, holders: map[*shimast.Node]bool{},
 		disguised: false, generates: false, moves: false,
-		concealed: nil, owners: map[string][]*shimast.Node{},
+		transfers: nil, reached: sync.OnceValue(analyzer.collectReached),
+		fillsLibrary: sync.OnceValue(analyzer.fillsLibrary),
+		concealed:    nil, taking: map[*shimast.Node]bool{}, concealedFor: map[concealedRun]bool{},
+		owners:   map[string][]*shimast.Node{},
 		complete: false, copies: false, retargets: false, rebasings: nil, rebased: map[*shimast.Node]bool{},
 		writtenInto: map[string][]memberFunction{},
 		callsHidden: sync.OnceValue(analyzer.hidesFunctions),
@@ -800,6 +825,8 @@ func (analyzer *Analyzer) collectUse(node *shimast.Node) {
 	case isClass(node):
 		analyzer.collectSubclass(node)
 		analyzer.collectInheriting(node)
+	case exportsImport(node):
+		analyzer.effects.members.importers = append(analyzer.effects.members.importers, node)
 	case assertedType(node) != nil:
 		analyzer.collectDisguise(node)
 	default:
@@ -812,7 +839,7 @@ func (analyzer *Analyzer) collectExpression(node *shimast.Node) {
 	case shimast.KindCallExpression, shimast.KindNewExpression:
 		writer := analyzer.objectWriter(node)
 		analyzer.collectLibraryWrite(node, writer)
-		analyzer.collectMove(writer, node.Arguments())
+		analyzer.collectMove(node, writer)
 		analyzer.collectGuard(node)
 	case shimast.KindIdentifier:
 		analyzer.collectWriterUse(node)
@@ -823,6 +850,10 @@ func (analyzer *Analyzer) collectExpression(node *shimast.Node) {
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		analyzer.collectTakenMember(node)
 		analyzer.collectWrittenMember(node)
+
+		if node.Kind == shimast.KindElementAccessExpression {
+			analyzer.collectWriterUse(node)
+		}
 	case shimast.KindBinaryExpression:
 		analyzer.collectInstanceTest(node.AsBinaryExpression())
 	default:
@@ -889,6 +920,10 @@ func (analyzer *Analyzer) collectSubclass(class *shimast.Node) {
 // extends records that a class extends another one, or nil.
 func (index *memberIndex) extends(class, base *shimast.Node) {
 	if base != nil && base != class {
+		if len(index.subclasses[base]) == settings.EmptyLength {
+			index.bases = append(index.bases, base)
+		}
+
 		index.subclasses[base] = append(index.subclasses[base], class)
 	}
 }
@@ -1054,6 +1089,17 @@ func (analyzer *Analyzer) addDeclaration(node, declaration *shimast.Node, name s
 		kind = kindOfMember(node)
 	}
 
+	analyzer.addDeclared(node, memberKey{name: name, kind: kind}, analyzer.declaredMember(node, declaration, name))
+
+	if isClass(node.Parent) && name != anyName && declaration != nil && !isStatic(node) {
+		analyzer.effects.members.declare(node.Parent, memberKey{name: name, kind: kind}, declaration)
+	}
+}
+
+// declaredMember is the function that a member is declared with. A value whose type cannot be
+// called, under a key whose name is not known, counts only for the object that its literal
+// makes: { [goods.id]: goods }.
+func (analyzer *Analyzer) declaredMember(node, declaration *shimast.Node, name string) memberFunction {
 	member := projectMember(declaration)
 	member.uncallable = analyzer.isUncallable(node)
 	member.inherits = isClass(node.Parent) && analyzer.leavesProject(node.Parent)
@@ -1062,11 +1108,11 @@ func (analyzer *Analyzer) addDeclaration(node, declaration *shimast.Node, name s
 		member.owner = node.Parent
 	}
 
-	analyzer.addDeclared(node, memberKey{name: name, kind: kind}, member)
-
-	if isClass(node.Parent) && name != anyName && declaration != nil && !isStatic(node) {
-		analyzer.effects.members.declare(node.Parent, memberKey{name: name, kind: kind}, declaration)
+	if name == anyName && member.uncallable && node.Name().Kind == shimast.KindComputedPropertyName {
+		return analyzer.writtenInto(node.Parent, name, node.Name().Expression()).called(member)
 	}
+
+	return member
 }
 
 // writtenInitializer is the value that a field or a property is written with, or nil for

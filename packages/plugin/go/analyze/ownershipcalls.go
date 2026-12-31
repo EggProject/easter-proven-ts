@@ -298,7 +298,7 @@ func (analyzer *Analyzer) isGlobalElement(element *shimast.Node) bool {
 func (analyzer *Analyzer) isGlobalMember(object *shimast.Node, name string) bool {
 	object = skipOuter(object)
 
-	if len(analyzer.runMembers(memberKey{name: name, kind: placedMember})) > settings.EmptyLength {
+	if analyzer.isPlacedOver(name, analyzer.typesOfValues([]*shimast.Node{object})) {
 		return false
 	}
 

@@ -45,6 +45,17 @@ func (analyzer *Analyzer) standardWriter(call *shimast.Node) string {
 	return function.name
 }
 
+// unseenName is the last name of the callee when the project does not show the function that
+// runs: one of a package, one that is only declared, or a member of a value of the type any.
+func (analyzer *Analyzer) unseenName(call *shimast.Node) string {
+	if analyzer.declaredInStandardLibrary(call) ||
+		analyzer.projectCallee(call) != nil && (!analyzer.runsUnseen(call) || analyzer.isTyped(call)) {
+		return ""
+	}
+
+	return writerName(calleeOf(call))
+}
+
 // writtenMember is a member that an assignment or a function of the library writes.
 type writtenMember struct {
 	// object is the object that is written into, or nil when it is not known (knownObject).
@@ -75,6 +86,16 @@ func (target writtenMember) holding(member memberFunction) memberFunction {
 	member.object, member.placed, member.written = target.object, target.placed, target.written
 
 	return member
+}
+
+// called is a function that a call of the member runs. Under a name that is not known, it
+// counts for an object that can have the type of this one.
+func (target writtenMember) called(member memberFunction) memberFunction {
+	if target.name == anyName {
+		member.into, member.unnamed, member.text = target.into, true, target.text
+	}
+
+	return target.holding(member)
 }
 
 // knownObject is the object literal, the class or the namespace that an expression always
@@ -136,19 +157,56 @@ func (analyzer *Analyzer) canBeWrittenInto(member memberFunction, holder *shimas
 	made := analyzer.objectAt(holder)
 
 	return member.object == nil || made == nil || member.object == made ||
-		analyzer.memberIndex().moves || takesMembers(made)
+		analyzer.memberIndex().movesInto(member) || analyzer.takesMembers(made) ||
+		member.isConcealed() && analyzer.getsConcealed(analyzer.typeOfObject(made), made)
 }
 
-// takesMembers reports whether an object has members of another one: a spread copies them,
-// and behind a deleted member stands the one of the base class or of the prototype.
-func takesMembers(object *shimast.Node) bool {
-	if isClass(object) {
-		return extendedBy(object) != nil
+// typeOfObject is the type of an object that a literal or a declaration makes.
+func (analyzer *Analyzer) typeOfObject(made *shimast.Node) *shimchecker.Type {
+	if symbol := analyzer.symbolOf(made); symbol != nil {
+		return shimchecker.Checker_getTypeOfSymbol(analyzer.checker, symbol)
 	}
 
-	return object.Kind == shimast.KindObjectLiteralExpression &&
-		slices.ContainsFunc(object.Properties(), func(property *shimast.Node) bool {
+	return analyzer.checker.GetTypeAtLocation(made)
+}
+
+// takesMembers reports whether an object has members of another one: a spread and
+// export import low = Others.low copy them, and behind a deleted member stands the one of
+// the base class or of the prototype.
+func (analyzer *Analyzer) takesMembers(object *shimast.Node) bool {
+	index := analyzer.memberIndex()
+
+	takes, found := index.taking[object]
+	if !found {
+		takes = analyzer.findsTaken(object)
+		index.taking[object] = takes
+	}
+
+	return takes
+}
+
+// findsTaken is takesMembers for an object that is looked at for the first time.
+func (analyzer *Analyzer) findsTaken(object *shimast.Node) bool {
+	if object.Kind == shimast.KindObjectLiteralExpression {
+		return slices.ContainsFunc(object.Properties(), func(property *shimast.Node) bool {
 			return property.Kind == shimast.KindSpreadAssignment || nameOfMember(property) == prototypeName
+		})
+	}
+
+	symbol := analyzer.symbolOf(object)
+
+	return isClass(object) && extendedBy(object) != nil ||
+		symbol != nil && slices.ContainsFunc(symbol.Declarations(), exportsImport)
+}
+
+// exportsImport reports whether a block of a namespace gives a member of another one as its
+// own: export import low = Others.low.
+func exportsImport(block *shimast.Node) bool {
+	return block.Kind == shimast.KindModuleDeclaration && block.Body() != nil &&
+		block.Body().Kind == shimast.KindModuleBlock &&
+		slices.ContainsFunc(block.Body().AsModuleBlock().Statements.Nodes, func(statement *shimast.Node) bool {
+			return statement.Kind == shimast.KindImportEqualsDeclaration &&
+				statement.ModifierFlags()&shimast.ModifierFlagsExport != noFlags
 		})
 }
 
@@ -156,7 +214,7 @@ func takesMembers(object *shimast.Node) bool {
 // only in another object than the holder of the member that is called.
 func (analyzer *Analyzer) isInOther(member memberFunction, name string, holder *shimast.Node) bool {
 	return holder != nil && member.unnamed && !analyzer.canBeWrittenInto(member, holder) &&
-		!analyzer.isCopied(name, holder)
+		(member.isConcealed() || !analyzer.isCopied(name, holder))
 }
 
 // heldFunctions are the functions that a member of one object can run.
@@ -177,8 +235,8 @@ type heldFunctions struct {
 func (analyzer *Analyzer) behindHolder(
 	behind *namedFunctions, name string, holder *shimast.Node,
 ) heldFunctions {
-	if behind.elsewhere == nil || holder == nil || analyzer.memberIndex().moves || takesMembers(holder) ||
-		analyzer.isCopied(name, holder) {
+	if behind.elsewhere == nil || holder == nil || analyzer.takesMembers(holder) ||
+		analyzer.isCopied(name, holder) || analyzer.getsConcealed(analyzer.typeOfObject(holder), holder) {
 		return heldFunctions{namedFunctions: behind, holder: nil, inHolder: nil, apart: false}
 	}
 
@@ -190,6 +248,15 @@ func (analyzer *Analyzer) behindHolder(
 	}
 
 	return held
+}
+
+// without leaves out of some functions those that behindHolder left out.
+func (index *memberIndex) without(held heldFunctions, functions []memberFunction) []memberFunction {
+	if !held.apart {
+		return functions
+	}
+
+	return slices.DeleteFunc(slices.Clone(functions), index.isInKnownObject)
 }
 
 // whenRun does what follows from a value in a member that a call of the member can run.
@@ -225,6 +292,8 @@ func (analyzer *Analyzer) collectConcealed() {
 			write.follows()
 		}
 	}
+
+	index.concealed = nil
 }
 
 // collectValue adds the function a member gets as its value.
@@ -233,10 +302,6 @@ func (analyzer *Analyzer) collectValue(target writtenMember, kind memberKind, va
 		member := projectMember(analyzer.functionValue(value))
 		member.uncallable = !analyzer.holdsFunction(value)
 
-		if target.name == anyName && kind == calledMember {
-			member.into, member.unnamed, member.text = target.into, true, target.text
-		}
-
 		analyzer.addWritten(target, kind, member)
 	})
 }
@@ -244,29 +309,50 @@ func (analyzer *Analyzer) collectValue(target writtenMember, kind memberKind, va
 // addWritten adds a function that a function of the library puts into a
 // member. What a getter gives runs when the member is called.
 func (analyzer *Analyzer) addWritten(target writtenMember, kind memberKind, member memberFunction) {
-	analyzer.effects.members.add(target.name, kind, target.holding(member))
+	placed := target.holding(member)
+	if kind == calledMember {
+		placed = target.called(member)
+	}
 
-	if kind == getterMember && target.name != anyName &&
-		(member.declaration == nil || analyzer.givesFunction(member.declaration)) {
-		analyzer.effects.members.add(target.name, calledMember, target.holding(unknownMember()))
+	analyzer.effects.members.add(target.name, kind, placed)
+
+	if kind == getterMember && (member.declaration == nil || analyzer.givesFunction(member.declaration)) {
+		analyzer.effects.members.add(target.name, calledMember, target.called(unknownMember()))
 	}
 }
 
 // collectEntries adds what Object.fromEntries puts into the object that it makes.
 func (analyzer *Analyzer) collectEntries(call *shimast.Node, entries []*shimast.Node) {
+	concealed := !analyzer.holdsCallable(call)
+
 	add := func() {
 		member := unknownMember()
 		member.into, member.unnamed = analyzer.checker.GetTypeAtLocation(call), true
-		member.text = analyzer.keysAreTexts(entries)
+		member.text, member.uncallable = analyzer.keysAreTexts(entries), concealed
 		analyzer.effects.members.add(anyName, calledMember, member)
 	}
 
-	if analyzer.holdsCallable(call) {
+	if !concealed {
 		add()
-	} else {
+	} else if analyzer.holdsObject(call) {
 		index := analyzer.effects.members
 		index.concealed = append(index.concealed, concealedWrite{value: call, follows: add})
 	}
+}
+
+// holdsObject reports whether a value under a text of a dictionary can be an object: a
+// number is no function, whatever its type hides.
+func (analyzer *Analyzer) holdsObject(dictionary *shimast.Node) bool {
+	indexed := shimchecker.Checker_getIndexInfosOfType(
+		analyzer.checker, analyzer.checker.GetTypeAtLocation(dictionary))
+
+	for _, values := range indexed {
+		if analyzer.isObjectType(values.ValueType()) {
+			return true
+		}
+	}
+
+	return len(indexed) == settings.EmptyLength
 }
 
 // collectWrittenMember adds the function that an assignment puts in the place
@@ -282,11 +368,9 @@ func (analyzer *Analyzer) collectWrittenMember(access *shimast.Node) {
 	analyzer.rebasesByMember(access.Expression(), name, value)
 
 	switch {
-	case name == prototypeName:
-		analyzer.effects.members.moves = true
-	case known || !analyzer.isPosition(access):
-		analyzer.collectAssignedValue(access, value, name)
+	case name == prototypeName, !known && analyzer.isPosition(access):
 	default:
+		analyzer.collectAssignedValue(access, value, name)
 	}
 }
 

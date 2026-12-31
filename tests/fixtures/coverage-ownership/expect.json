@@ -108,7 +108,7 @@
           "shared is passed to changeWhileReplaced, which runs code that can change shared"
         ],
         "file": "src/class-written-into-a-member.ts",
-        "line": 36
+        "line": 39
       },
       {
         "code": "CP403",

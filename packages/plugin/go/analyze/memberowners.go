@@ -80,7 +80,7 @@ func (analyzer *Analyzer) candidatesFor(key memberKey, receiver *shimchecker.Typ
 
 	behind := analyzer.placed(functions, asked.ofArray)
 	if len(behind.written) > settings.EmptyLength {
-		behind.elsewhere = analyzer.placed(slices.DeleteFunc(functions, isInKnownObject), asked.ofArray)
+		behind.elsewhere = analyzer.placed(slices.DeleteFunc(functions, index.isInKnownObject), asked.ofArray)
 	}
 
 	index.behind[asked] = behind
@@ -97,7 +97,7 @@ func (analyzer *Analyzer) placed(functions []memberFunction, inArrays bool) *nam
 	for _, member := range functions {
 		behind.add(member, analyzer.placeOf(member, inArrays))
 
-		if isInKnownObject(member) {
+		if analyzer.memberIndex().isInKnownObject(member) {
 			behind.written[member.object] = append(behind.written[member.object], member)
 		}
 	}
@@ -108,9 +108,9 @@ func (analyzer *Analyzer) placed(functions []memberFunction, inArrays bool) *nam
 }
 
 // isInKnownObject reports whether the project writes a function under a name that is not
-// known into an object that is.
-func isInKnownObject(member memberFunction) bool {
-	return member.unnamed && member.object != nil
+// known into an object that is, and into no other one that the project moves members to.
+func (index *memberIndex) isInKnownObject(member memberFunction) bool {
+	return member.unnamed && member.object != nil && !index.movesInto(member)
 }
 
 func (behind *namedFunctions) add(member memberFunction, place memberPlace) {
@@ -131,7 +131,7 @@ func (analyzer *Analyzer) fittingMembers(functions []memberFunction, receiver *s
 			made = analyzer.typeOfOwner(ownerOf(member))
 		}
 
-		return !analyzer.canBeUnderType(made, receiver)
+		return !analyzer.canReach(member, made, receiver)
 	})
 }
 

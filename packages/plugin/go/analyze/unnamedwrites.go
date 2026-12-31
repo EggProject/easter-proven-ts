@@ -102,7 +102,7 @@ func (analyzer *Analyzer) keysAreTexts(arguments []*shimast.Node) bool {
 // only under a symbol. The steps of an iterator have texts as names, but only a
 // function under a symbol gives an iterator of the project.
 func (index *memberIndex) runsUnderSymbol(kind memberKind) bool {
-	switch kind &^ onlyPlaced {
+	switch kind.run() {
 	case iteratorMember, instanceMember:
 		return true
 	case nextMember:
@@ -124,7 +124,7 @@ func (index *memberIndex) givesIterators() bool {
 // name.
 func (analyzer *Analyzer) canHaveUnnamed(member memberFunction, name string, receiver *shimchecker.Type) bool {
 	return member.fitsName(name) &&
-		(!member.unnamed || member.into == nil || analyzer.canBeUnderType(member.into, receiver))
+		(!member.unnamed || member.into == nil || analyzer.canReach(member, member.into, receiver))
 }
 
 // fitsName reports whether a member with a name can be the function: one that was
@@ -148,18 +148,16 @@ type retyping struct {
 // the other, an assertion or a copy gives its members to another object, or a type
 // predicate or the type any hides what it is.
 func (analyzer *Analyzer) canBeUnderType(made, seen *shimchecker.Type) bool {
-	index := analyzer.memberIndex()
+	return analyzer.memberIndex().moves || analyzer.isSeenAs(made, seen)
+}
 
-	asked := typePair{first: made, second: seen}
-	if known, found := index.underType[asked]; found {
-		return known
+// canReach is canBeUnderType for the object that a function is written into.
+func (analyzer *Analyzer) canReach(member memberFunction, made, seen *shimchecker.Type) bool {
+	if !member.isConcealed() {
+		return analyzer.canBeUnderType(made, seen)
 	}
 
-	under := index.moves || analyzer.canBeOneObject(made, seen) || analyzer.isUntyped(seen) ||
-		analyzer.isRetyped(made, seen) || analyzer.isRetyped(seen, made)
-	index.underType[asked] = under
-
-	return under
+	return analyzer.isSeenAs(made, seen) || analyzer.getsConcealed(seen, nil)
 }
 
 // isUntyped reports whether a value of the type any, or one that a type predicate

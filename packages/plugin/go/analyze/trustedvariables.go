@@ -422,7 +422,7 @@ func (analyzer *Analyzer) getsNewValues(call, given *shimast.Node) bool {
 
 func (analyzer *Analyzer) standardCallKeeps(call, given *shimast.Node) bool {
 	function := standardFunctionOf(analyzer.checker.GetResolvedSignature(call).Declaration())
-	if analyzer.hasMember(memberKey{name: function.name, kind: calledMember}) {
+	if analyzer.canBeReplaced(calleeOf(call), function.name) {
 		return false
 	}
 
