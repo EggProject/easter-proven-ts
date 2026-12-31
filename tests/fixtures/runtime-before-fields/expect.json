@@ -1,0 +1,66 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "main.js",
+      "returns": "ContractViolation, count 0",
+      "expression": "(() => { module.shared.count = 0; let made; try { made = new module.Direct(\"2\").saved; } catch (error) { made = error.name; } return `${made}, count ${module.shared.count}`; })()"
+    },
+    {
+      "module": "main.js",
+      "returns": "2, count 2",
+      "expression": "(() => { module.shared.count = 0; let made; try { made = new module.Direct(2).saved; } catch (error) { made = error.name; } return `${made}, count ${module.shared.count}`; })()"
+    },
+    {
+      "module": "main.js",
+      "returns": "ContractViolation, count 0",
+      "expression": "(() => { module.shared.count = 0; let made; try { made = new module.ByMethod(\"2\").saved; } catch (error) { made = error.name; } return `${made}, count ${module.shared.count}`; })()"
+    },
+    {
+      "module": "main.js",
+      "returns": "1, count 2",
+      "expression": "(() => { module.shared.count = 0; let made; try { made = new module.ByMethod(2).saved; } catch (error) { made = error.name; } return `${made}, count ${module.shared.count}`; })()"
+    },
+    {
+      "module": "main.js",
+      "returns": "ContractViolation, count 0",
+      "expression": "(() => { module.shared.count = 0; let made; try { made = new module.Optional(\"2\").saved; } catch (error) { made = error.name; } return `${made}, count ${module.shared.count}`; })()"
+    },
+    {
+      "module": "main.js",
+      "returns": "2, count 2",
+      "expression": "(() => { module.shared.count = 0; let made; try { made = new module.Optional(2).saved; } catch (error) { made = error.name; } return `${made}, count ${module.shared.count}`; })()"
+    },
+    {
+      "module": "main.js",
+      "returns": "ContractViolation, count 0",
+      "expression": "(() => { module.shared.count = 0; let made; try { made = new module.PrivateBesideField(\"2\").sum(); } catch (error) { made = error.name; } return `${made}, count ${module.shared.count}`; })()"
+    },
+    {
+      "module": "main.js",
+      "returns": "4, count 2",
+      "expression": "(() => { module.shared.count = 0; let made; try { made = new module.PrivateBesideField(2).sum(); } catch (error) { made = error.name; } return `${made}, count ${module.shared.count}`; })()"
+    },
+    {
+      "module": "main.js",
+      "returns": "ContractViolation, count 0",
+      "expression": "(() => { module.shared.count = 0; let made; try { made = new module.Derived(\"2\").saved; } catch (error) { made = error.name; } return `${made}, count ${module.shared.count}`; })()"
+    },
+    {
+      "module": "main.js",
+      "returns": "2, count 2",
+      "expression": "(() => { module.shared.count = 0; let made; try { made = new module.Derived(2).saved; } catch (error) { made = error.name; } return `${made}, count ${module.shared.count}`; })()"
+    },
+    {
+      "module": "main.js",
+      "returns": 4,
+      "expression": "new module.Optional().saved"
+    }
+  ]
+}

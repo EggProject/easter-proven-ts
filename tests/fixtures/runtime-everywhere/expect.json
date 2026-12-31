@@ -78,6 +78,171 @@
       "throws": "ContractViolation",
       "message": "callDouble parameter value",
       "expression": "module.callDouble(NaN)"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "ContractViolation, last 0, count 0",
+      "expression": "((registry) => { let kept; try { kept = new module.Priced(-1, registry).amount; } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "2, last 2, count 0",
+      "expression": "((registry) => { let kept; try { kept = new module.Priced(2, registry).amount; } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "ContractViolation, last 0, count 0",
+      "expression": "((registry) => { let kept; try { kept = new module.PricedWithFields(-1, registry).price; } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "2, last 2, count 0",
+      "expression": "((registry) => { let kept; try { kept = new module.PricedWithFields(2, registry).price; } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "ContractViolation, last 0, count 0",
+      "expression": "((registry) => { let kept; try { kept = new module.PricedWithDirective(-1, registry).amount; } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "2, last 2, count 0",
+      "expression": "((registry) => { let kept; try { kept = new module.PricedWithDirective(2, registry).amount; } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "ContractViolation, last 0, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.defaulted(-1, registry); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "2, last 2, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.defaulted(2, registry); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "ContractViolation, last 0, count 0",
+      "expression": "((registry) => { let kept; try { kept = new module.Kept(-1, registry).kept; } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "2, last 2, count 0",
+      "expression": "((registry) => { let kept; try { kept = new module.Kept(2, registry).kept; } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "ContractViolation, last 0, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.arrow(-1, registry); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "2, last 2, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.arrow(2, registry); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "resolves": "ContractViolation, last 0, count 0",
+      "expression": "((registry) => module.later(-1, registry).then((kept) => `${kept}, last ${registry.last}, count ${registry.count}`, (error) => `${error.name}, last ${registry.last}, count ${registry.count}`))({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "resolves": "2, last 2, count 0",
+      "expression": "((registry) => module.later(2, registry).then((kept) => `${kept}, last ${registry.last}, count ${registry.count}`, (error) => `${error.name}, last ${registry.last}, count ${registry.count}`))({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "ContractViolation, last 0, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.inPattern(-1, registry, {}); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "2, last 2, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.inPattern(2, registry, {}); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "ContractViolation, last 0, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.besideInPattern(registry, { price: -1 }); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "2, last 2, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.besideInPattern(registry, { price: 2 }); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "ContractViolation, last 0, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.nested(registry, { price: -1 }); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "2, last 2, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.nested(registry, { price: 2 }); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "ContractViolation, last 0, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.wholePattern(-1, registry); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "2, last 2, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.wholePattern(2, registry); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "ContractViolation, last 0, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.unrelated(-1, registry); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "3, last 0, count 1",
+      "expression": "((registry) => { let kept; try { kept = module.unrelated(2, registry); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "ContractViolation, last 0, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.chained(registry, -1); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "2, last 2, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.chained(registry, 2); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "ContractViolation, last 0, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.optionalBefore(registry, -1); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "2, last 2, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.optionalBefore(registry, 2); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "ContractViolation, last 0, count 0",
+      "expression": "((registry) => { let kept; try { kept = module.computedKey(-1, registry, { kept: 4 }); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": "4, last 0, count 1",
+      "expression": "((registry) => { let kept; try { kept = module.computedKey(2, registry, { kept: 4 }); } catch (error) { kept = error.name; } return `${kept}, last ${registry.last}, count ${registry.count}`; })({ last: 0, count: 0 })"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": 5,
+      "expression": "module.defaulted(2, { last: 0, count: 0 }, 5)"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": 2,
+      "expression": "module.defaulted.length"
+    },
+    {
+      "module": "before-the-body.js",
+      "returns": 3,
+      "expression": "module.optionalBefore({ last: 0, count: 0 })"
     }
   ]
 }

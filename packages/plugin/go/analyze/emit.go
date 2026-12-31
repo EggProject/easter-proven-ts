@@ -194,59 +194,6 @@ func (edits *fileEdits) exitHelper(returns returnTypeContracts) string {
 	return edits.prefix + checkHelper
 }
 
-// entryChecks renders the check of every parameter whose declared type has
-// a condition.
-func (analyzer *Analyzer) entryChecks(edits *fileEdits, functionNode *shimast.Node, name string) []string {
-	var entry []string
-
-	for _, parameter := range functionNode.Parameters() {
-		if isPattern(parameter.Name()) && parameter.Type() != nil {
-			entry = append(entry, analyzer.patternChecks(edits, parameter, name)...)
-
-			continue
-		}
-
-		if call, checked := analyzer.entryCheck(edits, parameter, name); checked {
-			entry = append(entry, call)
-		}
-	}
-
-	return entry
-}
-
-// entryCheck renders the check of a parameter whose declared type has a
-// condition, or reports false.
-func (analyzer *Analyzer) entryCheck(edits *fileEdits, parameter *shimast.Node, name string) (string, bool) {
-	parameterDeclaration := parameter.AsParameterDeclaration()
-	if parameterDeclaration.Type == nil || parameter.Name() == nil ||
-		parameter.Name().Kind != shimast.KindIdentifier || analyzer.isUnusedReceiver(parameter) {
-		return "", false
-	}
-
-	parameterShape := analyzer.shapeOf(parameterDeclaration.Type)
-	if parameterShape.kind == shapeScalar && parameterShape.contract.DefinitionError != nil {
-		return "", false
-	}
-
-	parameterName := parameter.Name().Text()
-
-	call := edits.checkCall(
-		parameterShape,
-		parameterName,
-		name+" parameter "+parameterName,
-		analyzer.location(edits.file, parameter),
-	)
-	if call == "" {
-		return "", false
-	}
-
-	if parameterDeclaration.QuestionToken != nil {
-		return settings.OpenParenthesis + parameterName + " === undefined || " + call + settings.CloseParenthesis, true
-	}
-
-	return call, true
-}
-
 // isUnusedReceiver reports whether a parameter is this: void, also through an alias. It says that the
 // function does not use this, and any object can be there.
 func (analyzer *Analyzer) isUnusedReceiver(parameter *shimast.Node) bool {
@@ -267,9 +214,9 @@ func (analyzer *Analyzer) instrumentBlock(
 	if len(entry) > settings.EmptyLength {
 		checks := strings.Join(entry, endStatement) + ";"
 
-		if first := statementBeforeChecks(functionNode); first != nil {
+		if last := lastDirective(body); last != nil {
 			// The semicolon ends a statement that is written without one.
-			edits.insert(first.End(), endStatement+checks)
+			edits.insert(last.End(), endStatement+checks)
 		} else {
 			edits.insert(skipTrivia(edits.file.Text(), body.Pos())+len("{"), " "+checks)
 		}
@@ -311,35 +258,20 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 	}
 }
 
-// statementBeforeChecks is the last statement of a function that has to stay
-// before the checks, or nil: a directive such as "use server", which counts only
-// before every other statement, or a leading super(...) call.
-func statementBeforeChecks(functionNode *shimast.Node) *shimast.Node {
+// lastDirective is the last directive of a function, such as "use server", or nil. It stays before the
+// checks, because it counts only before every other statement.
+func lastDirective(body *shimast.Node) *shimast.Node {
 	var last *shimast.Node
 
-	for _, statement := range functionNode.Body().AsBlock().Statements.Nodes {
-		switch {
-		case isDirective(statement):
-			last = statement
-		case functionNode.Kind == shimast.KindConstructor && isSuperCall(statement):
-			return statement
-		default:
-			return last
+	for _, statement := range body.AsBlock().Statements.Nodes {
+		if !isDirective(statement) {
+			break
 		}
+
+		last = statement
 	}
 
 	return last
-}
-
-func isSuperCall(node *shimast.Node) bool {
-	if node.Kind != shimast.KindExpressionStatement {
-		return false
-	}
-
-	expression := node.AsExpressionStatement().Expression
-
-	return expression.Kind == shimast.KindCallExpression &&
-		expression.AsCallExpression().Expression.Kind == shimast.KindSuperKeyword
 }
 
 func (analyzer *Analyzer) wrapReturns(
