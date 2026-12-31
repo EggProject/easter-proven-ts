@@ -2223,3 +2223,35 @@ export function f(from: Iterable<number>): number { let n = 0; for (const value 
 === equal behind a step that is skipped
 want: [CP200]
 export function f(from: () => boolean): number { let n = 0; while (true) { n += 1; if (from()) { continue; } if (n === 10) { break; } } return n; }
+
+=== limited part of a generator that adds
+want: during the traversal, and every added element is read too
+const list: number[] = [1];
+function* adding(): Generator<number, void> { while (true) { list.push(1); yield 1; } }
+export function f(): number { let n = 0; for (const x of list.values().flatMap((v: number): IteratorObject<number, unknown, unknown> => adding().take(3))) { n += 1; } return n; }
+
+=== limited part with a function that adds
+want: during the traversal, and every added element is read too
+function* numbers(): Generator<number, void> { let at = 0; while (true) { yield at; at += 1; } }
+export function f(list: number[]): number { let n = 0; for (const x of list.values().flatMap((v: number): IteratorObject<number, unknown, unknown> => numbers().map((y: number): number => { list.push(y); return y; }).take(3))) { n += 1; } return n; }
+
+=== limited part with a named function that adds
+want: during the traversal, and every added element is read too
+const list: number[] = [1];
+function* numbers(): Generator<number, void> { let at = 0; while (true) { yield at; at += 1; } }
+function more(y: number): number { list.push(y); return y; }
+export function f(): number { let n = 0; for (const x of list.values().flatMap((v: number): IteratorObject<number, unknown, unknown> => numbers().map(more).take(3))) { n += 1; } return n; }
+
+=== limited part of a generator that adds at its end
+want: during the traversal, and every added element is read too
+const list: number[] = [1];
+function* numbers(): Generator<number, void> { let at = 0; try { while (true) { yield at; at += 1; } } finally { list.push(1); } }
+export function f(): number { let n = 0; for (const x of list.values().flatMap((v: number): IteratorObject<number, unknown, unknown> => numbers().take(3))) { n += 1; } return n; }
+
+=== limited part of made elements that add
+want: during the traversal, and every added element is read too
+const list: number[] = [1];
+function* numbers(): Generator<number, void> { let at = 0; while (true) { yield at; at += 1; } }
+class Adding { *[Symbol.iterator](): Generator<number, void> { list.push(1); yield 1; } }
+const adding = new Adding();
+export function f(): number { let n = 0; for (const x of list.values().flatMap((v: number): IteratorObject<number, unknown, unknown> => numbers().flatMap((y: number): Adding => adding).take(3))) { n += 1; } return n; }

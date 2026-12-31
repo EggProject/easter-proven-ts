@@ -1157,3 +1157,14 @@ export function f(): number { let n = 10; while (true) { n -= 1; if (n === 0) { 
 
 === equal behind the step of an endless source
 export function f(from: Iterable<number>): number { let n = 0; for (const value of from) { n += 1; if (n === 10) { break; } } return n; }
+
+=== limited part of a generator
+function* numbers(): Generator<number, void> { let at = 0; while (true) { yield at; at += 1; } }
+export function f(list: number[]): number { let n = 0; for (const x of list.values().flatMap((v: number): IteratorObject<number, unknown, unknown> => numbers().take(3))) { n += 1; } return n; }
+
+=== limited part of a changed generator
+function* numbers(): Generator<number, void> { let at = 0; while (true) { yield at; at += 1; } }
+export function f(list: number[]): number { let n = 0; for (const x of list.values().flatMap((v: number): IteratorObject<number, unknown, unknown> => numbers().map((y: number): number => y + 1).take(3))) { n += 1; } return n; }
+
+=== limited part of another list
+export function f(list: number[], other: number[]): number { let n = 0; for (const x of list.values().flatMap((v: number): IteratorObject<number, unknown, unknown> => other.values().take(3))) { n += 1; } return n; }

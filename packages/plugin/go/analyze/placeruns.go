@@ -471,7 +471,8 @@ func (analyzer *Analyzer) libraryCall(call *shimast.Node) string {
 
 // belongsToOwner reports whether a member of the library that changes its object stands on an
 // object of the type that has it. In tools.add(1) with { add: all.add.bind(all) } the checker
-// finds Set.add too, and it changes another object than tools.
+// finds Set.add too, and it changes another object than tools. A generator that is called there and the
+// iterator that list.values() makes have the methods of IteratorObject from the library.
 func (analyzer *Analyzer) belongsToOwner(callee *shimast.Node, name string) bool {
 	callee = skipOuter(callee)
 	if !isMemberAccess(callee) {
@@ -481,7 +482,8 @@ func (analyzer *Analyzer) belongsToOwner(callee *shimast.Node, name string) bool
 	owner, method, _ := strings.Cut(name, memberSeparator)
 	object := analyzer.checker.GetTypeAtLocation(callee.Expression())
 
-	return accessedName(callee) != nil && accessedName(callee).Text() == method && analyzer.isCollectionType(object) ||
+	return accessedName(callee) != nil && accessedName(callee).Text() == method &&
+		(analyzer.isCollectionType(object) || analyzer.makesIterator(callee.Expression())) ||
 		!slices.ContainsFunc(presentMembers(object), func(member *shimchecker.Type) bool {
 			symbol := member.Symbol()
 

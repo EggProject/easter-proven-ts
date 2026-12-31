@@ -672,12 +672,34 @@ func (growth *growthSearch) inFunctionOfLibrary(call *shimast.Node) {
 		return
 	}
 
-	if name := growth.analyzer.libraryCall(call); name == "" || runsGenerator(name) ||
-		!growth.analyzer.takesKnownArguments(call) {
+	if name := growth.analyzer.libraryCall(call); name == "" ||
+		runsGenerator(name) && !growth.analyzer.derivesShown(call) || !growth.analyzer.takesKnownArguments(call) {
 		growth.inUnknown(call)
 	} else {
 		growth.inPlace(call, name)
 	}
+}
+
+// derivesShown reports whether a call such as numbers().take(3) makes an iterator over a generator or a
+// list that is written in front of it. The search reads the code of its steps there: the body of the
+// generator and the functions given on the way
+// (https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-iterator.prototype.take). A step
+// of flatMap also reads what its function gives, which can be made at another place.
+func (analyzer *Analyzer) derivesShown(call *shimast.Node) bool {
+	return slices.ContainsFunc([]string{mapMethod, filterMethod, takeMethod}, func(method string) bool {
+		source := analyzer.receiverOf(call, method)
+		if source == nil {
+			return false
+		}
+
+		return analyzer.makesIterator(source) || analyzer.derivesShown(source)
+	})
+}
+
+// makesIterator reports whether an expression calls a generator of the project, or gives the iterator
+// of the library over a list, a Set or a Map.
+func (analyzer *Analyzer) makesIterator(expression *shimast.Node) bool {
+	return analyzer.calledGenerator(skipOuter(expression)) != nil || analyzer.givesListIterator(expression)
 }
 
 // stepsList reports whether a call is a step of an iterator that the library makes there over a list, a
