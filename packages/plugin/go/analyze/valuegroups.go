@@ -164,8 +164,6 @@ type groupReader struct {
 	// and closes when that is one of a function around it.
 	rebinds bool
 	closes  bool
-	// yields is set when the caller runs in the middle of the body.
-	yields bool
 	// hands is set when the body runs a function it gets as an argument, and
 	// reassigns when a parameter can stand for another value than the argument.
 	hands     bool
@@ -181,7 +179,7 @@ func (analyzer *Analyzer) groupsOf(scope *shimast.Node) *groupReader {
 		receiver: newValueGroup(), parameters: nil, further: newValueGroup(), outside: newValueGroup(),
 		readers: nil, others: false, gives: false, throws: false, rebinds: false,
 		thrown: newValueGroup(), catches: nil, containers: map[*valueGroup][]*valueGroup{}, awaits: nil,
-		closes: false, yields: false, hands: false, reassigns: false,
+		closes: false, hands: false, reassigns: false,
 	}
 	reader.outside.outside = true
 	reader.thrown.thrown = true
@@ -326,7 +324,7 @@ func (reader *groupReader) disturbance() disturbance {
 		handed := entered[index].root().handed
 		value.held = value.held || handed
 		// Whoever holds it can write it when other code runs.
-		value.changed = value.changed || handed || value.held && (result.others || reader.yields)
+		value.changed = value.changed || handed || value.held && result.others
 	}
 
 	reader.changesOwner(&result)

@@ -1,0 +1,708 @@
+=== generator break fact
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { void one; break; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== generator break fact, harmless
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally {} }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { void one; break; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== generator break fact in loop, harmless
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally {} }
+function f(order: Item): PositiveOrZeroNumber { for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { break; } } return order.price >= 0 && Number.isFinite(order.price) ? 1 : 0; }
+export function use(): number { return f({ price: 1 }); }
+
+=== generator break then trust
+want: [CP200] Contract not proven for return value of f
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+function f(order: Item): PositiveOrZeroNumber { let good: boolean = false; for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { good = true; break; } } if (good) { return order.price; } return 0; }
+export function use(): number { return f({ price: 1 }); }
+
+=== generator continue outer, harmless
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally {} }
+function f(order: Item): PositiveOrZeroNumber { outer: for (const two of [1]) { void two; if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { void one; continue outer; } } return order.price >= 0 && Number.isFinite(order.price) ? order.price : 0; }
+export function use(): number { return f({ price: 1 }); }
+
+=== generator break outer
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } outer: for (const two of [1]) { void two; for (const one of steps(order)) { void one; break outer; } } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== generator break outer, harmless
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally {} }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } outer: for (const two of [1]) { void two; for (const one of steps(order)) { void one; break outer; } } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== generator throw
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } try { for (const one of steps(order)) { void one; throw new Error("x"); } } catch { return order.price; } return 0; }
+export function use(): number { return f({ price: 1 }); }
+
+=== generator pattern
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const [one] = steps(order); void one; return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== generator pattern, harmless
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally {} }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const [one] = steps(order); void one; return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== generator assigned pattern
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } let one: number | undefined = 0; [one] = steps(order); void one; return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== generator assigned pattern, harmless
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally {} }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } let one: number | undefined = 0; [one] = steps(order); void one; return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== generator return object
+want: [CP403] order is returned, and steps(order)
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+function f(): Good { const order: Item = { price: 1 }; for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== generator return object, harmless
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally {} }
+function f(): Good { const order: Item = { price: 1 }; for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== generator return outer loop
+want: [CP403] order is returned, and steps(order)
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+function f(): Good { const order: Item = { price: 1 }; for (const two of [1]) { void two; for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== generator return outer loop, harmless
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally {} }
+function f(): Good { const order: Item = { price: 1 }; for (const two of [1]) { void two; for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== generator return var
+want: [CP403] order is returned, and all
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+function f(): Good { const order: Item = { price: 1 }; const all = steps(order); for (const one of all) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== generator return var, harmless
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally {} }
+function f(): Good { const order: Item = { price: 1 }; const all = steps(order); for (const one of all) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== generator return in try
+want: [CP403] order is returned, and steps(order)
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+function f(): Good { const order: Item = { price: 1 }; try { for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } } finally { void 0; } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== generator return in try, harmless
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally {} }
+function f(): Good { const order: Item = { price: 1 }; try { for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } } finally { void 0; } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== generator return holder
+want: [CP403] order is returned, and all.inner
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+function f(): Good { const order: Item = { price: 1 }; const all = { inner: steps(order) }; for (const one of all.inner) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== generator return holder, harmless
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally {} }
+function f(): Good { const order: Item = { price: 1 }; const all = { inner: steps(order) }; for (const one of all.inner) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== self break fact
+want: [CP100] Contract violated: return value of f
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { order.price = -1; return { done: true, value: 1 }; } }; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { void one; break; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== self break fact, harmless
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { return { done: true, value: 1 }; } }; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { void one; break; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== self break fact in loop, harmless
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { return { done: true, value: 1 }; } }; }
+function f(order: Item): PositiveOrZeroNumber { for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { break; } } return order.price >= 0 && Number.isFinite(order.price) ? 1 : 0; }
+export function use(): number { return f({ price: 1 }); }
+
+=== self break then trust
+want: [CP200] Contract not proven for return value of f
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { order.price = -1; return { done: true, value: 1 }; } }; }
+function f(order: Item): PositiveOrZeroNumber { let good: boolean = false; for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { good = true; break; } } if (good) { return order.price; } return 0; }
+export function use(): number { return f({ price: 1 }); }
+
+=== self continue outer, harmless
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { return { done: true, value: 1 }; } }; }
+function f(order: Item): PositiveOrZeroNumber { outer: for (const two of [1]) { void two; if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { void one; continue outer; } } return order.price >= 0 && Number.isFinite(order.price) ? order.price : 0; }
+export function use(): number { return f({ price: 1 }); }
+
+=== self break outer
+want: [CP100] Contract violated: return value of f
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { order.price = -1; return { done: true, value: 1 }; } }; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } outer: for (const two of [1]) { void two; for (const one of steps(order)) { void one; break outer; } } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== self break outer, harmless
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { return { done: true, value: 1 }; } }; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } outer: for (const two of [1]) { void two; for (const one of steps(order)) { void one; break outer; } } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== self throw
+want: [CP100] Contract violated: return value of f
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { order.price = -1; return { done: true, value: 1 }; } }; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } try { for (const one of steps(order)) { void one; throw new Error("x"); } } catch { return order.price; } return 0; }
+export function use(): number { return f({ price: 1 }); }
+
+=== self throw, harmless
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { return { done: true, value: 1 }; } }; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } try { for (const one of steps(order)) { void one; throw new Error("x"); } } catch { return order.price; } return 0; }
+export function use(): number { return f({ price: 1 }); }
+
+=== self pattern
+want: [CP100] Contract violated: return value of f
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { order.price = -1; return { done: true, value: 1 }; } }; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const [one] = steps(order); void one; return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== self pattern, harmless
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { return { done: true, value: 1 }; } }; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const [one] = steps(order); void one; return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== self assigned pattern
+want: [CP100] Contract violated: return value of f
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { order.price = -1; return { done: true, value: 1 }; } }; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } let one: number | undefined = 0; [one] = steps(order); void one; return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== self assigned pattern, harmless
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { return { done: true, value: 1 }; } }; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } let one: number | undefined = 0; [one] = steps(order); void one; return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== self return object
+want: [CP403] order goes into the result of f, and parameter order of steps
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { order.price = -1; return { done: true, value: 1 }; } }; }
+function f(): Good { const order: Item = { price: 1 }; for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== self return object, harmless
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { return { done: true, value: 1 }; } }; }
+function f(): Good { const order: Item = { price: 1 }; for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== self return outer loop
+want: [CP403] order goes into the result of f, and parameter order of steps
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { order.price = -1; return { done: true, value: 1 }; } }; }
+function f(): Good { const order: Item = { price: 1 }; for (const two of [1]) { void two; for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== self return outer loop, harmless
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { return { done: true, value: 1 }; } }; }
+function f(): Good { const order: Item = { price: 1 }; for (const two of [1]) { void two; for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== self return var
+want: [CP403] order goes into the result of f, and parameter order of steps
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { order.price = -1; return { done: true, value: 1 }; } }; }
+function f(): Good { const order: Item = { price: 1 }; const all = steps(order); for (const one of all) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== self return var, harmless
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { return { done: true, value: 1 }; } }; }
+function f(): Good { const order: Item = { price: 1 }; const all = steps(order); for (const one of all) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== self return in try
+want: [CP403] order goes into the result of f, and parameter order of steps
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { order.price = -1; return { done: true, value: 1 }; } }; }
+function f(): Good { const order: Item = { price: 1 }; try { for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } } finally { void 0; } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== self return in try, harmless
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { return { done: true, value: 1 }; } }; }
+function f(): Good { const order: Item = { price: 1 }; try { for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } } finally { void 0; } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== self return holder
+want: [CP403] order goes into the result of f, and parameter order of steps
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { order.price = -1; return { done: true, value: 1 }; } }; }
+function f(): Good { const order: Item = { price: 1 }; const all = { inner: steps(order) }; for (const one of all.inner) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== self return holder, harmless
+function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { return { done: true, value: 1 }; } }; }
+function f(): Good { const order: Item = { price: 1 }; const all = { inner: steps(order) }; for (const one of all.inner) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== yield* closes
+want: [CP403] order is returned, and outer(order)
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+function* outer(order: Item): Generator<number, void, unknown> { yield* steps(order); }
+function f(): Good { const order: Item = { price: 1 }; for (const one of outer(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== yield* closes, harmless
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally {} }
+function* outer(order: Item): Generator<number, void, unknown> { yield* steps(order); }
+function f(): Good { const order: Item = { price: 1 }; for (const one of outer(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== async close
+want: [CP403] order is returned, and steps(order)
+async function* steps(order: Item): AsyncGenerator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+async function f(): Promise<Good> { const order: Item = { price: 1 }; for await (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export async function use(): Promise<number> { return (await f()).price; }
+
+=== async close, harmless
+async function* steps(order: Item): AsyncGenerator<number, void, unknown> { try { yield 1; } finally {} }
+async function f(): Promise<Good> { const order: Item = { price: 1 }; for await (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export async function use(): Promise<number> { return (await f()).price; }
+
+=== hidden mutable alias
+want: [CP100] Contract violated: return value.price of f
+function* steps(order: Item): Generator<number, void, unknown> { yield 1; order.price = -1; yield 2; }
+function f(): Good { const order: Item = { price: 1 }; const all = steps(order); all.next(); if (order.price >= 0 && Number.isFinite(order.price)) { const kept: Good = order; all.next(); return kept; } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== return with finally next
+want: [CP403] order is returned, and all.next()
+function* steps(order: Item): Generator<number, void, unknown> { yield 1; order.price = -1; yield 2; }
+function f(): Good { const order: Item = { price: 1 }; const all = steps(order); all.next(); if (order.price >= 0 && Number.isFinite(order.price)) { try { return order; } finally { all.next(); } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== return with finally return()
+want: [CP403] order is returned, and all.return()
+function* steps(order: Item): Generator<number, void, unknown> { yield 1; order.price = -1; yield 2; }
+function f(): Good { const order: Item = { price: 1 }; const all = steps(order); all.next(); if (order.price >= 0 && Number.isFinite(order.price)) { try { return order; } finally { all.return(); } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== spread
+want: [CP403] order is returned, and all
+function* steps(order: Item): Generator<number, void, unknown> { yield 1; order.price = -1; yield 2; }
+function f(): Good { const order: Item = { price: 1 }; const all = steps(order); if (order.price >= 0 && Number.isFinite(order.price)) { try { return order; } finally { const x: number[] = [...all]; void x; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== escape iterator
+want: [CP401] order is used after it was moved into kept, a variable declared outside this function
+function* steps(order: Item): Generator<number, void, unknown> { yield 1; order.price = -1; yield 2; }
+let kept: Generator<number, void, unknown> | null = null;
+function f(): Good { const order: Item = { price: 1 }; const all = steps(order); all.next(); kept = all; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } return { price: 1 }; }
+export function use(): number { const got: Good = f(); kept?.next(); return got.price; }
+
+=== yielded written
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<Item, void, unknown> { yield order; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { one.price = -1; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== yielded written, harmless
+function* steps(order: Item): Generator<Item, void, unknown> { yield order; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { void one; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== yielded holder written
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<{ inner: Item }, void, unknown> { yield { inner: order }; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { one.inner.price = -1; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== yielded holder written, harmless
+function* steps(order: Item): Generator<{ inner: Item }, void, unknown> { yield { inner: order }; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { void one.inner; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== yielded pattern
+want: [CP200] Contract not proven for return value of f
+function* steps(order: Item): Generator<{ inner: Item }, void, unknown> { yield { inner: order }; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const [one] = steps(order); if (one !== undefined) { one.inner.price = -1; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== yielded pattern, harmless
+function* steps(order: Item): Generator<{ inner: Item }, void, unknown> { yield { inner: order }; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const [one] = steps(order); if (one !== undefined) { void one.inner; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== return value written
+want: [CP200] Contract not proven for return value of f
+function* steps(order: Item): Generator<number, Item, unknown> { yield 1; return order; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const all = steps(order); all.next(); const last = all.next(); if (last.done === true) { last.value.price = -1; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== consumer
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<Item, void, unknown> { yield order; }function eat(all: Iterable<Item>): void { for (const one of all) { one.price = -1; } }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } eat(steps(order)); return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== consumer, harmless
+function* steps(order: Item): Generator<Item, void, unknown> { yield order; }function eat(all: Iterable<Item>): void { for (const one of all) { void one; } }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } eat(steps(order)); return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== consumer holder
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<{ inner: Item }, void, unknown> { yield { inner: order }; }function eat(all: Iterable<{ inner: Item }>): void { for (const one of all) { one.inner.price = -1; } }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const all = steps(order); eat(all); return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== consumer holder, harmless
+function* steps(order: Item): Generator<{ inner: Item }, void, unknown> { yield { inner: order }; }function eat(all: Iterable<{ inner: Item }>): void { for (const one of all) { void one.inner; } }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const all = steps(order); eat(all); return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== spread consumer
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<Item, void, unknown> { yield order; }function eat(all: Item[]): void { for (const one of all) { one.price = -1; } }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } eat([...steps(order)]); return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== spread consumer, harmless
+function* steps(order: Item): Generator<Item, void, unknown> { yield order; }function eat(all: Item[]): void { for (const one of all) { void one; } }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } eat([...steps(order)]); return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== array from
+want: [CP200] Contract not proven for return value of f
+function* steps(order: Item): Generator<Item, void, unknown> { yield order; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const list = Array.from(steps(order)); const one = list[0]; if (one !== undefined) { one.price = -1; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== next value
+want: [CP200] Contract not proven for return value of f
+function* steps(order: Item): Generator<Item, void, unknown> { yield order; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const step = steps(order).next(); if (step.done !== true) { step.value.price = -1; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== own write between
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<number, void, unknown> { yield order.price; yield order.price; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { void one; order.price = -1; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== own write between, harmless
+function* steps(order: Item): Generator<number, void, unknown> { yield order.price; yield order.price; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { void one; void order; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== yield star value
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<Item, void, unknown> { yield order; }function* outer(order: Item): Generator<Item, void, unknown> { yield* steps(order); }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of outer(order)) { one.price = -1; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== yield star value, harmless
+function* steps(order: Item): Generator<Item, void, unknown> { yield order; }function* outer(order: Item): Generator<Item, void, unknown> { yield* steps(order); }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of outer(order)) { void one; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== writes at step
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<number, void, unknown> { yield 1; order.price = -1; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { void one; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== writes at step, harmless
+function* steps(order: Item): Generator<number, void, unknown> { yield 1; void order; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { void one; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== writes via helper
+want: [CP100] Contract violated: return value of f
+function change(order: Item): void { order.price = -1; } function* steps(order: Item): Generator<number, void, unknown> { yield 1; change(order); }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { void one; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== writes via helper, harmless
+function change(order: Item): void { void order; } function* steps(order: Item): Generator<number, void, unknown> { yield 1; change(order); }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps(order)) { void one; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== sent value
+want: [CP401] order is used after it was moved into parameter argument 1 of all.next
+function* steps(): Generator<number, void, Item> { const got = yield 1; got.price = -1; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const all = steps(); all.next(order); all.next(order); return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== sent then later
+want: [CP401] order is used after it was moved into parameter argument 1 of all.next
+function* steps(): Generator<number, void, Item> { const got = yield 1; yield 2; got.price = -1; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const all = steps(); all.next(order); all.next(order); if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } all.next({ price: 1 }); return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== kept in outer
+want: [CP100] Contract violated: return value of f
+let kept: Item = { price: 2 }; function* steps(order: Item): Generator<number, void, unknown> { kept = order; yield 1; } function later(): void { kept.price = -1; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps({ price: 1 })) { void one; } later(); return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== consumer steps
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<number, void, unknown> { yield 1; order.price = -1; } function eat(all: Iterable<number>): void { for (const one of all) { void one; } }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const all = steps(order); eat(all); return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== consumer steps, harmless
+function* steps(order: Item): Generator<number, void, unknown> { yield 1; void order; } function eat(all: Iterable<number>): void { for (const one of all) { void one; } }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const all = steps(order); eat(all); return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== consumer next
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<number, void, unknown> { order.price = -1; yield 1; } function eat(all: Iterator<number>): void { all.next(); }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const all = steps(order); eat(all); return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== wrapped maker
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<number, void, unknown> { order.price = -1; yield 1; } function make(order: Item): Iterable<number> { return steps(order); }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of make(order)) { void one; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== wrapped maker, harmless
+function* steps(order: Item): Generator<number, void, unknown> { void order; yield 1; } function make(order: Item): Iterable<number> { return steps(order); }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of make(order)) { void one; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== method generator
+want: [CP401] order is used after it was moved into parameter order of S
+class S { constructor(private readonly order: Item) {} *all(): Generator<number, void, unknown> { this.order.price = -1; yield 1; } }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const s = new S(order); for (const one of s.all()) { void one; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== Map.from entries
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<[number, number], void, unknown> { order.price = -1; yield [1, 2]; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const m = new Map(steps(order)); void m; return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== Object.fromEntries
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<[string, number], void, unknown> { order.price = -1; yield ["a", 2]; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const m = Object.fromEntries(steps(order)); void m; return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== callback in gen
+want: [CP403] order is used after it was captured by the function
+function* steps(run: () => void): Generator<number, void, unknown> { run(); yield 1; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps((): void => { order.price = -1; })) { void one; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== iterator map
+want: [CP403] order is used after it was captured by the function
+function* steps(): Generator<number, void, unknown> { yield 1; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of steps().map((value: number): number => { order.price = -1; return value; })) { void one; } return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== async
+want: [CP100] Contract violated: return value of f
+async function* steps(order: Item): AsyncGenerator<number, void, unknown> { order.price = -1; yield 1; }
+function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } void steps(order).next(); return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== nested return
+want: [CP200] Contract not proven for return value.price of f
+function f(): Good { const order: Item = { price: 1 }; function* steps(): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } } for (const one of steps()) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== nested return, harmless
+function f(): Good { const order: Item = { price: 1 }; function* steps(): Generator<number, void, unknown> { try { yield 1; } finally {} } for (const one of steps()) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { return order; } } return { price: 1 }; }
+export function use(): number { return f().price; }
+
+=== captured let loop
+want: [CP200] Contract not proven for return value of f
+function f(): PositiveOrZeroNumber { let count: number = 1; function* steps(): Generator<number, void, unknown> { try { yield 1; } finally { count = -1; } } for (const one of steps()) { void one; } return count; }
+export function use(): number { return f(); }
+
+=== captured let loop, harmless
+function f(): PositiveOrZeroNumber { let count: number = 1; function* steps(): Generator<number, void, unknown> { try { yield 1; } finally {} } for (const one of steps()) { void one; } return count; }
+export function use(): number { return f(); }
+
+=== captured let pattern
+want: [CP200] Contract not proven for return value of f
+function f(): PositiveOrZeroNumber { let count: number = 1; function* steps(): Generator<number, void, unknown> { try { yield 1; } finally { count = -1; } } const [one] = steps(); void one; return count; }
+export function use(): number { return f(); }
+
+=== captured let pattern, harmless
+function f(): PositiveOrZeroNumber { let count: number = 1; function* steps(): Generator<number, void, unknown> { try { yield 1; } finally {} } const [one] = steps(); void one; return count; }
+export function use(): number { return f(); }
+
+=== captured let spread
+want: [CP200] Contract not proven for return value of f
+function f(): PositiveOrZeroNumber { let count: number = 1; function* steps(): Generator<number, void, unknown> { try { yield 1; } finally { count = -1; } } const one: number[] = [...steps()]; void one; return count; }
+export function use(): number { return f(); }
+
+=== captured let spread, harmless
+function f(): PositiveOrZeroNumber { let count: number = 1; function* steps(): Generator<number, void, unknown> { try { yield 1; } finally {} } const one: number[] = [...steps()]; void one; return count; }
+export function use(): number { return f(); }
+
+=== captured let guarded
+want: [CP200] Contract not proven for return value of f
+function f(): PositiveOrZeroNumber { let count: number = 1; function* steps(): Generator<number, void, unknown> { try { yield 1; } finally { count = -1; } } if (count < 0) { return 0; } const one: number[] = [...steps()]; void one; return count; }
+export function use(): number { return f(); }
+
+=== captured let guarded, harmless
+function f(): PositiveOrZeroNumber { let count: number = 1; function* steps(): Generator<number, void, unknown> { try { yield 1; } finally {} } if (count < 0) { return 0; } const one: number[] = [...steps()]; void one; return count; }
+export function use(): number { return f(); }
+
+=== hidden function under a key beside a hidden array, harmless
+class Hidden { readonly name: number = 4; }
+class Replaced {}
+const replaced = { Replaced };
+const into: Record<string, object> = replaced;
+const hidden: { readonly name: string } = Hidden;
+export function write(key: string): void { into[key] = hidden; }
+export function asEmpty(list: Item[]): number { const empty: [] = list as []; return empty.length; }
+function total(items: Item[]): number { let count: number = 0; for (const item of items) { count += item.price; } return count; }
+function kept(): PositiveOrZeroNumber { const item: Item = { price: 1 }; total([item]); return item.price; }
+export function use(): number { return kept(); }
+
+=== array pattern of a borrowed array beside a generator, harmless
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+export function used(): void { for (const one of fill([])) { void one; } }
+function first(left: readonly number[], right: readonly number[]): number { const [one] = left; return (one ?? 0) + right.length; }
+export function f(): number { const values: number[] = [1]; return first(values, values); }
+
+=== assigned array pattern of a borrowed array beside a generator, harmless
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+export function used(): void { for (const one of fill([])) { void one; } }
+function first(left: readonly number[], right: readonly number[]): number { let one: number | undefined = 0; [one] = left; return (one ?? 0) + right.length; }
+export function f(): number { const values: number[] = [1]; return first(values, values); }
+
+=== object pattern with a default array beside a generator, harmless
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+export function used(): void { for (const one of fill([])) { void one; } }
+interface Box { readonly low: number; readonly list?: readonly number[] }
+function first(left: Box, right: Box): number { const { low, list = [1] } = left; return low + list.length + right.low; }
+export function f(): number { const box: { low: number } = { low: 1 }; return first(box, box); }
+
+=== loop over a borrowed object with its own generator beside another one, harmless
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+export function used(): void { for (const one of fill([])) { void one; } }
+class Bag { constructor(readonly items: readonly number[]) {} *[Symbol.iterator](): Generator<number, void, unknown> { yield 1; } }
+function first(left: Bag, right: Bag): number { let sum: number = 0; for (const one of left) { sum += one; } return sum + right.items.length; }
+export function f(): number { const bag: Bag = new Bag([1]); return first(bag, bag); }
+
+=== loop over a borrowed object with its own generator that changes it
+want: [CP403] bag and bag are passed to first together
+class Bag { constructor(readonly items: number[]) {} *[Symbol.iterator](): Generator<number, void, unknown> { this.items.pop(); yield 1; } }
+function first(left: Bag, right: Bag): number { let sum: number = 0; for (const one of left) { sum += one; } return sum + right.items.length; }
+export function f(): number { const bag: Bag = new Bag([1]); return first(bag, bag); }
+
+=== loop over a borrowed object whose own generator steps through another one
+want: [CP403] bag and bag are passed to first together
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+class Bag { constructor(readonly items: number[]) {} *[Symbol.iterator](): Generator<number, void, void> { yield* fill(this.items); } }
+function first(left: Bag, right: Bag): number { let sum: number = 0; for (const one of left) { sum += one; } return sum + right.items.length; }
+export function f(): number { const bag: Bag = new Bag([1]); return first(bag, bag); }
+
+=== loop over a borrowed object whose iterator returns that of another generator
+want: [CP403] bag and bag are passed to first together
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+class Bag { constructor(readonly items: number[]) {} [Symbol.iterator](): Generator<number, void, void> { return fill(this.items); } }
+function first(left: Bag, right: Bag): number { let sum: number = 0; for (const one of left) { sum += one; } return sum + right.items.length; }
+export function f(): number { const bag: Bag = new Bag([1]); return first(bag, bag); }
+
+=== array pattern of a borrowed object with its own generator beside another one, harmless
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+export function used(): void { for (const one of fill([])) { void one; } }
+class Bag { constructor(readonly items: readonly number[]) {} *[Symbol.iterator](): Generator<number, void, unknown> { yield 1; } }
+function first(left: Bag, right: Bag): number { const [one] = left; return (one ?? 0) + right.items.length; }
+export function f(): number { const bag: Bag = new Bag([1]); return first(bag, bag); }
+
+=== array pattern of a borrowed object with its own generator that changes it
+want: [CP403] bag and bag are passed to first together
+class Bag { constructor(readonly items: number[]) {} *[Symbol.iterator](): Generator<number, void, unknown> { this.items.pop(); yield 1; } }
+function first(left: Bag, right: Bag): number { const [one] = left; return (one ?? 0) + right.items.length; }
+export function f(): number { const bag: Bag = new Bag([1]); return first(bag, bag); }
+
+=== generator in a nested pattern of an assignment
+want: [CP100] Contract violated: return value of f
+function* steps(order: Item): Generator<number, void, unknown> { order.price = -1; yield 1; }
+function f(order: Item): PositiveOrZeroNumber { let one: number | undefined = 0; const box: { list: Generator<number, void, unknown> } = { list: steps(order) }; if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } ({ list: [one] } = box); void one; return order.price; }
+export function use(): number { return f({ price: 1 }); }
+
+=== using closes a started generator after the return gave the object
+want: [CP403] started(order) and order are passed to f together
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { order.price = -1; } }
+function started(order: Item): Generator<number, void, unknown> { const all = steps(order); all.next(); return all; }
+function f(held: Disposable, order: Item): Good { if (!(order.price >= 0 && Number.isFinite(order.price))) { throw new Error("x"); } using own = held; void own; return order; }
+export function use(): PositiveOrZeroNumber { const order: Item = { price: 1 }; return f(started(order), order).price; }
+
+=== using closes a started generator after the return gave the object, harmless
+function* steps(order: Item): Generator<number, void, unknown> { try { yield 1; } finally { void order.price; } }
+function started(order: Item): Generator<number, void, unknown> { const all = steps(order); all.next(); return all; }
+function f(held: Disposable, order: Item): Good { if (!(order.price >= 0 && Number.isFinite(order.price))) { throw new Error("x"); } using own = held; void own; return order; }
+export function use(): PositiveOrZeroNumber { const order: Item = { price: 1 }; return f(started(order), order).price; }
+
+=== using closes a borrowed iterator of the project whose return changes it
+want: [CP403] steps and steps are passed to first together
+class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: number[]) { super(); } next(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } return(): IteratorResult<number, undefined> { this.items.pop(); return { done: true, value: undefined }; } }
+function first(left: Steps, right: Steps): number { { using own = left; void own; } return right.items.length; }
+export function f(): number { const steps: Steps = new Steps([1]); return first(steps, steps); }
+
+=== using closes a borrowed iterator of the project, harmless
+class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: readonly number[]) { super(); } next(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } return(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } }
+function first(left: Steps, right: Steps): number { { using own = left; void own; } return right.items.length; }
+export function f(): number { const steps: Steps = new Steps([1]); return first(steps, steps); }
+
+=== using of an object that is made there beside a generator, harmless
+function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
+export function used(): void { for (const one of fill([])) { void one; } }
+class Lock { constructor(readonly items: readonly number[]) {} [Symbol.dispose](): void {} }
+function first(left: readonly number[], right: readonly number[]): number { { using own = new Lock(left); void own; } return right.length; }
+export function f(): number { const values: number[] = [1]; return first(values, values); }
+
+=== sum of the values of a generator
+want: [CP100] Contract violated: return value of f
+const state: Item = { price: 1 };
+function* steps(): Generator<number, void, unknown> { state.price = -1; yield 1; }
+function f(values: Iterable<number>): PositiveOrZeroNumber { if (!(state.price >= 0 && Number.isFinite(state.price))) { return 0; } void Math.sumPrecise(values); return state.price; }
+export function use(): number { return f(steps()); }
+
+=== sum of the values of a borrowed generator
+want: [CP403] fill(values) and values are passed to first together
+function* fill(values: number[]): Generator<number, void, unknown> { values.pop(); yield 1; }
+function first(left: Iterable<number>, right: readonly number[]): number { return Math.sumPrecise(left) + right.length; }
+export function f(): number { const values: number[] = [1]; return first(fill(values), values); }
+
+=== sum of the values of an array, harmless
+const state: Item = { price: 1 };
+function* steps(): Generator<number, void, unknown> { state.price = -1; yield 1; }
+export function used(): void { for (const one of steps()) { void one; } }
+function f(values: readonly number[]): PositiveOrZeroNumber { if (!(state.price >= 0 && Number.isFinite(state.price))) { return 0; } void Math.sumPrecise(values); return state.price; }
+export function use(): number { return f([1]); }
+
+=== method of the library steps through a borrowed iterator of the project
+want: [CP403] steps and steps are passed to first together
+class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: number[]) { super(); } next(): IteratorResult<number, undefined> { this.items.pop(); return { done: true, value: undefined }; } }
+function first(left: Steps, right: Steps): number { left.take(1).toArray(); return right.items.length; }
+export function f(): number { const steps: Steps = new Steps([1]); return first(steps, steps); }
+
+=== method of the library steps through a borrowed iterator of the project, harmless
+class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: readonly number[]) { super(); } next(): IteratorResult<number, undefined> { return { done: true, value: undefined }; } }
+function first(left: Steps, right: Steps): number { left.take(1).toArray(); return right.items.length; }
+export function f(): number { const steps: Steps = new Steps([1]); return first(steps, steps); }
+
+=== method of the library steps through an array beside an iterator of the project, harmless
+class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: number[]) { super(); } next(): IteratorResult<number, undefined> { this.items.pop(); return { done: true, value: undefined }; } }
+export function used(steps: Steps): void { steps.next(); }
+function first(left: readonly number[], right: readonly number[]): number { left.values().map((value: number): number => value).toArray(); return right.length; }
+export function f(): number { const values: number[] = [1]; return first(values, values); }
+
+=== method of the library steps through a generator beside an iterator of the project, harmless
+class Steps extends Iterator<number, undefined, undefined> { constructor(readonly items: number[]) { super(); } next(): IteratorResult<number, undefined> { this.items.pop(); return { done: true, value: undefined }; } }
+export function used(steps: Steps): void { steps.next(); }
+function* sizes(values: readonly number[]): Generator<number, void, unknown> { yield values.length; }
+function first(left: readonly number[], right: readonly number[]): number { sizes(left).take(1).toArray(); return right.length; }
+export function f(): number { const values: number[] = [1]; return first(values, values); }
