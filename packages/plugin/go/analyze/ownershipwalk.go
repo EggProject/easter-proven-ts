@@ -127,7 +127,7 @@ func (walker *ownershipWalker) throwStatement(statement *shimast.Node) bool {
 
 // declarations binds the variables of a declaration list.
 func (walker *ownershipWalker) declarations(list *shimast.Node) {
-	if list.Flags&shimast.NodeFlagsUsing != noFlags {
+	if list.Flags&shimast.NodeFlagsUsing != noFlags && walker.analyzer.disposalRuns(list) {
 		// using runs Symbol.dispose at the end of the block.
 		walker.unanalysedCall()
 	}
@@ -230,15 +230,25 @@ func (walker *ownershipWalker) iteration(loop *shimast.ForInOrOfStatement) {
 		walker.assigned(loop.Initializer, loop.Expression)
 	}
 
-	if last := walker.disposal(loop.Initializer); last != nil {
-		walker.guarded(func() bool {
-			walker.loopBody(loop.Statement)
+	// The value of a using declaration goes before the iterator.
+	walker.beforeLast(walker.closing(loop.AsNode()), func() {
+		walker.beforeLast(walker.disposal(loop.Initializer), func() { walker.loopBody(loop.Statement) })
+	})
+}
 
-			return false
-		}, nil, last)
-	} else {
-		walker.loopBody(loop.Statement)
+// beforeLast walks code, and after it what runs at last, if there is something.
+func (walker *ownershipWalker) beforeLast(last *lastCode, walk func()) {
+	if last == nil {
+		walk()
+
+		return
 	}
+
+	walker.guarded(func() bool {
+		walk()
+
+		return false
+	}, nil, last)
 }
 
 // iterates records what a for...of loop goes through for each name it binds.

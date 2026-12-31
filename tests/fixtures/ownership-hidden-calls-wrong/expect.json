@@ -127,6 +127,24 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/instance-test.ts",
+        "line": 25,
+        "contains": ["Contract not proven for parameter item.price of tested when it calls spoil."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/instance-test.ts",
+        "line": 26,
+        "contains": ["Contract not proven for parameter item.price of tested when it returns."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/instance-test.ts",
+        "line": 26,
+        "contains": ["Contract not proven for return value of tested."]
+      },
+      {
         "code": "CP401",
         "file": "src/instance-test.ts",
         "line": 26,

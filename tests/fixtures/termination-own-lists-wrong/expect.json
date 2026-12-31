@@ -3,6 +3,12 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP403",
+        "file": "src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts",
+        "line": 21,
+        "contains": ["kept is passed to read, which runs code that can change kept"]
+      },
+      {
         "code": "CP200",
         "file": "src/a-class-that-extends-promise-gets-a-function.ts",
         "line": 7,

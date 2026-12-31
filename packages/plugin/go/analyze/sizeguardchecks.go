@@ -175,7 +175,7 @@ func (edits *fileEdits) wrapCall(node *shimast.Node, helper, others string) {
 
 // closeAt inserts the text that closes a check around a node.
 func (edits *fileEdits) closeAt(node *shimast.Node, text string) {
-	edits.insertClosing(edits.startOf(node), node.End(), text)
+	edits.insertClosing(node, text)
 }
 
 // wrapLoop declares a variable in front of a loop, also of its labels, in a block of its

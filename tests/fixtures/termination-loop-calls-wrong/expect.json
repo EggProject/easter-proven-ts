@@ -3,6 +3,12 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP403",
+        "file": "src/error-cause-getter.ts",
+        "line": 17,
+        "contains": ["items is passed to errorCauseGetter, which runs code that can change items"]
+      },
+      {
         "code": "CP200",
         "file": "src/assign-getter.ts",
         "line": 4,

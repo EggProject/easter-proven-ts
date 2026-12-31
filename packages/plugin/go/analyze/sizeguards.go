@@ -228,8 +228,7 @@ func (analyzer *Analyzer) isCheckedText(expression *shimast.Node) bool {
 }
 
 // runsBehindEntry reports whether an expression stands behind the checks at the entry of the
-// function that has a parameter. The value of another parameter, and an argument of a leading
-// super(...), runs in front of them.
+// function that has a parameter. The value of another parameter runs in front of them.
 func runsBehindEntry(expression, parameter *shimast.Node) bool {
 	function := parameter.Parent
 

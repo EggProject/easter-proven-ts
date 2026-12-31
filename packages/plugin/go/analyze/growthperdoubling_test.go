@@ -350,6 +350,54 @@ func writingPrograms() []growingProgram {
 	}
 }
 
+// steppingPrograms have a step that runs code without a call: any of the generators or of the
+// functions behind Symbol.hasInstance can run there.
+func steppingPrograms() []growingProgram {
+	return []growingProgram{
+		{
+			name: "loops beside generators", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "interface Cell { value: number }\n",
+			step: "function* steps#(cell: Cell): Generator<number, void, void> { yield cell.value; }\n" +
+				"export function run#(cell: Cell, values: Iterable<number>): number {\n" +
+				"  for (const one of steps#(cell)) { if (one > #) { break; } }\n" +
+				"  const [first] = values;\n  return first ?? cell.value;\n}\n",
+			end: "",
+		},
+		{
+			name: "tests of instances", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "interface Cell { value: number }\n",
+			step: "class Kind# { static [Symbol.hasInstance](cell: Cell): boolean { return cell.value > #; } }\n" +
+				"export function run#(cell: Cell): number { return cell instanceof Kind# ? cell.value : #; }\n",
+			end: "",
+		},
+		{
+			name: "tests of instances that ask for a condition", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "interface Good { value: PositiveOrZeroNumber }\n",
+			step: "class Kind# { static [Symbol.hasInstance](cell: Good): boolean { return cell.value > #; } }\n" +
+				"export function run#(cell: Good): number { return cell instanceof Kind# ? cell.value : #; }\n",
+			end: "",
+		},
+		{
+			name: "blocks with using", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "",
+			step: "class Held# { count#: number = 0; [Symbol.dispose](): void { this.count# = #; } }\n" +
+				"export function run#(): number { using held = new Held#(); return held.count#; }\n",
+			end: "",
+		},
+		{
+			name: "methods of the library on iterators of classes", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "",
+			step: "class Steps# extends Iterator<number, undefined, undefined> {\n" +
+				"  count#: number = 0;\n" +
+				"  next(): IteratorResult<number, undefined> {\n" +
+				"    this.count# = #;\n    return { done: true, value: undefined };\n  }\n" +
+				"}\n" +
+				"export function run#(steps: Steps#): number { return steps.take(1).toArray().length; }\n",
+			end: "",
+		},
+	}
+}
+
 // TestAProgramTwiceAsLargeTakesTwiceAsMuch verifies that the analysis does not
 // copy or walk everything it knows again for every step of a program.
 //
@@ -357,7 +405,7 @@ func writingPrograms() []growingProgram {
 func TestAProgramTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
 	programs := slices.Concat(
 		repeatingPrograms(), writingPrograms(), chainedPrograms(), pagePrograms(), namesakePrograms(),
-		lendingPrograms(), endingPrograms(), loopPrograms(), graphPrograms(), coupledPrograms(),
+		lendingPrograms(), endingPrograms(), loopPrograms(), graphPrograms(), coupledPrograms(), steppingPrograms(),
 	)
 	allocated(test, programs[settings.FirstElement].text(firstStep))
 

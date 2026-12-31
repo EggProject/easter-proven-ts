@@ -120,7 +120,7 @@ func (edits *fileEdits) placeInBody(function *shimast.Node) movedPlace {
 	if body.Kind == shimast.KindBlock {
 		position := edits.startOf(body) + len("{")
 		// A directive counts only in front of every other statement.
-		if last := statementBeforeChecks(function); last != nil && isDirective(last) {
+		if last := lastDirective(body); last != nil {
 			position = last.End()
 		}
 

@@ -77,7 +77,7 @@ func flagGetters() []string {
 
 func iteratorNames() []string { return []string{iteratorSymbol, asyncIteratorSymbol} }
 
-func nextNames() []string { return []string{"next", "return", "throw"} }
+func nextNames() []string { return []string{"next", returnMember, "throw"} }
 
 func stepGetters() []string { return []string{"done", valueName, lengthName} }
 
@@ -117,6 +117,11 @@ func (analyzer *Analyzer) runMembers(key memberKey) []memberFunction {
 
 // allRun adds the functions under a name that is not known to those that a key names.
 func (index *memberIndex) allRun(key memberKey, named []memberFunction) []memberFunction {
+	if key.kind.run() == generatorMember {
+		// A step runs the body of a generator, never what an object has under a name.
+		return named
+	}
+
 	members := slices.Concat(named,
 		index.functions[memberKey{name: anyName, kind: calledMember}],
 		index.functions[memberKey{name: anyName, kind: getterMember}])
@@ -168,6 +173,14 @@ func (index *memberIndex) namedRuns(name string) map[memberKind]func() []memberF
 		iteratorMember: either(iteratorNames(), nil),
 		nextMember: func() []memberFunction {
 			return append(index.steps(), index.getters(stepGetters()...)...)
+		},
+		generatorMember: func() []memberFunction {
+			members := make([]memberFunction, settings.EmptyLength, len(index.generators))
+			for _, generator := range index.generators {
+				members = append(members, projectMember(generator))
+			}
+
+			return members
 		},
 		elementsMember: func() []memberFunction { return append(index.numbered(), index.getters(lengthName)...) },
 		readMember:     func() []memberFunction { return slices.Clone(index.kinds[getterMember]) },
@@ -423,12 +436,11 @@ func sharedInterfaces() []string {
 		promiseLikeName, "ReadonlySetLike", objectTypeName)
 }
 
-// inStandardLibrary reports whether a symbol is declared in the standard library, and nowhere
-// else but in the types of Node.js, which declare structuredClone and other global values again.
+// inStandardLibrary reports whether a symbol is declared only in the standard
+// library.
 func inStandardLibrary(symbol *shimast.Symbol) bool {
-	return symbol != nil && slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
-		return isStandardLibraryFile(sourceFileOf(declaration))
-	}) && isPlatformSymbol(symbol)
+	return symbol != nil && len(symbol.Declarations()) > settings.EmptyLength &&
+		all(symbol.Declarations(), isStandardDeclaration)
 }
 
 // holdsMembers reports whether the outermost function around a node has a

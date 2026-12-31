@@ -466,6 +466,13 @@ func TestListsWithOtherMethods(test *testing.T) {
 	expectPrograms(test, "lists-with-other-methods.txt")
 }
 
+// TestOptionsWithGetters verifies that a function of the library which reads its options, a copy and
+// a function of a package run the getters of what they get.
+func TestOptionsWithGetters(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "options-with-getters.txt")
+}
+
 // TestFieldsOfThis verifies that a method proves a field of its object again when it gave
 // what the field holds to a weaker type.
 func TestFieldsOfThis(test *testing.T) {

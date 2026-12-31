@@ -336,6 +336,17 @@
     },
     {
       "module": "patterns.js",
+      "expression": "module.chosenDefault([1, 2, 3], 2)",
+      "returns": 6
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.chosenDefault([1, 2, -3], 2)",
+      "throws": "ContractViolation",
+      "message": "parameter others[1]"
+    },
+    {
+      "module": "patterns.js",
       "expression": "module.arrow([1, 2, 3])",
       "returns": 2
     },

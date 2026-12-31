@@ -38,6 +38,16 @@
       "module": "constructor-return.js",
       "expression": "module.madePriceFrom(-1)",
       "returns": -1
+    },
+    {
+      "module": "field-read-before-its-value.js",
+      "expression": "new module.Item() && String(module.shelf.price)",
+      "returns": "undefined"
+    },
+    {
+      "module": "field-read-before-its-value.js",
+      "expression": "new module.Offer(1) && String(module.shelf.price)",
+      "returns": "undefined"
     }
   ]
 }

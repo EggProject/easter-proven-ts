@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -47,6 +48,8 @@ const (
 	insertMethod         = "getOrInsert"
 	insertComputedMethod = "getOrInsertComputed"
 	groupByMethod        = "groupBy"
+	// preciseSumMethod is Math.sumPrecise, which goes through its argument with an iterator.
+	preciseSumMethod = "sumPrecise"
 )
 
 // matchMethod is a method of a text that takes a regular expression.
@@ -188,18 +191,13 @@ type standardFunction struct {
 func standardFunctionOf(declaration *shimast.Node) standardFunction {
 	function := standardFunction{owner: "", name: nameOfMember(declaration)}
 
-	for current := declaration.Parent; current != nil; current = current.Parent {
-		isOwner := current.Kind == shimast.KindInterfaceDeclaration || current.Kind == shimast.KindModuleDeclaration
-		if !isOwner || current.Name() == nil {
-			continue
-		}
-
-		// The types of Node.js declare global functions in the block declare global of a module.
-		if current.Name().Text() != globalScope {
+	for current := declaration.Parent; current != nil && !isGlobalBlock(current); current = current.Parent {
+		if (current.Kind == shimast.KindInterfaceDeclaration || current.Kind == shimast.KindModuleDeclaration) &&
+			current.Name() != nil {
 			function.owner = current.Name().Text()
-		}
 
-		break
+			return function
+		}
 	}
 
 	return function
@@ -318,6 +316,28 @@ func (walker *ownershipWalker) runsForStandard(node *shimast.Node, function stan
 	for _, run := range walker.analyzer.standardRunsOf(node, function) {
 		walker.implicitly(run.object, run.functions, nodeText(walker.file, calleeOf(node)))
 	}
+
+	if callee := calleeOf(node); isMemberAccess(callee) && slices.Contains(runningOwners(), function.owner) {
+		iterator := callee.Expression()
+		walker.stepped(node, iterator)
+		walker.implicitlyHeld(iterator, walker.containerHolders(iterator), walker.analyzer.ownSteps(iterator),
+			nodeText(walker.file, callee))
+	}
+
+	if !iterates(node, function) {
+		return
+	}
+
+	for _, argument := range walker.analyzer.givenObjects(node) {
+		walker.stepped(node, argument)
+	}
+}
+
+// givenObjects are the arguments of a call that are written each on its own and are no functions.
+func (analyzer *Analyzer) givenObjects(node *shimast.Node) []*shimast.Node {
+	return slices.DeleteFunc(slices.Clone(argumentsOf(node)), func(argument *shimast.Node) bool {
+		return argument == nil || isSpread(argument) || analyzer.isCallable(argument)
+	})
 }
 
 // standardRun are functions of the project that a function of the standard
@@ -339,12 +359,14 @@ func (analyzer *Analyzer) standardRunsOf(node *shimast.Node, function standardFu
 		})
 	}
 
-	for _, argument := range argumentsOf(node) {
-		if argument != nil && !isSpread(argument) && !analyzer.isCallable(argument) {
-			runs = append(runs, standardRun{
-				object: argument, functions: analyzer.runForArgument(argument, node, function),
-			})
+	for _, argument := range analyzer.givenObjects(node) {
+		functions := analyzer.runForArgument(argument, node, function)
+		// A function of Object reads no options: runForArgument has every getter that it runs.
+		if function.owner != objectConstructor {
+			functions = slices.Concat(functions, analyzer.optionAccessors(argument))
 		}
+
+		runs = append(runs, standardRun{object: argument, functions: functions})
 	}
 
 	return append(runs, analyzer.settersOf(node, function)...)
@@ -371,6 +393,89 @@ func (analyzer *Analyzer) settersOf(node *shimast.Node, function standardFunctio
 	}
 
 	return runs
+}
+
+// optionAccessors are the getters that a function of the standard library runs when it reads its
+// options, as new Intl.NumberFormat("en", { get style() { ... } }) does (https://tc39.es/ecma262/#sec-getstringoption).
+// The members of such a parameter may all be missing, or the library declares those that may not.
+func (analyzer *Analyzer) optionAccessors(argument *shimast.Node) []memberFunction {
+	wanted := analyzer.checker.GetContextualType(argument, noFlags)
+	if wanted == nil || !analyzer.hasAccessors(analyzer.checker.GetTypeAtLocation(argument)) {
+		return nil
+	}
+
+	options := analyzer.checker.GetPropertiesOfType(analyzer.checker.GetNonNullableType(wanted))
+	if slices.ContainsFunc(options, func(option *shimast.Symbol) bool {
+		return option.Flags()&shimast.SymbolFlagsOptional == noFlags && !inStandardLibrary(option)
+	}) {
+		return nil
+	}
+
+	var functions []memberFunction
+
+	for _, option := range options {
+		read := memberKey{name: option.Name(), kind: getterMember}
+		functions = append(functions, analyzer.memberIndex().under(read)...)
+	}
+
+	return analyzer.gettersUnder(
+		analyzer.checker.GetTypeAtLocation(argument), analyzer.gettersOfWritten(argument, functions))
+}
+
+// gettersUnder leaves out of some getters those of classes whose instances cannot stand under a type:
+// a class with a size alone is no ReadonlySet.
+func (analyzer *Analyzer) gettersUnder(seen *shimchecker.Type, functions []memberFunction) []memberFunction {
+	index := analyzer.memberIndex()
+	if index.moves || analyzer.isUntyped(seen) {
+		return functions
+	}
+
+	return slices.DeleteFunc(functions, func(member memberFunction) bool {
+		if member.declaration == nil || member.into != nil || member.object != nil || member.written ||
+			index.reachesLibrary(member) {
+			return false
+		}
+
+		class := classOfMember(member.declaration)
+
+		return class != nil && !slices.ContainsFunc(append([]*shimast.Node{class}, index.subclasses[class]...),
+			func(maker *shimast.Node) bool {
+				made := analyzer.typeOfOwner(maker)
+
+				return analyzer.fits(made, seen) || analyzer.isRetyped(made, seen)
+			})
+	})
+}
+
+// gettersOfWritten leaves out of some getters those that an argument cannot have because it is made
+// in the call: an object literal has its own, and it and an object of the library have those that
+// the project can put into an object of the library, which is their prototype.
+func (analyzer *Analyzer) gettersOfWritten(argument *shimast.Node, functions []memberFunction) []memberFunction {
+	made := skipOuter(argument)
+	if !analyzer.hasLibraryPrototype(made) {
+		return functions
+	}
+
+	index := analyzer.memberIndex()
+
+	return slices.DeleteFunc(functions, func(member memberFunction) bool {
+		return member.declaration != nil && member.declaration.Parent != made && !index.reachesLibrary(member)
+	})
+}
+
+// hasLibraryPrototype reports whether an expression makes an object whose prototype is one of the
+// library.
+func (analyzer *Analyzer) hasLibraryPrototype(made *shimast.Node) bool {
+	switch made.Kind {
+	case shimast.KindObjectLiteralExpression:
+		return !slices.ContainsFunc(made.Properties(), func(property *shimast.Node) bool {
+			return nameOfMember(property) == prototypeName
+		})
+	case shimast.KindNewExpression:
+		return analyzer.namesLibraryClass(analyzer.standsFor(made.Expression()))
+	default:
+		return false
+	}
 }
 
 // runForArgument are the functions that a function of the standard library can

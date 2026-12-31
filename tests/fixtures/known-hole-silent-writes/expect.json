@@ -1,0 +1,21 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "this-of-a-literal.js",
+      "expression": "module.priceAfterACall()",
+      "returns": -1
+    },
+    {
+      "module": "this-of-a-literal.js",
+      "expression": "module.priceAfterAText()",
+      "returns": -1
+    }
+  ]
+}

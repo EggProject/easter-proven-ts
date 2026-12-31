@@ -155,14 +155,15 @@ func (edits *fileEdits) insert(position int, text string) {
 	})
 }
 
-// insertClosing inserts the text that closes a check, which was opened at start. Two
-// checked expressions that end at the same position lie one inside the other: the one
-// that starts later is the inner one, which has to be closed first. When both start at
-// the same position too, visit has reached the outer one first.
-func (edits *fileEdits) insertClosing(start, position int, text string) {
+// insertClosing inserts the text that closes the check of an expression. Two checked expressions
+// that end at the same position lie one inside the other, and the one that starts later is the inner
+// one, which has to be closed first. The order of the insertions does not say which one that is: visit
+// reaches a function in the initial value of a field before a constructor that stands after it. When
+// both start at the same position too, visit has reached the outer one first.
+func (edits *fileEdits) insertClosing(expression *shimast.Node, text string) {
 	edits.edits = append(edits.edits, edit{
-		position: position, text: text, moved: nil, behind: "", replaced: nil, rank: closesCheck, start: -start,
-		sequence: -len(edits.edits),
+		position: expression.End(), text: text, moved: nil, behind: "", replaced: nil, rank: closesCheck,
+		start: -edits.startOf(expression), sequence: -len(edits.edits),
 	})
 }
 
@@ -282,60 +283,6 @@ func (edits *fileEdits) exitHelper(returns returnTypeContracts) string {
 	return edits.prefix + checkHelper
 }
 
-// entryChecks renders the check of every parameter whose declared type has
-// a condition.
-func (analyzer *Analyzer) entryChecks(edits *fileEdits, functionNode *shimast.Node, name string) []string {
-	var entry []string
-
-	for _, parameter := range functionNode.Parameters() {
-		if isPattern(parameter.Name()) && parameter.Type() != nil {
-			entry = append(entry, analyzer.patternChecks(edits, parameter, name)...)
-
-			continue
-		}
-
-		if call, checked := analyzer.entryCheck(edits, parameter, name); checked {
-			entry = append(entry, call)
-		}
-	}
-
-	return entry
-}
-
-// entryCheck renders the check of a parameter whose declared type has a
-// condition, or reports false.
-func (analyzer *Analyzer) entryCheck(edits *fileEdits, parameter *shimast.Node, name string) (string, bool) {
-	parameterDeclaration := parameter.AsParameterDeclaration()
-	if parameterDeclaration.Type == nil || parameter.Name() == nil ||
-		parameter.Name().Kind != shimast.KindIdentifier || analyzer.isUnusedReceiver(parameter) {
-		return "", false
-	}
-
-	parameterShape := analyzer.shapeOf(parameterDeclaration.Type)
-	if parameterShape.kind == shapeScalar && parameterShape.contract.DefinitionError != nil {
-		return "", false
-	}
-
-	parameterName := parameter.Name().Text()
-
-	call := edits.checkCall(
-		parameterShape,
-		parameterName,
-		name+" parameter "+parameterName,
-		analyzer.location(edits.file, parameter),
-	)
-	if call == "" {
-		return "", false
-	}
-
-	if parameterDeclaration.QuestionToken != nil {
-		return settings.OpenParenthesis + parameterName + " === " + missingValue + orElse + call +
-			settings.CloseParenthesis, true
-	}
-
-	return call, true
-}
-
 // isUnusedReceiver reports whether a parameter is this: void, also through an alias. It says that the
 // function does not use this, and any object can be there.
 func (analyzer *Analyzer) isUnusedReceiver(parameter *shimast.Node) bool {
@@ -370,8 +317,8 @@ func entryPosition(function *shimast.Node) int {
 		return start
 	}
 
-	if first := statementBeforeChecks(function); first != nil {
-		return first.End()
+	if last := lastDirective(body); last != nil {
+		return last.End()
 	}
 
 	return start + len("{")
@@ -380,7 +327,7 @@ func entryPosition(function *shimast.Node) int {
 // entryStatements is the text of statements at entryPosition. The semicolon in front ends a
 // statement that is written without one.
 func entryStatements(function *shimast.Node, statements string) string {
-	if statementBeforeChecks(function) == nil {
+	if lastDirective(function.Body()) == nil {
 		return settings.Space + statements + ";"
 	}
 
@@ -409,46 +356,31 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 	if checker := analyzer.exitChecker(edits, body, returns); checker != "" {
 		edits.insert(start, prefix.String()+edits.exitHelper(returns)+"((")
 		location := analyzer.location(edits.file, body)
-		edits.insertClosing(start, body.End(), "), "+edits.returnCheckArguments(checker, name, location)+"))")
+		edits.insertClosing(body, "), "+edits.returnCheckArguments(checker, name, location)+"))")
 
 		return
 	}
 
 	if len(entry) > settings.EmptyLength {
 		edits.insert(start, prefix.String()+settings.OpenParenthesis)
-		edits.insertClosing(start, body.End(), "))")
+		edits.insertClosing(body, "))")
 	}
 }
 
-// statementBeforeChecks is the last statement of a function that has to stay
-// before the checks, or nil: a directive such as "use server", which counts only
-// before every other statement, or a leading super(...) call.
-func statementBeforeChecks(functionNode *shimast.Node) *shimast.Node {
+// lastDirective is the last directive of a function, such as "use server", or nil. It stays before the
+// checks, because it counts only before every other statement.
+func lastDirective(body *shimast.Node) *shimast.Node {
 	var last *shimast.Node
 
-	for _, statement := range functionNode.Body().AsBlock().Statements.Nodes {
-		switch {
-		case isDirective(statement):
-			last = statement
-		case functionNode.Kind == shimast.KindConstructor && isSuperCall(statement):
-			return statement
-		default:
-			return last
+	for _, statement := range body.AsBlock().Statements.Nodes {
+		if !isDirective(statement) {
+			break
 		}
+
+		last = statement
 	}
 
 	return last
-}
-
-func isSuperCall(node *shimast.Node) bool {
-	if node.Kind != shimast.KindExpressionStatement {
-		return false
-	}
-
-	expression := node.AsExpressionStatement().Expression
-
-	return expression.Kind == shimast.KindCallExpression &&
-		expression.AsCallExpression().Expression.Kind == shimast.KindSuperKeyword
 }
 
 func (analyzer *Analyzer) wrapReturns(
@@ -497,8 +429,7 @@ func (analyzer *Analyzer) wrapReturn(
 	start := skipTrivia(edits.file.Text(), expression.Pos())
 	edits.insert(start, edits.exitHelper(returns)+"((")
 	edits.insertClosing(
-		start,
-		expression.End(),
+		expression,
 		"), "+edits.returnCheckArguments(
 			checker,
 			name,

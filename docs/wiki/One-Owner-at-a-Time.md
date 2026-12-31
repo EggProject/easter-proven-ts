@@ -76,7 +76,7 @@ flowchart TD
    }
    ```
 
-   `[...items]` copies the array and not the objects in it. If these are mutable, the copy still holds them. `structuredClone(item)` copies them too: the original may be used after the copy is stored, without `CP401` ([the test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-library-forms-correct/src/cloned.ts)), but nothing is proven any more about the fields of the copy and of the original (`CP200`). Read what you need into a `const` before the copy, or write the new object out: `{ price: item.price }`.
+   `[...items]` copies the array and not the objects in it. If these are mutable, the copy still holds them. `structuredClone(item)` copies them too: the original may be used after the copy is stored, without `CP401` ([the test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-library-forms-correct/src/cloned.ts)), but nothing is proven about the fields of the copy (`CP200`). Read what you need into a `const` before the copy, or write the new object out: `{ price: item.price }`.
 
 5. **No way fits:** leave the build red. Report the code, the `file:line` and what you tried.
 

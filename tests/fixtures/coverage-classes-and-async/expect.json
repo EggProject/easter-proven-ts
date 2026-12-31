@@ -4,6 +4,12 @@
     "diagnostics": [
       {
         "code": "CP200",
+        "file": "src/for-each-of-an-extended-set.ts",
+        "line": 14,
+        "contains": ["End not proven for the call amounts.forEach(...) in filledWrong"]
+      },
+      {
+        "code": "CP200",
         "file": "src/abstract-class-field.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of Item.read"]

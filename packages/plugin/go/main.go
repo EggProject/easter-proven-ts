@@ -58,6 +58,9 @@ const (
 // noErrors is the number of errors of a program without one.
 const noErrors = 0
 
+// sourceMapExtension ends the name of the source map of a file.
+const sourceMapExtension = ".map"
+
 func main() { os.Exit(run(os.Args[argumentsStart:])) }
 
 // failureLog writes the messages of the sidecar to the standard error stream,
@@ -529,9 +532,7 @@ func writeOutput(commandFlags flags, analysed, program *driver.Program, belongs 
 	}
 
 	if len(emitDiagnostics) > settings.EmptyLength {
-		driver.WritePrettyDiagnostics(
-			os.Stderr, asEmitted(analysed, emitDiagnostics), commandFlags.workingDirectory,
-		)
+		driver.WritePrettyDiagnostics(os.Stderr, asEmitted(analysed, emitDiagnostics), commandFlags.workingDirectory)
 
 		return exitErrors
 	}
@@ -541,7 +542,7 @@ func writeOutput(commandFlags flags, analysed, program *driver.Program, belongs 
 
 // isDeclarationOutput reports whether TypeScript writes a declaration, or its map, to a file.
 func isDeclarationOutput(name string) bool {
-	name = strings.TrimSuffix(name, ".map")
+	name = strings.TrimSuffix(name, sourceMapExtension)
 
 	return strings.HasSuffix(name, ".d.ts") || strings.HasSuffix(name, ".d.mts") || strings.HasSuffix(name, ".d.cts")
 }

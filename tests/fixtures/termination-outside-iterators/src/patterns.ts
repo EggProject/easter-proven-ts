@@ -42,3 +42,11 @@ export const furtherArrow = (
   { items: [a, ...b] }: { readonly items: readonly number[] },
   ...more: readonly number[]
 ): number => others.length + b.length + more.length;
+type Whole = import("@easter-proven-ts/types").PositiveInteger;
+export function chosenDefault(
+  [first, ...others]: readonly Whole[],
+  factor: Whole,
+  added: number = factor === 2 ? 4 : 5,
+): number {
+  return others.length + added;
+}

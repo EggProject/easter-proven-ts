@@ -393,6 +393,8 @@ func (prover *prover) operation(node *shimast.Node) value {
 	left := prover.value(expression.Left)
 
 	right := prover.value(expression.Right)
+	prover.testedInstance(expression, left)
+
 	if comparison, found := prover.comparedWithUndefined(node, left, right); found {
 		return scalarValue(comparison)
 	}

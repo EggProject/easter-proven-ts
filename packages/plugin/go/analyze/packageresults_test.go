@@ -380,6 +380,47 @@ func TestOwnFunctionUnderATypeOfAPackage(test *testing.T) {
 	}
 }
 
+// TestCloneOfNodeIsTheCloneOfTheBrowsers verifies that structuredClone gives the same result when
+// only the types of Node.js declare it: it reads the fields of its argument and keeps no part of it.
+func TestCloneOfNodeIsTheCloneOfTheBrowsers(test *testing.T) {
+	test.Parallel()
+
+	const (
+		list  = "export const list: number[] = [1];\n"
+		clone = "interface Box { readonly low: number }\n" + list +
+			"const box: Box = { get low(): number { BODY return 0; } };\n" +
+			"function look(values: readonly number[], given: Box): PositiveOrZeroNumber " +
+			"{ const before: number = values.length; structuredClone(given); return before - values.length; }\n" +
+			"export function used(): PositiveOrZeroNumber { return look(list, box); }\n"
+		body = "BODY"
+	)
+
+	for name, own := range map[string]struct{ written, want string }{
+		"a getter that changes the list": {
+			written: "list.push(-1);", want: "[CP403] list is passed to look, which runs code that can change list",
+		},
+		"a getter that changes nothing": {written: "", want: ""},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := packageOfPrices(declaredClamp, storedPrice, strings.ReplaceAll(clone, body, own.written))
+			project.options = map[string]any{typesOption: []string{"node"}, "lib": []string{"ESNext"}}
+			result := analyzeProject(test, withFiles(project, map[string]string{
+				"node_modules/@types/node/package.json": `{ "name": "@types/node", "types": "./index.d.ts" }`,
+				"node_modules/@types/node/index.d.ts": "export {};\ndeclare global {\n" +
+					"  function structuredClone<T = any>(value: T, options?: object): T;\n}\n",
+			}))
+
+			if own.want == "" {
+				expectMessages(test, result)
+			} else {
+				expectMessages(test, result, own.want)
+			}
+		})
+	}
+}
+
 // TestFunctionsOfNodeAreThePlatform holds that the types of Node.js are believed as the standard
 // library is: no JavaScript of a package is behind them.
 func TestFunctionsOfNodeAreThePlatform(test *testing.T) {

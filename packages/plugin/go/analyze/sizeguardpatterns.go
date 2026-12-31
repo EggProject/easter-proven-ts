@@ -345,7 +345,7 @@ func (analyzer *Analyzer) runsGetter(part *shimast.Node) bool {
 	return len(analyzer.accessorsNamed(name.Text(), readAccess, part.Parent)) > settings.EmptyLength
 }
 
-// isQuietValue reports whether an expression runs no code and reads none of the names.
+// isQuietValue reports whether an expression runs no code, assigns nothing and reads none of the names.
 func (analyzer *Analyzer) isQuietValue(value *shimast.Node, names map[string]bool) bool {
 	value = skipOuter(value)
 	if value.Kind == shimast.KindArrayLiteralExpression || value.Kind == shimast.KindObjectLiteralExpression {
@@ -361,6 +361,6 @@ func (analyzer *Analyzer) isQuietValue(value *shimast.Node, names map[string]boo
 	}
 
 	return analyzer.runsNoOtherCode(value) && !holdsOutsideFunctions(value, func(node *shimast.Node) bool {
-		return node.Kind == shimast.KindIdentifier && names[node.Text()]
+		return isAssignment(node) || node.Kind == shimast.KindIdentifier && names[node.Text()]
 	})
 }

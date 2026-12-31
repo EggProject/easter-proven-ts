@@ -8161,22 +8161,64 @@
       },
       "refused": [
         {
-          "form": "spreadInArray"
+          "form": "spreadInArray",
+          "effect": "object"
         },
         {
-          "form": "spreadInCall"
+          "form": "spreadInArray",
+          "effect": "objectInFunction"
         },
         {
-          "form": "spreadInNew"
+          "form": "spreadInCall",
+          "effect": "state"
         },
         {
-          "form": "spreadInProjectCall"
+          "form": "spreadInCall",
+          "effect": "object"
         },
         {
-          "form": "loopOf"
+          "form": "spreadInCall",
+          "effect": "objectInFunction"
         },
         {
-          "form": "loopOfTarget"
+          "form": "spreadInNew",
+          "effect": "state"
+        },
+        {
+          "form": "spreadInNew",
+          "effect": "object"
+        },
+        {
+          "form": "spreadInNew",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "spreadInProjectCall",
+          "effect": "state"
+        },
+        {
+          "form": "spreadInProjectCall",
+          "effect": "object"
+        },
+        {
+          "form": "spreadInProjectCall",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "loopOf",
+          "effect": "object"
+        },
+        {
+          "form": "loopOf",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "loopOfTarget",
+          "effect": "object"
+        },
+        {
+          "form": "loopOfTarget",
+          "effect": "objectInFunction"
         },
         {
           "form": "loopOfAwait"
@@ -8200,25 +8242,60 @@
           "form": "yieldAllInside"
         },
         {
-          "form": "listPattern"
+          "form": "listPattern",
+          "effect": "object"
         },
         {
-          "form": "listPatternNested"
+          "form": "listPattern",
+          "effect": "objectInFunction"
         },
         {
-          "form": "listPatternInObject"
+          "form": "listPatternNested",
+          "effect": "object"
         },
         {
-          "form": "listPatternParameter"
+          "form": "listPatternNested",
+          "effect": "objectInFunction"
         },
         {
-          "form": "listPatternLoop"
+          "form": "listPatternInObject",
+          "effect": "object"
         },
         {
-          "form": "listPatternAssigned"
+          "form": "listPatternInObject",
+          "effect": "objectInFunction"
         },
         {
-          "form": "listPatternEmpty"
+          "form": "listPatternParameter",
+          "effect": "object"
+        },
+        {
+          "form": "listPatternParameter",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "listPatternLoop",
+          "effect": "object"
+        },
+        {
+          "form": "listPatternLoop",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "listPatternAssigned",
+          "effect": "object"
+        },
+        {
+          "form": "listPatternAssigned",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "listPatternEmpty",
+          "effect": "object"
+        },
+        {
+          "form": "listPatternEmpty",
+          "effect": "objectInFunction"
         },
         {
           "form": "keyInClass"
@@ -8242,16 +8319,36 @@
           "form": "returnedPromiseArrow"
         },
         {
-          "form": "using"
+          "form": "using",
+          "effect": "object"
         },
         {
-          "form": "usingInLoop"
+          "form": "using",
+          "effect": "objectInFunction"
         },
         {
-          "form": "usingInForLoop"
+          "form": "usingInLoop",
+          "effect": "object"
         },
         {
-          "form": "usingInSwitch"
+          "form": "usingInLoop",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "usingInForLoop",
+          "effect": "object"
+        },
+        {
+          "form": "usingInForLoop",
+          "effect": "objectInFunction"
+        },
+        {
+          "form": "usingInSwitch",
+          "effect": "object"
+        },
+        {
+          "form": "usingInSwitch",
+          "effect": "objectInFunction"
         },
         {
           "form": "usingAwait"
@@ -8333,22 +8430,6 @@
         {
           "form": "fieldReadByChange",
           "effect": "stateInFunction"
-        },
-        {
-          "form": "template",
-          "effect": "state"
-        },
-        {
-          "form": "template",
-          "effect": "object"
-        },
-        {
-          "form": "templateSecond",
-          "effect": "state"
-        },
-        {
-          "form": "templateSecond",
-          "effect": "object"
         },
         {
           "form": "minus",
@@ -8901,9 +8982,6 @@
       },
       "refused": [
         {
-          "form": "spreadInArray"
-        },
-        {
           "form": "spreadInCall"
         },
         {
@@ -8916,15 +8994,6 @@
           "form": "spreadInMethodCall"
         },
         {
-          "form": "template"
-        },
-        {
-          "form": "pattern"
-        },
-        {
-          "form": "patternAssignedList"
-        },
-        {
           "form": "loopBody"
         },
         {
@@ -8932,9 +9001,6 @@
         },
         {
           "form": "awaited"
-        },
-        {
-          "form": "using"
         },
         {
           "form": "setter"
@@ -9413,11 +9479,7 @@
           }
         }
       },
-      "refused": [
-        {
-          "call": "template"
-        }
-      ]
+      "refused": []
     },
     "work-that-goes-on-after-a-failure": {
       "text": [

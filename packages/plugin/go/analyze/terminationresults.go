@@ -53,7 +53,7 @@ func (found *growth) keepsResult(expression *shimast.Node) bool {
 	case shimast.KindPrefixUnaryExpression:
 		operand := expression.AsPrefixUnaryExpression().Operand
 
-		return keeps(operand) && runsNoCode(expression, found.isPlainOperand(operand))
+		return keeps(operand) && operatorRunsNoCode(expression, found.isPlainOperand(operand))
 	case shimast.KindBinaryExpression:
 		operation := expression.AsBinaryExpression()
 
@@ -63,9 +63,9 @@ func (found *growth) keepsResult(expression *shimast.Node) bool {
 	}
 }
 
-// runsNoCode reports whether an operator in front of an operand writes nothing and runs no
+// operatorRunsNoCode reports whether an operator in front of an operand writes nothing and runs no
 // code of it.
-func runsNoCode(expression *shimast.Node, isPlain bool) bool {
+func operatorRunsNoCode(expression *shimast.Node, isPlain bool) bool {
 	operator := expression.AsPrefixUnaryExpression().Operator
 
 	return operator == shimast.KindExclamationToken || operator == shimast.KindMinusToken && isPlain

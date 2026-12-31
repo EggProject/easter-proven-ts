@@ -44,7 +44,7 @@ export function priceOf(item: Item): PositiveInteger { return item.price; }
 }
 
 // TestChecksStandBehindDirectives verifies where the entry checks of a function
-// stand: "use server" counts only before every other statement.
+// stand: "use server" counts only before every other statement, and super(...) runs code.
 func TestChecksStandBehindDirectives(test *testing.T) {
 	test.Parallel()
 
@@ -56,10 +56,13 @@ export class Base { constructor(readonly price: number) {} }
 export class Item extends Base { constructor(price: PositiveInteger) { super(price) } }
 `)
 
+	if strings.Contains(text, "{ super(price)") || !strings.Contains(text, "; super(price)") {
+		test.Errorf("no check right before super(price) in the emitted module:\n%s", text)
+	}
+
 	for _, want := range []string{
 		`{ "use strict"; "use server";; __easterProvenTs_`,
 		`{ "use server"; __easterProvenTs_`,
-		`{ super(price); __easterProvenTs_`,
 	} {
 		if !strings.Contains(text, want) {
 			test.Errorf("no %s in the emitted module:\n%s", want, text)

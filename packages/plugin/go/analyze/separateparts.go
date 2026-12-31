@@ -317,12 +317,16 @@ func (names *separateNames) partOf(part *shimast.Node) (patternPart, bool) {
 	}
 }
 
+// partsOfPattern are the elements or the properties of a pattern, and nothing for another target.
 func partsOfPattern(pattern *shimast.Node) []*shimast.Node {
-	if pattern.Kind == shimast.KindObjectBindingPattern {
+	switch pattern.Kind {
+	case shimast.KindArrayBindingPattern, shimast.KindObjectBindingPattern, shimast.KindArrayLiteralExpression:
 		return pattern.Elements()
+	case shimast.KindObjectLiteralExpression:
+		return pattern.Properties()
+	default:
+		return nil
 	}
-
-	return pattern.Properties()
 }
 
 // readProperties reads a pattern in braces from a literal.
