@@ -16,3 +16,21 @@ func TestObjectsUnderAWeakerType(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "objects-under-a-weaker-type.txt")
 }
+
+// TestObjectBehindAnImportedConstant verifies that a constant of the type any hides no object
+// when another file declares it.
+func TestObjectBehindAnImportedConstant(test *testing.T) {
+	test.Parallel()
+	expectMessages(test, analyzeProject(test, temporaryProject{
+		files: map[string]string{
+			"src/hidden.ts": `class Late { forEach(callback: (value: number) => void): void {
+	setTimeout((): void => { callback(1); }, 0); } }
+export const hidden: any = new Late();
+`,
+			mainFile: `import { hidden } from "./hidden.js";
+export function length(): number { const list: number[] = hidden; return list.length; }
+`,
+		},
+		links: nil, options: nil, roots: nil, exclude: nil,
+	}), "asserted value hidden in length")
+}

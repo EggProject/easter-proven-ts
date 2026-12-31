@@ -1,6 +1,7 @@
 package analyze_test
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -22,8 +23,8 @@ const entriesName = "entries"
 const oneModule = 1
 
 // helperDefinition matches the generated name of a check helper: the prefix,
-// the hash of the path in the project and the name of the checked type, or of a shared
-// helper.
+// the hash of the path in the project and of the text, and the name of the checked type, or of a
+// shared helper.
 var helperDefinition = regexp.MustCompile(
 	`^__easterProvenTs_[0-9a-f]{8}_(PositiveOrZeroNumber|PositiveInteger|NonEmptyString|Percent|number|` +
 		`_check|_failure|_describe|Item|ArrayOfItem|Tuple|MapOfNonEmptyStringToPositiveOrZeroNumber|` +
@@ -145,18 +146,44 @@ export async function resolved(price: PositiveOrZeroNumber): Promise<PositiveOrZ
 	}
 }
 
+// emittedInItsFolder is the output of a project with one file, which gets a folder of its own.
+func emittedInItsFolder(test *testing.T, source string) string {
+	test.Helper()
+
+	messages, result := runProject(test, temporaryProject{
+		files: map[string]string{mainFile: source}, links: nil, options: nil, roots: nil, exclude: nil,
+	})
+	expectMessages(test, messages)
+
+	return strings.Join(slices.Collect(maps.Values(result.Rewritten)), lineEnd)
+}
+
 // TestTheOutputDoesNotDependOnTheFolder builds one source in two folders: the names of the
-// helpers are made from the path inside the project, so the output is the same.
+// helpers are made from the path inside the project and from the text, so the output is the same.
 func TestTheOutputDoesNotDependOnTheFolder(test *testing.T) {
 	test.Parallel()
 
-	const source = `
-export function total(price: PositiveOrZeroNumber): PositiveOrZeroNumber { return price; }
-`
+	const source = "export function total(price: number): number { return price; }\n"
 
-	first, second := emittedModule(test, source), emittedModule(test, source)
+	first, second := emittedInItsFolder(test, source), emittedInItsFolder(test, source)
 	if !strings.Contains(first, helperMarker) || first != second {
 		test.Errorf("the output differs between two folders:\n%s\n%s", first, second)
+	}
+}
+
+// TestTwoProjectsShareNoHelper builds two projects whose files have the same path and an Item each.
+// Neither file is a module, so on one page the second Item would replace the check of the first.
+func TestTwoProjectsShareNoHelper(test *testing.T) {
+	test.Parallel()
+
+	helpers := regexp.MustCompile(`__easterProvenTs_[0-9a-f]{8}`)
+	first := helpers.FindString(emittedInItsFolder(test,
+		"interface Item { price: number }\nfunction priceOf(item: Item): number { return item.price; }\n"))
+	second := helpers.FindString(emittedInItsFolder(test,
+		"interface Item { name: string }\nfunction nameOf(item: Item): string { return item.name; }\n"))
+
+	if first == "" || first == second {
+		test.Errorf("two projects have helpers with the same names: %q and %q", first, second)
 	}
 }
 

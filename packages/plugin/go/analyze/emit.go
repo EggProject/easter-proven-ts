@@ -57,7 +57,9 @@ type fileEdits struct {
 }
 
 func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
-	sum := sha256.Sum256([]byte(analyzer.relativeName(file)))
+	// The path in the project is the same in every folder. Two projects can have the same one, and
+	// files that are no modules share their names on a page, so the text tells them apart.
+	sum := sha256.Sum256([]byte(analyzer.relativeName(file) + newline + file.Text()))
 
 	return &fileEdits{
 		analyzer: analyzer,

@@ -35,7 +35,12 @@ type askedMembers struct {
 // primitivesWith are the primitive types that TypeScript accepts for an object type, by their
 // typeof: a string has the members of the interface String, so it fits { length: number }.
 func (analyzer *Analyzer) primitivesWith(current *shape) []string {
-	asked := analyzer.membersAskedBy(current)
+	return analyzer.primitivesHaving(analyzer.membersAskedBy(current))
+}
+
+// primitivesHaving are the primitive types whose values have the members that are asked for, or
+// none where nobody can have them.
+func (analyzer *Analyzer) primitivesHaving(asked *askedMembers) []string {
 	if asked == nil {
 		return nil
 	}
