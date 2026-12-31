@@ -159,14 +159,75 @@ func (analyzer *Analyzer) givesObjects(call *shimast.Node) bool {
 		!shimchecker.Checker_isArrayType(analyzer.checker, element)
 }
 
-// exposePatternElements exposes the elements that forEach gives a callback with a pattern: a name
-// of it can be a part of an element under a weaker type.
-func (prover *prover) exposePatternElements(callback *shimast.Node, receiver value) {
+// exposeForEachElements exposes the elements that forEach gives a callback, where a write in the
+// body is not proven for the element itself: a name of a pattern can be a part of an element under
+// a weaker type, and an element such as a Map is not followed.
+func (prover *prover) exposeForEachElements(callback *shimast.Node, receiver value) {
 	parameters := callback.Parameters()
-	if receiver.array != nil && slices.ContainsFunc(parameters, func(parameter *shimast.Node) bool {
-		return isPattern(parameter.Name()) && parameter.Type() != nil
-	}) {
-		prover.exposeElements(prover.annotatedShape(parameters[settings.FirstElement]), receiver.array)
+	if receiver.array == nil || len(parameters) != singleParameter {
+		return
+	}
+
+	parameter := parameters[settings.FirstElement]
+	if parameter.Type() != nil && (isPattern(parameter.Name()) || !followsElements(receiver.array)) &&
+		!prover.analyzer.leavesArgumentsAlone(callback) {
+		prover.exposeElements(prover.annotatedShape(parameter), receiver.array)
+	}
+}
+
+// followsElements reports whether the prover knows each element of an array as an object, an array
+// or a value that is none, so that a write into it is proven where it stands.
+func followsElements(handle *arrayHandle) bool {
+	if handle.element == nil {
+		return true
+	}
+
+	element, _ := optionalInner(handle.element)
+
+	return element.kind == shapeObject || element.kind == shapeArray || holdsNoObject(element)
+}
+
+// leavesArgumentsAlone reports whether a function neither writes what it gets as an argument nor leaves
+// another reference to it behind.
+func (analyzer *Analyzer) leavesArgumentsAlone(function *shimast.Node) bool {
+	effect := analyzer.effectsOf(function).onAnyArgument()
+
+	return !effect.changed && !effect.returned && !effect.enclosed && !effect.thrown &&
+		effect.kept == nil && effect.escaped == nil
+}
+
+// obligateElement records the obligations of an element for the declared type of a callback
+// parameter. A callback that only reads what its pattern takes gives the element no weaker name.
+func (prover *prover) obligateElement(parameter *shimast.Node, declared *shape, element value, where place) {
+	if !isPattern(parameter.Name()) {
+		prover.obligateShape(declared, element, where)
+
+		return
+	}
+
+	if !prover.analyzer.leavesArgumentsAlone(parameter.Parent) {
+		prover.exposeTo(declared, element)
+	}
+
+	prover.obligateSetters(declared, element, where)
+	prover.obligateTakenFields(parameter.Name(), declared, element, where)
+}
+
+// obligateTakenFields records the obligations of what a pattern takes from a value: the callback gets no
+// other field of an object.
+func (prover *prover) obligateTakenFields(pattern *shimast.Node, declared *shape, taken value, where place) {
+	names, named := prover.analyzer.takenNames(pattern)
+	if !named || pattern.Kind != shimast.KindObjectBindingPattern || declared.kind != shapeObject ||
+		taken.object == nil || taken.mayBeAbsent() || slices.ContainsFunc(pattern.Elements(), isRestElement) {
+		prover.obligateParts(declared, taken, where)
+
+		return
+	}
+
+	for _, declaredField := range declared.fields {
+		if slices.Contains(names, declaredField.name) && !prover.keepsField(declared, taken.object, declaredField) {
+			prover.obligateField(declaredField, taken.object, where)
+		}
 	}
 }
 
@@ -190,7 +251,7 @@ func (prover *prover) bindElementParameter(parameter *shimast.Node, receiver val
 	text := declarationName(parameter)
 	standard := prover.obligateDefault(parameter.Initializer(), received, parameterStep+text)
 	argument, given := withoutDefault(parameter, element)
-	prover.obligateShape(declared, argument, place{
+	prover.obligateElement(parameter, declared, argument, place{
 		node:      parameter,
 		target:    target(argumentPrefix+text, " of the "+method+" callback", passesPrefix+text, equalsText),
 		path:      "",

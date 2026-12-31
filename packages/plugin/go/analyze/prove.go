@@ -62,6 +62,8 @@ type prover struct {
 	madeNames map[*shimast.Symbol]bool
 	// localNames remembers which variables only their own function names (isLocalName).
 	localNames map[holderName]bool
+	// undecidedSnapshots are what stands for the arrays that undecidedArray was asked about.
+	undecidedSnapshots map[undecidedSnapshot]*arraySnapshot
 	// outside is what the function knows about variables that it does not declare.
 	outside    *sharedMap[*shimast.Symbol, value]
 	declared   map[*shimast.Symbol]*shape
@@ -213,7 +215,7 @@ func (analyzer *Analyzer) newProver(
 		readByIndex: false, inferredField: nil, groups: nil, awaited: nil, carryingLoops: settings.EmptyLength,
 
 		objectTypes: map[*shimast.Node]*shape{}, resolving: nil, readConstants: map[*shimast.Symbol]bool{},
-		variables: newAssignedVariables(),
+		variables: newAssignedVariables(), undecidedSnapshots: map[undecidedSnapshot]*arraySnapshot{},
 
 		unrolledPosition: notUnrolling,
 	}

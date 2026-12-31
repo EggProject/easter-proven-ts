@@ -185,3 +185,155 @@ export function onlyRead(all: [Item, Item][]): readonly number[] {
 		"[CP200] Contract not proven for parameter all[] of sets when it returns",
 	)
 }
+
+// TestACallbackThatOnlyReadsLeavesTheElements verifies that a forEach or a reduce whose callback writes
+// nothing into the elements does not give them away, although a type without their condition names them.
+func TestACallbackThatOnlyReadsLeavesTheElements(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, openTypes+`
+type Log = { count: number };
+type WeakNested = { readonly item: Weak };
+export function pattern(items: Item[], log: Log): void {
+  items.forEach(({ price }: Weak): void => { log.count = price; });
+}
+export function reducedPattern(items: Item[], log: Log): void {
+  log.count = items.reduce((sum: number, { price }: Weak): number => (sum < 5 ? sum : price), 0);
+}
+export function tuples(all: [Item, Item][], log: Log): void {
+  log.count = all.reduce((sum: number, both: [Weak, Weak]): number => (sum < 5 ? sum : both.length), 0);
+}
+export function unions(all: (Item | Ticket)[], log: Log): void {
+  log.count = all.reduce((sum: number, one: Weak): number => (sum < 5 ? sum : one.price), 0);
+}
+export function patternWrong(all: Nested[]): void {
+  all.forEach(({ item }: WeakNested): void => { item.price = -1; });
+}
+export function keptWrong(all: Nested[]): void {
+  let kept: Weak = { price: 1 };
+  all.forEach(({ item }: WeakNested): void => { kept = item; });
+  kept.price = -1;
+}
+export function tuplesWrong(all: [Item, Item][]): number {
+  return all.reduce((sum: number, both: [Weak, Weak]): number => { both[0].price = -1; return sum; }, 0);
+}
+`)
+	expectMessages(
+		test,
+		messages,
+		"[CP200] Contract not proven for parameter all[] of patternWrong when it returns",
+		"[CP200] Contract not proven for parameter all[] of keptWrong when it returns",
+		"[CP200] Contract not proven for parameter all[] of tuplesWrong when it returns",
+	)
+}
+
+// TestAForEachChangesAMap verifies that a forEach which writes into elements that the prover does not
+// follow, through a type without their condition, is reported as map is.
+func TestAForEachChangesAMap(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, openTypes+`
+export function maps(all: Map<string, Item>[]): void {
+  all.forEach((one: Map<string, Weak>): void => { one.set("a", { price: -1 }); });
+}
+export function onlyRead(all: Map<string, Item>[], log: { count: number }): void {
+  all.forEach((one: Map<string, Weak>): void => { log.count = one.size; });
+}
+`)
+	expectMessages(
+		test,
+		messages,
+		"[CP200] Contract not proven for parameter all[] of maps when it calls one.set",
+		"[CP200] Contract not proven for parameter all[] of maps when it returns",
+	)
+}
+
+// TestADefaultOfAGenericTypeCanBeUndefined verifies that a default value whose type parameter extends
+// undefined can be undefined itself.
+func TestADefaultOfAGenericTypeCanBeUndefined(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+export function same<T extends PositiveOrZeroNumber | undefined>(other: T, price: T | undefined = other): number {
+  return price === undefined ? 1 : 2;
+}
+export function sameWrong<T extends PositiveOrZeroNumber | undefined>(
+  other: T, price: PositiveOrZeroNumber | undefined = other,
+): PositiveOrZeroNumber {
+  return price as PositiveOrZeroNumber;
+}
+`)
+	expectMessages(test, messages, "[CP100] Contract violated: return value of sameWrong")
+}
+
+// TestAPatternAsksOnlyForWhatItTakes verifies that a loop asks an element for the conditions of the
+// fields that the pattern of its callback takes, and for no other one, such as a tuple.
+func TestAPatternAsksOnlyForWhatItTakes(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, openTypes+`
+type Shelf = { readonly price: PositiveOrZeroNumber; readonly size: readonly [PositiveOrZeroNumber, string] };
+type Loose = { readonly price: number; readonly size: readonly [number, string] };
+export function taken(shelves: readonly Shelf[], item: Item): void {
+  shelves.forEach(({ price }: Shelf): void => { item.price = price; });
+}
+export function reduced(shelves: readonly Shelf[], log: { count: number }): void {
+  log.count = shelves.reduce((sum: number, { price }: Shelf): number => (sum < 5 ? sum : price), 0);
+}
+export function takenWrong(shelves: readonly Loose[]): void {
+  shelves.forEach(({ price }: Shelf): void => { price.toFixed(); });
+}
+export function restWrong(shelves: readonly Loose[]): number {
+  return shelves.reduce((sum: number, { size, ...rest }: Shelf): number => (sum < 5 ? sum : rest.price), 0);
+}
+`)
+	expectMessages(
+		test,
+		messages,
+		"[CP100] Contract violated: argument { price }.price of the forEach callback in takenWrong",
+		"[CP100] Contract violated: argument { size, ...rest }.price of the reduce callback in restWrong",
+		"[CP200] Contract not proven for argument { size, ...rest }.size of the reduce callback in restWrong",
+	)
+}
+
+// TestAnUndecidedArrayStaysTheSame verifies that an array in an element of an undecided result has one
+// length and the same elements each time it is read, until something can have changed it.
+func TestAnUndecidedArrayStaysTheSame(test *testing.T) {
+	test.Parallel()
+
+	const kept = `carts.filter((cart: Cart): boolean => { const first = cart.prices[0]; return first === 5; })[0];
+  if (cart === undefined) { return 1; }`
+
+	messages := analyzeSource(test, `
+type Cart = { prices: PositiveOrZeroNumber[] };
+export function length(carts: readonly Cart[]): PositiveOrZeroNumber {
+  const cart = `+kept+`
+  return cart.prices.length > 5 ? cart.prices.length - 5 : 1;
+}
+export function element(carts: readonly Cart[]): PositiveOrZeroNumber {
+  const cart = `+kept+`
+  return cart.prices[0] !== undefined ? cart.prices[0] : 1;
+}
+export function written(carts: readonly Cart[]): PositiveOrZeroNumber {
+  const cart = `+kept+`
+  cart.prices = [1];
+  return cart.prices.length;
+}
+export function changedWrong(carts: readonly Cart[]): PositiveOrZeroNumber {
+  const cart = `+kept+`
+  if (cart.prices.length > 5) { cart.prices.pop(); return cart.prices.length - 6; }
+  return 1;
+}
+export function otherWrong(carts: readonly Cart[]): PositiveOrZeroNumber {
+  const cart = `+kept+`
+  const other = carts[0];
+  return cart.prices.length > 5 && other !== undefined ? other.prices.length - 6 : 1;
+}
+`)
+	expectMessages(
+		test,
+		messages,
+		"[CP200] Contract not proven for return value of changedWrong",
+		"[CP200] Contract not proven for return value of otherWrong",
+	)
+}

@@ -51,3 +51,16 @@ export function onlyRead(pairs: [Item, Item][], items: (Item | Ticket)[], shelve
   shelves.map((shelf: ReadonlyMap<string, Weak>): number => shelf.size);
   return 1;
 }
+
+export function ofMapsInAForEach(shelves: Map<string, Item>[]): void {
+  shelves.forEach((shelf: Map<string, Weak>): void => {
+    shelf.set("first", { price: -1 });
+  });
+}
+
+export function onlyReadInALoop(items: Item[], pairs: [Item, Item][], log: { count: number }): void {
+  items.forEach(({ price }: Weak): void => {
+    log.count = price;
+  });
+  log.count = pairs.reduce((sum: number, pair: [Weak, Weak]): number => (sum < 5 ? sum : pair.length), 0);
+}

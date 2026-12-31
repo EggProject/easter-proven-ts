@@ -150,7 +150,9 @@ func (prover *prover) exposeFolded(callback *shimast.Node, initial value, elemen
 		prover.exposeElements(prover.annotatedShape(place), elements)
 	}
 
-	prover.exposeElements(prover.annotatedShape(element), elements)
+	if !isPattern(element.Name()) && followsElements(elements) || !prover.analyzer.leavesArgumentsAlone(callback) {
+		prover.exposeElements(prover.annotatedShape(element), elements)
+	}
 }
 
 // annotatedShape is the type written for a parameter or for the result of a

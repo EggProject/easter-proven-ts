@@ -329,6 +329,22 @@
         "contains": ["Contract not proven for parameter shelves[] of ofSets when it returns"]
       },
       {
+        "code": "CP200",
+        "file": "src/change-of-an-element.ts",
+        "line": 56,
+        "contains": [
+          "Contract not proven for parameter shelves[] of ofMapsInAForEach when it returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-of-an-element.ts",
+        "line": 57,
+        "contains": [
+          "Contract not proven for parameter shelves[] of ofMapsInAForEach when it calls shelf.set"
+        ]
+      },
+      {
         "code": "CP100",
         "contains": ["Contract violated: return value of keptWrong"],
         "file": "src/changed-argument.ts",

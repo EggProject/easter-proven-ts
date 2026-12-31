@@ -329,7 +329,7 @@ func hasReturn(body *shimast.Node) bool {
 func (prover *prover) forEachLoop(node, callee *shimast.Node, receiver value) value {
 	callback := skipOuter(node.Arguments()[settings.FirstElement])
 	label := "element of " + nodeText(prover.file, callee.Expression())
-	prover.exposePatternElements(callback, receiver)
+	prover.exposeForEachElements(callback, receiver)
 
 	specification := &loopSpecification{
 		iteration:       func() bool { return prover.forEachIteration(callback, receiver, label) },

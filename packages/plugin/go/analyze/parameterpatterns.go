@@ -245,21 +245,22 @@ func (analyzer *Analyzer) receivedShape(parameter *shimast.Node) *shape {
 // defaultedShape is a declared type where a default value takes the place of
 // undefined, unless the default value can be undefined itself.
 func (analyzer *Analyzer) defaultedShape(declared *shape, fallback *shimast.Node) *shape {
-	if mayBeUndefined(analyzer.checker.GetTypeAtLocation(fallback)) {
+	if analyzer.mayBeUndefined(analyzer.checker.GetTypeAtLocation(fallback)) {
 		return analyzer.unionOf([]*shape{declared, literalShape(undefinedText)})
 	}
 
 	return analyzer.withoutUndefined(declared)
 }
 
-func mayBeUndefined(current *shimchecker.Type) bool {
-	const undefinedFlags = shimchecker.TypeFlagsUndefined | shimchecker.TypeFlagsVoid
+// mayBeUndefined reports whether a value of a type can be undefined: for a type parameter, a value of
+// what it extends.
+func (analyzer *Analyzer) mayBeUndefined(current *shimchecker.Type) bool {
+	const undefinedFlags = shimchecker.TypeFlagsUndefined | shimchecker.TypeFlagsVoid |
+		shimchecker.TypeFlagsInstantiable
 
-	if current.Flags()&shimchecker.TypeFlagsUnion != noFlags {
-		return slices.ContainsFunc(current.Types(), mayBeUndefined)
-	}
-
-	return current.Flags()&undefinedFlags != noFlags
+	return slices.ContainsFunc(analyzer.valuesOf(current), func(part *shimchecker.Type) bool {
+		return part.Flags()&undefinedFlags != noFlags
+	})
 }
 
 // patternChecks renders the check of each name of a destructured parameter that asks for one.
