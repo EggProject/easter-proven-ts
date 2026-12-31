@@ -152,7 +152,8 @@ func (analyzer *Analyzer) addDeclaredStranger(declaration *shimast.Node, add fun
 
 		if declared := analyzer.argumentShape(parameter); !holdsNoObject(declared) {
 			add(lentParameter{
-				entry: declared, declared: declared, written: !analyzer.isReadonlyShape(declared), waits: false,
+				entry: declared, declared: declared, waits: false,
+				written: !analyzer.readsThrough(parameter, declared),
 			})
 		}
 	}
@@ -182,7 +183,7 @@ func (analyzer *Analyzer) seenLent(parameter *shimast.Node, effect parameterEffe
 		declared = analyzer.argumentShape(parameter)
 	}
 
-	writes := effect.written || effect.unseen && !analyzer.isReadonlyShape(declared)
+	writes := effect.written || effect.unseen && !analyzer.readsThrough(parameter, declared)
 	if !writes && !effect.outlives() {
 		return nil
 	}
@@ -208,6 +209,12 @@ func (effect parameterEffect) outlives() bool {
 
 func (analyzer *Analyzer) isOutside(file *shimast.SourceFile) bool {
 	return !analyzer.isProjectFile(file)
+}
+
+// readsThrough reports whether nobody can write an argument through its parameter: by the shape
+// of the parameter, or by its type, which alone shows the type arguments of a generic type.
+func (analyzer *Analyzer) readsThrough(parameter *shimast.Node, declared *shape) bool {
+	return analyzer.isReadonlyShape(declared) || analyzer.readonlyParameter(parameter)
 }
 
 func (analyzer *Analyzer) isReadonlyShape(declared *shape) bool {
