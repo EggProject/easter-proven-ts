@@ -1,10 +1,10 @@
 // Where a traced task may differ from what turbo.json states, each with the reason. scripts/trace.mjs applies them.
-import { FIXTURES_PATH, KNOWN_HOLE_PREFIX, PLUGIN_GO_PATH, REPOSITORY_ROOT } from "./settings.mjs";
+import { FIXTURES_PATH, PLUGIN_GO_PATH, REPOSITORY_ROOT } from "./settings.mjs";
 import path from "node:path";
 
 const FIXTURES = `${path.relative(REPOSITORY_ROOT, FIXTURES_PATH)}/`;
 const PLUGIN = path.relative(REPOSITORY_ROOT, PLUGIN_GO_PATH);
-const PACKAGE_MODULES = `${KNOWN_HOLE_PREFIX}silent-package-modules`;
+const PACKAGE_MODULES = "loophole-package-modules";
 
 /**
  * What a task reads although a change of it cannot change its result: every task, or those that the entry names.
@@ -83,7 +83,7 @@ const STATED_WITHOUT_USE = [
   },
   {
     reason:
-      "a bundler would use it in place of the package, and the fixture shows that the plugin does not see that",
+      "a bundler would run it in place of the package: the plugin refuses the import because the file exists, and does not read it",
     task: new RegExp(`/fixture-${PACKAGE_MODULES}#check:fixtures$`, "u"),
     used: new RegExp(String.raw`^${FIXTURES}${PACKAGE_MODULES}/own/.+\.mjs$`, "u"),
   },

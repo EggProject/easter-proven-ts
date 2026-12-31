@@ -27,6 +27,10 @@ type projectFiles struct {
 	program    *driver.Program
 	exclusions *exclusions
 	manifests  *packageManifests
+	// configurations are the ones of TypeScript that a bundler can find.
+	configurations *nearerConfigurations
+	// unread holds the result of unreadPlace.
+	unread map[askedImport]*importedPlace
 	// sources are the files the plugin analyses.
 	sources map[*shimast.SourceFile]bool
 	// declarations are the declaration files, which describe JavaScript.
@@ -43,13 +47,15 @@ type projectFiles struct {
 func findProjectFiles(program *driver.Program, options configuration.Options) *projectFiles {
 	manifests := newPackageManifests(program)
 	files := &projectFiles{
-		program:      program,
-		exclusions:   newExclusions(program, manifests, options),
-		manifests:    manifests,
-		sources:      map[*shimast.SourceFile]bool{},
-		declarations: map[*shimast.SourceFile]bool{},
-		analysed:     nil,
-		found:        nil,
+		program:        program,
+		exclusions:     newExclusions(program, manifests, options),
+		manifests:      manifests,
+		configurations: newNearerConfigurations(program.TSProgram.Host().FS()),
+		unread:         map[askedImport]*importedPlace{},
+		sources:        map[*shimast.SourceFile]bool{},
+		declarations:   map[*shimast.SourceFile]bool{},
+		analysed:       nil,
+		found:          nil,
 	}
 
 	for _, file := range program.TSProgram.SourceFiles() {

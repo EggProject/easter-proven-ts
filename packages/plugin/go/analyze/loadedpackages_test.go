@@ -315,7 +315,8 @@ func TestEntryThatRunsAFileOfTheProject(test *testing.T) {
 			files:  map[string]string{special: patch},
 			target: "shop/../../" + special, want: []string{runsInstead(special, typesOfShop)},
 		},
-		"no file": {files: nil, target: specialByPath, want: nil},
+		// Nothing shows what stands there when the program runs, and a build can still write it.
+		"no file": {files: nil, target: specialByPath, want: []string{notShown(special)}},
 		"a source": {
 			files: map[string]string{sourceOfSpecial: typedCount}, target: specialByPath, want: nil,
 		},
@@ -424,6 +425,7 @@ func TestEntryThatNamesNoJavaScript(test *testing.T) {
 		besideManifest = "./"
 		dataFile       = "src/patch.data"
 		nativeFile     = "build/shop.node"
+		jsonFile       = "src/shop.json"
 	)
 
 	outside := unreadSource + " is TypeScript outside of the program that this import runs, and TypeScript reads " +
@@ -435,7 +437,14 @@ func TestEntryThatNamesNoJavaScript(test *testing.T) {
 			files: map[string]string{dataFile: patch}, target: besideManifest + dataFile,
 			want: []string{canRunInstead(dataFile, typesOfShop)},
 		},
-		"JSON": {files: map[string]string{"src/shop.json": "{}\n"}, target: "./src/shop.json", want: nil},
+		"JSON in place of JavaScript": {
+			files: map[string]string{jsonFile: "{ \"count\": \"none\" }\n"}, target: besideManifest + jsonFile,
+			want: []string{jsonFile + " is JSON to which this import can lead, and TypeScript reads " + typesOfShop},
+		},
+		"JSON without its extension": {
+			files: map[string]string{jsonFile: "{}\n"}, target: "./src/shop",
+			want: []string{jsonFile + " is JSON to which this import can lead, and TypeScript reads " + typesOfShop},
+		},
 		"native code": {
 			files: map[string]string{nativeFile: ""}, target: besideManifest + nativeFile,
 			want: []string{canRunInstead(nativeFile, typesOfShop)},
@@ -457,6 +466,18 @@ func TestEntryThatNamesNoJavaScript(test *testing.T) {
 	project.links = map[string]string{"src/linked.css": patchFile}
 
 	withAndWithoutLinkNames(test, project, runsInstead(patchFile, typesOfShop))
+}
+
+// JSON of the project can stand for that of an installed package.
+func TestEntryThatNamesJSON(test *testing.T) {
+	test.Parallel()
+
+	withAndWithoutLinkNames(test, projectWithEntry(map[string]string{
+		"src/a.json": "{ \"count\": 2 }\n", "node_modules/shop/a.json": "{ \"count\": 3 }\n",
+		mainFile: "import * as data from \"#a.json\";\nvoid data;\nexport {};\n",
+		projectManifest: "{ \"imports\": { \"#a.json\": { \"development\": \"./src/a.json\", " +
+			"\"default\": \"shop/a.json\" } } }",
+	}, ""))
 }
 
 // An entry can name one stylesheet of the project and one of an installed package.

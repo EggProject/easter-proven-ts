@@ -5,7 +5,6 @@ import (
 	"iter"
 	"path"
 	"slices"
-	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimcompiler "github.com/microsoft/typescript-go/shim/compiler"
@@ -23,77 +22,6 @@ import (
 // (https://nodejs.org/api/esm.html, PACKAGE_RESOLVE, and
 // https://nodejs.org/api/modules.html, LOAD_NODE_MODULES). This file finds the
 // folders that one of the two can run.
-
-// unreadCode is code that an import can run while TypeScript reads a file of another
-// package in its place. Nobody reads that code.
-type unreadCode struct {
-	// folder is the real folder of a package of the project, or "".
-	folder string
-	// file is the real path of a file of the project, or "".
-	file string
-	// name is a name that a program can read in another way, or "".
-	name string
-}
-
-// unreadCode finds the code of the project that an import can run in place of the
-// file that TypeScript reads. The function reports whether the file at a real path
-// can be code (canBeCode).
-func (files *projectFiles) unreadCode(
-	importing *shimast.SourceFile,
-	found foundModule,
-	isCode func(name string) bool,
-) unreadCode {
-	if read, inPackage := installedFolder(string(found.path)); inPackage && !namesPath(found.specifier) {
-		for _, module := range files.manifests.importedModules(importing, found.specifier) {
-			if unread := files.unreadModule(module, realPath(files.program, read), isCode); unread.exists() {
-				return unread
-			}
-		}
-	}
-
-	return unreadCode{folder: "", file: "", name: ""}
-}
-
-// unreadModule is unreadCode for one module that the import can load, while
-// TypeScript reads a package in the given real folder.
-func (files *projectFiles) unreadModule(
-	module *importedModule,
-	read string,
-	isCode func(name string) bool,
-) unreadCode {
-	if !module.isPlain() && !files.isOwnFolder(read) {
-		return unreadCode{folder: "", file: "", name: module.name}
-	}
-
-	if folder := files.ownPackage(module, read, isCode); folder != "" {
-		return unreadCode{folder: folder, file: "", name: ""}
-	}
-
-	return unreadCode{folder: "", file: files.unreadFile(module, isCode), name: ""}
-}
-
-// exists reports whether there is such code.
-func (unread unreadCode) exists() bool {
-	return unread.folder != "" || unread.file != "" || unread.name != ""
-}
-
-// unreadFile returns the real path of code of the project that an import can
-// load by its path, or "" when the plugin analyses it.
-func (files *projectFiles) unreadFile(module *importedModule, isCode func(name string) bool) string {
-	for _, name := range files.manifests.pathsOutOfPackages(module) {
-		loaded := files.manifests.loadedFile(name)
-		if loaded == "" {
-			continue
-		}
-
-		found := realPath(files.program, loaded)
-		if files.isOwnFolder(path.Dir(found)) && !files.isAnalysed(found) && isCode(found) {
-			return found
-		}
-	}
-
-	return ""
-}
 
 // isAnalysed reports whether the real path of a script is that of a source of the
 // project, or the one that TypeScript writes for such a source.
@@ -127,35 +55,6 @@ func writtenFile(program *driver.Program, source *shimast.SourceFile) string {
 	return cmp.Or(string(written.JsFilePath()), string(source.FileName()))
 }
 
-// ownPackage returns the real folder of the first package of the project that an
-// import can run, other than the one that TypeScript reads, or "". A nearer
-// folder hides it only when it holds what the import names, and a package can also
-// give a file that is no code, such as a stylesheet.
-func (files *projectFiles) ownPackage(module *importedModule, read string, isCode func(name string) bool) string {
-	folders := files.manifests.packageFolders(module)
-
-	first := slices.IndexFunc(folders, func(folder string) bool {
-		found := realPath(files.program, folder)
-
-		return found != read && files.isOwnFolder(found)
-	})
-	if first == notFound || slices.ContainsFunc(folders[:first], func(nearer string) bool {
-		return files.manifests.holds(nearer, module.inPackage)
-	}) {
-		return ""
-	}
-
-	places := files.manifests.placesInPackage(folders[first], module)
-	if len(places) > settings.EmptyLength && !slices.ContainsFunc(places, func(place importedPlace) bool {
-		// Of a folder too many fields of a package.json decide what runs.
-		return !place.isPlain || !fileExists(files.program, place.path) || isCode(realPath(files.program, place.path))
-	}) {
-		return ""
-	}
-
-	return realPath(files.program, folders[first])
-}
-
 // holds reports whether it is shown that a folder of a package has the file that
 // an import names, so that the search ends there. With "exports" in its
 // package.json a target has to name the file, under one condition at least, in a
@@ -163,13 +62,28 @@ func (files *projectFiles) ownPackage(module *importedModule, read string, isCod
 func (manifests *packageManifests) holds(folder, inPackage string) bool {
 	fields := manifests.fields(folder)
 	if !hasExports(fields) {
-		return manifests.loadedFile(path.Join(folder, inPackage)) != ""
+		return isPlainPath(inPackage) && manifests.isFoundByAll(path.Join(folder, inPackage))
 	}
 
 	targets := manifests.targetsOf(folder, fields["exports"], entryOf(inPackage))
 
-	return slices.ContainsFunc(targets, func(target string) bool {
-		return isPlainPath(target) && fileExists(manifests.program, path.Join(folder, target))
+	return !isMatchedInTwoWays(fields["exports"], entryOf(inPackage)) &&
+		slices.ContainsFunc(targets, func(target string) bool {
+			return isPlainPath(target) && fileExists(manifests.program, path.Join(folder, target))
+		})
+}
+
+// isFoundByAll reports whether every runner finds a file for a path in an installed
+// package: the file itself, one with ".js", which is the only extension that all of them
+// add, or the module of a folder.
+func (manifests *packageManifests) isFoundByAll(name string) bool {
+	names := []string{name, path.Join(name, indexName)}
+	if entry, isText := manifests.fields(name)[mainMember].(string); isText && isPlainPath(entry) && entry != "" {
+		names = append(names, path.Join(name, entry), path.Join(name, entry, indexName))
+	}
+
+	return slices.ContainsFunc(names, func(one string) bool {
+		return fileExists(manifests.program, one) || fileExists(manifests.program, one+javaScriptExtension)
 	})
 }
 
@@ -192,8 +106,7 @@ func (manifests *packageManifests) packageFolders(module *importedModule) []stri
 		return nil
 	}
 
-	if around := nearestManifest(program, module.folder); nameOfPackage(program, around) == module.packageName &&
-		hasExports(manifests.fields(around)) {
+	if around := manifests.packageAround(module); around != "" {
 		return []string{around}
 	}
 
@@ -204,6 +117,37 @@ func (manifests *packageManifests) packageFolders(module *importedModule) []stri
 			found = append(found, folder)
 		}
 	}
+
+	return found
+}
+
+// packageAround returns the folder of the package around a module when the module names this
+// package and its package.json has "exports", so that every runner ends there, or "".
+func (manifests *packageManifests) packageAround(module *importedModule) string {
+	around := nearestManifest(manifests.program, module.folder)
+	if nameOfPackage(manifests.program, around) != module.packageName || !hasExports(manifests.fields(around)) {
+		return ""
+	}
+
+	return around
+}
+
+// modulesAbove returns the folders node_modules in a folder and above it, the nearest first.
+func (manifests *packageManifests) modulesAbove(folder string) []string {
+	found, isKnown := manifests.installed[folder]
+	if isKnown {
+		return found
+	}
+
+	if one := path.Join(folder, settings.NodeModules); folderExists(manifests.program, one) {
+		found = append(found, one)
+	}
+
+	if above := path.Dir(folder); above != folder {
+		found = append(found, manifests.modulesAbove(above)...)
+	}
+
+	manifests.installed[folder] = found
 
 	return found
 }
@@ -229,31 +173,6 @@ func foldersAbove(folder string) iter.Seq[string] {
 			}
 		}
 	}
-}
-
-// pathsOutOfPackages returns the paths of a module that are in no package: that of
-// an entry of "imports" that names a file, and one that leads out of its package,
-// such as shop/../../src/price.js.
-func (manifests *packageManifests) pathsOutOfPackages(module *importedModule) []string {
-	if module.path != "" {
-		return []string{module.path}
-	}
-
-	// Without a .. at its start a path stays in every folder, and nobody has to look
-	// for them.
-	if !strings.HasPrefix(path.Join(currentFolder, module.inPackage), folderAbove) {
-		return nil
-	}
-
-	var outside []string
-
-	for _, folder := range manifests.packageFolders(module) {
-		if name := path.Join(folder, module.inPackage); movedPath(name, folder, folder) == "" {
-			outside = append(outside, name)
-		}
-	}
-
-	return outside
 }
 
 // nameOfPackage returns the name in the package.json of a folder, or "".

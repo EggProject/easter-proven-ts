@@ -165,6 +165,8 @@ func (analyzer *Analyzer) restsOnResolution() {
 	analyzer.restsOnNearerFolders(places)
 
 	analyzer.restsOnAbsentFiles(places)
+
+	analyzer.restsOnConfigurations()
 }
 
 func (analyzer *Analyzer) restsOnAbsentFiles(places map[string]bool) {

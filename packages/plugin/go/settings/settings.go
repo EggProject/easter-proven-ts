@@ -448,3 +448,39 @@ const (
 	// name.
 	PriorNamePrefix = "prior"
 )
+
+// ExtensionsOfData are those of files that no program runs, so that one of them beside
+// a module is never taken for it. An extension that is missing here only leads to an
+// error with the name of the file.
+func ExtensionsOfData() []string {
+	return []string{
+		".json", ".map", ".css", ".scss", ".sass", ".less", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp",
+		".avif", ".ico", ".woff", ".woff2", ".html", ".md", ".txt", ".yaml", ".yml", ".gz", ".br", ".license",
+	}
+}
+
+// SchemesOfOutsideModules are the schemes that name a module of a runtime or of a
+// registry (https://nodejs.org/api/esm.html#urls, https://docs.deno.com/runtime/fundamentals/modules/).
+func SchemesOfOutsideModules() []string { return []string{"node", "npm", "jsr", "bun", "cloudflare"} }
+
+// SchemesOfCode are the schemes of an address that names a file or holds the code itself
+// (https://nodejs.org/api/esm.html#urls).
+func SchemesOfCode() []string { return []string{"file", "data", "blob"} }
+
+// FieldsWithoutPlaces are the fields of a package.json whose names are packages, commands or
+// entries and whose values put no file in the place of an import: versions, programs, and the
+// two fields that are followed on their own
+// (https://docs.npmjs.com/cli/v11/configuring-npm/package-json, https://pnpm.io/package_json,
+// https://bun.com/docs/pm/catalogs).
+func FieldsWithoutPlaces() []string {
+	return []string{
+		"imports", "exports", "scripts", "engines", "dependencies", "devDependencies", "peerDependencies",
+		"optionalDependencies", "peerDependenciesMeta", "dependenciesMeta", "overrides", "resolutions",
+		"typesVersions", "bin", "directories", "config", "publishConfig", "man", "devEngines", "pnpm", "workspaces",
+		"catalog", "catalogs", "patchedDependencies", "allowScripts",
+	}
+}
+
+// ConfigurationFiles are the names under which a bundler looks for the options of TypeScript
+// (https://rolldown.rs/reference/InputOptions.tsconfig).
+func ConfigurationFiles() []string { return []string{ConfigurationFile, "jsconfig.json"} }

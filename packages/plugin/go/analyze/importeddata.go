@@ -6,10 +6,8 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimcore "github.com/microsoft/typescript-go/shim/core"
 	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
-	"github.com/samchon/ttsc/packages/ttsc/driver"
-
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // A declaration file such as styles.d.css.ts describes a file that is no
@@ -26,8 +24,8 @@ const (
 
 // dataImport is what importsData finds out about an import.
 type dataImport struct {
-	// obstacle is the first place that is in the way; its path is "" when there is none.
-	obstacle importedPlace
+	// obstacle is the first place that is in the way, or nil.
+	obstacle *importedPlace
 	isData   bool
 }
 
@@ -38,46 +36,36 @@ func (analyzer *Analyzer) importsData(importing *shimast.SourceFile, found found
 	described := analyzer.describedFile(importing, found.file)
 	if described == "" || !isPlainPath(strings.TrimPrefix(found.specifier, entryMark)) ||
 		!isPlainPath(analyzer.relativePath(described)) {
-		return dataImport{isData: false, obstacle: noPlace()}
+		return dataImport{isData: false, obstacle: nil}
 	}
 
+	return analyzer.loadsOnly(importing, found, described)
+}
+
+// loadsOnly reports whether an import loads a file of data and nothing else.
+func (analyzer *Analyzer) loadsOnly(importing *shimast.SourceFile, found foundModule, data string) dataImport {
 	projects := []outputFolders{
 		outputFoldersOf(analyzer.program, importing), outputFoldersOf(analyzer.program, found.file),
 	}
-	right := analyzer.placesOfData(importing, described, projects)
-	places := analyzer.importedPlaces(importing, found.specifier)
+	right := analyzer.placesOfData(importing, data, projects)
+	reader := &placeReader{
+		analyzer: analyzer, files: analyzer.projectFiles, importing: importing,
+		isData:       func(name string) bool { return slices.Contains(right, name) },
+		readsPackage: false, read: "", projects: projects, endings: analyzer.endingsOf(importing),
+	}
+	places := reader.places(found.specifier)
 
-	for _, place := range places {
-		if obstacle := analyzer.obstacleAt(place, right, projects); obstacle.path != "" {
-			return dataImport{isData: false, obstacle: obstacle}
-		}
+	// A place for a script is not known to be empty: a build can still write it.
+	wrong := slices.IndexFunc(places, func(place importedPlace) bool {
+		return place.kind != dataPlace && (place.kind != emptyPlace || place.isNamed || isScript(place.path))
+	})
+	if wrong != notFound {
+		return dataImport{isData: false, obstacle: &places[wrong]}
 	}
 
-	isData := slices.ContainsFunc(places, func(place importedPlace) bool { return analyzer.isOneOf(place, right) })
+	isData := slices.ContainsFunc(places, func(place importedPlace) bool { return place.kind == dataPlace })
 
-	return dataImport{isData: isData, obstacle: noPlace()}
-}
-
-// obstacleAt returns what an import can load at a place in place of the described
-// file, whose right places are given, or noPlace.
-func (analyzer *Analyzer) obstacleAt(place importedPlace, right []string, projects []outputFolders) importedPlace {
-	if !analyzer.isOneOf(place, right) && analyzer.canBeAnotherFile(place) {
-		return place
-	}
-
-	return importedPlace{path: analyzer.scriptAt(place.path, projects), isNamed: false, isPlain: true}
-}
-
-// isOneOf reports whether a place is one of these real paths for every program.
-func (analyzer *Analyzer) isOneOf(place importedPlace, right []string) bool {
-	return place.isPlain && slices.Contains(right, realPlace(analyzer.program, place.path))
-}
-
-// canBeAnotherFile reports whether a place that is not the one of the described
-// file can hold another. One that a package.json names is not known to be empty,
-// and neither is one for a script, which a build can still write.
-func (analyzer *Analyzer) canBeAnotherFile(place importedPlace) bool {
-	return place.isNamed || isScript(place.path) || fileExists(analyzer.program, place.path)
+	return dataImport{isData: isData, obstacle: nil}
 }
 
 // placesOfData returns the real path of a described file and those of its copy in
@@ -101,143 +89,43 @@ func (analyzer *Analyzer) placesOfData(
 	return places
 }
 
-// scriptAt returns a script, a folder or another file that a runner can load for a
-// path that names a file of data, or "". The sources of the folder of the output
-// count too, so that nothing changes with a build.
-func (analyzer *Analyzer) scriptAt(name string, projects []outputFolders) string {
-	script := scriptInPlace(analyzer.program, name)
-
-	for _, project := range projects {
-		if source := project.sourcePath(name); script == "" && source != "" {
-			script = scriptInPlace(analyzer.program, source)
-		}
-	}
-
-	return script
-}
-
-// scriptInPlace is scriptAt for one path: it can be a link to a script, and a
-// runner adds extensions when the file is missing, as it is in the folder of the
-// output until somebody copies it.
-func scriptInPlace(program *driver.Program, name string) string {
-	if linked := realPath(program, name); isScript(linked) || folderExists(program, name) {
-		return linked
-	}
-
-	extensions := addedExtensions()
-
-	found := slices.IndexFunc(extensions, func(extension string) bool { return fileExists(program, name+extension) })
-	if found == notFound {
-		return ""
-	}
-
-	return name + extensions[found]
-}
-
-// addedExtensions returns the extensions that a runner adds to a path without a
-// file, and those of the sources from which TypeScript writes such a file. JSON is
-// not here: it runs nothing.
-func addedExtensions() []string {
-	return []string{
-		javaScriptExtension, ".node", ".wasm", ".jsx", moduleExtension, commonExtension,
-		typeScriptExtension, typeScriptMarkupExtension, typeScriptModuleExtension, typeScriptCommonExtension,
-	}
-}
-
-// importedPlace is a path that an import can name in the file system, before a
-// runner adds an extension.
-type importedPlace struct {
-	path string
-	// isNamed says that a package.json names the path, so that a runner takes this
-	// one or stops. Another path is only one of those where it looks.
-	isNamed bool
-	// isPlain says that every program reads the path in the same way (isPlainPath).
-	isPlain bool
-}
-
-// noPlace is the importedPlace for "there is none".
-func noPlace() importedPlace {
-	return importedPlace{path: "", isNamed: false, isPlain: true}
-}
-
-// importedPlaces returns the places to which a specifier in a file can lead.
-func (analyzer *Analyzer) importedPlaces(importing *shimast.SourceFile, specifier string) []importedPlace {
-	var places []importedPlace
-
-	for _, name := range analyzer.placesInPaths(importing, specifier) {
-		places = append(places, importedPlace{path: name, isNamed: false, isPlain: true})
-	}
-
-	for _, module := range analyzer.projectFiles.manifests.importedModules(importing, specifier) {
-		switch {
-		case module.path == "":
-			places = append(places, analyzer.projectFiles.manifests.placesInPackages(module)...)
-		case module.isEntry:
-			places = append(places, importedPlace{path: module.path, isNamed: true, isPlain: module.isPlain()})
-		default:
-			for _, name := range analyzer.sameInRoots(importing, module.path) {
-				places = append(places, importedPlace{path: name, isNamed: false, isPlain: module.isPlain()})
-			}
-		}
-	}
-
-	return places
-}
-
-// placesInPaths returns the paths that "paths" of tsconfig.json gives for a
-// module specifier.
+// placesInPaths returns the paths that "paths" and "baseUrl" give for a module specifier, in
+// each configuration that a bundler can follow for the file (configurationsOf).
 func (analyzer *Analyzer) placesInPaths(importing *shimast.SourceFile, specifier string) []string {
-	options := optionsOf(analyzer.program, importing)
-	if options.Paths.Size() == settings.EmptyLength || namesPath(specifier) {
+	if namesPath(specifier) {
 		return nil
 	}
 
-	match := matchPaths(slices.Collect(options.Paths.Keys()), specifier)
-	base := string(options.GetPathsBasePath(analyzer.program.TSProgram.CommandLine().BaseDirectory()))
-
 	var places []string
+	for _, options := range analyzer.configurationsOf(importing) {
+		places = append(places, analyzer.placesInConfiguration(options, specifier)...)
+	}
+
+	slices.Sort(places)
+
+	return slices.Compact(places)
+}
+
+// placesInConfiguration is placesInPaths for one configuration.
+func (analyzer *Analyzer) placesInConfiguration(options *shimcore.CompilerOptions, specifier string) []string {
+	var places []string
+
+	bases := []string{string(options.GetPathsBasePath(analyzer.program.TSProgram.CommandLine().BaseDirectory()))}
+
+	if base := baseOf(options); base != "" {
+		bases = append(bases, base)
+		places = append(places, shimtspath.ResolvePath(base, specifier))
+	}
+
+	if options.Paths == nil {
+		return places
+	}
+
+	match := matchPaths(slices.Collect(options.Paths.Keys()), specifier)
 	for _, target := range options.Paths.GetOrZero(match.key) {
-		places = append(places, shimtspath.ResolvePath(base, strings.ReplaceAll(target, anyText, match.text)))
-	}
-
-	return places
-}
-
-// placesInPackages returns the places to which a module of a package can lead, in
-// each folder in which a runner looks for the package. An entry of "imports" that
-// names a package nobody finds has the place where it would be.
-func (manifests *packageManifests) placesInPackages(module *importedModule) []importedPlace {
-	folders := manifests.packageFolders(module)
-	if len(folders) == settings.EmptyLength && module.isEntry {
-		folders = []string{path.Join(module.folder, settings.NodeModules, module.packageName)}
-	}
-
-	places := make([]importedPlace, settings.EmptyLength, len(folders))
-	for _, folder := range folders {
-		places = append(places, manifests.placesInPackage(folder, module)...)
-	}
-
-	return places
-}
-
-// placesInPackage is placesInPackages for one folder. A package without a file in
-// it leads to its folder: too many fields of its package.json can decide what runs.
-func (manifests *packageManifests) placesInPackage(folder string, module *importedModule) []importedPlace {
-	fields := manifests.fields(folder)
-	if module.inPackage == "" || !hasExports(fields) {
-		return []importedPlace{{
-			path:    path.Join(folder, module.inPackage),
-			isNamed: module.isEntry || module.inPackage == "", isPlain: module.isPlain(),
-		}}
-	}
-
-	targets := manifests.targetsOf(folder, fields["exports"], entryOf(module.inPackage))
-	places := make([]importedPlace, settings.EmptyLength, len(targets))
-
-	for _, target := range targets {
-		places = append(places, importedPlace{
-			path: newImportedModule(folder, "./"+target).path, isNamed: true, isPlain: isPlainPath(target),
-		})
+		for _, base := range bases {
+			places = append(places, shimtspath.ResolvePath(base, strings.ReplaceAll(target, anyText, match.text)))
+		}
 	}
 
 	return places

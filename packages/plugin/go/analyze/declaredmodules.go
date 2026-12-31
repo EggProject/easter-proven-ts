@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"cmp"
-	"fmt"
 	"path"
 	"path/filepath"
 	"slices"
@@ -11,9 +10,11 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+	shimcore "github.com/microsoft/typescript-go/shim/core"
 	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // checkImports reports each import of a file that runs JavaScript of the
@@ -26,6 +27,7 @@ func (analyzer *Analyzer) checkImports(file *shimast.SourceFile) {
 	}
 
 	analyzer.checkCreateElement(file)
+	analyzer.checkOtherRuntimes(file)
 }
 
 // checkCreateElement reports the import of createElement that TypeScript adds
@@ -35,7 +37,7 @@ func (analyzer *Analyzer) checkImports(file *shimast.SourceFile) {
 // for it nor reports that it finds none.
 func (analyzer *Analyzer) checkCreateElement(file *shimast.SourceFile) {
 	element, found := findCreateElement(analyzer.program, file)
-	if element == nil || found.name != "" && !analyzer.unreadCode(file, found).exists() &&
+	if element == nil || found.name != "" && analyzer.unreadPlace(file, found) == nil &&
 		(!analyzer.projectFiles.isOwnModule(found) || analyzer.isProjectFile(found.file)) {
 		return
 	}
@@ -81,17 +83,150 @@ func (analyzer *Analyzer) checkImport(file *shimast.SourceFile, specifier *shima
 	analyzer.report(file, place, diagnostic.Configuration, unread)
 }
 
-// unreadCode is the code of the project that an import can run in place of the file
-// that TypeScript reads.
-func (analyzer *Analyzer) unreadCode(file *shimast.SourceFile, found foundModule) unreadCode {
-	return analyzer.projectFiles.unreadCode(file, found, func(name string) bool {
-		return analyzer.canBeCode(name, found.file)
-	})
+// checkOtherRuntimes checks the modules that a tool can import for the elements of a file in
+// place of the one that TypeScript imports: the one for the development, that of a
+// configuration nearer to the file, and the one of React, which a bundler takes when no
+// configuration names one (https://oxc.rs/docs/guide/usage/transformer/jsx.html).
+func (analyzer *Analyzer) checkOtherRuntimes(file *shimast.SourceFile) {
+	if file.ScriptKind == shimcore.ScriptKindTS {
+		return
+	}
+
+	element := firstNode(file.AsNode(), isJSX)
+	if element == nil {
+		return
+	}
+
+	known, isRead := analyzer.runtimeOf(file)
+	if !isRead {
+		return
+	}
+
+	for _, specifier := range analyzer.runtimesOf(file, known.specifier) {
+		found := known
+		found.specifier = specifier
+
+		if unread := analyzer.unreadPlace(file, found); specifier != known.specifier && unread != nil {
+			analyzer.report(file, element, diagnostic.Configuration, analyzer.unreadMessage(*unread, found))
+
+			return
+		}
+	}
+}
+
+// runtimeOf returns the module that TypeScript imports for JSX, or an empty one, and reports
+// whether its types come from an installed package or from none.
+func (analyzer *Analyzer) runtimeOf(file *shimast.SourceFile) (foundModule, bool) {
+	_, runtime := analyzer.program.TSProgram.GetJSXRuntimeImportSpecifier(file.PathKey())
+	if runtime == nil {
+		return foundModule{file: nil, specifier: "", name: "", path: ""}, true
+	}
+
+	known := findModule(analyzer.program, file, runtime)
+	_, inPackage := installedFolder(string(known.path))
+
+	return known, known.name == "" || inPackage
+}
+
+// runtimesOf returns the names of the modules that a tool can import for JSX in a file.
+func (analyzer *Analyzer) runtimesOf(file *shimast.SourceFile, known string) []string {
+	const ownRuntime, developmentRuntime = "/jsx-runtime", "/jsx-dev-runtime"
+
+	sources := []string{"react"}
+	if known != "" {
+		sources = []string{known[:strings.LastIndex(known, separator)]}
+	}
+
+	for _, options := range analyzer.configurationsOf(file) {
+		if options.JsxImportSource != "" {
+			sources = append(sources, options.JsxImportSource)
+		}
+	}
+
+	slices.Sort(sources)
+	sources = slices.Compact(sources)
+
+	names := slices.Clone(sources)
+	for index, source := range sources {
+		names[index] = source + ownRuntime
+	}
+
+	for _, source := range sources {
+		names = append(names, source+developmentRuntime)
+	}
+
+	return names
+}
+
+// askedImport is everything on which the answer of unreadPlace depends.
+type askedImport struct {
+	file    *shimast.SourceFile
+	options *shimcore.CompilerOptions
+	// folders are the ones in which the search starts.
+	folders   string
+	specifier string
+	path      shimtspath.RootedFilePath
+}
+
+// unreadPlace returns the first place to which an import can lead and where something
+// can run that nobody has read, or nil. It asks for an import whose types come from an
+// installed package or from JSON; the declarations of the project itself are judged by
+// describesJavaScript.
+func (analyzer *Analyzer) unreadPlace(file *shimast.SourceFile, found foundModule) *importedPlace {
+	if namesPath(found.specifier) {
+		return nil
+	}
+
+	asked := askedImport{
+		folders:   strings.Join(analyzer.projectFiles.manifests.startFolders(file), "\x00"),
+		specifier: found.specifier, path: found.path, file: found.file, options: optionsOf(analyzer.program, file),
+	}
+
+	unread, isKnown := analyzer.projectFiles.unread[asked]
+	if !isKnown {
+		unread = analyzer.findUnreadPlace(file, found)
+		analyzer.projectFiles.unread[asked] = unread
+	}
+
+	return unread
+}
+
+// findUnreadPlace is unreadPlace for the first import that asks.
+func (analyzer *Analyzer) findUnreadPlace(file *shimast.SourceFile, found foundModule) *importedPlace {
+	folder, inPackage := installedFolder(string(found.path))
+
+	switch {
+	case inPackage:
+		folder = realPath(analyzer.program, folder)
+	case found.name == "":
+	case found.file != nil && found.file.ScriptKind == shimcore.ScriptKindJSON:
+		return analyzer.loadsOnly(file, found, string(found.name)).obstacle
+	default:
+		return nil
+	}
+
+	reader := &placeReader{
+		analyzer: analyzer, files: analyzer.projectFiles, importing: file,
+		isData: func(name string) bool {
+			return fileExists(analyzer.program, name) && !analyzer.canBeCode(name, found.file)
+		},
+		readsPackage: true, read: folder,
+		projects: []outputFolders{outputFoldersOf(analyzer.program, file)}, endings: analyzer.endingsOf(file),
+	}
+	places := reader.places(found.specifier)
+
+	unread := slices.IndexFunc(places, importedPlace.isRefused)
+	if unread == notFound {
+		return nil
+	}
+
+	return &places[unread]
 }
 
 // canBeCode reports whether a file that an import loads can be code, while
-// TypeScript reads another file. JSON is never code. Node.js runs a file with an
-// unknown extension as JavaScript, so another file counts as data only when
+// TypeScript reads another file. JSON is never code, but in the place of a module
+// that is no JSON it has other values than the types say. Node.js runs a file with
+// an unknown extension as JavaScript, so another file counts as data only when
 // TypeScript reads the declaration of data in a file with the same extension.
 func (analyzer *Analyzer) canBeCode(name string, read *shimast.SourceFile) bool {
 	if canBeScript(name) {
@@ -99,46 +234,116 @@ func (analyzer *Analyzer) canBeCode(name string, read *shimast.SourceFile) bool 
 	}
 
 	extension := path.Ext(name)
+	if extension == jsonExtension && (read == nil || read.ScriptKind == shimcore.ScriptKindJSON) {
+		return false
+	}
 
-	return extension != jsonExtension &&
-		(read == nil || path.Ext(describedName(read)) != extension || !analyzer.declaresOnlyData(read))
+	return read == nil || path.Ext(describedName(read)) != extension || !analyzer.declaresOnlyData(read)
 }
 
 // unreadJavaScript is the message about an import that runs JavaScript of the
 // project that is not in the program, or "".
 func (analyzer *Analyzer) unreadJavaScript(file *shimast.SourceFile, found foundModule) string {
-	const isJavaScript = " is JavaScript that this import runs"
+	if unread := analyzer.unreadPlace(file, found); unread != nil {
+		return analyzer.unreadMessage(*unread, found)
+	}
 
-	if unread := analyzer.unreadCode(file, found); unread.exists() {
-		name, repair := analyzer.relativePath(cmp.Or(unread.folder, unread.file))+isJavaScript, "write it in TypeScript"
-
-		switch {
-		case unread.name != "":
-			name = strconv.Quote(unread.name) + " is a path that programs read in different ways"
-			repair = "the path " + plainNames
-		case shimtspath.HasTSFileExtension(unread.file):
-			name = analyzer.relativePath(unread.file) + " is TypeScript outside of the program that this import runs"
-			repair = "add it to \"include\""
-		case unread.file != "" && !canBeScript(unread.file):
-			name = analyzer.relativePath(unread.file) + " is a file that a program can run as JavaScript"
-			repair = "write it in TypeScript, or let every condition lead to a file of this kind with declared data"
-		default:
-		}
-
-		return fmt.Sprintf(
-			"%s, and TypeScript reads %s in its place, a file of another package; the proofs rely on its checks, so %s",
-			name, analyzer.relativePath(realPath(analyzer.program, string(found.name))), repair,
-		)
+	if name := analyzer.nameOfRunner(file, found); name != "" {
+		return "a runner has a module of its own with the name " + strconv.Quote(name) + " and runs it in place of " +
+			analyzer.relativePath(realPath(analyzer.program, string(found.name))) +
+			", which TypeScript reads; the proofs rely on its checks, so give the module of the project another name"
 	}
 
 	if analyzer.projectFiles.isUnreadJavaScript(found) {
-		return analyzer.relativePath(realPath(analyzer.program, string(found.name))) + isJavaScript +
+		return analyzer.relativePath(realPath(analyzer.program, string(found.name))) + isJavaScriptThatRuns +
 			", and TypeScript does not read it; the proofs rely on its checks, so set \"allowJs\": true and " +
 			"\"checkJs\": true, and \"maxNodeModuleJsDepth\" for a file in a folder node_modules, " +
 			"or write the file in TypeScript"
 	}
 
 	return ""
+}
+
+const isJavaScriptThatRuns = " is JavaScript that this import runs"
+
+// unreadMessage is the message about a place that unreadPlace has found.
+func (analyzer *Analyzer) unreadMessage(unread importedPlace, found foundModule) string {
+	place := unread.path
+	if place != "" {
+		place = realPlace(analyzer.program, place)
+	}
+
+	name, repair := analyzer.relativePath(place)+isJavaScriptThatRuns, "write it in TypeScript"
+
+	switch {
+	case unread.name != "":
+		name = strconv.Quote(unread.name) + " is a path that programs read in different ways"
+		repair = "the path " + plainNames
+	case unread.isPackage:
+	case shimtspath.HasTSFileExtension(place):
+		name = analyzer.relativePath(place) + " is TypeScript outside of the program that this import runs"
+		repair = "add it to \"include\""
+	case !fileExists(analyzer.program, place):
+		name = analyzer.relativePath(place) + " is a place to which this import can lead, and it is not shown " +
+			"what runs there"
+		repair = "let it name one file that the project has, with its extension"
+	case path.Base(place) == settings.PackageFile:
+		name = analyzer.relativePath(place) + " leads this import to a place that programs read in different ways"
+		repair = "write strict JSON, one entry with the whole name of the import, and no false in its place"
+	case path.Ext(place) == jsonExtension:
+		name = analyzer.relativePath(place) + " is JSON to which this import can lead"
+		repair = "let every condition lead to JSON, or write the module in TypeScript"
+	case !canBeScript(place):
+		name = analyzer.relativePath(place) + " is a file that a program can run as JavaScript"
+		repair = "write it in TypeScript, or let every condition lead to a file of this kind with declared data"
+	default:
+	}
+
+	return name + ", and TypeScript reads " + analyzer.readInPlace(found) +
+		"; the proofs rely on its checks, so " + repair
+}
+
+// readInPlace says what TypeScript reads in place of the module that runs.
+func (analyzer *Analyzer) readInPlace(found foundModule) string {
+	if found.name == "" {
+		return "the declaration of a module with this name in its place"
+	}
+
+	return analyzer.relativePath(realPath(analyzer.program, string(found.name))) +
+		" in its place, a file of another package"
+}
+
+// nameOfRunner returns the name under which a runner has a module of its own while an import of
+// it finds a file of the project, or "": Node.js takes its own util before the one in
+// node_modules (https://nodejs.org/api/modules.html#built-in-modules).
+func (analyzer *Analyzer) nameOfRunner(file *shimast.SourceFile, found foundModule) string {
+	if found.name == "" || namesPath(found.specifier) || !analyzer.projectFiles.isOwnModule(found) {
+		return ""
+	}
+
+	manifests := analyzer.projectFiles.manifests
+	modules := manifests.importedModules(file, found.specifier)
+
+	index := slices.IndexFunc(modules, func(module *importedModule) bool {
+		isRunnersOwn := isOfRunner(module.name) || slices.Contains(modulesOfOtherRunners(), module.name)
+
+		// An entry of "imports" can lead to this name under one condition and to the file that
+		// TypeScript reads under another one.
+		return isRunnersOwn && (!module.isEntry || analyzer.isFoundIn(found, manifests.packageFolders(module)))
+	})
+	if index < settings.FirstElement {
+		return ""
+	}
+
+	return modules[index].name
+}
+
+// isFoundIn reports whether TypeScript found a module in one of some folders, also behind a link.
+func (analyzer *Analyzer) isFoundIn(found foundModule, folders []string) bool {
+	return slices.ContainsFunc(folders, func(folder string) bool {
+		return isInFolder(string(found.path), folder) ||
+			isInFolder(realPath(analyzer.program, string(found.name)), realPath(analyzer.program, folder))
+	})
 }
 
 // ownHelpers is the message about a source of the project in place of tslib, or
@@ -204,14 +409,14 @@ func (analyzer *Analyzer) reportDeclaredImport(
 func (analyzer *Analyzer) repairOfData(
 	file *shimast.SourceFile,
 	found foundModule,
-	obstacle importedPlace,
+	obstacle *importedPlace,
 ) string {
 	name := describedName(found.file)
 	described := analyzer.describedFile(file, found.file)
 	repair := "this file has to exist"
 
 	switch {
-	case described != "" && obstacle.path != "":
+	case described != "" && obstacle != nil && obstacle.path != "":
 		repair = analyzer.repairOfImport(file, found.specifier, realPlace(analyzer.program, described), obstacle)
 	case described != "":
 		repair = "the import has to name it, and the path " + plainNames
@@ -233,16 +438,15 @@ func (analyzer *Analyzer) repairOfData(
 func (analyzer *Analyzer) repairOfImport(
 	importing *shimast.SourceFile,
 	specifier, data string,
-	obstacle importedPlace,
+	obstacle *importedPlace,
 ) string {
 	inTheWay := realPlace(analyzer.program, obstacle.path)
 
 	switch {
-	case obstacle.isNamed || !fileExists(analyzer.program, inTheWay) && !folderExists(analyzer.program, inTheWay):
+	case obstacle.isNamed || inTheWay == data ||
+		!fileExists(analyzer.program, inTheWay) && !folderExists(analyzer.program, inTheWay):
 		return "import this file by its own name, as in " +
 			strconv.Quote(analyzer.ownName(importing, specifier, data, inTheWay))
-	case inTheWay == data:
-		return ""
 	default:
 		return "remove " + analyzer.relativePath(inTheWay) + ", or what leads the import to it"
 	}
