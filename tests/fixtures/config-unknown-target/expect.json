@@ -1,0 +1,17 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "TS6046",
+        "file": "tsconfig.json",
+        "line": 3,
+        "contains": ["Argument for '--target' option must be"]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2,
+    "notWritten": ["cents.js"]
+  }
+}

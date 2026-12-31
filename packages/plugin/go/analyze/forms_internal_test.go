@@ -149,9 +149,13 @@ func loadedFiles(test *testing.T, texts map[string]string) *Analyzer {
 
 	var options driver.LoadProgramOptions
 
-	program, _, loadError := driver.LoadProgram(directory, settings.ConfigurationFile, options)
+	program, parseDiagnostics, loadError := driver.LoadProgram(directory, settings.ConfigurationFile, options)
 	if loadError != nil {
 		test.Fatal(loadError)
+	}
+
+	if len(parseDiagnostics) > settings.EmptyLength {
+		test.Fatalf("configuration diagnostics: %+v", parseDiagnostics)
 	}
 
 	test.Cleanup(func() {

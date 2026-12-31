@@ -7,7 +7,9 @@ The other pages about the code: [Inside the solver](https://github.com/EggProjec
 ```mermaid
 flowchart TD
   A["ttsc compiles packages/plugin/go and runs it with check, build or transform"] --> B["Read the options; a wrong one is CP900"]
-  B --> C["Load the program; an error that TypeScript finds while it reads tsconfig.json ends the run. Ask TypeScript for its errors, also for those in the files of the project that a comment or skipLibCheck hides, except the ones that make no proof false, and in the source of projects under references"]
+  B --> Q{"Load the program: does TypeScript find an error in tsconfig.json, such as an unknown value or no input file?"}
+  Q -->|yes| S["Print the error of TypeScript; exit code 2, no analysis, no output"]
+  Q -->|no| C["Ask TypeScript for its errors, also for those in the files of the project that a comment or skipLibCheck hides, except the ones that make no proof false, and in the source of projects under references"]
   C --> D["Find the package of z3; a failure is CP900. Its files are copied and verified at the first query, or verified at the end of a run without a query"]
   D --> P["The foundations: CP900 for a project that names no source, only references, for a TypeScript setting that the proofs do not allow, and for an import of the library that finds something else"]
   P --> N["The declaration files of the project: CP020; then CP900 for the source of a second copy of a package and for a changed copy of the library"]
@@ -20,11 +22,15 @@ flowchart TD
   G -->|yes| H["Exit code 2, no output"]
   G -->|no| I{"Command?"}
   I -->|check| J["No output; exit code 0, or 2 after a TypeScript error"]
-  I -->|build| K["Emit the changed source text as JavaScript, but nothing after a TypeScript error with noEmitOnError; the same exit codes"]
+  I -->|build| K["Load the program again from the texts of the first load, with the runtime checks written in; an error of this load is printed and ends the run with exit code 2. Emit JavaScript, but nothing after a TypeScript error with noEmitOnError; the same exit codes"]
   I -->|transform| L["Print the source text of every analysed file, with the checks, and the files that the result rests on, as JSON for a bundler; the same exit codes"]
 ```
 
 `check` makes no text of the runtime checks (`WithoutRuntimeChecks`), because it would throw it away. `build` loads a second program to write the JavaScript, in which only the files with runtime checks are parsed again: ttsc takes every file with the same text from the first program (`LendFrom`). So the analysis gives a file back as it found it, also the `@ts-nocheck` it sets on the files of others (`revealErrors` in [hiddenerrors.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/hiddenerrors.go)). `TestTheBuildParsesOnlyTheRewrittenFiles` in [main_internal_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main_internal_test.go) holds that only these files are parsed again and that a file of a package has no directive left, and the fixtures with a `build` also compare its diagnostics with those of `check`.
+
+With an error in tsconfig.json, `LoadProgram` of ttsc returns no program and no Go error, only the diagnostics. So `loadProgram` in main.go looks at the diagnostics of each load, prints them and hands no program on: a caller that closes or uses the missing program crashes. This holds for the second load of `build` too (`TestAnErrorOfTheSecondLoadEndsTheBuild`). The fixtures [config-no-input-files](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/config-no-input-files/expect.json) and [config-unknown-target](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/config-unknown-target/expect.json) hold the first load. A crash after the right error has the same diagnostics and the same exit code 2, so [fixtures.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures.test.mjs) also looks for the message of a crash in the output of every fixture (`hasExpectedCrash`).
+
+Somebody can change a file while `build` runs. No proof covers the new text, so both loads read through `readOnceFiles` in [readonce.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/readonce.go), which gives each text as it was read first; the file system of ttsc below it does the same for the files of a folder. When the second load read the disk again, a source, a new file or a tsconfig.json that was written after the analysis went into the JavaScript with exit code 0, without a proof and without a message (`TestTheBuildWritesOnlyWhatWasAnalysed`).
 
 A function whose signature has a `CP001` or `CP002` is not proven. A TypeScript error does not stop `build` from writing unless the project sets `noEmitOnError`, and it ends the run with exit code 2 too. main.go tests the option itself, because the compiler that writes the output does not see an error that the project hides ([loophole-output-of-hidden-error](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-output-of-hidden-error/expect.json)).
 

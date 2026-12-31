@@ -151,12 +151,6 @@ func parseFlags(arguments []string) (flags, error) {
 	return commandFlags, nil
 }
 
-// loadedProgram is a TypeScript program loaded for a command.
-type loadedProgram struct {
-	program          *driver.Program
-	parseDiagnostics []driver.Diagnostic
-}
-
 // applyOutputFlags gives a program the options of the command line that decide where
 // TypeScript writes JavaScript. The analysis needs them too: a program starts from
 // that folder, and looks for its packages there.
@@ -165,9 +159,15 @@ func applyOutputFlags(commandFlags flags, options *driver.LoadProgramOptions) {
 	options.OutDir = commandFlags.outputDirectory
 }
 
-// loadProgram loads the TypeScript program of the command. A program that
-// does not load is reported on stderr.
-func loadProgram(commandFlags flags, options *driver.LoadProgramOptions) (*loadedProgram, bool) {
+// loadProgram loads the TypeScript program of the command. A program that does not
+// load is reported on stderr. With an error in the configuration ttsc gives no program
+// and no failure, only the diagnostics, so they are looked at here, before a caller can
+// use or close the program.
+func loadProgram(
+	commandFlags flags,
+	options *driver.LoadProgramOptions,
+	report diagnosticcompletion.Request,
+) (*driver.Program, bool) {
 	program, parseDiagnostics, loadError := driver.LoadProgram(
 		commandFlags.workingDirectory,
 		commandFlags.configurationPath,
@@ -179,17 +179,20 @@ func loadProgram(commandFlags flags, options *driver.LoadProgramOptions) (*loade
 		return nil, false
 	}
 
-	return &loadedProgram{program: program, parseDiagnostics: parseDiagnostics}, true
-}
+	if len(parseDiagnostics) > settings.EmptyLength {
+		report.Report(os.Stderr, func(writer io.Writer) {
+			driver.WritePrettyDiagnostics(writer, parseDiagnostics, commandFlags.workingDirectory)
+		})
 
-// close releases the program; a failure to release it is reported on stderr. An
-// error in the configuration leaves no program.
-func (loaded *loadedProgram) close() {
-	if loaded.program == nil {
-		return
+		return nil, false
 	}
 
-	closeError := loaded.program.Close()
+	return program, true
+}
+
+// closeProgram releases a program; a failure to release it is reported on stderr.
+func closeProgram(program *driver.Program) {
+	closeError := program.Close()
 	if closeError != nil {
 		failureLog().Print(closeError)
 	}
@@ -208,36 +211,30 @@ func execute(command string, arguments []string) int {
 
 	var loadOptions driver.LoadProgramOptions
 
+	files := newReadOnceFiles()
+	loadOptions.FS = files
 	applyOutputFlags(commandFlags, &loadOptions)
 
-	loaded, found := loadProgram(commandFlags, &loadOptions)
+	program, found := loadProgram(commandFlags, &loadOptions, report)
 	if !found {
 		return exitErrors
 	}
-	defer loaded.close()
+	defer closeProgram(program)
 
-	if len(loaded.parseDiagnostics) > settings.EmptyLength {
-		report.Report(os.Stderr, func(writer io.Writer) {
-			driver.WritePrettyDiagnostics(writer, loaded.parseDiagnostics, commandFlags.workingDirectory)
-		})
-
-		return exitErrors
-	}
-
-	questions := noteQuestions(loaded.program)
+	questions := noteQuestions(program)
 
 	// The solver has no path until a verified copy exists, and runs nothing without one.
 	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
-	analyzer := analyzerFor(command, analyze.New(loaded.program, commandFlags.workingDirectory, options, solver))
+	analyzer := analyzerFor(command, analyze.New(program, commandFlags.workingDirectory, options, solver))
 	typeScriptDiagnostics := analyzer.TypeScriptDiagnostics()
 	result, binary, analysisDiagnostics := analyzeProgram(analyzer, solver, commandFlags)
 	pluginDiagnostics = append(pluginDiagnostics, analysisDiagnostics...)
 	stopping := driver.CountErrors(
-		stoppingOutput(command, loaded.program, typeScriptDiagnostics, pluginDiagnostics),
+		stoppingOutput(command, program, typeScriptDiagnostics, pluginDiagnostics),
 	)
 
 	typeScriptDiagnostics = append(typeScriptDiagnostics,
-		unwrittenDeclarationErrors(command, loaded.program, analyzer, typeScriptDiagnostics, stopping)...)
+		unwrittenDeclarationErrors(command, program, analyzer, typeScriptDiagnostics, stopping)...)
 	all := slices.Concat(typeScriptDiagnostics, pluginDiagnostics)
 
 	report.Report(
@@ -249,7 +246,7 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
-	code := write(command, commandFlags, loaded.program, questions, result, binary)
+	code := write(command, commandFlags, program, files, questions, result, binary)
 	if code == exitSuccess && driver.CountErrors(typeScriptDiagnostics) > noErrors {
 		return exitErrors
 	}
@@ -413,13 +410,14 @@ func write(
 	command string,
 	commandFlags flags,
 	analysed *driver.Program,
+	files *readOnceFiles,
 	questions *askedQuestions,
 	result *analyze.Result,
 	binary *solvers.Binary,
 ) int {
 	switch command {
 	case buildCommand:
-		return emit(commandFlags, analysed, result)
+		return emit(commandFlags, analysed, files, result)
 	case transformCommand:
 		graph := programGraph(analysed, commandFlags, questions)
 
@@ -444,9 +442,11 @@ func withoutSolverFailures(diagnostics []driver.Diagnostic) []driver.Diagnostic 
 
 // loadRewritten loads the program again with the runtime checks inserted. It takes
 // every file without them from the analysed program, so the packages of a project
-// are not parsed a second time.
-func loadRewritten(commandFlags flags, analysed *driver.Program, result *analyze.Result) (*loadedProgram, bool) {
-	overlay := driver.NewOverlayFS(driver.DefaultFS())
+// are not parsed a second time, and reads the files that the analysed program read.
+func loadRewritten(
+	commandFlags flags, analysed *driver.Program, files *readOnceFiles, result *analyze.Result,
+) (*driver.Program, bool) {
+	overlay := driver.NewOverlayFS(files)
 	for name, text := range result.Rewritten {
 		overlay.Set(name, text)
 	}
@@ -457,18 +457,21 @@ func loadRewritten(commandFlags flags, analysed *driver.Program, result *analyze
 	loadOptions.LendFrom = analysed
 	applyOutputFlags(commandFlags, &loadOptions)
 
-	return loadProgram(commandFlags, &loadOptions)
+	// The first program answered the request of ttsc for a report.
+	var noRequest diagnosticcompletion.Request
+
+	return loadProgram(commandFlags, &loadOptions, noRequest)
 }
 
 // emit writes JavaScript from the source with runtime checks inserted.
-func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) int {
-	loaded, found := loadRewritten(commandFlags, analysed, result)
+func emit(commandFlags flags, analysed *driver.Program, files *readOnceFiles, result *analyze.Result) int {
+	rewritten, found := loadRewritten(commandFlags, analysed, files, result)
 	if !found {
 		return exitErrors
 	}
-	defer loaded.close()
+	defer closeProgram(rewritten)
 
-	_, emitDiagnostics, emitError := loaded.program.EmitAllRaw(nil)
+	_, emitDiagnostics, emitError := rewritten.EmitAllRaw(nil)
 	if emitError != nil {
 		failureLog().Printf("emit failed: %v", emitError)
 

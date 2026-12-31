@@ -93,11 +93,12 @@ func runWithSolver(
 	if loadError != nil {
 		test.Fatal(loadError)
 	}
-	defer closeProgram(test, program)
 
 	if len(parseDiagnostics) > settings.EmptyLength {
 		test.Fatalf("configuration diagnostics: %+v", parseDiagnostics)
 	}
+
+	defer closeProgram(test, program)
 
 	options := configuration.Options{Exclude: exclude}
 	analyzer := analyze.New(program, directory, options, solver)
