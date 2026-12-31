@@ -308,6 +308,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/texts.ts",
+        "line": 19,
+        "contains": ["Contract not proven for end of the while loop in substringFirstWrong."]
+      },
+      {
+        "code": "CP200",
         "file": "src/writes.ts",
         "line": 1,
         "contains": ["Contract not proven for end of the for loop in bytesListWrong."]

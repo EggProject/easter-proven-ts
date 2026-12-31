@@ -838,7 +838,12 @@ func (source *partSource) isInFrontOfEnd(position smt.Term) smt.Term {
 		}
 	}
 
-	return smt.Compare(settings.LessThan, position, source.size.term)
+	length := source.size.term
+	if length.Sort == smt.String {
+		length = smt.Length(length)
+	}
+
+	return smt.Compare(settings.LessThan, position, length)
 }
 
 // isLessened reports whether a number is a length without the number of at least one that an
