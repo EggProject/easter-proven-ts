@@ -132,7 +132,9 @@ When step 2 or step 5 has no answer, the build stays red until somebody knows it
 
 - A limit that is not finite, such as `Infinity`.
 - A flag that is changed only by code that runs later, in a loop without an `await`: that code never gets its turn.
-- `await undefined` or `await Promise.resolve()` in a round: they let no timer and no request run. The same holds for a `Promise` that was made in front of the rounds and is settled already; for this one there is no error, only the warning `CP201` at its `await`.
+- `await undefined` or `await Promise.resolve()` in a round: they let no timer and no request run, so the round is [`CP200`](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#a-round-of-runforever-waits-for-nothing). The same holds for a `Promise` that was made in front of the rounds, also one in a parameter: after the first round it is settled. Ask for a new one in each round, as `nextOrder()` does.
+- A round that waits for another `runForever`: it never ends. One `runForever` for each piece of work, started beside each other, passes.
+- `runForever` handed to another function, or a round that is given by its name: the round has to stand in the call.
 - A function of your own with the name `runForever`: only the one of the library counts.
 
 Sources: [the wrong service](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/endless-service.ts), [the repaired one](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/endless-service.ts), [a run of `runForever`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/termination-run-forever-runtime/expect.json), its code for [`import`](https://github.com/EggProject/easter-proven-ts/blob/main/packages/types/index.mjs) and for [`require`](https://github.com/EggProject/easter-proven-ts/blob/main/packages/types/index.js).
