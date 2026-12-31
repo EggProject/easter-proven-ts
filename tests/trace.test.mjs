@@ -213,6 +213,11 @@ await test("a task has to state every file that it reads, looks for or would fin
     [{ listed: ["tests"] }, ["tests/"]],
     // It found the folder in the list of the one above, as a program does that walks through all of them.
     [{ found: ["tests"], listed: ["", "tests"] }, []],
+    // The program ttsc looks for the name of a file or a folder in the other case, to learn whether the file system tells them apart.
+    [{ found: ["docs/b.md"], listed: ["docs"], missing: ["docs/B.MD"] }, []],
+    [{ listed: [""], missing: ["DOCS"] }, []],
+    // Nobody listed the folder, so this program knows the name, and looks for the file.
+    [{ found: ["docs/b.md"], missing: ["docs/B.MD"] }, ["docs/b.md", "docs/B.MD"]],
     // Turborepo counts the lock file itself.
     [{ missing: ["package-lock.json"] }, []],
     // What npm and Turborepo write is in no change.

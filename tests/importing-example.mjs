@@ -11,31 +11,31 @@ const PACKAGE_NAME = "workspace-price";
 const APPLICATION_FOLDER = "application";
 const LINK = path.join("node_modules", PACKAGE_NAME);
 const PACKAGE_FOLDER = path.join("packages", PACKAGE_NAME);
-// The message names a file from the folder of the application, so only its last folder and its name are the same for both.
-const NAMED_PARTS = 2;
 const IMPORTS = `import { label } from "../outside/label";
 import { price } from "${PACKAGE_NAME}";
 console.log(label(), price());
 `;
 
 /**
- * An imported file: its path in the folder of the variant, its correct text, and one whose function can return undefined in place of a string.
- * @typedef {{ readonly file: string, readonly correct: string, readonly wrong: string }} ImportedFile
+ * An imported file: its path in the folder of the variant, how a message names it, its correct text, and one whose function can return undefined in place of a string.
+ * @typedef {{ readonly file: string, readonly named: string, readonly correct: string, readonly wrong: string }} ImportedFile
  */
 
 /**
  * The two imported files.
- * @type {readonly [ImportedFile, ImportedFile]}
+ * @type {readonly ImportedFile[]}
  */
 const IMPORTED_FILES = [
   {
     correct: 'export const label = (): string => "price";\n',
     file: path.join(APPLICATION_FOLDER, "outside", "label.ts"),
+    named: "outside/label.ts",
     wrong: "export const label = (texts: readonly string[] = []): string => texts[0]!;\n",
   },
   {
     correct: 'export const price = (): string => "one";\n',
     file: path.join(PACKAGE_FOLDER, "index.ts"),
+    named: `${PACKAGE_NAME}/index.ts`,
     wrong: "export const price = (texts: readonly string[] = []): string => texts[0]!;\n",
   },
 ];
@@ -44,6 +44,20 @@ const IMPORTED_FILES = [
  * A copy of an example that imports the files: the variant, the name of the example and the folder of the copy.
  * @typedef {{ readonly importing: ImportingVariant, readonly name: string, readonly folder: string }} ImportingCopy
  */
+
+/**
+ * Writes the imported files.
+ * @param {string} folder - The folder of the variant.
+ * @param {"correct" | "wrong"} kind - Which of their texts.
+ * @returns {Promise<void>} When they are written.
+ */
+const writeTexts = async (folder, kind) => {
+  await Promise.all(
+    IMPORTED_FILES.map(async (imported) =>
+      writeFile(path.join(folder, imported.file), imported[kind]),
+    ),
+  );
+};
 
 /**
  * Writes the imported files and the package of the workspace, and imports them in the copy of the example.
@@ -57,7 +71,7 @@ const writeImports = async ({ folder, importing }) => {
     ),
   );
   await Promise.all([
-    ...IMPORTED_FILES.map(async ({ correct, file }) => writeFile(path.join(folder, file), correct)),
+    writeTexts(folder, "correct"),
     appendFile(path.join(folder, APPLICATION_FOLDER, importing.file), IMPORTS),
     writeFile(
       path.join(folder, PACKAGE_FOLDER, "package.json"),
@@ -80,24 +94,7 @@ const build = async ({ folder, importing, name }, expected) => {
 };
 
 /**
- * Makes an imported file wrong, expects the build to fail in it, and makes it correct again.
- * @param {ImportingCopy} copy - The copy.
- * @param {ImportedFile} imported - The file.
- * @returns {Promise<void>} When the build failed.
- */
-const expectFailure = async (copy, imported) => {
-  const file = path.join(copy.folder, imported.file);
-  await writeFile(file, imported.wrong);
-  await build(copy, {
-    contains: ["[CP100]", path.join(...imported.file.split(path.sep).slice(-NAMED_PARTS))],
-    exit: copy.importing.exit,
-    label: `wrong ${imported.file}`,
-  });
-  await writeFile(file, imported.correct);
-};
-
-/**
- * Builds a copy of an example with the two imports: it must pass, and fail after each imported file became wrong, also with what the bundler kept of the build before.
+ * Builds a copy of an example with the two imports: it must pass, and report both imported files after they became wrong, also with what the bundler kept of the build before.
  * @param {ExampleDescription} description - The example.json of the example.
  * @param {ImportingVariant} importing - The variant.
  * @param {{ readonly name: string, readonly directory: string }} example - The example and its directory.
@@ -106,13 +103,16 @@ const expectFailure = async (copy, imported) => {
 const checkImporting = async (description, importing, { directory, name }) => {
   const folder = await mkdtemp(path.join(temporaryFolder, `${name}-importing-`));
   const copy = { folder, importing, name };
-  const [outside, workspace] = IMPORTED_FILES;
   try {
     await copyExample(description, { copy: path.join(folder, APPLICATION_FOLDER), directory });
     await writeImports(copy);
     await build(copy, { exit: 0, label: "imports outside of include" });
-    await expectFailure(copy, outside);
-    await expectFailure(copy, workspace);
+    await writeTexts(folder, "wrong");
+    await build(copy, {
+      contains: ["[CP100]", ...IMPORTED_FILES.map(({ named }) => named)],
+      exit: importing.exit,
+      label: "wrong imports outside of include",
+    });
   } finally {
     await rm(folder, { force: true, recursive: true });
   }
