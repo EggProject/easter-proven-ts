@@ -75,24 +75,11 @@ const (
 	foreignFile = "node_modules/market/index.d.ts"
 )
 
-// writtenProject writes the project and returns the flags of its build.
-func writtenProject(test *testing.T) flags {
+// writeFiles writes files, by their paths below a directory.
+func writeFiles(test *testing.T, directory string, texts map[string]string) {
 	test.Helper()
 
-	// The temporary directory of macOS is a symbolic link; TypeScript names the
-	// files by their real paths.
-	directory, resolveError := filepath.EvalSymlinks(test.TempDir())
-	if resolveError != nil {
-		test.Fatal(resolveError)
-	}
-
-	for name, text := range map[string]string{
-		settings.ConfigurationFile: `{ "compilerOptions": { "strict": true, "skipLibCheck": true, "target": "ES2022",` +
-			` "lib": ["ES2022"], "module": "preserve", "types": [] }, "files": ["checked.ts", "plain.ts"] }`,
-		checkedFile: "export function add(first: number, second: number): number { return first + second; }\n",
-		plainFile:   "import type { Price } from \"market\";\nexport const price: Price = 1;\n",
-		foreignFile: "export type Price = number;\n",
-	} {
+	for name, text := range texts {
 		file := filepath.Join(directory, filepath.FromSlash(name))
 
 		folderError := os.MkdirAll(filepath.Dir(file), settings.PrivateDirectoryMode)
@@ -105,6 +92,26 @@ func writtenProject(test *testing.T) flags {
 			test.Fatal(writeError)
 		}
 	}
+}
+
+// writtenProject writes the project and returns the flags of its build.
+func writtenProject(test *testing.T) flags {
+	test.Helper()
+
+	// The temporary directory of macOS is a symbolic link; TypeScript names the
+	// files by their real paths.
+	directory, resolveError := filepath.EvalSymlinks(test.TempDir())
+	if resolveError != nil {
+		test.Fatal(resolveError)
+	}
+
+	writeFiles(test, directory, map[string]string{
+		settings.ConfigurationFile: `{ "compilerOptions": { "strict": true, "skipLibCheck": true, "target": "ES2022",` +
+			` "lib": ["ES2022"], "module": "preserve", "types": [] }, "files": ["checked.ts", "plain.ts"] }`,
+		checkedFile: "export function add(first: number, second: number): number { return first + second; }\n",
+		plainFile:   "import type { Price } from \"market\";\nexport const price: Price = 1;\n",
+		foreignFile: "export type Price = number;\n",
+	})
 
 	return flags{
 		workingDirectory: directory, configurationPath: filepath.Join(directory, settings.ConfigurationFile),

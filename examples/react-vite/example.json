@@ -31,5 +31,10 @@
     "exit": 1,
     "contains": ["[CP100]", "applyDiscount", "counterexample:"],
     "command": ["vite", "build"]
+  },
+  "importing": {
+    "file": "src/main.tsx",
+    "exit": 1,
+    "command": ["vite", "build"]
   }
 }

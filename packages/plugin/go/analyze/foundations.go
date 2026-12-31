@@ -199,7 +199,7 @@ func (analyzer *Analyzer) replacesLibrary(missing shimtspath.RootedFilePath) boo
 // else than the one with this digest. A copy can lack the declarations for one kind of
 // module, because then no import finds any there, but both kinds need the internal file.
 func (analyzer *Analyzer) hasOtherContracts(name, digest string) bool {
-	text, exists := analyzer.program.TSProgram.Host().FS().ReadFile(shimtspath.RootedFilePath(name))
+	text, exists := analyzer.program.FS.ReadFile(shimtspath.RootedFilePath(name))
 	if !exists {
 		return path.Base(name) == internalDeclarations
 	}

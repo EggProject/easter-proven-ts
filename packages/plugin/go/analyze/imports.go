@@ -42,11 +42,14 @@ type foundModule struct {
 	name shimtspath.RootedFilePath
 	// path is where TypeScript found the file (foundPath).
 	path shimtspath.RootedFilePath
+	// isOther says that a tool imports the specifier in place of the one for which TypeScript
+	// found the file.
+	isOther bool
 }
 
 // findModule returns what TypeScript finds for a module specifier in a file.
 func findModule(program *driver.Program, file *shimast.SourceFile, specifier *shimast.Node) foundModule {
-	found := foundModule{file: nil, specifier: specifier.Text(), name: "", path: ""}
+	found := foundModule{file: nil, specifier: specifier.Text(), name: "", path: "", isOther: false}
 
 	resolved := program.TSProgram.GetResolvedModuleFromModuleSpecifier(file, specifier)
 	if resolved != nil && resolved.IsResolved() {
@@ -63,7 +66,7 @@ func findModule(program *driver.Program, file *shimast.SourceFile, specifier *sh
 // it imports this function: the one that "jsxImportSource" names, without
 // "/jsx-runtime". It returns nil when the file has no such element.
 func findCreateElement(program *driver.Program, file *shimast.SourceFile) (*shimast.Node, foundModule) {
-	found := foundModule{file: nil, specifier: "", name: "", path: ""}
+	found := foundModule{file: nil, specifier: "", name: "", path: "", isOther: false}
 
 	_, runtime := program.TSProgram.GetJSXRuntimeImportSpecifier(file.PathKey())
 	if runtime == nil {

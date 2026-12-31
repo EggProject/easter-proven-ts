@@ -74,6 +74,9 @@
         "$TURBO_ROOT$/tests/expected-diagnostics.mjs",
         "$TURBO_ROOT$/tests/fixtures.test.mjs",
         "$TURBO_ROOT$/packages/package.json",
+        "$TURBO_ROOT$/{jsconfig,tsconfig}.json",
+        "$TURBO_ROOT$/tests/{jsconfig,tsconfig}.json",
+        "$TURBO_ROOT$/tests/fixtures/{jsconfig,tsconfig}.json",
         "$TURBO_ROOT$/packages/types/*.{ts,tsx}",
         "$TURBO_ROOT$/packages/types/index.{cjs,cts,d.mts,js,jsx,mjs,mts,node,wasm}",
         "$TURBO_ROOT$/packages/types/package.json"
@@ -166,7 +169,9 @@
         "$TURBO_ROOT$/tests/go-virtual-project/**",
         "$TURBO_ROOT$/tests/library-runs/programs.json",
         "$TURBO_ROOT$/tests/package.json",
-        "$TURBO_ROOT$/tests/wrong-programs/programs.json"
+        "$TURBO_ROOT$/tests/wrong-programs/programs.json",
+        "$TURBO_ROOT$/{jsconfig,tsconfig}.json",
+        "$TURBO_ROOT$/tests/{jsconfig,tsconfig}.json"
       ],
       "outputLogs": "new-only"
     },
@@ -469,6 +474,9 @@
         "packages/types/index.d.mts",
         "packages/types/package.json",
         "tests/go-virtual-project/**",
+        "{jsconfig,tsconfig}.json",
+        "tests/{jsconfig,tsconfig}.json",
+        "tests/fixtures/{jsconfig,tsconfig}.json",
         "tests/language-*.mjs",
         "tests/language-programs/**"
       ],
@@ -553,6 +561,8 @@
       "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
       "inputs": [
         "{browserslist,.browserslistrc}",
+        "{jsconfig,tsconfig}.json",
+        "examples/{jsconfig,tsconfig}.json",
         "{lerna,now}.json",
         "examples/{lerna,now}.json",
         "examples/nextjs/**",
@@ -563,7 +573,7 @@
         "examples/{.browserslistrc,browserslist}",
         "packages/types/**",
         "!packages/types/LICENSE",
-        "tests/examples.test.mjs"
+        "tests/{example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"
     },
@@ -576,7 +586,7 @@
         "examples/{package.json,pnpm-workspace.yaml}",
         "examples/*/example.json",
         "packages/types/{binding.gyp,index.d.mts,internal.d.ts,internal.ts,internal.tsx,package.json}",
-        "tests/examples.test.mjs"
+        "tests/{example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"
     },
@@ -600,7 +610,7 @@
         "examples/{.postcssrc,postcss.config}.*",
         "packages/types/**",
         "!packages/types/LICENSE",
-        "tests/examples.test.mjs"
+        "tests/{example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"
     },
@@ -623,7 +633,7 @@
         "examples/{.postcssrc,postcss.config}",
         "examples/{.postcssrc,postcss.config}.*",
         "packages/types/{binding.gyp,index.d.mts,internal.d.ts,internal.ts,internal.tsx,package.json}",
-        "tests/examples.test.mjs"
+        "tests/{example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"
     },

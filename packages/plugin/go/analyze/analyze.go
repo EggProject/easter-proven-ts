@@ -491,7 +491,6 @@ func (analyzer *Analyzer) Run() *Result {
 	analyzer.checkLibrary()
 	analyzer.checkDeclaredContracts()
 	analyzer.checkMergedPackages()
-
 	analyzer.checkEncodings()
 	analyzer.checkFieldNames()
 	result.PackagesError = analyzer.provePackageCode()
@@ -538,6 +537,8 @@ func (analyzer *Analyzer) Run() *Result {
 	if analyzer.runtimeChecks {
 		analyzer.writeRewritten(result, changes)
 	}
+
+	analyzer.restsOnResolution()
 
 	result.Diagnostics = analyzer.diagnostics
 	result.Proved = analyzer.proved

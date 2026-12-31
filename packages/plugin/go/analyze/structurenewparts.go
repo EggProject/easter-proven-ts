@@ -47,8 +47,8 @@ func (found *structures) unchangedBut(
 	return changes.grown[index].place
 }
 
-// neverRuns is for a question about cycles alone, which a new object does not close at any time.
-func neverRuns(*shimast.Node) bool { return false }
+// atNoTime is for a question about cycles alone, which a new object does not close at any time.
+func atNoTime(*shimast.Node) bool { return false }
 
 // runsInLoop reports whether a place can run while a loop does. Between two rounds of a loop that waits,
 // or in a generator, each code can run.

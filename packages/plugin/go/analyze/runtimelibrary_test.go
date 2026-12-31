@@ -379,3 +379,40 @@ func TestRunForeverAddsNothingToItsCaller(test *testing.T) {
 		test.Errorf("the plugin changed the file: %v", result.Rewritten)
 	}
 }
+
+// An import of the library asks the same list of places as one of any installed package
+// (importedplaces.go): a field of a package.json that no tool reads by itself, a
+// configuration nearer to the source, XX// name of a module of Node.js.
+func TestPlacesOfEveryPackageCountForTheLibrary(test *testing.T) {
+	test.Parallel()
+
+	const (
+		ofAnotherPackage = " is JavaScript that this import runs"
+		besideFolder     = "node_modules/" + settings.LibraryPackage + ".js"
+		closedFields     = "\" } }"
+		nearer           = "{ \"compilerOptions\": { \"paths\": { \"" + settings.LibraryPackage + "\": [\"../"
+	)
+
+	toLibrary := func(want ...string) *replacedModule {
+		return replacementIn("", importOfTheLibrary, want...).withFile(fakeFile, fakeJavaScript)
+	}
+
+	checkReplacements(test, map[string]*replacedModule{
+		"a field that a setting of a tool names": toLibrary(fakeFile+ofAnotherPackage).withFile(
+			projectManifest, "{ \"shop\": { \""+settings.LibraryPackage+"\": \"./"+fakeFile+closedFields,
+		),
+		"paths in a nearer configuration": toLibrary(fakeFile+notOfTheLibrary).
+			withFile("src/tsconfig.json", nearer+fakeFile+"\"] } } }"),
+		"paths in a nearer configuration to nothing": toLibrary().
+			withFile("src/tsconfig.json", nearer+"missing.js\"] } } }"),
+		"a link beside the folder of the package": toLibrary(fakeFile+ofAnotherPackage).
+			withLink(besideFolder, fakeFile),
+		"a script with an extension of one tool beside a copy": replacementIn(
+			copyFolder, importOfCopy, "copy/index.es6"+notOfTheLibrary,
+		).withFile("copy/index.es6", fakeJavaScript),
+		"a copy under the name of a module of Node.js": replacementIn(
+			copyFolder, "export { runForever } from \"assert\";\n",
+			"a runner has a module of its own with the name \"assert\"",
+		).withOption(pathsOption, map[string]any{"assert": []string{"./" + copiedIndex}}),
+	})
+}

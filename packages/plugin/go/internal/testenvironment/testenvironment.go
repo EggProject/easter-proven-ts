@@ -4,6 +4,7 @@
 package testenvironment
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -130,4 +131,53 @@ func RepositoryRoot() string {
 	}
 
 	return root
+}
+
+// ContentMapper returns the files of a content mapper, package.json and mapper.js
+// (https://www.typescriptlang.org/docs/handbook/content-mappers/implementation.html). It gives
+// TypeScript the text of a file .shop as it is, and asks it to hide every error in it.
+func ContentMapper(test *testing.T) map[string]string {
+	test.Helper()
+
+	const program = `
+let received = Buffer.alloc(0);
+const resultOf = (method, parameters) => {
+  if (method === "initialize") return { positionEncoding: "utf-16", diagnosticSource: "shop" };
+  if (method === "openProject") return { configIdentity: "" };
+  if (method !== "transform") return {};
+  const everything = [0, 0, 0, parameters.content.length, 0];
+  return {
+    text: parameters.content, extension: ".ts", mappings: [],
+    diagnosticDirectives: { unusedExpectDirectiveDiagnostics: [], directives: [everything] },
+  };
+};
+process.stdin.on("data", (chunk) => {
+  received = Buffer.concat([received, chunk]);
+  for (;;) {
+    const end = received.indexOf("\r\n\r\n");
+    if (end < 0) return;
+    const start = end + 4;
+    const length = Number(/Content-Length: (\d+)/i.exec(received.subarray(0, end).toString())[1]);
+    if (received.length < start + length) return;
+    const message = JSON.parse(received.subarray(start, start + length).toString());
+    received = received.subarray(start + length);
+    if (message.id === undefined) continue;
+    const result = resultOf(message.method, message.params);
+    const answer = JSON.stringify({ jsonrpc: "2.0", id: message.id, result });
+    process.stdout.write("Content-Length: " + Buffer.byteLength(answer) + "\r\n\r\n" + answer);
+  }
+});
+`
+
+	manifest, encodeError := json.Marshal(map[string]any{
+		"name": "mapper", "version": "1.0.0",
+		"typescript": map[string]any{"contentMapper": map[string]any{
+			"exec": []string{Node(test), "mapper.js"}, "extensions": []string{".shop"},
+		}},
+	})
+	if encodeError != nil {
+		test.Fatal(encodeError)
+	}
+
+	return map[string]string{settings.PackageFile: string(manifest), "mapper.js": program}
 }

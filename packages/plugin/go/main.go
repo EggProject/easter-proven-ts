@@ -225,6 +225,8 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
+	questions := noteQuestions(loaded.program)
+
 	// The solver has no path until a verified copy exists, and runs nothing without one.
 	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
 	analyzer := analyzerFor(command, analyze.New(loaded.program, commandFlags.workingDirectory, options, solver))
@@ -250,7 +252,7 @@ func execute(command string, arguments []string) int {
 
 	warnings := warningsOf(typeScriptDiagnostics, pluginDiagnostics)
 
-	code := write(command, commandFlags, loaded.program, result, binary, warnings)
+	code := write(command, commandFlags, loaded.program, questions, result, binary, warnings)
 	if code == exitSuccess && driver.CountErrors(typeScriptDiagnostics) > noErrors {
 		return exitErrors
 	}
@@ -427,6 +429,7 @@ func write(
 	command string,
 	commandFlags flags,
 	analysed *driver.Program,
+	questions *askedQuestions,
 	result *analyze.Result,
 	binary *solvers.Binary,
 	warnings []driver.Diagnostic,
@@ -435,7 +438,9 @@ func write(
 	case buildCommand:
 		return emit(commandFlags, analysed, result)
 	case transformCommand:
-		return transform(commandFlags, result, binary, warnings)
+		graph := programGraph(analysed, commandFlags, questions)
+
+		return transform(commandFlags, graph, result, binary, warnings)
 	}
 
 	return exitSuccess
@@ -688,20 +693,29 @@ func discard(shimtspath.RootedFilePath, string, *shimcompiler.WriteFileData) err
 	return nil
 }
 
-// transform prints the source-to-source envelope used by bundler adapters. It
+// transform prints the source-to-source envelope used by bundler adapters. The graph
+// has the files of the program and what the analysis asked for (programGraph). It
 // declares the files of the solver binary and those of the installed packages whose
 // code was read as host inputs with their digests and real paths, the proof ttsc
 // asks of a host input, so a bundler that keeps transform results runs the plugin
 // again, and checks the binary again, when one of them changes.
-func transform(commandFlags flags, result *analyze.Result, binary *solvers.Binary, warnings []driver.Diagnostic) int {
+func transform(
+	commandFlags flags,
+	graph *driver.TransformGraph,
+	result *analyze.Result,
+	binary *solvers.Binary,
+	warnings []driver.Diagnostic,
+) int {
 	inputs := hostInputs(result, binary)
 	envelope := struct {
-		TypeScript         map[string]string    `json:"typescript"`
-		HostInputHashes    map[string]*string   `json:"hostInputHashes"`
-		HostInputRealpaths map[string]*string   `json:"hostInputRealpaths"`
-		HostInputs         []string             `json:"hostInputs"`
-		Diagnostics        []envelopeDiagnostic `json:"diagnostics"`
+		Graph              *driver.TransformGraph `json:"graph"`
+		TypeScript         map[string]string      `json:"typescript"`
+		HostInputHashes    map[string]*string     `json:"hostInputHashes"`
+		HostInputRealpaths map[string]*string     `json:"hostInputRealpaths"`
+		HostInputs         []string               `json:"hostInputs"`
+		Diagnostics        []envelopeDiagnostic   `json:"diagnostics"`
 	}{
+		Graph:              graph,
 		TypeScript:         map[string]string{},
 		HostInputHashes:    map[string]*string{},
 		HostInputRealpaths: map[string]*string{},

@@ -153,6 +153,8 @@ The message names the task and the file or the folder:
 
 The name `a-new-file` in a message stands for a file that does not exist: the task lists the folder and reads the files of this kind in it, so a new one would change what it does. A name with a slash at its end is a folder that the task asks for by its name, although it states no file in it: when the folder is renamed, the task can fail.
 
+One question does not count as reading: ttsc asks in a folder for any name of it with capital letters in place of small ones, finds nothing, and asks for the name itself, to learn whether the file system tells the two apart. The answer is the same for every file, so [scripts/system-calls.mjs](../scripts/system-calls.mjs) leaves both names out. A program that opens the file reads it all the same.
+
 ## Adding a fixture
 
 A fixture is a package, so that a change of its files runs only its own test:

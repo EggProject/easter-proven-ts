@@ -136,14 +136,14 @@ func (analyzer *Analyzer) provePackageCode() error {
 	}
 
 	analyzer.reportUses()
-	analyzer.restsOnResolution()
 
 	return closePackageCode(program)
 }
 
 // restsOnResolution notes the files that decided which files of the packages run: each
 // package.json, and those that were looked for and are not there, because one that comes
-// later can run in the place of a proven one.
+// later can run in the place of a proven one. The check of the imports reads some of them, so
+// it comes before.
 func (analyzer *Analyzer) restsOnResolution() {
 	places := analyzer.packages.calledFolders()
 	manifests := analyzer.projectFiles.manifests
@@ -164,7 +164,10 @@ func (analyzer *Analyzer) restsOnResolution() {
 
 	analyzer.restsOnNearerFolders(places)
 
+	maps.Copy(places, manifests.empty)
 	analyzer.restsOnAbsentFiles(places)
+
+	analyzer.restsOnConfigurations()
 }
 
 func (analyzer *Analyzer) restsOnAbsentFiles(places map[string]bool) {
@@ -501,7 +504,7 @@ func (manifests *packageManifests) readPackage(function *packageFunction, folder
 // asks "paths" of tsconfig.json, which esbuild and Bun follow, and the fields of each
 // package.json around the file that imports the package, such as "browser" and the "alias" of Parcel.
 func (analyzer *Analyzer) whyProjectChooses(importing *shimast.SourceFile, module *importedModule) string {
-	if len(analyzer.placesInPaths(importing, module.name)) > settings.EmptyLength {
+	if analyzer.leadsAway(importing, module.name) {
 		return "\"paths\" of tsconfig.json leads to a file of the package"
 	}
 
@@ -612,7 +615,7 @@ func (manifests *packageManifests) runningFiles(folder string, module *importedM
 	if hasExports(fields) {
 		files = slices.DeleteFunc(files, func(name string) bool { return name == "" })
 
-		for _, target := range manifests.targetsOf(folder, fields["exports"], entryOf(module.inPackage)) {
+		for _, target := range manifests.targetsOf(folder, fields[exportsField], entryOf(module.inPackage)) {
 			files = append(files, path.Join(folder, target))
 		}
 	}

@@ -27,6 +27,9 @@ const (
 	patternCharacters = "*?[]{}!"
 )
 
+// extensionsOfScripts are the extensions that a tool tries for a script.
+func extensionsOfScripts() []string { return append(extensionsOfTools(), javaScriptExtension) }
+
 // replacingFields are the fields of a package.json that can give another module for one:
 // "browser" (https://github.com/defunctzombie/package-browser-field-spec), for Metro each
 // field that can name the start of a package
@@ -90,6 +93,11 @@ func (analyzer *Analyzer) checkLibraryScripts(file *shimast.SourceFile) {
 func (analyzer *Analyzer) checkLibraryScript(file *shimast.SourceFile, specifier *shimast.Node, found foundModule) {
 	other := analyzer.otherScript(file, found)
 	if other == "" {
+		// Something else can still run in place of the package, as for every installed one.
+		if unread := analyzer.unreadJavaScript(file, found); unread != "" {
+			analyzer.report(file, specifier, diagnostic.Configuration, unread)
+		}
+
 		return
 	}
 
@@ -104,7 +112,7 @@ func (analyzer *Analyzer) checkLibraryScript(file *shimast.SourceFile, specifier
 // otherScript returns the first thing that an import can load in the place of the
 // JavaScript of the library, or "": a path, or a name that has no certain place.
 func (analyzer *Analyzer) otherScript(importing *shimast.SourceFile, found foundModule) string {
-	files := analyzer.projectFiles
+	files, endings := analyzer.projectFiles, analyzer.endingsOf(importing)
 
 	for _, module := range files.manifests.importedModules(importing, found.specifier) {
 		if other := cmp.Or(analyzer.otherScriptOf(module), analyzer.replacedByManifest(module)); other != "" {
@@ -113,8 +121,8 @@ func (analyzer *Analyzer) otherScript(importing *shimast.SourceFile, found found
 	}
 
 	beside := cmp.Or(
-		analyzer.otherScriptBeside(string(found.path)),
-		analyzer.otherScriptBeside(realPath(files.program, string(found.name))),
+		analyzer.otherScriptBeside(string(found.path), endings),
+		analyzer.otherScriptBeside(realPath(files.program, string(found.name)), endings),
 	)
 	if beside != "" {
 		return beside
@@ -122,7 +130,7 @@ func (analyzer *Analyzer) otherScript(importing *shimast.SourceFile, found found
 
 	// A bundler that follows "paths" can pass over the target that TypeScript takes.
 	for _, target := range analyzer.placesInPaths(importing, found.specifier) {
-		if other := analyzer.otherScriptAt(target); other != "" {
+		if other := analyzer.otherScriptAt(target, endings); other != "" {
 			return other
 		}
 	}
@@ -133,7 +141,7 @@ func (analyzer *Analyzer) otherScript(importing *shimast.SourceFile, found found
 // otherScriptBeside is otherScript for the folder of the declarations that TypeScript
 // reads, where a bundler that follows "paths" looks. A copy in the project needs no
 // package.json.
-func (analyzer *Analyzer) otherScriptBeside(declarations string) string {
+func (analyzer *Analyzer) otherScriptBeside(declarations string, endings []string) string {
 	folder := path.Dir(declarations)
 	script := path.Join(folder, indexName+javaScriptExtension)
 
@@ -141,13 +149,16 @@ func (analyzer *Analyzer) otherScriptBeside(declarations string) string {
 		script = path.Join(folder, indexName+moduleExtension)
 	}
 
-	return cmp.Or(analyzer.otherManifest(folder), analyzer.changedScript(script), analyzer.otherScriptAt(script))
+	return cmp.Or(
+		analyzer.otherManifest(folder), analyzer.changedScript(script), analyzer.otherScriptAt(script, endings),
+	)
 }
 
 // otherScriptAt is otherScript for a path that a bundler can follow: a script, its
 // declarations, a name without its extension, or a folder. Programs add different
-// extensions, so each script with the name counts. One that is missing runs nothing.
-func (analyzer *Analyzer) otherScriptAt(target string) string {
+// extensions, so each file with the name counts that a program can run, and each script
+// that a build can still write.
+func (analyzer *Analyzer) otherScriptAt(target string, endings []string) string {
 	name := shimtspath.RemoveFileExtension(target)
 
 	if folderExists(analyzer.program, target) {
@@ -158,8 +169,13 @@ func (analyzer *Analyzer) otherScriptAt(target string) string {
 		name = path.Join(target, indexName)
 	}
 
-	for _, extension := range addedExtensions() {
-		if other := analyzer.replacedScript(name + extension); other != "" {
+	scripts := slices.DeleteFunc(analyzer.projectFiles.manifests.filesNamed(name, endings), neverRuns)
+	for _, extension := range extensionsOfScripts() {
+		scripts = append(scripts, name+extension)
+	}
+
+	for _, script := range scripts {
+		if other := analyzer.replacedScript(script); other != "" {
 			return other
 		}
 	}
@@ -227,7 +243,7 @@ func (module *importedModule) isInPattern(folder, pattern string) bool {
 	end := strings.TrimLeft(pattern[last:], patternCharacters)
 
 	return strings.HasPrefix(name, pattern[:first]) &&
-		slices.ContainsFunc(append(addedExtensions(), ""), func(extension string) bool {
+		slices.ContainsFunc(append(extensionsOfScripts(), ""), func(extension string) bool {
 			return strings.HasSuffix(name+extension, end)
 		})
 }
@@ -300,7 +316,7 @@ func (analyzer *Analyzer) writesScript(name string) bool {
 func (analyzer *Analyzer) changedScript(name string) string {
 	isLibrary, known := analyzer.libraryScripts[name]
 	if !known {
-		text, exists := analyzer.program.TSProgram.Host().FS().ReadFile(shimtspath.RootedFilePathFromNormalized(name))
+		text, exists := analyzer.program.FS.ReadFile(shimtspath.RootedFilePathFromNormalized(name))
 		isLibrary = exists && LibraryDigest(text) == scriptDigests()[path.Base(name)] && !analyzer.writesScript(name)
 		analyzer.libraryScripts[name] = isLibrary
 	}

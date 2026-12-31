@@ -1079,9 +1079,9 @@ func (flow *programFlow) extendsLibrary(class *shimast.Node, seen map[*shimast.N
 	)
 }
 
-// holdsCode reports whether a member of a class is a method, an accessor or a field with a
+// isMemberWithCode reports whether a member of a class is a method, an accessor or a field with a
 // value: what a class can put in the place of a member of the library.
-func holdsCode(member *shimast.Node) bool {
+func isMemberWithCode(member *shimast.Node) bool {
 	if member.Kind == shimast.KindPropertyDeclaration {
 		return member.Initializer() != nil
 	}
@@ -1092,7 +1092,7 @@ func holdsCode(member *shimast.Node) bool {
 // overridesLibrary reports whether a member of a class has the name of a member
 // of the class that it extends.
 func (flow *programFlow) overridesLibrary(class, member *shimast.Node) bool {
-	if !holdsCode(member) {
+	if !isMemberWithCode(member) {
 		return false
 	}
 
