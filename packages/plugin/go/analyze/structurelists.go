@@ -498,6 +498,9 @@ func (search *listSearch) innerBy(call *shimast.Node, name string) {
 	switch {
 	case given != nil:
 		search.intoCallback(call, given)
+	case name == pushMethod || name == unshiftMethod:
+		// They give back the length of the list and none of its elements
+		// (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.push).
 	case name == flatMethod && len(call.Arguments()) == settings.EmptyLength:
 		// The new list has the elements of the lists in this one.
 		search.inner(call, func() { search.use(call) })

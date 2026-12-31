@@ -418,7 +418,6 @@ The check runs before every other check of the function. It goes down with a lis
 - `this` as the value that a method walks, and fields with `#`,
 - a value of `structuredClone`, a `Map` of parts that is read with `values()`, and a list that went through a `Map` before an object got it,
 - a recursion that needs a number and a part together to end,
-- a stack of parts whose type has only optional fields, such as `{ left?: Pair; right?: Pair }`, because a list fits this type too: with a field that is always there, such as `value: number`, or with `left: Pair | undefined`, it is proven,
 - a list with a second name from `fill`, as in `const same = list.fill(0)`: write `list.fill(0);` as a statement of its own,
 - a recursion that puts an object into a list of a caller, into a list in an object of a caller or into an exported one, such as `found.push(tree)`: the call can make its own list and give it back instead,
 - a program that uses `Proxy`, `eval` or one of the other functions of the second point anywhere, also for objects that no walk ever sees.

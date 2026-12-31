@@ -1357,3 +1357,21 @@ function walk(tree: Tree): number { let sum = tree.value; for (const child of tr
 export const shared: Tree = { value: 0, children: [] };
 function grow(tree: Tree): void { tree.children.push({ value: 2, children: [] }); }
 export function run(change: () => void): number { grow(shared); change(); return walk(shared); }
+
+=== stack-of-elements-behind-optional-field
+export interface Pair { readonly left?: Pair }
+function wide(value: object): Pair { return value; }
+export function count(): number { const list: Pair[] = []; const node: Pair = { left: wide(list) }; list.push(node); const stack: Pair[] = [node]; let n = 0; while (stack.length > 0) { const at = stack.pop(); if (at === undefined) { break; } n += 1; if (Array.isArray(at.left)) { for (const one of at.left) { stack.push(one); } } } return n; }
+
+=== stack-with-list-behind-optional-field
+export interface Pair { left?: Pair }
+function wide(value: object): Pair { return value; }
+export function count(): number { const list: Pair[] = []; const node: Pair = { left: wide(list) }; const inner: Pair = wide(list); inner.left = node; const stack: Pair[] = [node]; let n = 0; while (stack.length > 0) { const at = stack.pop(); if (at === undefined) { break; } n += 1; if (at.left !== undefined) { stack.push(at.left); } } return n; }
+
+=== stack-with-list-closed-by-new-object
+export interface Tree { readonly children: Tree[][] }
+export function count(): number { const outer: Tree[][] = []; const tree: Tree = { children: outer }; const late: Tree[] = []; outer.unshift(late, [{ children: [] }]); late.unshift({ children: outer }); const stack: Tree[] = [tree]; let n = 0; while (stack.length > 0) { const at = stack.pop(); if (at === undefined) { break; } n += 1; for (const group of at.children) { for (const one of group) { stack.push(one); } } } return n; }
+
+=== stack-that-writes-optional-field
+export interface Pair { left?: Pair }
+export function count(pair: Pair): number { const stack: Pair[] = [pair]; let n = 0; while (stack.length > 0) { const at = stack.pop(); if (at === undefined) { break; } n += 1; at.left = pair; if (at.left !== undefined) { stack.push(at.left); } } return n; }

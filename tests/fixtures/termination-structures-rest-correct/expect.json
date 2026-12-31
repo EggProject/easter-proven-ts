@@ -516,6 +516,17 @@
       "module": "pattern-behind-checks.js",
       "expression": "[module.walk([{kids:[{kids:[]}]},{kids:[]}]), module.arrowWalk([{kids:[{kids:[]}]},{kids:[]}])].join()",
       "returns": "1,1"
+    },
+    {
+      "module": "optional-fields.js",
+      "expression": "module.count({ left: { right: {} } })",
+      "returns": 3
+    },
+    {
+      "module": "optional-fields.js",
+      "expression": "(() => { const first = {}; first.left = { right: first }; return module.count(first); })()",
+      "throws": "ContractViolation",
+      "message": "value without a cycle"
     }
   ]
 }
