@@ -354,6 +354,8 @@ func (prover *prover) operation(node *shimast.Node) value {
 	left := prover.value(expression.Left)
 
 	right := prover.value(expression.Right)
+	prover.testedInstance(expression, left)
+
 	if comparison, found := undefinedComparison(operator, left, right); found {
 		return scalarValue(comparison)
 	}

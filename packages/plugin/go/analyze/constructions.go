@@ -513,6 +513,8 @@ func (analyzer *Analyzer) collectInheriting(class *shimast.Node) {
 		return
 	}
 
+	analyzer.collectInheritedDisposal(class)
+
 	index := analyzer.effects.members
 
 	switch constructor := constructorOf(class); {

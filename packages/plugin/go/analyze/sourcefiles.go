@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -25,6 +26,25 @@ const bundledPrefix = "bundled:"
 // is not one.
 func isStandardLibraryFile(file *shimast.SourceFile) bool {
 	return file != nil && file.IsDeclarationFile && strings.HasPrefix(string(file.FileName()), bundledPrefix)
+}
+
+// isStandardDeclaration reports whether a declaration is one of the standard library. The types of
+// Node.js and of Bun declare structuredClone for a project without those of the browsers. It is the
+// same function (https://nodejs.org/api/globals.html#structuredclonevalue-options).
+func isStandardDeclaration(declaration *shimast.Node) bool {
+	file := sourceFileOf(declaration)
+	if file == nil || isStandardLibraryFile(file) {
+		return file != nil
+	}
+
+	if declaration.Kind != shimast.KindFunctionDeclaration || nameOfMember(declaration) != cloneFunction ||
+		!isGlobalScope(declaration.Parent) {
+		return false
+	}
+
+	name, _ := installedPackage(string(file.FileName()))
+
+	return slices.Contains(typesOfRunners(), name)
 }
 
 // libraryDigests are the digests of the files of the library by their names.

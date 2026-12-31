@@ -775,6 +775,7 @@ func iterates(node *shimast.Node, function standardFunction) bool {
 	return node.Kind == shimast.KindNewExpression ||
 		slices.Contains([]string{
 			fromMethod, fromAsyncMethod, fromEntriesMethod, groupByMethod, "all", "allSettled", "any", "race",
+			preciseSumMethod,
 		}, function.name) ||
 		calleeOf(node).Kind == shimast.KindSuperKeyword
 }

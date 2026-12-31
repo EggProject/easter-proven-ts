@@ -552,12 +552,13 @@ func (prover *prover) convertedText(node *shimast.Node, current value) smt.Term 
 		return text
 	}
 
-	if prover.analyzer.conversionRuns(node) {
-		prover.obligateBorrowedDuring(node, nodeText(prover.file, node), nil)
+	run := implicitRun{act: converts, value: node}
+	if disturbed := prover.analyzer.disturbedByRun(run); disturbed.receiver.changed {
+		// The function can write its this under a type without the conditions of the object.
+		prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), current) })
 	}
 
-	prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), current) })
-	prover.runsElsewhere(unseenRun())
+	prover.runsImplicitly(node, run)
 
 	return prover.opaqueValue(smt.String, nodeText(prover.file, node)+" as text").term
 }
