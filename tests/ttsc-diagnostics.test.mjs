@@ -1,5 +1,5 @@
-// Tests what the fixtures ask of the output of ttsc and no fixture shows: a crash, because no fixture may have one.
-import { hasCrash, parseDiagnostics } from "#scripts/ttsc-diagnostics.mjs";
+// Tests what the fixtures ask of the output of ttsc and no fixture shows: a crash, which no expect.json names now.
+import { hasCrash, hasExpectedCrash, parseDiagnostics } from "#scripts/ttsc-diagnostics.mjs";
 import { NO_LINE } from "#scripts/settings.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -16,6 +16,15 @@ await test("a crash after the right error is seen", () => {
   assert.ok(hasCrash(REPORT + overflow));
   assert.ok(!hasCrash(REPORT));
   assert.ok(!hasCrash("src/main.ts:1:1 - error TS100: [CP100] panic: is a word of the program\n"));
+});
+
+await test("a crash is expected only when expect.json names it", () => {
+  const output = `${REPORT}panic: nil program\n`;
+  assert.ok(hasExpectedCrash(REPORT));
+  assert.ok(!hasExpectedCrash(output));
+  assert.ok(hasExpectedCrash(output, "nil program"));
+  assert.ok(!hasExpectedCrash(output, "stack overflow"));
+  assert.ok(!hasExpectedCrash(REPORT, "No inputs were found"));
 });
 
 await test("an error without a file is a diagnostic", () => {

@@ -13,7 +13,7 @@ import { runCaptured } from "./child-process.mjs";
  */
 
 /**
- * The expect.json of a fixture. hasByteMarkers says that its files name bytes that are not valid UTF-8 with markers such as {{ED A0 80}}. packages holds the packages that are written beside the copy of the fixture before the check: no package without conditions in its types is a dependency of the repository. build.notWritten lists the emitted files a failed build must not write. check.crashes is a text the output of a check that crashes contains, such as the message of a Go panic of the plugin.
+ * The expect.json of a fixture. hasByteMarkers says that its files name bytes that are not valid UTF-8 with markers such as {{ED A0 80}}. packages holds the packages that are written beside the copy of the fixture before the check: no package without conditions in its types is a dependency of the repository. build.notWritten lists the emitted files a failed build must not write. check.crashes says that the check crashes, and the build too when there is one, and is a text that the output of both contains, such as the message of a Go panic of the plugin.
  * @typedef {{ readonly hasByteMarkers?: boolean, readonly packages?: Readonly<Record<string, Readonly<Record<string, string>>>>, readonly check: { readonly exit: number, readonly diagnostics: readonly ExpectedDiagnostic[], readonly crashes?: string }, readonly build?: { readonly exit: number, readonly notWritten?: readonly string[] }, readonly runtime?: readonly RuntimeCall[] }} Expectation
  */
 
@@ -130,4 +130,13 @@ const parseDiagnostics = (output) => {
  */
 const hasCrash = (output) => crashPattern.test(output);
 
-export { hasCrash, parseDiagnostics, runTtsc };
+/**
+ * Whether ttsc output has the crash that an expect.json names, or none when it names none.
+ * @param {string} output - The output.
+ * @param {string} [crashes] - The crash that the expect.json names, if it names one.
+ * @returns {boolean} The answer.
+ */
+const hasExpectedCrash = (output, crashes = "") =>
+  hasCrash(output) === (crashes !== "") && output.includes(crashes);
+
+export { hasCrash, hasExpectedCrash, parseDiagnostics, runTtsc };

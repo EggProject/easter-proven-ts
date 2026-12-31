@@ -211,6 +211,8 @@ func execute(command string, arguments []string) int {
 
 	var loadOptions driver.LoadProgramOptions
 
+	files := newReadOnceFiles()
+	loadOptions.FS = files
 	applyOutputFlags(commandFlags, &loadOptions)
 
 	program, found := loadProgram(commandFlags, &loadOptions, report)
@@ -244,7 +246,7 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
-	code := write(command, commandFlags, program, questions, result, binary)
+	code := write(command, commandFlags, program, files, questions, result, binary)
 	if code == exitSuccess && driver.CountErrors(typeScriptDiagnostics) > noErrors {
 		return exitErrors
 	}
@@ -408,13 +410,14 @@ func write(
 	command string,
 	commandFlags flags,
 	analysed *driver.Program,
+	files *readOnceFiles,
 	questions *askedQuestions,
 	result *analyze.Result,
 	binary *solvers.Binary,
 ) int {
 	switch command {
 	case buildCommand:
-		return emit(commandFlags, analysed, result)
+		return emit(commandFlags, analysed, files, result)
 	case transformCommand:
 		graph := programGraph(analysed, commandFlags, questions)
 
@@ -439,9 +442,11 @@ func withoutSolverFailures(diagnostics []driver.Diagnostic) []driver.Diagnostic 
 
 // loadRewritten loads the program again with the runtime checks inserted. It takes
 // every file without them from the analysed program, so the packages of a project
-// are not parsed a second time.
-func loadRewritten(commandFlags flags, analysed *driver.Program, result *analyze.Result) (*driver.Program, bool) {
-	overlay := driver.NewOverlayFS(driver.DefaultFS())
+// are not parsed a second time, and reads the files that the analysed program read.
+func loadRewritten(
+	commandFlags flags, analysed *driver.Program, files *readOnceFiles, result *analyze.Result,
+) (*driver.Program, bool) {
+	overlay := driver.NewOverlayFS(files)
 	for name, text := range result.Rewritten {
 		overlay.Set(name, text)
 	}
@@ -459,8 +464,8 @@ func loadRewritten(commandFlags flags, analysed *driver.Program, result *analyze
 }
 
 // emit writes JavaScript from the source with runtime checks inserted.
-func emit(commandFlags flags, analysed *driver.Program, result *analyze.Result) int {
-	rewritten, found := loadRewritten(commandFlags, analysed, result)
+func emit(commandFlags flags, analysed *driver.Program, files *readOnceFiles, result *analyze.Result) int {
+	rewritten, found := loadRewritten(commandFlags, analysed, files, result)
 	if !found {
 		return exitErrors
 	}

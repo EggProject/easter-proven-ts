@@ -55,12 +55,17 @@ func TestCheckOfAnImportAsksTheProgram(test *testing.T) {
 
 	var loadOptions driver.LoadProgramOptions
 
-	program, _, loadError := driver.LoadProgram(
+	program, parseDiagnostics, loadError := driver.LoadProgram(
 		directory, filepath.Join(directory, settings.ConfigurationFile), loadOptions,
 	)
 	if loadError != nil {
 		test.Fatal(loadError)
 	}
+
+	if len(parseDiagnostics) > settings.EmptyLength {
+		test.Fatalf("configuration diagnostics: %+v", parseDiagnostics)
+	}
+
 	defer closeProgram(test, program)
 
 	files := &notedFiles{FS: program.FS, read: sync.Map{}, listed: sync.Map{}}
