@@ -162,6 +162,14 @@ func (analyzer *Analyzer) isSeenAs(made, seen *shimchecker.Type) bool {
 		return true
 	}
 
+	if isShownAccepted(analyzer.fitted(made), analyzer.fitted(seen)) {
+		return true
+	}
+
+	if analyzer.isApart(made, seen) {
+		return false
+	}
+
 	index := analyzer.memberIndex()
 
 	asked := typePair{first: made, second: seen}
@@ -224,6 +232,20 @@ func (analyzer *Analyzer) getsConcealed(receiver *shimchecker.Type, holder *shim
 	})
 }
 
+// canGetConcealed is getsConcealed for some object of a type. Every member is asked about
+// each type, so the answer is found once.
+func (analyzer *Analyzer) canGetConcealed(receiver *shimchecker.Type) bool {
+	index := analyzer.memberIndex()
+
+	gets, found := index.concealedIn[receiver]
+	if !found {
+		gets = analyzer.getsConcealed(receiver, nil)
+		index.concealedIn[receiver] = gets
+	}
+
+	return gets
+}
+
 // fillsLibrary reports whether a copy can bring a concealed function into an object of the
 // library.
 func (analyzer *Analyzer) fillsLibrary() bool {
@@ -263,16 +285,15 @@ func (analyzer *Analyzer) runsConcealed(asked concealedRun) bool {
 		return known
 	}
 
-	objects := []*shimchecker.Type{asked.object}
-	concealed := slices.DeleteFunc(slices.Clone(analyzer.runMembers(asked.member)),
-		func(member memberFunction) bool { return !member.isConcealed() })
-
-	if len(concealed) > settings.EmptyLength && asked.member.kind.readsInside() {
+	members, objects := analyzer.runMembers(asked.member), []*shimchecker.Type{asked.object}
+	if asked.member.kind.readsInside() && slices.ContainsFunc(members, func(member memberFunction) bool {
+		return member.isConcealed()
+	}) {
 		objects = analyzer.objectsInside(asked.object)
 	}
 
-	runs := slices.ContainsFunc(concealed, func(member memberFunction) bool {
-		return analyzer.canStandIn(member, objects)
+	runs := slices.ContainsFunc(members, func(member memberFunction) bool {
+		return member.isConcealed() && analyzer.canStandIn(member, objects)
 	})
 	index.concealedFor[asked] = runs
 

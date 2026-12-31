@@ -157,7 +157,7 @@ func (analyzer *Analyzer) canReach(member memberFunction, made, seen *shimchecke
 		return analyzer.canBeUnderType(made, seen)
 	}
 
-	return analyzer.isSeenAs(made, seen) || analyzer.getsConcealed(seen, nil)
+	return analyzer.isSeenAs(made, seen) || analyzer.canGetConcealed(seen)
 }
 
 // isUntyped reports whether a value of the type any, or one that a type predicate
@@ -174,27 +174,6 @@ func (analyzer *Analyzer) isUntyped(seen *shimchecker.Type) bool {
 	index.untypedAs[seen] = untyped
 
 	return untyped
-}
-
-// isRetyped reports whether an assertion or a copy gives an object of one type, or its
-// members, the other one.
-func (analyzer *Analyzer) isRetyped(before, after *shimchecker.Type) bool {
-	return slices.ContainsFunc(analyzer.memberIndex().retyped, func(assertion retyping) bool {
-		if assertion.literal {
-			return before == assertion.from && analyzer.isAccepted(assertion.to, after)
-		}
-
-		return analyzer.canBeOneObject(before, assertion.from) &&
-			analyzer.isAccepted(analyzer.targetFor(assertion, before), after)
-	})
-}
-
-// isAccepted reports whether TypeScript accepts a value of a type where the other type
-// is asked for, or one of them does not show what it is.
-func (analyzer *Analyzer) isAccepted(given, asked *shimchecker.Type) bool {
-	given, asked = analyzer.shownType(given), analyzer.shownType(asked)
-
-	return given == nil || asked == nil || analyzer.checker.IsTypeAssignableTo(given, asked)
 }
 
 // targetFor is the type that an assertion gives an object of a type. In a function
@@ -231,31 +210,6 @@ func (analyzer *Analyzer) withConstraints(current *shimchecker.Type) *shimchecke
 
 	return shimchecker.Checker_instantiateType(
 		analyzer.checker, current, shimchecker.Checker_newTypeMapper(parameters, constraints))
-}
-
-// canBeOneObject reports whether TypeScript accepts an object of one type as a value
-// of the other, or one of them does not show what it is.
-func (analyzer *Analyzer) canBeOneObject(first, second *shimchecker.Type) bool {
-	return analyzer.isAccepted(first, second) || analyzer.isAccepted(second, first)
-}
-
-// shownType is a type, or what a type parameter or a conditional type extends, or nil
-// when it does not show what its values are.
-func (analyzer *Analyzer) shownType(current *shimchecker.Type) *shimchecker.Type {
-	if !hidesObject(current) {
-		return analyzer.withConstraints(current)
-	}
-
-	if current == nil || current.Flags()&shimchecker.TypeFlagsInstantiable == noFlags {
-		return nil
-	}
-
-	constraint := analyzer.checker.GetBaseConstraintOfType(current)
-	if hidesObject(constraint) {
-		return nil
-	}
-
-	return constraint
 }
 
 // collectUntyped are the types that a value of the type any gets where it stands.

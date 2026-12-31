@@ -3,6 +3,7 @@ package analyze
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -61,31 +62,79 @@ func (analyzer *Analyzer) named(key memberKey, receiver *shimchecker.Type) []mem
 	return functions
 }
 
-// candidatesFor finds the functions of named, once for all receivers.
+// candidatesFor finds the functions of named, once for all receivers. All names share those
+// that are under no known name.
 func (analyzer *Analyzer) candidatesFor(key memberKey, receiver *shimchecker.Type) *namedFunctions {
 	index := analyzer.memberIndex()
+	ofArray := analyzer.isArrayReceiver(receiver)
 
-	asked := askedMember{key: key, ofArray: analyzer.isArrayReceiver(receiver), receiver: nil}
-	if known, found := index.behind[asked]; found {
-		return known
+	unnamed := memberKey{name: anyName, kind: key.kind}
+	if strings.HasPrefix(key.name, symbolNameSign) {
+		unnamed.name = symbolNameSign
 	}
 
+	if len(index.functions[key]) == settings.EmptyLength {
+		key = unnamed
+	}
+
+	asked := askedMember{key: key, ofArray: ofArray, receiver: nil}
+
+	behind, found := index.behind[asked]
+	if !found {
+		if key == unnamed {
+			behind = analyzer.candidates(index.under(key), key.name, ofArray)
+		} else {
+			behind = analyzer.candidates(index.functions[key], key.name, ofArray).with(
+				analyzer.candidatesFor(unnamed, receiver))
+		}
+
+		index.behind[asked] = behind
+	}
+
+	return behind
+}
+
+func (analyzer *Analyzer) candidates(members []memberFunction, name string, inArrays bool) *namedFunctions {
 	var functions []memberFunction
 
-	for _, member := range index.under(key) {
-		if !member.given && member.fitsName(key.name) {
+	for _, member := range members {
+		if !member.given && member.fitsName(name) {
 			functions = append(functions, member)
 		}
 	}
 
-	behind := analyzer.placed(functions, asked.ofArray)
+	behind := analyzer.placed(functions, inArrays)
 	if len(behind.written) > settings.EmptyLength {
-		behind.elsewhere = analyzer.placed(slices.DeleteFunc(functions, index.isInKnownObject), asked.ofArray)
+		behind.elsewhere = analyzer.placed(
+			slices.DeleteFunc(functions, analyzer.memberIndex().isInKnownObject), inArrays)
 	}
 
-	index.behind[asked] = behind
-
 	return behind
+}
+
+// with adds the functions under no known name to those under one, which are never in written.
+func (behind *namedFunctions) with(unnamed *namedFunctions) *namedFunctions {
+	joined := &namedFunctions{
+		written: unnamed.written, elsewhere: nil,
+		always: joinedMembers(behind.always, unnamed.always), byType: joinedMembers(behind.byType, unnamed.byType),
+	}
+	if unnamed.elsewhere != nil {
+		joined.elsewhere = behind.with(unnamed.elsewhere)
+	}
+
+	return joined
+}
+
+// joinedMembers is a list after another one, and no copy where one of them is empty.
+func joinedMembers(first, second []memberFunction) []memberFunction {
+	switch settings.EmptyLength {
+	case len(first):
+		return second
+	case len(second):
+		return first
+	default:
+		return slices.Concat(first, second)
+	}
 }
 
 // placed sorts functions by the objects that can have them.
@@ -102,7 +151,7 @@ func (analyzer *Analyzer) placed(functions []memberFunction, inArrays bool) *nam
 		}
 	}
 
-	behind.always = slices.Clip(behind.always)
+	behind.always, behind.byType = slices.Clip(behind.always), slices.Clip(behind.byType)
 
 	return behind
 }
@@ -125,14 +174,21 @@ func (behind *namedFunctions) add(member memberFunction, place memberPlace) {
 
 // fittingMembers are the functions that an object of the type of the receiver can have.
 func (analyzer *Analyzer) fittingMembers(functions []memberFunction, receiver *shimchecker.Type) []memberFunction {
-	return slices.DeleteFunc(slices.Clone(functions), func(member memberFunction) bool {
+	var fitting []memberFunction
+
+	// Few of many functions fit, so the list is not copied first.
+	for _, member := range functions {
 		made := member.into
 		if made == nil {
 			made = analyzer.typeOfOwner(ownerOf(member))
 		}
 
-		return !analyzer.canReach(member, made, receiver)
-	})
+		if analyzer.canReach(member, made, receiver) {
+			fitting = append(fitting, member)
+		}
+	}
+
+	return fitting
 }
 
 // memberPlace says which of the objects that are asked for can have a function.

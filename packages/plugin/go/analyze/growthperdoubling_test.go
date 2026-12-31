@@ -78,6 +78,17 @@ func namesakePrograms() []growingProgram {
 				"export function use#(): void { kinds#.lower(); }\n",
 			end: "",
 		},
+		{
+			name: "dictionaries of a project that hides a function", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "export function log(value: unknown): string { return typeof value; }\nlog((): void => {});\n",
+			step: "interface Goods# { readonly id: string; readonly weight#: number }\n" +
+				"const all#: Record<string, Goods#> = {};\n" +
+				"class Shop# { public add(goods: Goods#): void { all#[goods.id] = goods; } }\n" +
+				"export function copy#(goods: Goods#): object { return Object.assign({}, { [goods.id]: goods }); }\n" +
+				"export function sum#(goods: readonly Goods#[]): string { const shop: Shop# = new Shop#(); " +
+				"for (const one of goods) { shop.add(one); } return String(Object.values(all#).length); }\n",
+			end: "",
+		},
 	}
 }
 

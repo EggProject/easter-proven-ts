@@ -162,6 +162,8 @@ type memberIndex struct {
 	// for which types a concealed function can run (runsConcealed).
 	taking       map[*shimast.Node]bool
 	concealedFor map[concealedRun]bool
+	// concealedIn remembers which types can have a concealed function by a copy (canGetConcealed).
+	concealedIn map[*shimchecker.Type]bool
 	// kinds are the same functions by what runs them.
 	kinds map[memberKind][]memberFunction
 	// reached are the transfers that can bring a concealed function into another object, and
@@ -249,9 +251,11 @@ type memberIndex struct {
 	// untyped those that values of the type any get where they stand.
 	promised []*shimchecker.Type
 	untyped  func() []*shimchecker.Type
-	// retyped are the assertions that TypeScript would not accept as they are, and
-	// underType and untypedAs remember the answers of canBeUnderType and isUntyped.
+	// retyped are the assertions that TypeScript would not accept as they are. fitted
+	// remembers what the comparisons of a type need (acceptedtypes.go), and underType and
+	// untypedAs the answers of isSeenAs and isUntyped.
 	retyped   []retyping
+	fitted    map[*shimchecker.Type]*fittedType
 	underType map[typePair]bool
 	untypedAs map[*shimchecker.Type]bool
 	// fromLibrary reports whether an object that is written into can be one of the
@@ -677,17 +681,22 @@ func (index *memberIndex) under(key memberKey) []memberFunction {
 	return slices.Concat(index.functions[key], unnamed)
 }
 
-// calledUnder are the functions that a call of a member with a name can run. One that
-// was put into an object under an unknown name counts where the type of the receiver
-// can be the one of that object.
-func (analyzer *Analyzer) calledUnder(name string, callee *shimast.Node) []memberFunction {
+// isAnyCalled reports whether something holds for one of the functions that a call of a member
+// with a name can run. One that was put into an object under an unknown name counts where the
+// type of the receiver can be the one of that object. Each call asks, and a project can have
+// many functions of which few count, so no list of them is made.
+func (analyzer *Analyzer) isAnyCalled(name string, callee *shimast.Node, holds func(memberFunction) bool) bool {
+	index := analyzer.memberIndex()
 	receiver := analyzer.checker.GetTypeAtLocation(callee.Expression())
 	holder := analyzer.knownObject(callee.Expression())
 
-	return slices.DeleteFunc(slices.Clone(analyzer.memberIndex().under(memberKey{name: name, kind: calledMember})),
-		func(member memberFunction) bool {
-			return !analyzer.canHaveUnnamed(member, name, receiver) || analyzer.isInOther(member, name, holder)
-		})
+	return slices.ContainsFunc([]string{name, anyName}, func(under string) bool {
+		return slices.ContainsFunc(index.functions[memberKey{name: under, kind: calledMember}],
+			func(member memberFunction) bool {
+				return analyzer.canHaveUnnamed(member, name, receiver) &&
+					!analyzer.isInOther(member, name, holder) && holds(member)
+			})
+	})
 }
 
 func isAccessor(declaration *shimast.Node, kind memberKind) bool {
@@ -757,15 +766,17 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		transfers: nil, reached: sync.OnceValue(analyzer.collectReached),
 		fillsLibrary: sync.OnceValue(analyzer.fillsLibrary),
 		concealed:    nil, taking: map[*shimast.Node]bool{}, concealedFor: map[concealedRun]bool{},
-		owners:   map[string][]*shimast.Node{},
-		complete: false, copies: false, retargets: false, rebasings: nil, rebased: map[*shimast.Node]bool{},
+		concealedIn: map[*shimchecker.Type]bool{},
+		owners:      map[string][]*shimast.Node{},
+		complete:    false, copies: false, retargets: false, rebasings: nil, rebased: map[*shimast.Node]bool{},
 		writtenInto: map[string][]memberFunction{},
 		callsHidden: sync.OnceValue(analyzer.hidesFunctions),
 		foreign:     sync.OnceValue(analyzer.collectForeign), behindClass: map[foreignKey][]memberFunction{},
 		claimed: map[*shimast.Symbol][]*shimast.Node{},
 		unseen:  map[string][]*shimchecker.Type{}, fromAny: sync.OnceValue(analyzer.collectFromAny),
 		promised: nil, untyped: sync.OnceValue(analyzer.collectUntyped),
-		retyped: nil, underType: map[typePair]bool{}, untypedAs: map[*shimchecker.Type]bool{},
+		retyped: nil, fitted: map[*shimchecker.Type]*fittedType{},
+		underType: map[typePair]bool{}, untypedAs: map[*shimchecker.Type]bool{},
 		fromLibrary: analyzer.fromLibrary,
 		narrowed:    map[*shimast.Symbol]bool{}, elementNarrowed: false,
 		misled: map[*shimast.Symbol]bool{}, loose: map[*shimast.Symbol]bool{},

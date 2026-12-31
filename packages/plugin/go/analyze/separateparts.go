@@ -190,15 +190,14 @@ func (analyzer *Analyzer) functionsOfMember(callee *shimast.Node) []*shimast.Nod
 		return nil
 	}
 
-	members := analyzer.calledUnder(name, callee)
+	functions := []*shimast.Node{}
 
-	functions := make([]*shimast.Node, settings.EmptyLength, len(members))
-	for _, member := range members {
-		if member.declaration == nil {
-			return nil
-		}
-
+	if analyzer.isAnyCalled(name, callee, func(member memberFunction) bool {
 		functions = append(functions, member.declaration)
+
+		return member.declaration == nil
+	}) {
+		return nil
 	}
 
 	return functions

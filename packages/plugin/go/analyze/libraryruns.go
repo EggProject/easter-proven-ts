@@ -96,11 +96,26 @@ func matchGetters() []string { return append(flagGetters(), flagsName, "lastInde
 // key of one of its kinds.
 func (analyzer *Analyzer) runMembers(key memberKey) []memberFunction {
 	index := analyzer.memberIndex()
-	if known, found := index.runs[key]; found {
-		return known
+
+	known, found := index.runs[key]
+	if !found {
+		named := index.membersOfRun(memberKey{name: key.name, kind: key.kind.run()})
+		if len(named) == settings.EmptyLength && key.name != anyName {
+			// Behind each such name are the same functions: those under a name that is not known.
+			known = analyzer.runMembers(memberKey{name: anyName, kind: key.kind})
+		} else {
+			known = index.allRun(key, named)
+		}
+
+		index.runs[key] = known
 	}
 
-	members := slices.Concat(index.membersOfRun(memberKey{name: key.name, kind: key.kind.run()}),
+	return known
+}
+
+// allRun adds the functions under a name that is not known to those that a key names.
+func (index *memberIndex) allRun(key memberKey, named []memberFunction) []memberFunction {
+	members := slices.Concat(named,
 		index.functions[memberKey{name: anyName, kind: calledMember}],
 		index.functions[memberKey{name: anyName, kind: getterMember}])
 	if key.kind&onlyPlaced != noFlags || key.kind.run() == placedMember || key.kind.run() == streamMember {
@@ -110,9 +125,8 @@ func (analyzer *Analyzer) runMembers(key memberKey) []memberFunction {
 	members = slices.DeleteFunc(members, func(member memberFunction) bool {
 		return member.text && index.runsUnderSymbol(key.kind) || key.kind&onlyShown != noFlags && member.isConcealed()
 	})
-	index.runs[key] = distinct(members)
 
-	return index.runs[key]
+	return distinct(members)
 }
 
 // distinct leaves each member out that is there twice. A function that is put
