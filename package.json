@@ -260,6 +260,8 @@
     "tests/fixtures/termination-review-traversals-wrong",
     "tests/fixtures/termination-run-forever-rules",
     "tests/fixtures/termination-run-forever-runtime",
+    "tests/fixtures/termination-set-walks-correct",
+    "tests/fixtures/termination-set-walks-wrong",
     "tests/fixtures/termination-shared-lists-correct",
     "tests/fixtures/termination-shared-lists-elsewhere",
     "tests/fixtures/termination-shared-lists-wrong",

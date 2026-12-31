@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -54,7 +55,9 @@ func (found *structures) filledBy(symbol *shimast.Symbol) *listContents {
 		filled.add(mention, found.growthAt(mention))
 	}
 
-	filled.isKnown = filled.isKnown && found.changesList(symbol, filled.others, false, nil) == nil
+	// madeSet has judged the other uses of a Set.
+	filled.isKnown = filled.isKnown &&
+		(found.madeSet(symbol) != nil || found.changesList(symbol, filled.others, false, nil) == nil)
 
 	return filled
 }
@@ -95,7 +98,7 @@ func (found *structures) growthAt(mention *shimast.Node) *listGrowth {
 		return growth
 	}
 
-	place := found.growthBy(mention)
+	place := cmp.Or(found.addedToSet(mention), found.growthBy(mention))
 	if place == nil {
 		return nil
 	}
@@ -114,14 +117,16 @@ func (found *structures) growthAt(mention *shimast.Node) *listGrowth {
 	return growth
 }
 
-// holdsList reports whether a variable can hold a list, whatever an assertion makes of its first value.
+// holdsList reports whether a variable can hold a list, or a Set that is as good as one (madeSet),
+// whatever an assertion makes of its first value.
 func (found *structures) holdsList(symbol *shimast.Symbol) bool {
 	analyzer, declaration := found.analyzer, symbol.ValueDeclaration()
 
 	switch {
 	case isRestOfObject(declaration):
 		return false
-	case analyzer.mayHoldList(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, symbol)):
+	case found.madeSet(symbol) != nil,
+		analyzer.mayHoldList(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, symbol)):
 		return true
 	}
 
@@ -193,7 +198,8 @@ func (found *structures) startsEmpty(declaration *shimast.Node) bool {
 	return declaration.Kind == shimast.KindVariableDeclaration &&
 		declaration.Parent.Kind == shimast.KindVariableDeclarationList &&
 		declaration.Parent.Parent.Kind != shimast.KindForOfStatement &&
-		(declaration.Initializer() == nil || found.hasNoParts(declaration.Initializer()))
+		(declaration.Initializer() == nil || found.hasNoParts(declaration.Initializer()) ||
+			found.startsEmptySet(declaration))
 }
 
 // growing is the path to what one place puts into a list, or nil.

@@ -51,7 +51,9 @@ func (search *valueSearch) firstUse(identifier *shimast.Node, symbol *shimast.Sy
 
 	search.seen[declaration] = true
 
-	if search.declared(identifier, declaration) {
+	if made := search.found.madeSet(symbol); made != nil {
+		search.set(symbol, made)
+	} else if search.declared(identifier, declaration) {
 		search.valuesOf(symbol, declaration)
 	} else {
 		search.fail(identifier, unknownValueMade)

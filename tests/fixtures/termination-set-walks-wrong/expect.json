@@ -1,0 +1,291 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/alias.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/alias.ts",
+        "line": 2,
+        "contains": [
+          "kid is used after it was moved into parameter tree of walk at src/alias.ts:2 in an earlier iteration of the loop, which stores it at src/alias.ts:2."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound.ts",
+        "line": 2,
+        "contains": [
+          "kids is used after it was moved into parameter argument 1 of add.call at src/bound.ts:2, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound.ts",
+        "line": 2,
+        "contains": [
+          "kid is used after it was moved into parameter argument 1 of add.call at src/bound.ts:2, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/chain.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/chain.ts",
+        "line": 2,
+        "contains": [
+          "kid is used after it was moved into parameter tree of walk at src/chain.ts:2 in an earlier iteration of the loop, which stores it at src/chain.ts:2."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/closure.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/closure.ts",
+        "line": 2,
+        "contains": [
+          "kid cannot be moved into parameter tree of walk, which stores it at src/closure.ts:2: kids is captured by the function at src/closure.ts:2."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/grows-new.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/helper.ts",
+        "line": 2,
+        "contains": [
+          "kids and tree are passed to put together, and parameter into of put can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/helper.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/let.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop-variable-later.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop-variable.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module-const.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/module.ts",
+        "line": 2,
+        "contains": [
+          "kid is passed to walk, which runs code that can change kids, and parameter tree of walk has a readonly field: kids is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/name.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/name.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/name.ts",
+        "line": 2,
+        "contains": [
+          "kid is used after it was moved into parameter tree of walk at src/name.ts:2 in an earlier iteration of the loop, which stores it at src/name.ts:2."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/object.ts",
+        "line": 2,
+        "contains": [
+          "kid is used after it was moved into parameter tree of walk at src/object.ts:2 in an earlier iteration of the loop, which stores it at src/object.ts:2."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/other.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/other.ts",
+        "line": 2,
+        "contains": [
+          "kid and other are passed to walk together, and parameter tree of walk can change them: readonly does not bind the function that is called."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/outer.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over kids in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/outer.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/outer.ts",
+        "line": 2,
+        "contains": [
+          "kid is passed to walk, which runs code that can change kids, and parameter one of walk has a readonly field: kids is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pushed.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/result.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/result.ts",
+        "line": 2,
+        "contains": [
+          "kid is used after it was moved into parameter tree of walk at src/result.ts:2 in an earlier iteration of the loop, which stores it at src/result.ts:2."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/self.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/self.ts",
+        "line": 2,
+        "contains": [
+          "kid is used after it was moved into parameter tree of walk at src/self.ts:2 in an earlier iteration of the loop, which stores it at src/self.ts:2."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stack-many.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stack-outer.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stack-self.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/start-self.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tree-made.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/union.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stack-many.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      }
+    ]
+  }
+}
