@@ -190,10 +190,11 @@ const (
 	// GeneratedNamePrefix starts the name of every generated function, so that
 	// it meets no name of the checked code.
 	GeneratedNamePrefix = "__easterProvenTs_"
-	// GeneratedNameHashBytes is how many bytes of the hash of the file name
-	// follow the prefix, so that two files that a bundler joins get different
-	// names. Four bytes have 4,294,967,296 values: two of 1,000 files share one
-	// with a probability of about 1 in 8,600.
+	// GeneratedNameHashBytes is how many bytes of the hash of the path in the
+	// project and of the text of a file follow the prefix, so that two files
+	// that a bundler joins get different names. Four bytes have 4,294,967,296
+	// values: two of 1,000 files share one with a probability of about 1 in
+	// 8,600.
 	GeneratedNameHashBytes = 4
 	// ViolationPrefix starts the message of a violated contract, so that the
 	// reader sees where it comes from.

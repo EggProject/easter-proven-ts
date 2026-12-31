@@ -80,6 +80,8 @@ func (prover *prover) bindVariable(declaration *shimast.Node, symbol *shimast.Sy
 		prover.obligateDeclared(variable, symbol, name.Text(), declared, initial)
 	}
 
+	prover.obligateDeclaredType(variable, initial)
+
 	if !isConstantDeclaration(declaration) || prover.unstable[name.Text()] {
 		initial = prover.bound(initial, declared, name.Text())
 	} else {

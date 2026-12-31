@@ -277,6 +277,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/false-type-through-any.ts",
+        "line": 5,
+        "contains": ["Contract not proven for asserted value hidden in act"]
+      },
+      {
         "code": "CP100",
         "file": "src/false-type-through-any.ts",
         "line": 6,

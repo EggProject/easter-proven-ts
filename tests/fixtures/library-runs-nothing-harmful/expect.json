@@ -88,12 +88,6 @@
       },
       {
         "code": "CP100",
-        "file": "src/correct-false-type-through-any.ts",
-        "line": 2,
-        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP100",
         "file": "src/correct-false-type-through-asserts.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
@@ -251,6 +245,12 @@
       {
         "code": "CP100",
         "file": "src/correct-to-string-tag.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-type-through-any.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       }
