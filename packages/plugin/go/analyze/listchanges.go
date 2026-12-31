@@ -488,7 +488,7 @@ func (prover *prover) followedMethod(node, callee *shimast.Node, receiver value)
 	}
 
 	method := prover.libraryMethodCall(node, callee, receiver, len(node.Arguments()))
-	if method == "" {
+	if method == "" || prover.analyzer.replacedOperationOf(callee.Expression(), method) != "" {
 		return ""
 	}
 

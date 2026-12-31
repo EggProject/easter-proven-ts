@@ -67,7 +67,7 @@ func (flow *programFlow) reach(use *memberUse, symbol *shimast.Symbol) {
 	flow.declaredMember(symbol, use)
 
 	if use.written == nil {
-		flow.eachOrGroup(use.receivers, func(held *entity) { flow.read(held, use) })
+		flow.readEach(use)
 	} else {
 		flow.each(use.receivers, func(held *entity) { flow.write(held, use) })
 	}
@@ -103,6 +103,16 @@ func (flow *programFlow) readStanding(group *entity, use *memberUse) {
 
 	methods := flow.groupOf(view.values)
 	methods.runsTogether = true
+
+// readEach reads a member of every entity that the object can hold.
+func (flow *programFlow) readEach(use *memberUse) {
+	if use.name == ancestorMember {
+		// Also of a text or a number, for which no entity stands: its prototype is the one of every text.
+		flow.undecideOnce(use.site, false, "the call graph does not follow "+ancestorMember)
+	}
+
+	flow.eachOrGroup(use.receivers, func(held *entity) { flow.read(held, use) })
+}
 
 	flow.eachOrGroup(flow.grouped(view.values), func(held *entity) { flow.put(use.into, held) })
 }

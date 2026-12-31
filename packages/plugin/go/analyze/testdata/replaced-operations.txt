@@ -1,0 +1,57 @@
+=== pop that a list replaces
+want: [CP200] End not proven for the recursion go -> go
+const l: number[] = [1, 2];
+l.pop = (): number | undefined => 1;
+const go = (l: number[]): number => l.length === 0 ? 0 : 1 + (l.pop(), go(l));
+export function f(): void { void go(l); }
+
+=== shift that a list replaces
+want: [CP200] End not proven for the recursion go -> go
+const l: number[] = [1, 2];
+l.shift = (): number | undefined => 1;
+const go = (l: number[]): number => l.length === 0 ? 0 : 1 + (l.shift(), go(l));
+export function f(): void { void go(l); }
+
+=== pop that a definition replaces
+want: [CP200] End not proven for the recursion go -> go
+const l: number[] = [1, 2];
+Object.defineProperty(l, 'pop', { value: (): number | undefined => 1 });
+const go = (l: number[]): number => l.length === 0 ? 0 : 1 + (l.pop(), go(l));
+export function f(): void { void go(l); }
+
+=== pop of a class
+want: [CP200] End not proven for the recursion go -> go
+class Own extends Array<number> { public override pop(): number | undefined { return 1; } }
+const go = (l: number[]): number => l.length === 0 ? 0 : 1 + (l.pop(), go(l));
+export function f(): void { void go(new Own(1, 2)); }
+
+=== number behind the pop of a class
+want: [CP100]
+class Own extends Array<number> { public override pop(): number | undefined { return 1; } }
+export function g(l: number[]): PositiveInteger { if (l.length !== 3) { return 1; } l.pop(); return 3 - l.length; }
+export function f(): void { void g(new Own(1, 2, 3)); }
+
+=== pop of the library
+const l: number[] = [1, 2];
+const go = (l: number[]): number => l.length === 0 ? 0 : 1 + (l.pop(), go(l));
+export function f(): void { void go(l); }
+
+=== shift of the library
+const l: number[] = [1, 2];
+const go = (l: number[]): number => l.length === 0 ? 0 : 1 + (l.shift(), go(l));
+export function f(): void { void go(l); }
+
+=== pop beside a class with its own
+class Own extends Array<number> { public override pop(): number | undefined { return 1; } }
+export const own: Own = new Own();
+export function f(): void { const l: number[] = [1, 2]; l.pop(); const n: PositiveInteger = 2 - l.length; void n; }
+
+=== prototype of a written text
+want: [CP200] End not proven for
+const p: { slice: unknown } = ('' as unknown as { __proto__: { slice: unknown } }).__proto__; p.slice = (): string => 'a';
+const go = (t: string): number => t === '' ? 0 : 1 + go(t.slice(1));
+export function f(): void { void go('aa'); }
+
+=== slice of the library
+const go = (t: string): number => t === '' ? 0 : 1 + go(t.slice(1));
+export function f(): void { void go('aa'); }
