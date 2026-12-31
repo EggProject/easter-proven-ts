@@ -145,8 +145,8 @@ export function put(names: string[]): void {
 }
 
 // The proof of a recursion with visited objects asks at every place that stores whether two sets of
-// objects have one in common. Before, each question compared all pairs of objects again, and the work grew
-// with the fourth power of the number of the functions.
+// objects have one in common. Before, each question compared all pairs of objects again, and twice as many
+// functions took nine times as long.
 func TestSetsOfObjectsAreComparedOnce(test *testing.T) {
 	test.Parallel()
 
