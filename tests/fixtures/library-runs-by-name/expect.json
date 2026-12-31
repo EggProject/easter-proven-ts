@@ -47,15 +47,6 @@
       {
         "code": "CP200",
         "file": "src/class-extends-iterator.ts",
-        "line": 4,
-        "contains": [
-          "End not proven for Iterator<number, undefined> in module top level",
-          "the function that it calls is not known"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/class-extends-iterator.ts",
         "line": 6,
         "contains": [
           "End not proven for the spread of items in run",

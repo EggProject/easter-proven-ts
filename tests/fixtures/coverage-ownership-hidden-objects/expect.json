@@ -37,6 +37,18 @@
         "file": "src/object-behind-a-number.ts",
         "line": 30,
         "contains": ["Contract not proven for asserted value value as unknown as Loose in lowered"]
+      },
+      {
+        "code": "CP403",
+        "contains": ["own is used after it was captured by the function"],
+        "file": "src/types-that-can-be-written.ts",
+        "line": 16
+      },
+      {
+        "code": "CP403",
+        "contains": ["own is used after it was captured by the function"],
+        "file": "src/types-that-can-be-written.ts",
+        "line": 23
       }
     ]
   }

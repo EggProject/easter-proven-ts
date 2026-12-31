@@ -634,6 +634,7 @@
         "examples/{.postcssrc,postcss.config}",
         "examples/{.postcssrc,postcss.config}.*",
         "packages/types/*.{mts,ts}",
+        "!packages/types/index.d.ts",
         "packages/types/{binding.gyp,internal.tsx,package.json}",
         "tests/{example-runs,examples.test,importing-example}.mjs"
       ],

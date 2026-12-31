@@ -175,12 +175,6 @@
       {
         "code": "CP200",
         "file": "src/step-done-only-once.ts",
-        "line": 5,
-        "contains": ["End not proven for Iterator<number, undefined> in module top level."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/step-done-only-once.ts",
         "line": 8,
         "contains": ["End not proven for the for...of over items in run."]
       },
@@ -189,12 +183,6 @@
         "file": "src/step-done-only-once.ts",
         "line": 10,
         "contains": ["hidden is passed to run, which runs code that can change shared"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/step-of-class-replaced.ts",
-        "line": 2,
-        "contains": ["End not proven for Iterator<number, undefined> in module top level."]
       },
       {
         "code": "CP200",
