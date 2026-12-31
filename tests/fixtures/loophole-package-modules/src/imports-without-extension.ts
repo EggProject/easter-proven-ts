@@ -1,4 +1,4 @@
-import { sizeOfTea } from "#price-tools";
+import { sizeOf } from "#price-tools";
 export function stored(): { size: number } {
-  return sizeOfTea;
+  return sizeOf("tea");
 }

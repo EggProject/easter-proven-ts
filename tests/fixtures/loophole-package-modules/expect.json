@@ -2,13 +2,13 @@
   "packages": {
     "price-tools": {
       "package.json": "{\n  \"name\": \"price-tools\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./index.d.ts\",\n      \"default\": \"./index.js\"\n    }\n  }\n}\n",
-      "index.d.ts": "export declare const lengthOfTea: number;\nexport declare const sizeOfTea: { size: number };\n",
-      "index.js": "export const lengthOfTea = 3;\nexport const sizeOfTea = { size: 3 };\n"
+      "index.d.ts": "export declare function lengthOf(text: string): number;\nexport declare function sizeOf(text: string): { size: number };\n",
+      "index.js": "export function lengthOf(text) {\n  return text.trim().length;\n}\n\nexport function sizeOf(text) {\n  return { size: lengthOf(text) };\n}\n"
     },
     "text-tools": {
       "package.json": "{\n  \"name\": \"text-tools\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./index.d.ts\",\n      \"default\": \"./index.js\"\n    }\n  }\n}\n",
-      "index.d.ts": "export declare const sizeOfTea: { size: number };\n",
-      "index.js": "export const sizeOfTea = { size: 3 };\n"
+      "index.d.ts": "export declare function sizeOf(text: string): { size: number };\n",
+      "index.js": "export function sizeOf(text) {\n  return { size: text.trim().length };\n}\n"
     }
   },
   "check": {
@@ -27,16 +27,34 @@
         "contains": ["\"paths\" of tsconfig.json leads to a file of the package"]
       },
       {
+        "code": "CP200",
+        "file": "nearer/stored.ts",
+        "line": 3,
+        "contains": ["End not proven for lengthOf(\"tea\") in stored."]
+      },
+      {
         "code": "CP900",
         "file": "src/browser-field.ts",
         "line": 1,
         "contains": ["own/text-tools.mjs is JavaScript that this import runs"]
       },
       {
+        "code": "CP200",
+        "file": "src/browser-field.ts",
+        "line": 3,
+        "contains": ["End not proven for sizeOf(\"tea\") in stored."]
+      },
+      {
         "code": "CP900",
         "file": "src/imports-without-extension.ts",
         "line": 1,
         "contains": ["own/price-tools.mjs is JavaScript that this import runs"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/imports-without-extension.ts",
+        "line": 3,
+        "contains": ["End not proven for sizeOf(\"tea\") in stored."]
       }
     ]
   }

@@ -1,4 +1,4 @@
-import { sizeOfTea } from "text-tools";
+import { sizeOf } from "text-tools";
 export function stored(): { size: number } {
-  return sizeOfTea;
+  return sizeOf("tea");
 }
