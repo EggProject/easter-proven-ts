@@ -356,7 +356,7 @@ func (flow *programFlow) listOf(node *shimast.Node, elements *valueCell) *entity
 // symbolValue is the value of a name: what was written to the variable, and the
 // declarations of the name.
 func (flow *programFlow) symbolValue(node *shimast.Node, symbol *shimast.Symbol, into *valueCell) {
-	flow.moveDeclared(node, flow.variable(symbol), into)
+	flow.moveDeclared(node, flow.grouped(flow.variable(symbol)), into)
 
 	for _, declaration := range symbol.Declarations() {
 		switch {

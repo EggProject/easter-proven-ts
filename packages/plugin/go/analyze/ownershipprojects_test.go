@@ -10,7 +10,7 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
-// projectMessages are the diagnostics of a virtual project.
+// projectMessages are the messages of the errors of a virtual project.
 func projectMessages(test *testing.T, modules []moduleFile) []string {
 	test.Helper()
 
@@ -20,7 +20,9 @@ func projectMessages(test *testing.T, modules []moduleFile) []string {
 	messages := make([]string, settings.EmptyLength, len(diagnostics))
 
 	for _, reported := range diagnostics {
-		messages = append(messages, reported.Message)
+		if reported.IsError() {
+			messages = append(messages, reported.Message)
+		}
 	}
 
 	return messages

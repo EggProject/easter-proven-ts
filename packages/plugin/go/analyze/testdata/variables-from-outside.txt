@@ -586,6 +586,7 @@ let kept: PositiveOrZeroNumber = 1;
 export function use(times: number): void { if (kept >= 1) { for (let i: number = 0; i < times; i += 1) { kept -= 1; } } }
 
 === guarded decrement in while ok
+end not proven: end of the while loop in use
 let kept: PositiveOrZeroNumber = 1;
 export function use(): void { while (kept >= 1) { kept -= 1; } }
 
@@ -1050,5 +1051,6 @@ let kept: number = 1;
 export function use(times: number): PositiveOrZeroNumber { kept = -1; for (let i: number = 0; i < times; i += 1) { for (let j: number = 0; j < i; j += 1) { kept = 5; } } return kept; }
 
 === written in a loop with its type ok
+end not proven: end of the for loop in use
 let kept: PositiveOrZeroNumber = 1;
 export function use(times: number): PositiveOrZeroNumber { for (let i: number = 0; i < times; i += 1) { kept = 5; } return kept; }

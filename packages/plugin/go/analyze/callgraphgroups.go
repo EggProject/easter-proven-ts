@@ -10,7 +10,8 @@ import (
 // of the library or of a package, and what a throw statement throws. Everything that the
 // project writes to one of them can be read at every place that reads one. When each of
 // these places got a copy of the whole set, the work grew with the third power of the
-// number of the files.
+// number of the files. A variable that is written at many places is such a value too: each
+// place that reads it held everything that was written to it.
 //
 // So the set stands once, in the cell where it grows, and the places share one entity for
 // it, a group. This is the implicit representation of
