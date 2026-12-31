@@ -272,9 +272,7 @@ func (found *structures) canStoreInto(object *shimast.Node, others []*entity) bo
 
 	objects := found.analyzer.objectsOf(object)
 
-	return len(objects) == settings.EmptyLength || slices.ContainsFunc(objects, func(held *entity) bool {
-		return found.analyzer.givenFlow().meetsAny(held, others)
-	})
+	return len(objects) == settings.EmptyLength || found.analyzer.givenFlow().canShare(objects, others)
 }
 
 // keepsVisited reports whether nothing in the walk takes a value out of a Set or a Map.

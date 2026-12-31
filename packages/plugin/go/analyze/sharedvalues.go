@@ -84,6 +84,11 @@ type givenValues struct {
 	// returned is what other code gives to a function that it got: everything that the
 	// program has handed out.
 	returned *entity
+	// meetings remembers canShare, sets the numbers of the sets in it by their entities, and numbers
+	// the same by the part of a cell.
+	meetings map[setMeeting]bool
+	sets     map[string]int
+	numbers  map[partOfCell]int
 	// kept is everything that the program has handed to other code.
 	kept *valueCell
 	// waiting is what to do when an object gets into kept.
@@ -123,6 +128,9 @@ func (flow *programFlow) followGiven() {
 		parts:       map[givenKey]*entity{},
 		families:    map[wayKey]*valueCell{},
 		views:       map[givenKey]*valueCell{},
+		meetings:    map[setMeeting]bool{},
+		sets:        map[string]int{},
+		numbers:     map[partOfCell]int{},
 		contents:    map[*entity]*valueCell{},
 		handed:      map[*valueCell]*valueCell{},
 		answers:     newEntity(outsideEntity, nil),
@@ -787,6 +795,64 @@ func (origin *givenOrigin) leadsTo(other *givenOrigin) bool {
 // for.
 func (flow *programFlow) meetsAny(held *entity, others []*entity) bool {
 	return slices.ContainsFunc(others, func(other *entity) bool { return flow.meet(held, other) })
+}
+
+// setMeeting is the question whether two sets of entities have two that meet. The answer can change when
+// the program hands out more, so it holds for one size of what it has handed out.
+type setMeeting struct {
+	one, other, handed int
+}
+
+// canShare reports whether an object of one set can be one of the other set, once for the same two sets.
+// The walks of a recursion ask it for every place that stores, and most of these have the same objects.
+func (flow *programFlow) canShare(objects, others []*entity) bool {
+	asked := setMeeting{
+		one: flow.numberOfSet(objects), other: flow.numberOfSet(others), handed: len(flow.given.kept.inOrder),
+	}
+
+	answer, isKnown := flow.given.meetings[asked]
+	if !isKnown {
+		answer = slices.ContainsFunc(objects, func(held *entity) bool { return flow.meetsAny(held, others) })
+		flow.given.meetings[asked] = answer
+	}
+
+	return answer
+}
+
+// partOfCell is the beginning of what a cell holds. A cell only gets more entities behind the others, so
+// the same place and length always have the same ones.
+type partOfCell struct {
+	first  **entity
+	length int
+}
+
+// numberOfSet gives the same number to the same entities, in whatever order they came. There is at
+// least one.
+func (flow *programFlow) numberOfSet(held []*entity) int {
+	part := partOfCell{first: &held[settings.FirstElement], length: len(held)}
+
+	number, isKnown := flow.given.numbers[part]
+	if !isKnown {
+		number = flow.newNumberOfSet(held)
+		flow.given.numbers[part] = number
+	}
+
+	return number
+}
+
+// newNumberOfSet is numberOfSet for a part that nobody asked about.
+func (flow *programFlow) newNumberOfSet(held []*entity) int {
+	key := string(flow.keyOf(slices.SortedFunc(slices.Values(held), func(one, other *entity) int {
+		return cmp.Compare(one.number, other.number)
+	})))
+
+	number, isKnown := flow.given.sets[key]
+	if !isKnown {
+		number = len(flow.given.sets)
+		flow.given.sets[key] = number
+	}
+
+	return number
 }
 
 // givenFlow is the programFlow that follows where the values from outside come from. It

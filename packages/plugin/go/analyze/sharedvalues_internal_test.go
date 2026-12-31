@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -140,5 +141,37 @@ export function put(names: string[]): void {
 		if got := loaded(test, loops+line).givenFlow().given.steps; got > allowedGrowth*alone {
 			test.Errorf("%s: the search takes %d steps, and %d without it", name, got, alone)
 		}
+	}
+}
+
+// The proof of a recursion with visited objects asks at every place that stores whether two sets of
+// objects have one in common. Before, each question compared all pairs of objects again, and the work grew
+// with the fourth power of the number of the functions.
+func TestSetsOfObjectsAreComparedOnce(test *testing.T) {
+	test.Parallel()
+
+	walk := func(number, next int) string {
+		return "export function walk" + strconv.Itoa(number) + "(part: Part, seen: Set<Part>): void {\n" +
+			"  if (seen.has(part)) { return; }\n  seen.add(part);\n" +
+			"  for (const inner of part.next) { walk" + strconv.Itoa(next) + "(inner, seen); }\n}\n"
+	}
+	compared := func(functions int) int {
+		text := strings.Builder{}
+		text.WriteString("interface Part { readonly next: Part[] }\n")
+
+		for number := range functions {
+			text.WriteString(walk(number, (number+singleMember)%functions))
+		}
+
+		analyzer := loaded(test, text.String())
+		analyzer.Run()
+
+		return len(analyzer.givenFlow().given.meetings)
+	}
+
+	small, large := compared(smallProgram), compared(largeProgram)
+	if small == settings.EmptyLength || large > growthOfWork*small {
+		test.Errorf("%d functions compare %d pairs of sets, and %d compare %d",
+			smallProgram, small, largeProgram, large)
 	}
 }
