@@ -56,6 +56,59 @@ func TestTypesThatCanBeWritten(test *testing.T) {
 	expectPrograms(test, "types-that-can-be-written.txt")
 }
 
+// TestInterfaceOfTwoFilesCanBeWritten verifies that a setter counts that only the second file
+// of an interface declares.
+func TestInterfaceOfTwoFilesCanBeWritten(test *testing.T) {
+	test.Parallel()
+
+	expectMessages(test, projectMessages(test, []moduleFile{
+		{name: "one.ts", text: "interface Resettable { readonly other?: string }\n"},
+		{name: "two.ts", text: "interface Resettable { set price(value: number) }\n"},
+		{name: mainModule, text: "interface Offer { readonly price: number }\n" +
+			"export declare function reset(value: Resettable): void;\n" +
+			"export function twice(value: Offer, use: (first: Offer, second: Offer) => void): void {\n" +
+			"  use(value, value);\n}\n"},
+	}), "value and value are passed to use together")
+}
+
+// TestConditionOfAPackageCanBeBroken verifies that a type of a package counts by its members when it
+// states a condition, also where a type of the project extends it: a write breaks the condition.
+func TestConditionOfAPackageCanBeBroken(test *testing.T) {
+	test.Parallel()
+
+	const captured = "own is used after it was captured by the function"
+
+	for name, one := range map[string]struct {
+		item  string
+		found bool
+	}{
+		"extended":               {item: "interface Item extends Priced { readonly label: string }", found: true},
+		"part of a type":         {item: "type Item = Priced & { readonly label: string };", found: true},
+		"a type of the package":  {item: "type Item = Priced;", found: true},
+		"extended, but readonly": {item: "interface Item extends Fixed { readonly label: string }", found: false},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			messages := strings.Join(analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					"node_modules/pack/index.d.ts": libraryImport +
+						"export interface Priced { price: PositiveOrZeroNumber }\n" +
+						"export interface Fixed { readonly price: PositiveOrZeroNumber }\n",
+					mainFile: "import type { Fixed, Priced } from \"pack\";\n" +
+						"export type Both = [Fixed, Priced];\n" + one.item + "\n" +
+						"export function run(make: () => Item): Item {\n  const own: Item = make();\n" +
+						"  setTimeout((): void => { console.log(own); }, 0);\n  return own;\n}\n",
+				},
+				links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
+			}), lineEnd)
+			if strings.Contains(messages, captured) != one.found {
+				test.Errorf("want %q to be found: %t, got:\n%s", captured, one.found, messages)
+			}
+		})
+	}
+}
+
 // TestFunctionThatANamespaceGives verifies that a namespace can stand behind the type
 // of an object with a method, with any function in the place of the method.
 func TestFunctionThatANamespaceGives(test *testing.T) {

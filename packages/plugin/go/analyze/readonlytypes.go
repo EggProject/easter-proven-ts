@@ -65,31 +65,50 @@ func (analyzer *Analyzer) readonlyObject(current *shimchecker.Type, inside func(
 		return current.TargetTupleType().IsReadonly() && all(analyzer.typeArguments(current), inside)
 	case shimchecker.Checker_isArrayType(analyzer.checker, current):
 		return current.Symbol().Name() == readonlyArrayTypeName && all(analyzer.typeArguments(current), inside)
-	case analyzer.isPlainFunction(current), analyzer.foreignType(current):
+	case analyzer.isFunctionOrClass(current), analyzer.isWithoutCondition(current):
 		return true
 	case analyzer.beginsOutside(current):
-		// A Map is written through its methods.
-		return false
+		// A Map is written through its methods, and a type of a package with a condition through
+		// its fields.
+		return analyzer.hasForeignArguments(current) && analyzer.readonlyMembers(current, inside)
 	default:
 		return analyzer.readonlyMembers(current, inside)
 	}
 }
 
-// ownProperties are the members of an object type without those that it has from a type
-// declared outside the project or from an array, and whether nobody can write what such a type
-// brings. Its members do not show that: the only field of a Map is the readonly size.
-func (analyzer *Analyzer) ownProperties(
+// ownMembers are the properties that an object type does not have from a type declared outside
+// the project or from an array.
+type ownMembers struct {
+	properties []*shimast.Symbol
+	// extendsOutside is set when the type extends such a type.
+	extendsOutside bool
+	// outsideReadonly is set when nobody can write what such a type brings. Its members do not
+	// show that: the only field of a Map is the readonly size.
+	outsideReadonly bool
+}
+
+func (analyzer *Analyzer) ownMembersOf(
 	current *shimchecker.Type, inside func(part *shimchecker.Type) bool,
-) ([]*shimast.Symbol, bool) {
+) ownMembers {
 	properties := shimchecker.Checker_getPropertiesOfType(analyzer.checker, current)
 
+	// Of a type of the library to which the project adds members, only these are its own.
+	isExtended := analyzer.beginsOutside(current)
 	outside := analyzer.outsideParts(current, map[*shimchecker.Type]bool{})
-	if len(outside) == settings.EmptyLength {
-		return properties, true
+
+	if isExtended && analyzer.isDeclaredWithCondition(current) || !isExtended && len(outside) == settings.EmptyLength {
+		return ownMembers{
+			properties: properties, extendsOutside: false, outsideReadonly: !analyzer.bringsWriters(properties),
+		}
 	}
 
-	return slices.DeleteFunc(slices.Clone(properties), analyzer.declaredOutside),
-		all(outside, func(part *shimchecker.Type) bool { return analyzer.foreignType(part) || inside(part) })
+	own := slices.DeleteFunc(slices.Clone(properties), analyzer.declaredOutside)
+
+	return ownMembers{
+		properties:      own,
+		extendsOutside:  true,
+		outsideReadonly: !analyzer.bringsWriters(own) && (isExtended || all(outside, inside)),
+	}
 }
 
 // outsideParts are the types declared outside the project, and the arrays, that a type of the
@@ -102,7 +121,8 @@ func (analyzer *Analyzer) outsideParts(
 	for _, part := range analyzer.extendedParts(current) {
 		switch {
 		case seen[part]:
-		case analyzer.isArrayLike(part), analyzer.beginsOutside(part):
+		case analyzer.isArrayLike(part), analyzer.beginsOutside(part),
+			part.ObjectFlags()&shimchecker.ObjectFlagsMapped != noFlags:
 			parts = append(parts, part)
 		default:
 			seen[part] = true
@@ -111,6 +131,28 @@ func (analyzer *Analyzer) outsideParts(
 	}
 
 	return parts
+}
+
+// isWithoutCondition reports whether a value of a type belongs to code outside the project, and
+// no write to it can break a condition of the library.
+func (analyzer *Analyzer) isWithoutCondition(current *shimchecker.Type) bool {
+	return analyzer.foreignType(current) && !analyzer.isDeclaredWithCondition(current)
+}
+
+// hasForeignArguments reports whether no type argument of a type outside the project stands for a value
+// that the project can have a condition for. It is foreignType for a type to which the project adds members.
+func (analyzer *Analyzer) hasForeignArguments(current *shimchecker.Type) bool {
+	return !analyzer.hidesCondition(current) && all(analyzer.typeArguments(current), analyzer.foreignType)
+}
+
+// isDeclaredWithCondition reports whether a declaration of a type outside the project has a condition of
+// the library in it, as a type of a package can have. A write breaks it, although the type is not of the project.
+func (analyzer *Analyzer) isDeclaredWithCondition(current *shimchecker.Type) bool {
+	return current.Symbol() != nil &&
+		slices.ContainsFunc(current.Symbol().Declarations(), func(declaration *shimast.Node) bool {
+			return analyzer.isWrittenOutside(declaration) &&
+				analyzer.declaresContract(declaration, map[*shimast.Node]bool{})
+		})
 }
 
 // beginsOutside is namedOutside also for a type to which the project adds members of its own
@@ -125,7 +167,7 @@ func (analyzer *Analyzer) beginsOutside(current *shimchecker.Type) bool {
 }
 
 // extendedParts are the members of an intersection, or the types that an interface or a class
-// extends.
+// extends, with the type arguments of the type in them.
 func (analyzer *Analyzer) extendedParts(current *shimchecker.Type) []*shimchecker.Type {
 	const extending = shimast.SymbolFlagsClass | shimast.SymbolFlagsInterface
 
@@ -135,39 +177,164 @@ func (analyzer *Analyzer) extendedParts(current *shimchecker.Type) []*shimchecke
 	case current.Symbol() == nil || current.Symbol().Flags()&extending == noFlags:
 		return nil
 	default:
-		return shimchecker.Checker_getBaseTypes(
-			analyzer.checker, shimchecker.Checker_getDeclaredTypeOfSymbol(analyzer.checker, current.Symbol()))
+		declared := shimchecker.Checker_getDeclaredTypeOfSymbol(analyzer.checker, current.Symbol())
+
+		return analyzer.withArgumentsOf(
+			current, declared, shimchecker.Checker_getBaseTypes(analyzer.checker, declared))
 	}
 }
 
+// withArgumentsOf are the types that a generic declaration extends, with the type arguments of
+// a use of it in the place of its type parameters.
+func (analyzer *Analyzer) withArgumentsOf(
+	current, declared *shimchecker.Type, bases []*shimchecker.Type,
+) []*shimchecker.Type {
+	parameters, arguments := analyzer.typeArguments(declared), analyzer.typeArguments(current)
+
+	count := min(len(parameters), len(arguments))
+	if current == declared || count == settings.EmptyLength {
+		return bases
+	}
+
+	mapper := shimchecker.Checker_newTypeMapper(parameters[:count], arguments[:count])
+	used := make([]*shimchecker.Type, settings.EmptyLength, len(bases))
+
+	for _, base := range bases {
+		used = append(used, shimchecker.Checker_instantiateType(analyzer.checker, base, mapper))
+	}
+
+	return used
+}
+
 // readonlyMembers reports whether every member of an object type is readonly
-// down to its parts. A method cannot be declared readonly: it counts as such
-// while the project writes no member under its name.
+// down to its parts. A method cannot be declared readonly, and neither can a function or a class
+// that a module or a namespace exports: it counts as such while the project writes no member
+// under its name.
 func (analyzer *Analyzer) readonlyMembers(
 	current *shimchecker.Type, inside func(part *shimchecker.Type) bool,
 ) bool {
-	properties, outsideReadonly := analyzer.ownProperties(current, inside)
-	if !outsideReadonly {
+	const withoutModifier = shimast.SymbolFlagsMethod | shimast.SymbolFlagsFunction | shimast.SymbolFlagsClass
+
+	members := analyzer.ownMembersOf(current, inside)
+
+	return members.outsideReadonly && analyzer.showsMembers(current) &&
+		analyzer.hasReadonlyKeys(current, members.extendsOutside, inside) &&
+		all(members.properties, func(property *shimast.Symbol) bool {
+			if property.Flags()&withoutModifier != noFlags {
+				return !analyzer.isMethodReplaced(property.Name())
+			}
+
+			return analyzer.isReadonlyProperty(property, inside)
+		})
+}
+
+// isReadonlyProperty reports whether nobody can write a property or the value in it. What a type
+// from outside the project holds, such as the cause of an Error, belongs to code outside it.
+func (analyzer *Analyzer) isReadonlyProperty(
+	property *shimast.Symbol, inside func(part *shimchecker.Type) bool,
+) bool {
+	return analyzer.checker.IsReadonlySymbol(property) && (analyzer.isOfForeignType(property) ||
+		inside(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property)))
+}
+
+// bringsWriters reports whether an object type has a method that changes a value from outside the
+// project as a property that is no method, as Readonly<Map<string, number>> has the readonly
+// property set. The type of such a property does not show the Map, so the types that its methods
+// store decide, and a method of a package that TypeScript shows no more about counts as a writer.
+func (analyzer *Analyzer) bringsWriters(properties []*shimast.Symbol) bool {
+	var stores, others []*shimast.Symbol
+
+	for _, property := range properties {
+		switch {
+		case !analyzer.isMappedMethod(property):
+		case !isStandardLibraryFile(sourceFileOf(property.Declarations()[settings.FirstElement])):
+			return true
+		case slices.Contains(collectionStores(), property.Name()):
+			stores = append(stores, property)
+		case slices.Contains(collectionWriters(), property.Name()), slices.Contains(arrayWriters(), property.Name()):
+			others = append(others, property)
+		default:
+		}
+	}
+
+	if len(stores) == settings.EmptyLength {
+		return len(others) > settings.EmptyLength
+	}
+
+	return !all(stores, analyzer.takesOnlyForeign)
+}
+
+// isMappedMethod reports whether a property that is no method comes from a method that a type
+// outside the project declares, whose values the project can hold a condition for.
+func (analyzer *Analyzer) isMappedMethod(property *shimast.Symbol) bool {
+	if property.Flags()&shimast.SymbolFlagsMethod != noFlags || !analyzer.declaredOutside(property) {
 		return false
 	}
 
-	indexed := shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current)
+	kind := property.Declarations()[settings.FirstElement].Kind
 
-	for _, index := range indexed {
-		if !index.IsReadonly() || !inside(index.ValueType()) {
+	return (kind == shimast.KindMethodSignature || kind == shimast.KindMethodDeclaration) &&
+		!analyzer.isOfForeignType(property)
+}
+
+// isOfForeignType reports whether a member comes from a type whose values belong to code outside the
+// project, whatever its type arguments are: a Date, a Promise, a Uint8Array, and no Map.
+func (analyzer *Analyzer) isOfForeignType(member *shimast.Symbol) bool {
+	if !analyzer.declaredOutside(member) {
+		return false
+	}
+
+	owner := member.Declarations()[settings.FirstElement].Parent
+	if owner.Symbol() == nil || owner.Kind != shimast.KindInterfaceDeclaration && !isClass(owner) {
+		return false
+	}
+
+	declared := analyzer.mergedType(owner)
+
+	return !analyzer.isDeclaredWithCondition(declared) &&
+		(owner.Symbol().Name() == promiseTypeName ||
+			all(analyzer.typeArguments(declared), func(parameter *shimchecker.Type) bool {
+				constraint := analyzer.checker.GetBaseConstraintOfType(parameter)
+
+				return constraint != nil && !analyzer.canHaveCondition(constraint) && analyzer.foreignType(constraint)
+			}))
+}
+
+// takesOnlyForeign reports whether every parameter of a function has a type whose values belong to
+// code outside the project, and none that can have a condition.
+func (analyzer *Analyzer) takesOnlyForeign(property *shimast.Symbol) bool {
+	signatures := shimchecker.Checker_getSignaturesOfType(analyzer.checker,
+		shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property), shimchecker.SignatureKindCall)
+
+	return len(signatures) > settings.EmptyLength && all(signatures, func(signature *shimchecker.Signature) bool {
+		return all(signature.Parameters(), func(parameter *shimast.Symbol) bool {
+			taken := shimchecker.Checker_getTypeOfSymbol(analyzer.checker, parameter)
+
+			return analyzer.foreignType(taken) && !analyzer.canHaveCondition(taken)
+		})
+	})
+}
+
+// hasReadonlyKeys reports whether every index signature of an object type is readonly down to
+// its parts. For a type that extends one from outside the project, the answer for that one covers
+// the index signatures it brings.
+func (analyzer *Analyzer) hasReadonlyKeys(
+	current *shimchecker.Type, extendsOutside bool, inside func(part *shimchecker.Type) bool,
+) bool {
+	for _, index := range shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current) {
+		isCovered := extendsOutside && analyzer.isWrittenOutside(index.Declaration())
+		if !isCovered && (!index.IsReadonly() || !inside(index.ValueType())) {
 			return false
 		}
 	}
 
-	return analyzer.showsMembers(current) &&
-		all(properties, func(property *shimast.Symbol) bool {
-			if property.Flags()&shimast.SymbolFlagsMethod != noFlags {
-				return !analyzer.isMethodReplaced(property.Name())
-			}
+	return true
+}
 
-			return analyzer.checker.IsReadonlySymbol(property) &&
-				inside(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
-		})
+// isWrittenOutside reports whether a declaration stands in a file outside the project. An index
+// signature that TypeScript works out has none.
+func (analyzer *Analyzer) isWrittenOutside(declaration *shimast.Node) bool {
+	return declaration != nil && !analyzer.isProjectFile(sourceFileOf(declaration))
 }
 
 // showsMembers reports whether an object type has a member: a value of the type {} can be any object.
@@ -190,14 +357,12 @@ func (analyzer *Analyzer) hasReadonlyFields(current *shimchecker.Type) bool {
 		return analyzer.readonlyThroughout(current)
 	}
 
-	properties, outsideReadonly := analyzer.ownProperties(current, analyzer.readonlyThroughout)
+	members := analyzer.ownMembersOf(current, analyzer.readonlyThroughout)
 
-	return outsideReadonly && analyzer.showsMembers(current) &&
+	return members.outsideReadonly && analyzer.showsMembers(current) &&
 		len(shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current)) == settings.EmptyLength &&
-		all(properties, func(property *shimast.Symbol) bool {
-			return isMethodSymbol(property) ||
-				analyzer.checker.IsReadonlySymbol(property) &&
-					analyzer.readonlyThroughout(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
+		all(members.properties, func(property *shimast.Symbol) bool {
+			return isMethodSymbol(property) || analyzer.isReadonlyProperty(property, analyzer.readonlyThroughout)
 		})
 }
 
@@ -272,6 +437,21 @@ func (index *memberIndex) ownersOf(name string) []*shimast.Node {
 func (index *memberIndex) replacedIn(name string, fits func(member memberFunction) bool) bool {
 	return index.replaced[name] || index.replaced[anyName] ||
 		slices.ContainsFunc(index.writtenInto[name], fits) || slices.ContainsFunc(index.writtenInto[anyName], fits)
+}
+
+// isFunctionOrClass reports whether every value of a type is a function or a class, whose own
+// fields do not count: a declared one, one of a type outside the project, or one without members.
+// An interface or an object type of the project with a call signature shows fields that code can write.
+func (analyzer *Analyzer) isFunctionOrClass(current *shimchecker.Type) bool {
+	const declared = shimast.SymbolFlagsFunction | shimast.SymbolFlagsMethod | shimast.SymbolFlagsClass
+
+	signatures := len(shimchecker.Checker_getSignaturesOfType(
+		analyzer.checker, current, shimchecker.SignatureKindCall)) + len(shimchecker.Checker_getSignaturesOfType(
+		analyzer.checker, current, shimchecker.SignatureKindConstruct))
+
+	return signatures > settings.EmptyLength && (current.Symbol() == nil ||
+		current.Symbol().Flags()&declared != noFlags || analyzer.beginsOutside(current) ||
+		!analyzer.showsMembers(current))
 }
 
 // isPlainFunction reports whether every value of a type is a function or a

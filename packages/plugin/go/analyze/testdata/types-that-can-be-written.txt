@@ -57,3 +57,121 @@ export function captured(own: NoInfer<Offer>): Offer { setTimeout((): void => { 
 want: own is used after it was captured by the function
 interface Offer { price: number }
 export function captured(own: NoInfer<Offer>): Offer { setTimeout((): void => { own.price = -1; }, 0); return own; }
+
+=== an interface with a call signature and a field that is not readonly has two holders
+want: own is used after it was captured by the function
+interface Counting { (value: number): number; count: number }
+export function captured(make: () => Counting): Counting { const own: Counting = make(); setTimeout((): void => { own.count = -1; }, 0); return own; }
+
+=== an interface with a constructor and a field that is not readonly has two holders
+want: own is used after it was captured by the function
+interface Making { new (value: number): Date; count: number }
+export function captured(make: () => Making): Making { const own = make(); setTimeout((): void => { own.count = -1; }, 0); return own; }
+
+=== an interface with a call signature and a readonly field has two holders
+interface Counting { (value: number): number; readonly label: string }
+export function captured(make: () => Counting): Counting { const own: Counting = make(); setTimeout((): void => { console.log(own.label); }, 0); return own; }
+
+=== an object with a class in a readonly field has two holders
+class Shop { static count: number = 1; readonly name: string = "a"; }
+interface Kinds { readonly made: typeof Shop }
+export function captured(make: () => Kinds): Kinds { const own: Kinds = make(); setTimeout((): void => { console.log(own.made); }, 0); return own; }
+
+=== a generic type that extends a readonly array has two holders
+interface Listed<Value> extends ReadonlyArray<Value> { readonly label: string }
+export function captured(make: () => Listed<number>): Listed<number> { const own: Listed<number> = make(); setTimeout((): void => { console.log(own[0]); }, 0); return own; }
+
+=== a generic class that extends a promise has two holders
+class Task<Value> extends Promise<Value> {}
+export function captured(make: () => Task<void>): Task<void> { const own: Task<void> = make(); setTimeout((): void => { console.log(own); }, 0); return own; }
+
+=== a generic type that extends a Map has two holders
+want: own is used after it was captured by the function
+interface Labelled<Value> extends Map<string, Value> { readonly label: string }
+export function captured(make: () => Labelled<number>): Labelled<number> { const own: Labelled<number> = make(); setTimeout((): void => { own.set("a", -1); }, 0); return own; }
+
+=== a type that extends one of the library with an index signature has two holders
+class Bytes extends Uint8Array { readonly label: string = "a"; }
+export function captured(make: () => Bytes): Bytes { const own: Bytes = make(); setTimeout((): void => { console.log(own.label); }, 0); return own; }
+
+=== a type that adds an index signature to one of the library has two holders
+want: own is used after it was captured by the function
+interface Failed extends Error { [name: string]: unknown }
+export function captured(make: () => Failed): Failed { const own: Failed = make(); setTimeout((): void => { own["price"] = -1; }, 0); return own; }
+
+=== a function without a body reads a generic type that extends an Error
+interface Offer { readonly price: number }
+interface Failed<Value> extends Error { readonly price: Value }
+export declare function report(value: Failed<number>): void;
+export function twice(value: Offer, use: (first: Offer, second: Offer) => void): void { use(value, value); }
+
+=== a namespace with a function and a class has two holders
+namespace helpers { export function one(): number { return 1; } export class Two { readonly name: string = "a"; } }
+export function captured(make: () => typeof helpers): typeof helpers { const own: typeof helpers = make(); setTimeout((): void => { console.log(own); }, 0); return own; }
+
+=== a namespace whose function the project replaces has two holders
+want: own is used after it was captured by the function
+namespace helpers { export function one(): number { return 1; } }
+export function replace(): void { (helpers as { one: () => number }).one = (): number => 2; }
+export function captured(make: () => typeof helpers): typeof helpers { const own: typeof helpers = make(); setTimeout((): void => { console.log(own); }, 0); return own; }
+
+=== a Map behind Readonly has two holders
+want: own is used after it was captured by the function
+export function captured(make: () => Map<string, number>): Readonly<Map<string, number>> { const own: Readonly<Map<string, number>> = make(); setTimeout((): void => { own.set("a", -1); }, 0); return own; }
+
+=== a Set behind Readonly has two holders
+want: own is used after it was captured by the function
+export function captured(make: () => Readonly<Set<number>>): Readonly<Set<number>> { const own = make(); setTimeout((): void => { own.add(-1); }, 0); return own; }
+
+=== a type that extends a Map behind Readonly and an Error has two holders
+want: own is used after it was captured by the function
+interface Labelled extends Readonly<Map<string, number>>, Error { readonly label: string }
+export function captured(make: () => Labelled): Labelled { const own: Labelled = make(); setTimeout((): void => { own.set("a", -1); }, 0); return own; }
+
+=== the reading methods of a Map have two holders
+export function captured(make: () => Readonly<Pick<Map<string, number>, "get" | "size">>): Readonly<Pick<Map<string, number>, "get" | "size">> { const own: Readonly<Pick<Map<string, number>, "get" | "size">> = make(); setTimeout((): void => { console.log(own.get("a")); }, 0); return own; }
+
+=== the method of a Map that empties it has two holders
+want: own is used after it was captured by the function
+export function captured(make: () => Readonly<Pick<Map<string, number>, "clear">>): Readonly<Pick<Map<string, number>, "clear">> { const own: Readonly<Pick<Map<string, number>, "clear">> = make(); setTimeout((): void => { own.clear(); }, 0); return own; }
+
+=== a Map of dates behind Readonly has two holders
+export function captured(make: () => Readonly<Map<Date, Date>>): Readonly<Map<Date, Date>> { const own: Readonly<Map<Date, Date>> = make(); setTimeout((): void => { console.log(own.size); }, 0); return own; }
+
+=== a promise behind Readonly has two holders
+export function captured(make: () => Readonly<Promise<number>>): Readonly<Promise<number>> { const own: Readonly<Promise<number>> = make(); setTimeout((): void => { console.log(own); }, 0); return own; }
+
+=== a promise to which the project adds a method has two holders
+export {};
+declare global { interface Promise<T> { late(): Promise<T> } }
+export function captured(make: () => Promise<void>): Promise<void> { const own: Promise<void> = make(); setTimeout((): void => { console.log(own); }, 0); return own; }
+
+=== a class that extends an Error to which the project adds a readonly field has two holders
+export {};
+declare global { interface Error { readonly code: number } }
+class Failed extends Error { readonly label: string = "a"; }
+export function captured(make: () => Failed): Failed { const own: Failed = make(); setTimeout((): void => { console.log(own.code); }, 0); return own; }
+
+=== an Error to which the project adds a field has two holders
+want: own is used after it was captured by the function
+export {};
+declare global { interface Error { price: number } }
+export function captured(make: () => Error): Error { const own: Error = make(); setTimeout((): void => { own.price = -1; }, 0); return own; }
+
+=== a Map to which the project adds a method has two holders
+want: own is used after it was captured by the function
+export {};
+declare global { interface Map<K, V> { late(): Map<K, V> } }
+export function captured(make: () => Map<string, number>): Map<string, number> { const own: Map<string, number> = make(); setTimeout((): void => { own.set("a", -1); }, 0); return own; }
+
+=== an array of bytes behind Readonly has two holders
+export function captured(make: () => Readonly<Uint8Array>): Readonly<Uint8Array> { const own: Readonly<Uint8Array> = make(); setTimeout((): void => { console.log(own.length); }, 0); return own; }
+
+=== a type that extends an Error behind Readonly has two holders
+interface Failed extends Readonly<Error> { readonly label: string }
+export function captured(make: () => Failed): Failed { const own: Failed = make(); setTimeout((): void => { console.log(own.label); }, 0); return own; }
+
+=== the method of an array that adds an element has two holders
+want: own is used after it was captured by the function
+type Adder = Readonly<Pick<number[], "push">>;
+export function captured(make: () => Adder): Adder { const own: Adder = make(); setTimeout((): void => { own.push(-1); }, 0); return own; }

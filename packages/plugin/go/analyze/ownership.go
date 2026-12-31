@@ -1010,10 +1010,7 @@ func (analyzer *Analyzer) mutableType(current *shimchecker.Type) bool {
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		return slices.ContainsFunc(current.Types(), analyzer.mutableType)
 	default:
-		return len(shimchecker.Checker_getSignaturesOfType(analyzer.checker, current, shimchecker.SignatureKindCall)) ==
-			settings.EmptyLength && len(shimchecker.Checker_getSignaturesOfType(
-			analyzer.checker, current, shimchecker.SignatureKindConstruct)) == settings.EmptyLength &&
-			!analyzer.readonlyThroughout(current)
+		return !analyzer.readonlyThroughout(current)
 	}
 }
 

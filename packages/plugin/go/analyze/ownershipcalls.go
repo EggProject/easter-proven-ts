@@ -78,8 +78,7 @@ func (analyzer *Analyzer) hasReadonlyParts(declared *shape, isReadonly func(part
 func (analyzer *Analyzer) hasReadonlyRest(declared *shape) bool {
 	switch {
 	case declared.declaration != nil:
-		return analyzer.readonlyThroughout(
-			shimchecker.Checker_getDeclaredTypeOfSymbol(analyzer.checker, declared.declaration.Symbol()))
+		return analyzer.readonlyThroughout(analyzer.mergedType(declared.declaration))
 	case declared.written != nil:
 		return analyzer.readonlyThroughout(analyzer.checker.GetTypeAtLocation(declared.written))
 	default:
