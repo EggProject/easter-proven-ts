@@ -114,6 +114,13 @@ export function undefinedHidden(
 ): PositiveOrZeroNumber {
   return price;
 }
+export function undefinedForEach(
+  other: PositiveOrZeroNumber | undefined, prices: readonly (PositiveOrZeroNumber | undefined)[], item: Item,
+): void {
+  prices.forEach((price: PositiveOrZeroNumber | undefined = other as PositiveOrZeroNumber): void => {
+    item.price = price;
+  });
+}
 export function undefinedWritten(price: PositiveOrZeroNumber | undefined = 0): PositiveOrZeroNumber {
   price = undefined;
   return price as unknown as PositiveOrZeroNumber;
@@ -125,6 +132,8 @@ export function undefinedWritten(price: PositiveOrZeroNumber | undefined = 0): P
 		"[CP100] Contract violated: return value of paidWrong",
 		"[CP100] Contract violated: return value of undefinedDefault",
 		"[CP100] Contract violated: default value of parameter price in undefinedHidden",
+		"[CP100] Contract violated: default value of parameter price in undefinedForEach",
+		"[CP100] Contract violated: value assigned to item.price in undefinedForEach",
 		"[CP200] Contract not proven for return value of undefinedWritten",
 	)
 }

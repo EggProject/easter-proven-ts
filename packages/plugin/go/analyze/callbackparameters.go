@@ -186,9 +186,9 @@ func (prover *prover) bindElementParameter(parameter *shimast.Node, receiver val
 		return
 	}
 
-	declared := prover.analyzer.shapeOf(parameter.Type())
+	declared, received := prover.analyzer.shapeOf(parameter.Type()), prover.analyzer.receivedShape(parameter)
 	text := declarationName(parameter)
-	standard := prover.obligateDefault(parameter.Initializer(), declared, parameterStep+text)
+	standard := prover.obligateDefault(parameter.Initializer(), received, parameterStep+text)
 	argument, given := withoutDefault(parameter, element)
 	prover.obligateShape(declared, argument, place{
 		node:      parameter,
@@ -200,7 +200,7 @@ func (prover *prover) bindElementParameter(parameter *shimast.Node, receiver val
 	})
 
 	if receiver.array == nil {
-		element = prover.assumeFresh(prover.analyzer.receivedShape(parameter), text, parameter.Name())
+		element = prover.assumeFresh(received, text, parameter.Name())
 		if receiver.source != nil {
 			prover.exposeSourceTo(declared, receiver.source)
 			element.source = receiver.source
