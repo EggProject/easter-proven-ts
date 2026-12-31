@@ -1,0 +1,142 @@
+=== flags in hasIndices
+want: [CP200] End not proven for the recursion
+class A extends RegExp {
+  public override get hasIndices(): boolean { return this.flags === "g"; }
+}
+export function f(): void {
+  void new A("a").hasIndices;
+}
+
+=== flags in global
+want: [CP200] End not proven for the recursion
+class A extends RegExp {
+  public override get global(): boolean { return this.flags === "g"; }
+}
+export function f(): void {
+  void new A("a").global;
+}
+
+=== flags in ignoreCase
+want: [CP200] End not proven for the recursion
+class A extends RegExp {
+  public override get ignoreCase(): boolean { return this.flags === "g"; }
+}
+export function f(): void {
+  void new A("a").ignoreCase;
+}
+
+=== flags in multiline
+want: [CP200] End not proven for the recursion
+class A extends RegExp {
+  public override get multiline(): boolean { return this.flags === "g"; }
+}
+export function f(): void {
+  void new A("a").multiline;
+}
+
+=== flags in dotAll
+want: [CP200] End not proven for the recursion
+class A extends RegExp {
+  public override get dotAll(): boolean { return this.flags === "g"; }
+}
+export function f(): void {
+  void new A("a").dotAll;
+}
+
+=== flags in unicode
+want: [CP200] End not proven for the recursion
+class A extends RegExp {
+  public override get unicode(): boolean { return this.flags === "g"; }
+}
+export function f(): void {
+  void new A("a").unicode;
+}
+
+=== flags in unicodeSets
+want: [CP200] End not proven for the recursion
+class A extends RegExp {
+  public override get unicodeSets(): boolean { return this.flags === "g"; }
+}
+export function f(): void {
+  void new A("a").unicodeSets;
+}
+
+=== flags in sticky
+want: [CP200] End not proven for the recursion
+class A extends RegExp {
+  public override get sticky(): boolean { return this.flags === "g"; }
+}
+export function f(): void {
+  void new A("a").sticky;
+}
+
+=== flags of the base class
+want: [CP200] End not proven for the recursion
+class A extends RegExp {
+  public override get global(): boolean { return super.flags === ""; }
+}
+export function f(): void {
+  void new A("a").global;
+}
+
+=== split in the constructor
+want: [CP200] End not proven for the recursion
+class A extends RegExp {
+  public constructor(p: string | RegExp, f?: string) { super(p, f); void "a".split(this); }
+}
+export function f(): void {
+  void new A("a");
+}
+
+=== matchAll in the constructor
+want: [CP200] End not proven for the recursion
+class A extends RegExp {
+  public constructor(p: string | RegExp, f?: string) { super(p, f); void "a".matchAll(this); }
+}
+export function f(): void {
+  void new A("a");
+}
+
+=== symbol split in the constructor
+want: [CP200] End not proven for the recursion
+class A extends RegExp {
+  public constructor(p: string | RegExp, f?: string) { super(p, f); this[Symbol.split]("a"); }
+}
+export function f(): void {
+  new A("a");
+}
+
+=== symbol matchAll in the constructor
+want: [CP200] End not proven for the recursion
+class A extends RegExp {
+  public constructor(p: string | RegExp, f?: string) { super(p, f); this[Symbol.matchAll]("a"); }
+}
+export function f(): void {
+  new A("a");
+}
+
+=== flags in source
+class A extends RegExp {
+  public override get source(): string { return this.flags; }
+}
+export function f(): void {
+  void new A("a").source;
+}
+
+=== flags of its own
+class A extends RegExp {
+  public override get flags(): string { return "g"; }
+  public override get global(): boolean { return this.flags === "g"; }
+}
+export function f(): void {
+  void new A("a").global;
+}
+
+=== split in a method
+class A extends RegExp {
+  public constructor(p: string | RegExp, f?: string) { super(p, f); }
+  public parts(t: string): string[] { return t.split(this); }
+}
+export function f(): void {
+  void new A("a").parts("a b");
+}

@@ -63,6 +63,8 @@ type endingFunction struct {
 	overrides bool
 	// species says that it makes a new object with the constructor of the object.
 	species bool
+	// constructs says that it makes a new object with the constructor of an argument.
+	constructs bool
 	// deep says that it reads the members of the members too.
 	deep bool
 	// held says that it also calls the functions that the object keeps.
@@ -173,6 +175,12 @@ func (function endingFunction) makingSame() endingFunction {
 	return function
 }
 
+func (function endingFunction) constructing() endingFunction {
+	function.constructs = true
+
+	return function
+}
+
 func (function endingFunction) readingTrees() endingFunction {
 	function.deep = true
 
@@ -244,7 +252,7 @@ func (function endingFunction) overriding() endingFunction {
 func behaving(way callbackWay) endingFunction {
 	return endingFunction{
 		clause: "", callbacks: way, leaves: false, converts: false, texts: false, apart: false, empty: false,
-		overrides: false, species: false, deep: false, held: false,
+		overrides: false, species: false, constructs: false, deep: false, held: false,
 		named: false, reveals: false, simple: false, calls: "", flattens: false, maps: false,
 		indexed: false, copies: false, defines: false, plainFrom: settings.EmptyLength, raises: raisesNothing,
 		events: "",
@@ -489,8 +497,14 @@ func textFunctions() []endingGroup {
 		{
 			stringObject,
 			textClauses,
-			"match matchAll search split",
+			"match search",
 			converting.runningOwn().calling(matching()),
+		},
+		{
+			stringObject,
+			textClauses,
+			"matchAll split",
+			converting.runningOwn().calling(matching()).constructing(),
 		},
 		{
 			stringObject,
@@ -790,13 +804,13 @@ func symbolFunctions() []endingGroup {
 			"AsyncGenerator.[Symbol.asyncIterator] AsyncIteratorObject.[Symbol.asyncIterator]", keeps,
 		},
 		{"", "sec-regexp.prototype-%symbol.match%", "RegExp.[Symbol.match]", matches},
-		{"", "sec-regexp-prototype-%symbol.matchall%", "RegExp.[Symbol.matchAll]", matches},
+		{"", "sec-regexp-prototype-%symbol.matchall%", "RegExp.[Symbol.matchAll]", matches.makingSame()},
 		{
 			"", "sec-regexp.prototype-%symbol.replace%", "RegExp.[Symbol.replace]",
 			runs.runningOwn().calling(matching()),
 		},
 		{"", "sec-regexp.prototype-%symbol.search%", "RegExp.[Symbol.search]", matches},
-		{"", "sec-regexp.prototype-%symbol.split%", "RegExp.[Symbol.split]", matches},
+		{"", "sec-regexp.prototype-%symbol.split%", "RegExp.[Symbol.split]", matches.makingSame()},
 		{"", "sec-symbol.prototype-%symbol.toprimitive%", "Symbol.[Symbol.toPrimitive]", keeps},
 		{"", "sec-date.prototype-%symbol.toprimitive%", "Date.[Symbol.toPrimitive]", reads.runningOwn()},
 		{"", "sec-function.prototype-%symbol.hasinstance%", "Function.[Symbol.hasInstance]", keeps.converting()},

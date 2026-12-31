@@ -46,9 +46,29 @@ func (*programFlow) newUse(site *shimast.Node, receivers, into *valueCell) *memb
 
 // access is a read of a member.
 func (flow *programFlow) access(node *shimast.Node, into *valueCell) {
-	if !isAssigned(node) {
-		flow.reach(flow.useOf(node, into), flow.accessedSymbol(node))
+	if isAssigned(node) {
+		return
 	}
+
+	use := flow.useOf(node, into)
+	flow.reach(use, flow.accessedSymbol(node))
+
+	if node.Expression().Kind == shimast.KindSuperKeyword && callOf(node) == nil {
+		flow.accessBase(node, use)
+	}
+}
+
+// accessBase gives a read such as super.flags what the accessor of the library runs of this. A call of
+// super.method() is judged where it runs (runBySuper).
+func (flow *programFlow) accessBase(node *shimast.Node, use *memberUse) {
+	class := classAround(node)
+	if class != nil && flow.inheritsGetter(class, use.name, map[*shimast.Node]bool{}) {
+		return
+	}
+
+	this := newCell()
+	flow.thisValue(node, this)
+	flow.each(this, func(held *entity) { flow.runRead(held, use) })
 }
 
 // useOf is the read or the write of an access.
@@ -84,6 +104,16 @@ func (flow *programFlow) reach(use *memberUse, symbol *shimast.Symbol) {
 	})
 }
 
+// readEach reads a member of every entity that the object can hold.
+func (flow *programFlow) readEach(use *memberUse) {
+	if use.name == ancestorMember {
+		// Also of a text or a number, for which no entity stands: its prototype is the one of every text.
+		flow.undecideOnce(use.site, false, "the call graph does not follow "+ancestorMember)
+	}
+
+	flow.eachOrGroup(use.receivers, func(held *entity) { flow.read(held, use) })
+}
+
 // readStanding is readGroup for a group of classes that a value from outside can be. The place
 // gets the methods as one group, because a call of it runs all of them in the same way.
 func (flow *programFlow) readStanding(group *entity, use *memberUse) {
@@ -103,16 +133,6 @@ func (flow *programFlow) readStanding(group *entity, use *memberUse) {
 
 	methods := flow.groupOf(view.values)
 	methods.runsTogether = true
-
-// readEach reads a member of every entity that the object can hold.
-func (flow *programFlow) readEach(use *memberUse) {
-	if use.name == ancestorMember {
-		// Also of a text or a number, for which no entity stands: its prototype is the one of every text.
-		flow.undecideOnce(use.site, false, "the call graph does not follow "+ancestorMember)
-	}
-
-	flow.eachOrGroup(use.receivers, func(held *entity) { flow.read(held, use) })
-}
 
 	flow.eachOrGroup(flow.grouped(view.values), func(held *entity) { flow.put(use.into, held) })
 }
@@ -525,6 +545,7 @@ func runByMethods() map[string][]string {
 
 	for _, row := range []string{
 		"toString join name message source flags", "toJSON toISOString", "catch then", "finally then", "test exec",
+		"flags hasIndices global ignoreCase multiline dotAll unicode unicodeSets sticky",
 	} {
 		words := strings.Fields(row)
 		running[words[settings.FirstElement]] = words[singleMember:]
@@ -535,8 +556,52 @@ func runByMethods() map[string][]string {
 
 // readRunning gives a read of a method of the library also the members of the project that
 // this method runs, so that a call of the method runs them: toString of a list runs its join
-// (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.tostring).
+// (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.tostring), and the
+// flags of a regular expression are put together out of a member for each one
+// (https://tc39.es/ecma262/multipage/text-processing.html#sec-get-regexp.prototype.flags).
 func (flow *programFlow) readRunning(held *entity, use *memberUse) {
+	if use.named && !flow.hidesGetter(held.node, use.name, map[*shimast.Node]bool{}) {
+		flow.runRead(held, use)
+	}
+}
+
+// hidesGetter reports whether a class, or one of the project that it extends, has a getter with a name: then
+// no object of the class reads the one of the library.
+func (flow *programFlow) hidesGetter(class *shimast.Node, name string, seen map[*shimast.Node]bool) bool {
+	if class == nil || !isClass(class) || seen[class] {
+		return false
+	}
+
+	seen[class] = true
+
+	return slices.ContainsFunc(class.Members(), func(member *shimast.Node) bool {
+		return member.Kind == shimast.KindGetAccessor && !isStaticMember(member) && flow.isNamed(member, name)
+	}) || flow.inheritsGetter(class, name, seen)
+}
+
+// isNamed reports whether a member of a class has a name for certain.
+func (flow *programFlow) isNamed(member *shimast.Node, name string) bool {
+	written, isKnown := flow.memberName(member.Name())
+
+	return isKnown && written == name
+}
+
+// inheritsGetter is hidesGetter for the class that a class extends.
+func (flow *programFlow) inheritsGetter(class *shimast.Node, name string, seen map[*shimast.Node]bool) bool {
+	base := baseExpression(class)
+	if base == nil {
+		return false
+	}
+
+	declarations := flow.declarationsOf(skipOuter(base))
+
+	return len(declarations) > settings.EmptyLength && all(declarations, func(declaration *shimast.Node) bool {
+		return flow.hidesGetter(declaration, name, seen)
+	})
+}
+
+// runRead is readRunning for a member that the library gives.
+func (flow *programFlow) runRead(held *entity, use *memberUse) {
 	if !use.named || !flow.hasLibraryMethods(held) {
 		return
 	}

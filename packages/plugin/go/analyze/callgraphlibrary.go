@@ -849,8 +849,13 @@ func (flow *programFlow) convertPassed(run *libraryRun) {
 
 // runGivenOwn is runOverridden for an argument. A function of the list makes no object of a
 // class that it gets, as push keeps the class: only its own object names the constructor
-// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-arrayspeciescreate).
+// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-arrayspeciescreate). The methods of a text
+// that split it make another regular expression of the class of the one that they get.
 func (flow *programFlow) runGivenOwn(site *shimast.Node, behaviour endingFunction, held *entity) {
+	if behaviour.constructs && flow.belongsToLibrary(held) {
+		flow.construct(site, held)
+	}
+
 	switch {
 	case behaviour.clause == "":
 		flow.runOverridden(site, behaviour, held)
@@ -997,12 +1002,17 @@ func (flow *programFlow) runOverridden(site *shimast.Node, behaviour endingFunct
 
 	// Array.from and Promise.all make an object of the class that they are called on.
 	if behaviour.species || isStatic {
-		flow.runHidden(site, flow.class(held.node).held, newCell(), noArguments(), flow.ignored)
+		flow.construct(site, held)
 	}
 
 	if behaviour.overrides || isStatic {
 		flow.runOverriding(site, held)
 	}
+}
+
+// construct runs the constructor of the class of an entity.
+func (flow *programFlow) construct(site *shimast.Node, held *entity) {
+	flow.runHidden(site, flow.class(held.node).held, newCell(), noArguments(), flow.ignored)
 }
 
 // belongsToLibrary reports whether an entity is a class that extends a class of the
