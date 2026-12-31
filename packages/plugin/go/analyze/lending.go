@@ -267,8 +267,8 @@ func (analyzer *Analyzer) canCall(call *shimast.Node, holds func(function *shima
 
 	name, known := analyzer.accessedName(callee)
 
-	return known && slices.ContainsFunc(
-		analyzer.calledUnder(name, callee),
+	return known && analyzer.isAnyCalled(
+		name, callee,
 		func(member memberFunction) bool { return member.declaration != nil && holds(member.declaration) })
 }
 

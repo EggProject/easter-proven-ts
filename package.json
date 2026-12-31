@@ -133,6 +133,8 @@
     "tests/fixtures/ownership-library-callbacks",
     "tests/fixtures/ownership-library-forms-correct",
     "tests/fixtures/ownership-library-forms-wrong",
+    "tests/fixtures/ownership-member-writes-correct",
+    "tests/fixtures/ownership-member-writes-wrong",
     "tests/fixtures/ownership-method-taken",
     "tests/fixtures/ownership-plain-types-correct",
     "tests/fixtures/ownership-plain-types-wrong",
