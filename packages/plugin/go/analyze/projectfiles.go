@@ -50,7 +50,7 @@ func findProjectFiles(program *driver.Program, options configuration.Options) *p
 		program:        program,
 		exclusions:     newExclusions(program, manifests, options),
 		manifests:      manifests,
-		configurations: newNearerConfigurations(program.TSProgram.Host().FS()),
+		configurations: newNearerConfigurations(program.FS),
 		unread:         map[askedImport]*importedPlace{},
 		sources:        map[*shimast.SourceFile]bool{},
 		declarations:   map[*shimast.SourceFile]bool{},

@@ -25,5 +25,10 @@
     "exit": 2,
     "contains": ["[CP100]", "applyDiscount", "counterexample:"],
     "command": ["ttsc", "check"]
+  },
+  "importing": {
+    "file": "app/page.tsx",
+    "exit": 1,
+    "command": ["next", "build", "--webpack"]
   }
 }

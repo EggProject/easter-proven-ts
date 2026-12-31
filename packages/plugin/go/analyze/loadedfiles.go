@@ -140,7 +140,7 @@ func realPlace(program *driver.Program, name string) string {
 }
 
 func folderExists(program *driver.Program, name string) bool {
-	return program.TSProgram.Host().FS().DirectoryExists(shimtspath.RootedDirectoryPath(name))
+	return program.FS.DirectoryExists(shimtspath.RootedDirectoryPath(name))
 }
 
 // fileExists reports whether there is a file at a path. TypeScript knows no path with a \,
@@ -148,7 +148,7 @@ func folderExists(program *driver.Program, name string) bool {
 func fileExists(program *driver.Program, name string) bool {
 	normalized, isNormalized := shimtspath.TryRootedFilePathFromNormalized(name)
 
-	return isNormalized && program.TSProgram.Host().FS().FileExists(normalized)
+	return isNormalized && program.FS.FileExists(normalized)
 }
 
 // packageManifests are the files package.json of a program, each read once: many
@@ -254,7 +254,7 @@ func (manifests *packageManifests) fields(folder string) map[string]any {
 func (manifests *packageManifests) readManifest(folder string) map[string]any {
 	name := shimtspath.RootedFilePathFromNormalized(path.Join(folder, settings.PackageFile))
 
-	text, exists := manifests.program.TSProgram.Host().FS().ReadFile(name)
+	text, exists := manifests.program.FS.ReadFile(name)
 	if !exists {
 		return nil
 	}

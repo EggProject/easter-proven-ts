@@ -185,7 +185,7 @@ func (analyzer *Analyzer) replacesLibrary(missing shimtspath.RootedFilePath) boo
 	}
 
 	folder := path.Dir(string(missing))
-	files := analyzer.program.TSProgram.Host().FS()
+	files := analyzer.program.FS
 
 	for name, digest := range libraryDigests() {
 		text, read := files.ReadFile(shimtspath.RootedFilePath(path.Join(folder, name)))

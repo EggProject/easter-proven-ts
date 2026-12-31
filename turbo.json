@@ -556,7 +556,7 @@
         "examples/{.browserslistrc,browserslist}",
         "packages/types/**",
         "!packages/types/LICENSE",
-        "tests/examples.test.mjs"
+        "tests/{example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"
     },
@@ -570,7 +570,7 @@
         "examples/*/example.json",
         "packages/types/**",
         "!packages/types/LICENSE",
-        "tests/examples.test.mjs"
+        "tests/{example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"
     },
@@ -594,7 +594,7 @@
         "examples/{.postcssrc,postcss.config}.*",
         "packages/types/**",
         "!packages/types/LICENSE",
-        "tests/examples.test.mjs"
+        "tests/{example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"
     },
@@ -618,7 +618,7 @@
         "examples/{.postcssrc,postcss.config}.*",
         "packages/types/**",
         "!packages/types/LICENSE",
-        "tests/examples.test.mjs"
+        "tests/{example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"
     },

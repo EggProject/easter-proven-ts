@@ -583,8 +583,7 @@ func (manifests *packageManifests) filesNamed(name string, endings []string) []s
 	if !isListed {
 		listed = map[rune][]string{}
 
-		entries := manifests.program.TSProgram.Host().FS().
-			GetAccessibleEntries(shimtspath.RootedDirectoryPath(folder))
+		entries := manifests.program.FS.GetAccessibleEntries(shimtspath.RootedDirectoryPath(folder))
 		for _, file := range entries.Files {
 			key := firstLetter(file)
 			listed[key] = append(listed[key], file)

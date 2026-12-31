@@ -232,7 +232,7 @@ func (analyzer *Analyzer) sameInRoots(importing *shimast.SourceFile, fileName st
 // hasTypesOf reports whether the values of one file with JSON have the types that TypeScript
 // takes from another one. What is no strict JSON has other values in some tools.
 func (analyzer *Analyzer) hasTypesOf(name, read string) bool {
-	files := analyzer.program.TSProgram.Host().FS()
+	files := analyzer.program.FS
 
 	var value, shape any
 
