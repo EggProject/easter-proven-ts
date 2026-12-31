@@ -176,5 +176,5 @@ func (prover *prover) shapeNow(object *objectValue) *shape {
 // literal (orderedField).
 func (prover *prover) showsFields(object *objectValue) bool {
 	return !object.identity.stale(prover.epoch) && object.identity.contractAt(prover.epoch) == nil &&
-		object.isLiteral && (!object.mutable || object.epoch == prover.epoch)
+		object.isLiteral && (!object.mutable || prover.epoch <= object.epoch || prover.followsWrites())
 }

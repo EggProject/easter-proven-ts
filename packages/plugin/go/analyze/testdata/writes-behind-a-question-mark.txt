@@ -1,0 +1,116 @@
+=== an argument of a method
+want: Contract violated: return value of a
+interface Shop { sell(n: number): number; }
+export function a(shop: Shop | undefined): PositiveOrZeroNumber { let n = -1; void shop?.sell((n = 2)); return n; }
+
+=== a key
+want: Contract violated: return value of a
+export function a(list: number[] | undefined): PositiveOrZeroNumber { let n = -1; void list?.[(n = 0)]; return n; }
+
+=== a key later in the chain
+want: Contract violated: return value of a
+export function a(list: { all: number[] } | undefined): PositiveOrZeroNumber { let n = -1; void list?.all[(n = 0)]; return n; }
+
+=== an argument of a returned function
+want: Contract violated: return value of a
+export function a(list: { make(k: number): (l: number) => number } | undefined): PositiveOrZeroNumber { let n = -1; void list?.make(1)((n = 0)); return n; }
+
+=== a key behind a non-null assertion
+want: Contract violated: return value of a
+export function a(list: { all?: number[] } | undefined): PositiveOrZeroNumber { let n = -1; void list?.all![(n = 0)]; return n; }
+
+=== an argument that a function of the project gives
+want: Contract not proven for return value of a
+function own(k: number): number { return k; }
+export function a(list: { own: (k: number) => number } | undefined): PositiveOrZeroNumber { let n = -1; void list?.own((n = own(0))); return n; }
+
+=== a field of a local object
+want: Contract violated: return value of a
+export function a(list: string | undefined): PositiveOrZeroNumber { const box = { n: -1 }; void list?.slice((box.n = 2)); return box.n; }
+
+=== a list that an argument changes
+want: Contract violated: return value of a
+export function a(list: string | undefined): PositiveOrZeroNumber { const box: number[] = []; void list?.slice(box.push(2)); return box.length - 1; }
+
+=== a list that an argument shortens
+want: Contract violated: return value of a
+export function a(list: { items: number[] } | undefined, other: number[]): PositiveOrZeroNumber { const box: number[] = [1]; void list?.items.push(box.pop()!); return -box.length; }
+
+=== an increment
+want: Contract violated: return value of a
+export function a(list: string | undefined): PositiveOrZeroNumber { let n = -1; void list?.slice(n++); return n; }
+
+=== a chain with two question marks
+want: Contract not proven for return value of a
+export function a(list: { b?: { c(k: number): number } } | undefined): PositiveOrZeroNumber { let n = -1; void list?.b?.c((n = 2)); return n; }
+
+=== a write before the second question mark
+want: Contract violated: return value of a
+export function a(list: { b(k: number): { c(k: number): number } | undefined } | undefined): PositiveOrZeroNumber { let n = -1; void list?.b((n = 1))?.c((n = 2)); return n; }
+
+=== the key of a deleted field
+want: Contract violated: return value of a
+export function a(list: { [k: string]: number } | undefined): PositiveOrZeroNumber { let n = -1; delete list?.[(n = 2)]; return n; }
+
+=== an argument of then
+want: Contract not proven for return value of a
+export function a(list: Promise<number> | undefined): PositiveOrZeroNumber { let n = -1; void list?.then((x: number): number => x, (n = 2, undefined)); return n; }
+
+=== an argument of a function that can be missing
+want: Contract not proven for return value of a
+export function a(f: ((k: number) => number) | undefined): PositiveOrZeroNumber { let n = -1; void f?.((n = 2)); return n; }
+
+=== a chain in an argument of a chain
+want: Contract violated: return value of a
+export function a(t: string | undefined, u: string | undefined): PositiveOrZeroNumber { let n = 1; void t?.slice(u?.search("a") === undefined ? (n = 0) : (n = -1)); return n; }
+
+=== correct: right in both cases
+export function a(list: string | undefined): PositiveOrZeroNumber { let n = 1; void list?.slice((n = 2)); return n - 1; }
+
+=== correct: a text that is always there
+export function a(list: string): PositiveOrZeroNumber { let n = -1; void list?.slice((n = 2)); return n; }
+
+=== correct: a text that is known to be there
+export function a(): PositiveOrZeroNumber { const text: string | undefined = "a"; let n = -1; void text?.slice((n = 2)); return n; }
+
+=== correct: a chain in an argument of a chain
+export function a(t: string | undefined, u: string | undefined): PositiveOrZeroNumber { let n = 1; void t?.slice(u?.search("a") === undefined ? (n = 0) : (n = 3)); return n; }
+
+=== correct: an object that the chain does not name
+export function a(text: string | undefined): PositiveOrZeroNumber { const box = { n: 1 }; void text?.slice(1); return box.n; }
+
+=== correct: an object that an unknown method does not get
+interface Shop { sell(n: number): number; }
+export function a(shop: Shop | undefined): PositiveOrZeroNumber { const box = { n: 1 }; void shop?.sell(2); return box.n; }
+
+=== correct: the argument runs only for a text that is there
+function need(n: PositiveOrZeroNumber): number { return n; }
+export function a(text: string | undefined): PositiveOrZeroNumber { void text?.slice(need(text === undefined ? -1 : 1)); return 1; }
+
+=== the argument runs only for a text that is there
+want: Contract violated: argument n of need in a
+function need(n: PositiveOrZeroNumber): number { return n; }
+export function a(text: string | undefined): PositiveOrZeroNumber { void text?.slice(need(text === undefined ? 1 : -1)); return 1; }
+
+=== a chain as a statement
+want: Contract violated: return value of a
+export function a(k: string | undefined): PositiveOrZeroNumber { let n = -1; k?.slice((n = 2)); return n; }
+
+=== a chain in a template
+want: Contract violated: return value of a
+export function a(k: string | undefined): PositiveOrZeroNumber { let n = -1; void `${k?.slice((n = 2))}`; return n; }
+
+=== a chain in a condition
+want: Contract not proven for return value of a
+export function a(k: string | undefined): PositiveOrZeroNumber { let n = -1; if (k?.startsWith("a", (n = 2)) === true) { return 1; } return n; }
+
+=== a chain behind an assertion
+want: Contract not proven for return value of a
+export function a(k: { b: number[] } | undefined): PositiveOrZeroNumber { let n = -1; void (k?.b as number[] | undefined)?.at((n = 2)); return n; }
+
+=== a chain that is awaited
+want: Contract not proven for return value of a
+export async function a(k: Promise<number> | undefined): Promise<PositiveOrZeroNumber> { let n = -1; await k?.then((x: number): number => x, (n = 2, undefined)); return n; }
+
+=== correct: another object after a deletion
+export function a(list: { p?: number } | undefined): PositiveOrZeroNumber { const item: { price?: number } = { price: 1 }; delete list?.p; return item.price === undefined ? -1 : 1; }

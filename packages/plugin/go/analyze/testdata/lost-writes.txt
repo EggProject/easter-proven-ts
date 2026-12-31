@@ -1,0 +1,316 @@
+=== static block bad
+want: Contract violated: value assigned to L.lowest in class static block
+export class L { static lowest: PositiveOrZeroNumber = 0; static { L.lowest = -1; } }
+
+=== static block ok
+export class L { static lowest: PositiveOrZeroNumber = 0; static { L.lowest = 1; } }
+
+=== namespace const
+want: Contract violated: initial value of variable lowest in module top level
+export namespace N { export const lowest: PositiveOrZeroNumber = -1; }
+
+=== namespace const ok
+export namespace N { export const lowest: PositiveOrZeroNumber = 1; }
+
+=== module write
+want: Contract violated: value assigned to total in f
+let total: PositiveOrZeroNumber = 0;
+export function f(): void { total = -1; }
+
+=== module sub
+want: Contract not proven for value assigned to total in f
+let total: PositiveOrZeroNumber = 0;
+export function f(a: PositiveOrZeroNumber): void { total = total - a - 1; }
+
+=== module countdown
+want: Contract not proven for value assigned to count in f
+let count: PositiveOrZeroNumber = 0;
+export function f(): void { count--; }
+
+=== module pattern
+want: Contract violated: value assigned to last in f
+let last: PositiveOrZeroNumber = 0;
+export function f(): void { [last] = [-1]; }
+
+=== ns write inside
+want: Contract violated: value assigned to lowest in lower
+namespace P { export let lowest: PositiveOrZeroNumber = 0; export function lower(): void { lowest = -1; } }
+export function g(): void { P.lower(); }
+
+=== ns write outside
+want: Contract violated: value assigned to P.lowest in g
+namespace P { export let lowest: PositiveOrZeroNumber = 0; }
+export function g(): void { P.lowest = -2; }
+
+=== global var
+want: Contract violated: value assigned to globalThis.lowest in f
+declare global { var lowest: PositiveOrZeroNumber; }
+export function f(): void { globalThis.lowest = -1; }
+
+=== global var name
+want: Contract violated: value assigned to lowest in f
+declare global { var lowest: PositiveOrZeroNumber; }
+export function f(): void { lowest = -1; }
+
+=== captured arrow
+want: Contract violated: value assigned to price in lower
+export function f(): number { let price: PositiveOrZeroNumber = 1; const lower = (): void => { price = -1; }; lower(); return price; }
+
+=== captured arrow ok
+export function f(): number { let price: PositiveOrZeroNumber = 1; const lower = (): void => { price = 2; }; lower(); return price; }
+
+=== captured iife
+want: Contract violated: value assigned to last in (anonymous function)
+export function f(): number { let last: PositiveOrZeroNumber = 1; ((): void => { last = -1; })(); return last; }
+
+=== captured param
+want: Contract violated: value assigned to price in lower
+export function f(price: PositiveOrZeroNumber): number { const lower = (): void => { price = -1; }; lower(); return price; }
+
+=== captured method
+want: Contract not proven for value assigned to price in lower
+export function f(): number { let price: PositiveOrZeroNumber = 0; const t = { lower(): void { price--; } }; t.lower(); return price; }
+
+=== heritage write
+want: Contract violated: value assigned to item.price in f
+function baseOf(price: number): new () => object { return class { readonly price = price; }; }
+export function f(item: Good): void { let last: number = 1; class L extends baseOf((last = -1)) {} item.price = last; }
+
+=== heritage write ok
+function baseOf(price: number): new () => object { return class { readonly price = price; }; }
+export function f(item: Good): void { let last: number = -1; class L extends baseOf((last = 1)) {} item.price = last; }
+
+=== field write
+want: Contract not proven for value assigned to item.price in f
+export function f(item: Good): void { let last: number = 1; class L { readonly price = (last = -1); } const l = new L(); item.price = last; }
+
+=== static field write
+want: Contract not proven for value assigned to item.price in f
+export function f(item: Good): void { let last: number = 1; class L { static readonly price = (last = -1); } item.price = last; }
+
+=== heritage call
+want: Contract violated: argument price of baseOf in f
+function baseOf(price: PositiveOrZeroNumber): new () => object { return class { readonly price = price; }; }
+export function f(): void { class L extends baseOf(-1) {} }
+
+=== heritage call module
+want: Contract violated: argument price of baseOf in module top level
+function baseOf(price: PositiveOrZeroNumber): new () => object { return class { readonly price = price; }; }
+export class L extends baseOf(-1) {}
+
+=== decorator arg
+want: Contract violated: argument _limit of limited in module top level
+function limited(_limit: PositiveOrZeroNumber): (value: () => number, context: ClassMethodDecoratorContext) => void { return (): void => {}; }
+export class S { @limited(-1) price(): number { return 1; } }
+
+=== decorator arg ok
+function limited(_limit: PositiveOrZeroNumber): (value: () => number, context: ClassMethodDecoratorContext) => void { return (): void => {}; }
+export class S { @limited(1) price(): number { return 1; } }
+
+=== foreach default call
+want: Contract violated: argument price of need in f
+function need(price: PositiveOrZeroNumber): number { return price; }
+export function f(prices: readonly (number | undefined)[]): void { prices.forEach((price: number | undefined = need(-1)): void => { console.log(price); }); }
+
+=== field init call
+want: Contract violated: argument price of need in field price
+function need(price: PositiveOrZeroNumber): number { return price; }
+export class S { price: number = need(-1); }
+
+=== static field init call
+want: Contract violated: argument price of need in field price
+function need(price: PositiveOrZeroNumber): number { return price; }
+export class S { static price: number = need(-1); }
+
+=== computed member call
+want: Contract violated: argument price of need in module top level
+function need(price: PositiveOrZeroNumber): "a" { return "a"; }
+export class S { [need(-1)](): number { return 1; } }
+
+=== tagged
+want: Contract violated: argument price of tag in f
+function tag(parts: TemplateStringsArray, price: PositiveOrZeroNumber): number { return price; }
+export function f(): number { return tag`a${-1}`; }
+
+=== loop cond while
+want: Contract violated: value assigned to item.price in f
+export function f(item: Good): void { let count: number = 3; while (count-- > 0) {} item.price = count; }
+
+=== loop cond while eq ok
+export function f(item: Good): void { let count: number = 3; while (count-- > 0) {} item.price = count === -1 ? 1 : 2; }
+
+=== loop cond for
+want: Contract violated: value assigned to item.price in f
+export function f(item: Good): void { let count: number = 3; for (; --count >= 0; ) {} item.price = count; }
+
+=== loop cond assign
+want: Contract violated: value assigned to item.price in f
+export function f(item: Good): void { let count: number = 3; while ((count = count - 1) >= 0) {} item.price = count; }
+
+=== delete name
+want: Contract not proven for value assigned to item.price in f
+export function f(item: Good, offer: { discount?: number }): void { delete offer.discount; if (offer.discount === undefined) { item.price = -1; } }
+
+=== delete quoted
+want: Contract not proven for value assigned to item.price in f
+export function f(item: Good, offer: { discount?: number }): void { delete offer["discount"]; if (offer.discount === undefined) { item.price = -1; } }
+
+=== delete local
+want: Contract violated: value assigned to item.price in f
+export function f(item: Good): void { const offer: { discount?: PositiveOrZeroNumber } = { discount: 1 }; delete offer.discount; if (offer.discount === undefined) { item.price = -1; } }
+
+=== catch object
+want: Contract not proven for parameter i.price of f when it returns
+class Failure extends Error { price: PositiveOrZeroNumber = 1; }
+function f(i: Failure): void { try { throw i; } catch (e) { (e as { price: number }).price = -1; } }
+export function g(i: Failure): PositiveOrZeroNumber { f(i); return i.price; }
+
+=== const key
+want: Contract violated: value assigned to item[key] in f
+const key = "price" as const;
+export function f(item: Good): number { item[key] = -1; return item.price; }
+
+=== param key
+want: Contract violated: value assigned to item[key] in f
+export function f(item: Good, key: "price"): number { item[key] = -1; return item.price; }
+
+=== paren key
+want: Contract violated: value assigned to item[("price")] in f
+export function f(item: Good): number { item[("price")] = -1; return item.price; }
+
+=== joined key
+want: Contract violated: value assigned to open["pri" + "ce"] in f
+export function f(open: { [name: string]: number; price: PositiveOrZeroNumber }): PositiveOrZeroNumber { open["pri" + "ce"] = -1; return open.price; }
+
+=== joined as key
+want: Contract violated: value assigned to item[("pri" + "ce") as "price"] in f
+export function f(item: Good): PositiveOrZeroNumber { item[("pri" + "ce") as "price"] = -1; return item.price; }
+
+=== numeric key ok
+export function f(prices: { [index: number]: number }, index: PositiveOrZeroNumber): void { prices[index] = -1; }
+
+=== numeric key bad
+want: Contract not proven for parameter prices in f
+want: Contract violated: value assigned to prices[index] in f
+want: Contract not proven for value assigned to prices[index] in f
+export function f(prices: { [index: number]: PositiveOrZeroNumber }, index: PositiveOrZeroNumber): void { prices[index] = -1; }
+
+=== setter weaker
+want: Contract not proven for argument product of lower in f
+class Offer { private held: PositiveOrZeroNumber = 1; get price(): number { return this.held; } set price(next: PositiveOrZeroNumber) { this.held = next; } }
+function lower(product: Item): void { product.price = -1; }
+export function f(): number { const offer = new Offer(); lower(offer); return offer.price; }
+
+=== map set
+want: Contract violated: argument 2 of prices.set in f
+export function f(prices: Map<string, PositiveOrZeroNumber>): void { prices.set("a", -1); }
+
+=== map set ok
+export function f(prices: Map<string, PositiveOrZeroNumber>): void { prices.set("a", 1); }
+
+=== map key
+want: Contract violated: argument 1 of prices.set in f
+export function f(prices: Map<PositiveOrZeroNumber, number>): void { prices.set(-1, 1); }
+
+=== map new
+want: Contract violated: entries[0][1] of Map in f
+export function f(): Map<string, number> { return new Map<string, PositiveOrZeroNumber>([["a", -1]]); }
+
+=== map getOrInsert
+want: Contract violated: argument 2 of prices.getOrInsert in f
+export function f(prices: Map<string, PositiveOrZeroNumber>): void { prices.getOrInsert("a", -1); }
+
+=== set add
+want: Contract violated: argument 1 of prices.add in f
+export function f(prices: Set<PositiveOrZeroNumber>): void { prices.add(-1); }
+
+=== set add ok
+export function f(prices: Set<PositiveOrZeroNumber>): void { prices.add(1); }
+
+=== set new
+want: Contract violated: entries[0] of Set in f
+export function f(): Set<number> { return new Set<PositiveOrZeroNumber>([-1]); }
+
+=== weakmap set
+want: Contract violated: argument 2 of kept.set in f
+export function f(key: object): void { const kept = new WeakMap<object, PositiveOrZeroNumber>(); kept.set(key, -1); }
+
+=== weakmap new
+want: Contract violated: entries[0][1] of WeakMap in f
+export function f(key: object): void { const kept = new WeakMap<object, PositiveOrZeroNumber>([[key, -1]]); }
+
+=== pattern decl
+want: Contract violated: initial value of variable { price }.price in f
+export function f(): number { const { price }: Good = { price: -1 }; return price; }
+
+=== pattern decl ok
+export function f(): number { const { price }: Good = { price: 1 }; return price; }
+
+=== pattern elem
+want: Contract violated: initial value of variable [price][0] in f
+export function f(): number { const [price]: readonly PositiveOrZeroNumber[] = [-1]; return price ?? 0; }
+
+=== pattern default
+want: Contract violated: default value of variable price in f
+export function f(): number { const { price = -1 }: { readonly price?: PositiveOrZeroNumber } = {}; return price; }
+
+=== element at an unknown index ok
+export function use(at: number, item: Item, all: number[]): PositiveOrZeroNumber { if (!(item.price >= 0 && item.price < 9)) { return 1; } all[at] = -1; return item.price; }
+
+=== element at an unknown index beside an inner object ok
+export function use(at: number): PositiveOrZeroNumber { const a: { held: Item } = { held: { price: 1 } }; const all: Item[] = [{ price: 1 }]; all[at] = { price: 2 }; return a.held.price; }
+
+=== element at an unknown index of the same list
+want: Contract
+export function use(at: number): PositiveOrZeroNumber { const all: number[] = [1]; all[at] = -1; return all[0]!; }
+
+=== element at an unknown index of a second name
+want: Contract
+export function use(at: number): PositiveOrZeroNumber { const all: number[] = [1]; const same: number[] = all; same[at] = -1; return all[0]!; }
+
+=== element at an unknown index of another parameter
+want: Contract
+export function use(at: number, all: number[], same: number[]): PositiveOrZeroNumber { const first: number = all[0] ?? 1; if (!(first >= 0 && first < 9)) { return 1; } same[at] = -1; return all[0] ?? 1; }
+
+=== a wrong value through a name that a branch chose
+want: Contract violated: value assigned to x.price in run
+type C = { price: PositiveOrZeroNumber };
+export function run(c: boolean, p: C, q: C): number { let x: C = p; if (c) { x = q; } x.price = -5; return p.price + q.price; }
+
+=== a wrong value through a name that a condition chose
+want: Contract violated: value assigned to x.price in run
+type C = { price: PositiveOrZeroNumber };
+export function run(c: boolean, p: C, q: C): number { const x: C = c ? p : q; x.price = -5; return p.price + q.price; }
+
+=== a wrong value into a literal of one of two branches
+want: Contract violated: value assigned to x.price in run
+type C = { price: PositiveOrZeroNumber };
+export function run(c: boolean): number { let kept: C; if (c) { kept = { price: 1 }; } else { kept = { price: 2 }; } const x: C = kept; x.price = -5; return kept.price; }
+
+=== a wrong value into one of two literals
+want: Contract violated: value assigned to x.price in run
+type C = { price: PositiveOrZeroNumber };
+export function run(c: boolean): number { const p: C = { price: 1 }; const q: C = { price: 1 }; let x: C = p; if (c) { x = q; } x.price = -5; return p.price + q.price; }
+
+=== a wrong value into the object of one of two assignments
+want: Contract violated: value assigned to z.price in run
+interface Checked { price: PositiveOrZeroNumber }
+export function run(flag: boolean): PositiveOrZeroNumber { let kept: Checked; const z = (flag ? (kept = { price: 1 }) : (kept = { price: 2 })); z.price = -5; return kept.price; }
+
+=== a wrong value into the object that both branches gave
+want: Contract violated: value assigned to z.price in run
+interface Checked { price: PositiveOrZeroNumber }
+export function run(flag: boolean): PositiveOrZeroNumber { let kept: Checked; let z; if (flag) { z = (kept = { price: 1 }); } else { z = (kept = { price: 2 }); } z.price = -5; return kept.price; }
+
+=== a wrong value in an object of a weaker type beside the result of a function
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+function checked(loose: Loose): Checked { if (!Number.isFinite(loose.price) || loose.price < 0) { return { price: 0 }; } return { price: loose.price }; }
+export function run(loose: Loose): PositiveOrZeroNumber { const kept = checked(loose); loose.price = -1; return kept.price; }
+
+=== a wrong value in an object of a weaker type that the function gave back
+want: Contract not proven for return value of run
+interface Checked { price: PositiveOrZeroNumber }
+interface Loose { price: number }
+function checked(loose: Loose): Checked { if (!Number.isFinite(loose.price) || loose.price < 0) { return { price: 0 }; } return loose; }
+export function run(loose: Loose): PositiveOrZeroNumber { const kept = checked(loose); loose.price = -1; return kept.price; }

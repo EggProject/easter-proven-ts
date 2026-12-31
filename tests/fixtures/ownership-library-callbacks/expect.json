@@ -289,10 +289,10 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of use"],
         "file": "src/facts-helper.ts",
-        "line": 6,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "line": 6
       },
       {
         "code": "CP100",
@@ -301,10 +301,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of use"],
         "file": "src/facts.ts",
-        "line": 5,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "line": 5
       },
       {
         "code": "CP100",
@@ -761,10 +761,10 @@
         "contains": ["shared is returned: shared is declared outside this function"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/raw-computed-named.ts",
         "line": 7,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",

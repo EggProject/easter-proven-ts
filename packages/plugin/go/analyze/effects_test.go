@@ -28,13 +28,6 @@ type effectCase struct {
 	want   []string
 }
 
-// notKept are the reports of a write that breaks the price, and of the price when other code sees it.
-func notKept(when string, more ...string) []string {
-	unproven := "[CP200] Contract not proven for parameter item.price of use " + when
-
-	return append([]string{priceIsBroken, unproven}, more...)
-}
-
 // expectCases analyses every program on its own.
 func expectCases(test *testing.T, cases []effectCase) {
 	test.Helper()
@@ -412,7 +405,7 @@ export function use(product: Product): PositiveOrZeroNumber {
   if (!Number.isFinite(product.price) || product.price < 0) { return 0; }
   const order: Order = { item: product }; product.price = -1; return order.item.price;
 }
-`, want: []string{"[CP200] Contract not proven for return value of use"}},
+`, want: []string{useCanBreak}},
 		{name: "a generic function gives it", source: `
 interface Product { price: number }
 function same<Type>(value: Type): Type { return value; }
@@ -510,7 +503,11 @@ export function use(item: Item): void { Reflect.set({ price: 0 }, "price", -1, i
 interface Product { price: number }
 function tag(parts: TemplateStringsArray): string { throw new Error(parts[0]); }
 export function use(item: Item): void { const product: Product = item; product.price = -1; tag` + "`a`" + `; }
-`, want: notKept("when it calls tag", priceNotKeptByCall)},
+`, want: []string{
+			priceIsBroken,
+			"[CP100] Contract violated: parameter item.price of use when it calls tag",
+			priceNotKeptByCall,
+		}},
 		{name: "during the text of an object", source: `
 interface Product { price: number }
 let seen = 0;
@@ -518,22 +515,38 @@ class Loud { constructor(readonly item: Item) {} toString(): string { seen = thi
 export function use(item: Item, loud: Loud): void {
   const product: Product = item; product.price = -1; const text = ` + "`${loud}`" + `; item.price = text.length;
 }
-`, want: notKept("when it calls loud", priceNotKeptByCall)},
+`, want: []string{
+			priceIsBroken,
+			"[CP100] Contract violated: parameter item.price of use when it calls loud",
+		}},
 		{name: "a container broken by the callee", source: `
 interface Product { price: number }
 function breakBox(box: { item: Product }): void { box.item.price = -1; }
 export function use(item: Item): void { const box: { item: Item } = { item }; breakBox(box); }
 `, want: []string{priceNotKeptByCall}},
+	})
+}
+
+func TestBrokenPriceIsSeenWhenTheFunctionStops(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
 		{name: "a function that throws", source: `
 interface Product { price: number }
 export function use(item: Item): void { const product: Product = item; product.price = -1; throw new Error("x"); }
-`, want: notKept("when it throws")},
+`, want: []string{
+			priceIsBroken,
+			"[CP200] Contract not proven for parameter item.price of use when it throws",
+		}},
 		{name: "a generator that yields", source: `
 interface Product { price: number }
 export function* use(item: Item): Generator<number> {
   const product: Product = item; product.price = -1; yield 1; item.price = 0;
 }
-`, want: notKept("when it yields", priceNotKeptByCall)},
+`, want: []string{
+			priceIsBroken,
+			"[CP100] Contract violated: parameter item.price of use when it yields",
+		}},
 	})
 }
 
@@ -688,7 +701,7 @@ class Low { public readonly drop = (item: { price: number }): Low => { item.pric
 export function use(item: Item): PositiveOrZeroNumber { new Low().drop(item); return item.price; }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of new Low().drop",
-			"[CP100] Contract violated: return value of use",
+			useCanBreak,
 			"[CP100] Contract violated: parameter item.price of use when it returns",
 		}},
 		{name: "the second object lowers what the variable got after the first", source: `
@@ -719,7 +732,7 @@ function helper(item: { price: number }): void {
 export function use(item: Item): PositiveOrZeroNumber { helper(item); return item.price; }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of helper",
-			"[CP100] Contract violated: return value of use",
+			useCanBreak,
 			"[CP100] Contract violated: parameter item.price of use when it returns",
 		}},
 	})
@@ -757,7 +770,7 @@ export function use(): PositiveOrZeroNumber {
 `, want: []string{
 			"[CP403] current is used after it was captured by the function at src/main.ts:14",
 			currentCanChange,
-			"[CP100] Contract violated: argument priced.price of rely in use",
+			"[CP200] Contract not proven for argument priced.price of rely in use",
 		}},
 	})
 }
@@ -1081,14 +1094,16 @@ export function use(): void {
 			"const counter = { price: 1, inner: item } as { price: number }; " + stripped,
 		"the literal gets the parameter later": strips + start + counter + literal +
 			"(counter as unknown as { inner: Item }).inner = item; " + stripped,
-		"the literal is made before": "export function around(): PositiveOrZeroNumber { " + counter + literal +
-			strings.ReplaceAll(start, "export function", "function") + lower + " return use(counter); }",
 	} {
 		messages := analyzeSource(test, ownershipTypes+source)
 		if !slices.ContainsFunc(messages, func(message string) bool { return strings.HasPrefix(message, kept) }) {
 			test.Errorf("%s: %q", name, messages)
 		}
 	}
+
+	messages := analyzeSource(test, ownershipTypes+"export function around(): PositiveOrZeroNumber { "+counter+literal+
+		strings.ReplaceAll(start, "export function", "function")+lower+" return use(counter); }")
+	expectMessages(test, messages, "[CP403] counter is passed to use, which runs code that can change counter")
 }
 
 // TestConstantsThatNameEachOtherEndTheAnalysis verifies that the analysis of code that

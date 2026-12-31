@@ -1,0 +1,196 @@
+=== let beside a forEach that writes
+interface Box { held: Good; count: PositiveOrZeroNumber; list: PositiveOrZeroNumber[] }
+let kept: Box = { held: { price: 1 }, count: 1, list: [] };
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; items.forEach((each: Good): void => { each.price = 1; }); return loose.price; }
+
+=== let beside a forEach stored in a module variable
+interface Box { held: Good; count: PositiveOrZeroNumber; list: PositiveOrZeroNumber[] }
+let kept: Box = { held: { price: 1 }, count: 1, list: [] };
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; items.forEach((each: Good): void => { each.price = 1; }); kept = { held: { price: loose.price }, count: 1, list: [3] }; return 1; }
+
+=== let beside a forEach stored in a const
+interface Box { held: Good; count: PositiveOrZeroNumber; list: PositiveOrZeroNumber[] }
+let kept: Box = { held: { price: 1 }, count: 1, list: [] };
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; items.forEach((each: Good): void => { each.price = 1; }); let q: Good = { price: loose.price }; return 1; }
+
+=== let beside a write
+interface Box { held: Good; count: PositiveOrZeroNumber; list: PositiveOrZeroNumber[] }
+let kept: Box = { held: { price: 1 }, count: 1, list: [] };
+export function run(item: Good): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; item.price = 1; return loose.price; }
+
+=== const beside a forEach that does nothing
+interface Box { held: Good; count: PositiveOrZeroNumber; list: PositiveOrZeroNumber[] }
+let kept: Box = { held: { price: 1 }, count: 1, list: [] };
+export function run(items: Good[]): PositiveOrZeroNumber { const loose: { price: number } = { price: 1 }; items.forEach((each: Good): void => { }); return loose.price; }
+
+=== const beside a forEach that writes
+interface Box { held: Good; count: PositiveOrZeroNumber; list: PositiveOrZeroNumber[] }
+let kept: Box = { held: { price: 1 }, count: 1, list: [] };
+export function run(items: Good[], q: PositiveOrZeroNumber): PositiveOrZeroNumber { const loose: { price: number } = { price: 1 }; items.forEach((each: Good): void => { each.price = q; }); return loose.price; }
+
+=== field after a call that writes
+interface Box { held: Good; count: PositiveOrZeroNumber; list: PositiveOrZeroNumber[] }
+let kept: Box = { held: { price: 1 }, count: 1, list: [] };
+function swap(box: Box): void { box.held = { price: 2 }; }
+export function run(all: Box): PositiveOrZeroNumber { let own: Box = { held: { price: 2 }, count: 1, list: [1] }; swap(all); return own.held.price; }
+
+=== inner object copied after a call
+interface Box { held: Good; count: PositiveOrZeroNumber; list: PositiveOrZeroNumber[] }
+let kept: Box = { held: { price: 1 }, count: 1, list: [] };
+function swap(box: Box): void { box.held = { price: 2 }; }
+export function run(all: Box): Good { let own: Box = { held: { price: 2 }, count: 1, list: [1] }; swap(all); return { ...own.held }; }
+
+=== inner object copied after a call with another price
+interface Box { held: Good; count: PositiveOrZeroNumber; list: PositiveOrZeroNumber[] }
+let kept: Box = { held: { price: 1 }, count: 1, list: [] };
+function swap(box: Box): void { box.held = { price: 2 }; }
+export function run(all: Box): Good { let own: Box = { held: { price: 2 }, count: 1, list: [1] }; swap(all); return { ...own.held, price: 1 }; }
+
+=== object copied after a call
+interface Box { held: Good; count: PositiveOrZeroNumber; list: PositiveOrZeroNumber[] }
+let kept: Box = { held: { price: 1 }, count: 1, list: [] };
+function swap(box: Box): void { box.count = 2; }
+export function run(all: Box): Good { let own: Good = { price: 2 }; swap(all); return { ...own, price: 1 }; }
+
+=== object copied into another variable after a call
+interface Box { held: Good; count: PositiveOrZeroNumber; list: PositiveOrZeroNumber[] }
+let kept: Box = { held: { price: 1 }, count: 1, list: [] };
+function swap(box: Box): void { box.held = { price: 2 }; }
+export function run(all: Box): void { let own: Good = { price: 2 }; swap(all); let one: Good = { price: 1 }; one = { ...own }; }
+
+=== let beside a loop
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; for (const each of items) { each.price = 1; } return loose.price; }
+
+=== let beside a loop with another number
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; for (const each of items) { each.price = 2; } return loose.price; }
+
+=== let beside a forEach that writes another number
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; items.forEach((each: Good): void => { each.price = 2; }); return loose.price; }
+
+=== let beside a forEach that reads
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; items.forEach((each: Good): void => { console.log(each.price); }); return loose.price; }
+
+=== let beside a map that writes
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; items.map((each: Good): PositiveOrZeroNumber => { each.price = 2; return 1; }); return loose.price; }
+
+=== let beside a forEach over another array
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; [1].forEach((each: PositiveOrZeroNumber): void => { items[0].price = 2; }); return loose.price; }
+
+=== written in the loop
+want: Contract violated: return value of run
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; for (const each of items) { each.price = 1; loose.price = -1; } return loose.price; }
+
+=== written in the loop under another name
+want: Contract violated: return value of run
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; let other: Item = loose; for (const each of items) { each.price = 1; other.price = -1; } return loose.price; }
+
+=== written in the loop by a list pattern
+want: Contract violated: return value of run
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; for (const each of items) { [loose.price] = [-1]; } return loose.price; }
+
+=== decreased in the loop
+want: Contract violated: return value of run
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; for (const each of items) { loose.price--; } return loose.price; }
+
+=== target of the loop
+want: Contract violated: return value of run
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; for (loose.price of [-1]) { } return loose.price; }
+
+=== written under a name of the loop
+want: Contract violated: return value of run
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; for (const each of items) { let other: Item = loose; other.price = -1; } return loose.price; }
+
+=== written under a name that the loop gives
+want: Contract violated: return value of run
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; let other: Item = { price: 3 }; for (const each of items) { other.price = -1; other = loose; } return loose.price; }
+
+=== filled by Object.assign in the loop
+want: Contract not proven for return value of run
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; for (const each of items) { Object.assign(loose, { price: -1 }); } return loose.price; }
+
+=== written in the callback of forEach
+want: Contract violated: return value of run
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; items.forEach((each: Good): void => { loose.price = -1; }); return loose.price; }
+
+=== inner object written in the loop
+want: Contract violated: return value of run
+interface Box { held: Item; list: number[] }
+export function run(items: Good[]): PositiveOrZeroNumber { let own: Box = { held: { price: 1 }, list: [1] }; for (const each of items) { own.held.price = -1; } return own.held.price; }
+
+=== inner object replaced in the loop
+want: Contract violated: return value of run
+interface Box { held: Item; list: number[] }
+export function run(items: Good[]): PositiveOrZeroNumber { let own: Box = { held: { price: 1 }, list: [1] }; for (const each of items) { own.held = { price: -1 }; } return own.held.price; }
+
+=== inner object written under a name of the loop
+want: Contract violated: return value of run
+interface Box { held: Item; list: number[] }
+export function run(items: Good[]): PositiveOrZeroNumber { let own: Box = { held: { price: 1 }, list: [1] }; for (const each of items) { const held: Item = own.held; held.price = -1; } return own.held.price; }
+
+=== inner list gets an element in the loop
+want: Contract not proven for return value of run
+interface Box { held: Item; list: number[] }
+export function run(items: Good[]): PositiveOrZeroNumber { let own: Box = { held: { price: 1 }, list: [1] }; for (const each of items) { own.list.unshift(-1); } return own.list[0] ?? 1; }
+
+=== element of the inner list written in the loop
+want: Contract not proven for return value of run
+interface Box { held: Item; list: number[] }
+export function run(items: Good[]): PositiveOrZeroNumber { let own: Box = { held: { price: 1 }, list: [1] }; for (const each of items) { own.list[0] = -1; } return own.list[0] ?? 1; }
+
+=== inner list replaced in the loop
+want: Contract not proven for return value of run
+interface Box { held: Item; list: number[] }
+export function run(items: Good[]): PositiveOrZeroNumber { let own: Box = { held: { price: 1 }, list: [1] }; for (const each of items) { own.list = [-1]; } return own.list[0] ?? 1; }
+
+=== inner list changed under another name in the loop
+want: Contract not proven for return value of run
+interface Box { held: Item; list: number[] }
+export function run(items: Good[]): PositiveOrZeroNumber { let own: Box = { held: { price: 1 }, list: [1] }; const list: number[] = own.list; for (const each of items) { list.unshift(-1); } return own.list[0] ?? 1; }
+
+=== object stored and written in the loop
+want: Contract violated: return value of run
+interface Box { held: Item; list: number[] }
+export function run(items: Good[]): PositiveOrZeroNumber { let own: Box = { held: { price: 1 }, list: [1] }; for (const each of items) { const held: Item = { price: 2 }; own.held = held; held.price = -1; } return own.held.price; }
+
+=== object written before it is stored in the loop
+want: Contract violated: return value of run
+interface Box { held: Item; list: number[] }
+export function run(items: Good[]): PositiveOrZeroNumber { let own: Box = { held: { price: 1 }, list: [1] }; let held: Item = { price: 2 }; for (const each of items) { held.price = -1; held = { price: 2 }; own.held = held; } return own.held.price; }
+
+=== inner object beside a loop
+interface Box { held: Item; list: number[] }
+export function run(items: Good[]): PositiveOrZeroNumber { let own: Box = { held: { price: 1 }, list: [1] }; for (const each of items) { each.price = 2; } return own.held.price; }
+
+=== inner object read in a loop that writes another
+interface Box { held: Item; list: number[] }
+export function run(items: Good[]): PositiveOrZeroNumber { let own: Box = { held: { price: 1 }, list: [1] }; let sum: number = 0; for (const each of items) { sum += own.held.price; each.price = 2; } return own.held.price; }
+
+=== written by a function that the loop calls
+want: Contract not proven for return value of run
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; const f = (): void => { loose.price = -1; }; for (const each of items) { f(); } return loose.price; }
+
+=== given to a function that the loop calls
+want: Contract violated: return value of run
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; const f = (item: Item): void => { item.price = -1; }; for (const each of items) { f(loose); } return loose.price; }
+
+=== written as an element of a list
+want: Contract violated: return value of run
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; const all: Item[] = [loose]; for (const each of all) { each.price = -1; } return loose.price; }
+
+=== written as an element in a forEach
+want: Contract violated: return value of run
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; const all: Item[] = [loose]; all.forEach((each: Item): void => { each.price = -1; }); return loose.price; }
+
+=== decreased by its own condition
+want: Contract violated: return value of run
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; while (loose.price > 0) { loose.price -= 2; } return loose.price; }
+
+=== written after a loop
+export function run(items: Good[]): PositiveOrZeroNumber { let loose: { price: number } = { price: 1 }; for (const each of items) { each.price = 1; } loose.price = 2; return loose.price; }
+
+=== let beside a loop that waits
+async function w(): Promise<void> {} export async function run(items: Good[]): Promise<PositiveOrZeroNumber> { let loose: { price: number } = { price: 1 }; for (const each of items) { await w(); each.price = 1; } return loose.price; }
+
+=== written in a loop that waits
+want: Contract violated: return value of run
+async function w(): Promise<void> {} export async function run(items: Good[]): Promise<PositiveOrZeroNumber> { let loose: { price: number } = { price: 1 }; for (const each of items) { await w(); loose.price = -1; } return loose.price; }

@@ -1,0 +1,515 @@
+=== SourceFile
+want: value assigned to item.price
+const item: Good = { price: 1 };
+(item.price = -1);
+
+=== ArrowFunction
+want: value assigned to item.price
+export function f(item: Good, source: any): void { const run = (): number => (item.price = -1); run(); }
+
+=== FunctionExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { const run = function (): number { return (item.price = -1); }; run(); }
+
+=== FunctionDeclaration
+want: value assigned to item.price
+export function f(item: Good, source: any): void { function run(): number { return (item.price = -1); } run(); }
+
+=== MethodDeclaration
+want: value assigned to item.price
+export function f(item: Good, source: any): void { const own = { run(): number { return (item.price = -1); } }; own.run(); }
+
+=== GetAccessor
+want: value assigned to item.price
+export function f(item: Good, source: any): void { const own = { get run(): number { return (item.price = -1); } }; own.run; }
+
+=== SetAccessor
+want: value assigned to item.price
+export function f(item: Good, source: any): void { const own = { set run(value: number) { (item.price = -1); } }; own.run = 1; }
+
+=== Constructor
+want: value assigned to item.price
+export function f(item: Good, source: any): void { class Own { constructor() { (item.price = -1); } } new Own(); }
+
+=== ClassStaticBlockDeclaration
+want: value assigned to item.price
+export function f(item: Good, source: any): void { class Own { static { (item.price = -1); } } }
+
+=== ClassDeclaration
+want: value assigned to item.price
+export function f(item: Good, source: any): void { class Own { [(item.price = -1)](): void {} } }
+
+=== ClassExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { void class { [(item.price = -1)](): void {} }; }
+
+=== ClassExpression, in an array
+want: value assigned to item.price
+export function f(item: Good, source: any): void { [class { static run: number = (item.price = -1); }]; }
+
+=== ClassExpression, in a call
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source(class { static { (item.price = -1); } }); }
+
+=== ClassExpression, called at once
+want: value assigned to item.price
+export function f(item: Good, source: any): void { new (class { run: number = (item.price = -1); })(); }
+
+=== ClassExpression, after another part
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source && class { static { (item.price = -1); } }; }
+
+=== ClassExpression, static block called at once
+want: value assigned to item.price
+export function f(item: Good, source: any): void { new (class { static { (item.price = -1); } })(); }
+
+=== ClassExpression, name called at once
+want: value assigned to item.price
+export function f(item: Good, source: any): void { new (class { [(item.price = -1)](): void {} })(); }
+
+=== PropertyDeclaration
+want: value assigned to item.price
+export function f(item: Good, source: any): void { class Own { run: number = (item.price = -1); } new Own(); }
+
+=== ComputedPropertyName
+want: value assigned to item.price
+export function f(item: Good, source: any): void { const own = { [(item.price = -1)]: 1 }; own; }
+
+=== ComputedPropertyName, of a method
+want: value assigned to item.price
+export function f(item: Good, source: any): void { const own = { [(item.price = -1)](): void {} }; own; }
+
+=== ComputedPropertyName, of an accessor
+want: value assigned to item.price
+export function f(item: Good, source: any): void { const own = { get [(item.price = -1)](): number { return 1; } }; own; }
+
+=== ComputedPropertyName, of a pattern
+want: value assigned to item.price
+export function f(item: Good, source: any): void { const { [(item.price = -1)]: own } = source; own; }
+
+=== ComputedPropertyName, of an assignment
+want: value assigned to item.price
+export function f(item: Good, source: any): void { let own: any; ({ [(item.price = -1)]: own } = source); own; }
+
+=== HeritageClause
+want: value assigned to item.price
+export function f(item: Good, source: any): void { class Own extends source((item.price = -1)) {} }
+
+=== ExpressionWithTypeArguments
+want: value assigned to item.price
+export function f(item: Good, source: any): void { class Own extends source((item.price = -1))<string> {} }
+
+=== Decorator
+want: value assigned to item.price
+export function f(item: Good, source: any): void { @source((item.price = -1)) class Own {} }
+
+=== Decorator, of a member
+want: value assigned to item.price
+export function f(item: Good, source: any): void { class Own { @source((item.price = -1)) run(): void {} } }
+
+=== Parameter
+want: value assigned to item.price
+export function f(item: Good, source: any): void { function run(value: number = (item.price = -1)): number { return value; } run(); }
+
+=== Parameter, of a callback
+want: value assigned to item.price
+export function f(item: Good, source: any): void { [undefined].forEach((value: number | undefined = (item.price = -1)): void => {}); }
+
+=== VariableStatement
+want: value assigned to item.price
+export function f(item: Good, source: any): void { const own = (item.price = -1); own; }
+
+=== VariableDeclarationList
+want: value assigned to item.price
+export function f(item: Good, source: any): void { let one = 1, two = (item.price = -1); one; two; }
+
+=== VariableDeclaration
+want: value assigned to item.price
+export function f(item: Good, source: any): void { var own: number = (item.price = -1); own; }
+
+=== VariableDeclaration, using
+want: value assigned to item.price
+export function f(item: Good, source: any): void { using own = source((item.price = -1)); own; }
+
+=== ObjectBindingPattern
+want: value assigned to item.price
+export function f(item: Good, source: any): void { const { own = (item.price = -1) } = source; own; }
+
+=== ArrayBindingPattern
+want: value assigned to item.price
+export function f(item: Good, source: any): void { const [own = (item.price = -1)] = source; own; }
+
+=== BindingElement
+want: value assigned to item.price
+export function f(item: Good, source: any): void { const { own: { inner } = source((item.price = -1)) } = source; inner; }
+
+=== ExpressionStatement
+want: value assigned to item.price
+export function f(item: Good, source: any): void { (item.price = -1); }
+
+=== Block
+want: value assigned to item.price
+export function f(item: Good, source: any): void { { (item.price = -1); } }
+
+=== IfStatement
+want: value assigned to item.price
+export function f(item: Good, source: any): void { if ((item.price = -1)) {} }
+
+=== IfStatement, else
+want: value assigned to item.price
+export function f(item: Good, source: any): void { if (source) {} else (item.price = -1); }
+
+=== DoStatement
+want: value assigned to item.price
+export function f(item: Good, source: any): void { do {} while ((item.price = -1) > 0); }
+
+=== WhileStatement
+want: value assigned to item.price
+export function f(item: Good, source: any): void { while ((item.price = -1) > 0) {} }
+
+=== ForStatement
+want: value assigned to item.price
+export function f(item: Good, source: any): void { for (let step = (item.price = -1); step > 0; step--) {} }
+
+=== ForStatement, condition
+want: value assigned to item.price
+export function f(item: Good, source: any): void { for (; (item.price = -1) > 0;) {} }
+
+=== ForStatement, step
+want: value assigned to item.price
+export function f(item: Good, source: any): void { for (let step = 0; step < 2; step++, (item.price = -1)) {} }
+
+=== ForInStatement
+want: value assigned to item.price
+export function f(item: Good, source: any): void { for (const name in source((item.price = -1))) { name; } }
+
+=== ForInStatement, target
+want: value assigned to item.price
+export function f(item: Good, source: any): void { for (source[(item.price = -1)] in source) {} }
+
+=== ForOfStatement
+want: value assigned to item.price
+export function f(item: Good, source: any): void { for (const one of [(item.price = -1)]) { one; } }
+
+=== ForOfStatement, target
+want: value assigned to item.price
+export function f(item: Good, source: any): void { for (source[(item.price = -1)] of [1, 2]) {} }
+
+=== ForOfStatement, await
+want: value assigned to item.price
+export async function* f(item: Good, source: any): AsyncGenerator<any> { for await (const one of source((item.price = -1))) { one; } }
+
+=== ReturnStatement
+want: value assigned to item.price
+export function f(item: Good, source: any): void { return void (item.price = -1); }
+
+=== SwitchStatement
+want: value assigned to item.price
+export function f(item: Good, source: any): void { switch ((item.price = -1)) { default: } }
+
+=== CaseBlock
+want: value assigned to item.price
+export function f(item: Good, source: any): void { switch (source) { case 1: (item.price = -1); } }
+
+=== CaseClause
+want: value assigned to item.price
+export function f(item: Good, source: any): void { switch (source) { case (item.price = -1): } }
+
+=== DefaultClause
+want: value assigned to item.price
+export function f(item: Good, source: any): void { switch (source) { default: (item.price = -1); } }
+
+=== LabeledStatement
+want: value assigned to item.price
+export function f(item: Good, source: any): void { own: (item.price = -1); }
+
+=== LabeledStatement, loop
+want: value assigned to item.price
+export function f(item: Good, source: any): void { own: while (source) { (item.price = -1); break own; } }
+
+=== ThrowStatement
+want: value assigned to item.price
+export function f(item: Good, source: any): void { throw new Error(String((item.price = -1))); }
+
+=== TryStatement
+want: value assigned to item.price
+export function f(item: Good, source: any): void { try { (item.price = -1); } finally {} }
+
+=== TryStatement, finally
+want: value assigned to item.price
+export function f(item: Good, source: any): void { try {} finally { (item.price = -1); } }
+
+=== CatchClause
+want: value assigned to item.price
+export function f(item: Good, source: any): void { try { source(); } catch { (item.price = -1); } }
+
+=== CatchClause, pattern
+want: value assigned to item.price
+export function f(item: Good, source: any): void { try { source(); } catch ({ own = (item.price = -1) }: any) { own; } }
+
+=== ModuleDeclaration
+want: value assigned to item.price
+const item: Good = { price: 1 };
+namespace Own { (item.price = -1); }
+
+=== ModuleDeclaration, nested
+want: value assigned to item.price
+const item: Good = { price: 1 };
+namespace Own.Inner { (item.price = -1); }
+
+=== ModuleBlock
+want: value assigned to item.price
+const item: Good = { price: 1 };
+namespace Own { export const run: number = (item.price = -1); }
+
+=== EnumDeclaration
+want: value assigned to item.price
+const item: Good = { price: 1 };
+export enum Own { First = (item.price = -1) }
+
+=== EnumMember
+want: value assigned to item.price
+const item: Good = { price: 1 };
+export enum Own { First = source(), Second = (item.price = -1) }
+function source(): number { return 1; }
+
+=== ExportAssignment
+want: value assigned to item.price
+const item: Good = { price: 1 };
+export default (item.price = -1);
+
+=== ParenthesizedExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { ((item.price = -1)); }
+
+=== AsExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { (item.price = -1) as any; }
+
+=== SatisfiesExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { (item.price = -1) satisfies number; }
+
+=== TypeAssertionExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { <any>(item.price = -1); }
+
+=== NonNullExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { (item.price = -1)!; }
+
+=== PrefixUnaryExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { -(item.price = -1); }
+
+=== PrefixUnaryExpression, written element
+want: value assigned to item.price
+export function f(item: Good, source: any): void { ++source[(item.price = -1)]; }
+
+=== PostfixUnaryExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source[(item.price = -1)]++; }
+
+=== DeleteExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { delete source[(item.price = -1)]; }
+
+=== TypeOfExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { typeof (item.price = -1); }
+
+=== VoidExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { void (item.price = -1); }
+
+=== AwaitExpression
+want: value assigned to item.price
+export async function* f(item: Good, source: any): AsyncGenerator<any> { await (item.price = -1); }
+
+=== YieldExpression
+want: value assigned to item.price
+export async function* f(item: Good, source: any): AsyncGenerator<any> { yield (item.price = -1); }
+
+=== YieldExpression, star
+want: value assigned to item.price
+export async function* f(item: Good, source: any): AsyncGenerator<any> { yield* source((item.price = -1)); }
+
+=== BinaryExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { 1 + (item.price = -1); }
+
+=== BinaryExpression, comma
+want: value assigned to item.price
+export function f(item: Good, source: any): void { (item.price = -1), 1; }
+
+=== BinaryExpression, and
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source && (item.price = -1); }
+
+=== BinaryExpression, in
+want: value assigned to item.price
+export function f(item: Good, source: any): void { (item.price = -1) in source; }
+
+=== BinaryExpression, instanceof
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source((item.price = -1)) instanceof source; }
+
+=== BinaryExpression, shift
+want: value assigned to item.price
+export function f(item: Good, source: any): void { (item.price = -1) >>> 1; }
+
+=== BinaryExpression, assignment
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source.own = (item.price = -1); }
+
+=== BinaryExpression, default assignment
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source.own ??= (item.price = -1); }
+
+=== BinaryExpression, pattern
+want: value assigned to item.price
+export function f(item: Good, source: any): void { let own: any; [own = (item.price = -1)] = source; own; }
+
+=== ConditionalExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { (item.price = -1) ? 1 : 2; }
+
+=== ConditionalExpression, branch
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source ? 1 : (item.price = -1); }
+
+=== CallExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source((item.price = -1)); }
+
+=== CallExpression, callee
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source[(item.price = -1)](); }
+
+=== CallExpression, chosen callee
+want: value assigned to item.price
+export function f(item: Good, source: any): void { ((item.price = -1), source)(); }
+
+=== CallExpression, called result
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source((item.price = -1))(); }
+
+=== CallExpression, member of a result
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source((item.price = -1)).own(); }
+
+=== NewExpression, chosen class
+want: value assigned to item.price
+export function f(item: Good, source: any): void { new ((item.price = -1), source)(); }
+
+=== NewExpression, key of the class
+want: value assigned to item.price
+export function f(item: Good, source: any): void { new source[(item.price = -1)](); }
+
+=== TaggedTemplateExpression, tag
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source[(item.price = -1)]`1`; }
+
+=== TaggedTemplateExpression, chosen tag
+want: value assigned to item.price
+export function f(item: Good, source: any): void { ((item.price = -1), source)`1`; }
+
+=== CallExpression, optional
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source?.own((item.price = -1)); }
+
+=== CallExpression, import
+want: value assigned to item.price
+export function f(item: Good, source: any): void { import(source((item.price = -1))); }
+
+=== NewExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { new source((item.price = -1)); }
+
+=== TaggedTemplateExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source`${(item.price = -1)}`; }
+
+=== TemplateExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { `${(item.price = -1)}`; }
+
+=== TemplateSpan
+want: value assigned to item.price
+export function f(item: Good, source: any): void { `${1} ${(item.price = -1)}`; }
+
+=== PropertyAccessExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { (item.price = -1).toFixed; }
+
+=== ElementAccessExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source[(item.price = -1)]; }
+
+=== ArrayLiteralExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { [1, (item.price = -1)]; }
+
+=== SpreadElement
+want: value assigned to item.price
+export function f(item: Good, source: any): void { [...source((item.price = -1))]; }
+
+=== SpreadElement, of a call
+want: value assigned to item.price
+export function f(item: Good, source: any): void { source(...source((item.price = -1))); }
+
+=== ObjectLiteralExpression
+want: value assigned to item.price
+export function f(item: Good, source: any): void { ({ run: (item.price = -1) }); }
+
+=== PropertyAssignment
+want: value assigned to item.price
+export function f(item: Good, source: any): void { ({ run: (item.price = -1) }); }
+
+=== ShorthandPropertyAssignment
+want: value assigned to item.price
+export function f(item: Good, source: any): void { let own: any; ({ own = (item.price = -1) } = source); own; }
+
+=== SpreadAssignment
+want: value assigned to item.price
+export function f(item: Good, source: any): void { ({ ...source((item.price = -1)) }); }
+
+=== JsxElement
+want: value assigned to item.price
+declare global { namespace JSX { interface IntrinsicElements { p: any } } }
+export function f(item: Good, source: any): void { <p>{(item.price = -1)}</p>; }
+
+=== JsxFragment
+want: value assigned to item.price
+declare global { namespace JSX { interface IntrinsicElements { p: any } } }
+export function f(item: Good, source: any): void { <>{(item.price = -1)}</>; }
+
+=== JsxOpeningElement
+want: value assigned to item.price
+declare global { namespace JSX { interface IntrinsicElements { p: any } } }
+export function f(item: Good, source: any): void { <p title={(item.price = -1)}></p>; }
+
+=== JsxSelfClosingElement
+want: value assigned to item.price
+declare global { namespace JSX { interface IntrinsicElements { p: any } } }
+export function f(item: Good, source: any): void { <p title={(item.price = -1)} />; }
+
+=== JsxAttributes
+want: value assigned to item.price
+declare global { namespace JSX { interface IntrinsicElements { p: any } } }
+export function f(item: Good, source: any): void { <p title={(item.price = -1)} />; }
+
+=== JsxAttribute
+want: value assigned to item.price
+declare global { namespace JSX { interface IntrinsicElements { p: any } } }
+export function f(item: Good, source: any): void { <p title={(item.price = -1)} />; }
+
+=== JsxSpreadAttribute
+want: value assigned to item.price
+declare global { namespace JSX { interface IntrinsicElements { p: any } } }
+export function f(item: Good, source: any): void { <p {...source((item.price = -1))} />; }
+
+=== JsxExpression
+want: value assigned to item.price
+declare global { namespace JSX { interface IntrinsicElements { p: any } } }
+export function f(item: Good, source: any): void { <p>{...source((item.price = -1))}</p>; }

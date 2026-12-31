@@ -140,18 +140,32 @@ func (prover *prover) unmodelledValue(node *shimast.Node) value {
 	prover.walk(node)
 	prover.implicitRun(node)
 
-	if node.Kind != shimast.KindThisKeyword {
+	switch {
+	case node.Kind == shimast.KindNewExpression, node.Kind == shimast.KindTaggedTemplateExpression, isClass(node):
+		prover.runsElsewhere(unseenRun())
+	case !runsNothing(node):
 		prover.nextEpoch()
-
-		return prover.opaqueOf(node, nodeText(prover.file, node))
+	default:
 	}
 
-	prover.nextOwnEpoch()
+	unmodelled := prover.opaqueOf(node, nodeText(prover.file, node))
+	if node.Kind == shimast.KindThisKeyword {
+		unmodelled.source = node
+	}
 
-	this := prover.opaqueOf(node, nodeText(prover.file, node))
-	this.source = node
+	return unmodelled
+}
 
-	return this
+// runsNothing reports whether an expression that the prover knows nothing about runs no
+// code besides that of its parts and of its conversions (implicitRuns): nothing changes.
+func runsNothing(node *shimast.Node) bool {
+	switch node.Kind {
+	case shimast.KindThisKeyword, shimast.KindSuperKeyword, shimast.KindVoidExpression, shimast.KindTypeOfExpression,
+		shimast.KindRegularExpressionLiteral, shimast.KindBigIntLiteral, shimast.KindMetaProperty:
+		return true
+	default:
+		return false
+	}
 }
 
 // expressionEvaluators evaluates each expression the prover models.
@@ -198,27 +212,58 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 	}
 }
 
-// deleteExpression evaluates delete object.name: the object changes without a
-// proof, so its facts are unknown from now on.
+// deleteExpression evaluates delete object.name. A literal has no field with the name
+// afterwards, as after a write of undefined. Another object can have a prototype whose field
+// shows, so its facts are unknown from now on.
 func (prover *prover) deleteExpression(node *shimast.Node) value {
 	operand := skipOuter(node.Expression())
-	if operand.Kind == shimast.KindPropertyAccessExpression || operand.Kind == shimast.KindElementAccessExpression {
-		object := prover.value(operand.Expression())
-
-		if operand.Kind == shimast.KindElementAccessExpression {
-			key := operand.AsElementAccessExpression().ArgumentExpression
-			prover.value(key)
-			prover.runsImplicitly(key, implicitRun{act: converts, value: key})
-		}
-
-		prover.exposeValue(object)
-	} else {
+	if !isMemberAccess(operand) {
 		prover.value(operand)
+		prover.nextEpoch()
+
+		return prover.opaqueOf(node, nodeText(prover.file, node))
 	}
 
-	prover.nextEpoch()
+	if isInChain(operand) {
+		prover.chain(operand, func(operand *shimast.Node) value {
+			prover.deleteUnknown(operand)
+
+			return unknownValue()
+		})
+
+		return prover.opaqueOf(node, nodeText(prover.file, node))
+	}
+
+	defer prover.forgetTarget(prover.evaluateTarget(operand))
+
+	object := prover.value(operand.Expression())
+
+	name, isKnown := prover.nameWritten(operand)
+	if isKnown && prover.isFollowedWrite(operand, object.object, name) && isPlainLiteral(object.object) {
+		prover.assignMember(operand, absentValue(), absentValue())
+
+		return prover.opaqueOf(node, nodeText(prover.file, node))
+	}
+
+	prover.deleteUnknown(operand)
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
+}
+
+// deleteUnknown evaluates the deletion of a member that can show another field afterwards:
+// nothing is known of the object from now on.
+func (prover *prover) deleteUnknown(operand *shimast.Node) {
+	object := prover.value(operand.Expression())
+	prover.recordChainStart(operand, object)
+
+	if operand.Kind == shimast.KindElementAccessExpression {
+		key := operand.AsElementAccessExpression().ArgumentExpression
+		prover.value(key)
+		prover.runsImplicitly(key, implicitRun{act: converts, value: key})
+	}
+
+	prover.exposeValue(object)
+	prover.nextEpoch()
 }
 
 func (prover *prover) numericLiteral(node *shimast.Node) value {
@@ -250,7 +295,7 @@ func (prover *prover) postfixUnary(node *shimast.Node) value {
 // model, so that the obligations and assignments inside it are not missed.
 func (prover *prover) walk(node *shimast.Node) {
 	node.ForEachChild(func(child *shimast.Node) bool {
-		if !shimast.IsFunctionLike(child) && child.Kind != shimast.KindClassExpression && !isTypeNode(child) {
+		if !shimast.IsFunctionLike(child) && !isTypeNode(child) {
 			prover.value(child)
 		}
 
@@ -276,6 +321,10 @@ func (prover *prover) readSymbol(identifier *shimast.Node, symbol *shimast.Symbo
 		return prover.opaqueOf(identifier, name+" (assigned in a nested function)")
 	}
 
+	if current, found := prover.readAsField(identifier, symbol); found {
+		return current
+	}
+
 	if current, found := prover.state.get(symbol); found && symbol != nil {
 		return current
 	}
@@ -288,11 +337,20 @@ func (prover *prover) readSymbol(identifier *shimast.Node, symbol *shimast.Symbo
 		return absentValue()
 	}
 
+	return prover.readOutside(identifier, symbol)
+}
+
+// readOutside reads a variable or a constant that the function does not declare.
+func (prover *prover) readOutside(identifier *shimast.Node, symbol *shimast.Symbol) value {
+	if prover.analyzer.canBeUnset(identifier, symbol) {
+		return prover.opaqueOf(identifier, identifier.Text()+outsideReason)
+	}
+
 	if constant := prover.analyzer.withoutAlias(symbol); constant != nil && isConstant(constant) {
 		return prover.outerConstant(identifier, constant)
 	}
 
-	return prover.opaqueOf(identifier, name+" (declared outside this function)")
+	return prover.outsideVariable(identifier, symbol)
 }
 
 // globalNumber is the value of the global NaN or Infinity of the standard

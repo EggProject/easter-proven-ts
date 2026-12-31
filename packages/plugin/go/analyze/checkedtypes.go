@@ -31,6 +31,10 @@ func unchecked() typeTrust { return typeTrust{checked: false, absent: true} }
 // from an annotated place has one: a parameter, a field, an element, a result,
 // and a constant that got its value from one.
 func (analyzer *Analyzer) checkedType(expression *shimast.Node) *shape {
+	if defaulted := analyzer.partWithDefault(expression); defaulted != nil {
+		return defaulted
+	}
+
 	written := analyzer.writtenType(expression)
 	if written == nil {
 		return nil
@@ -46,6 +50,45 @@ func (analyzer *Analyzer) checkedType(expression *shimast.Node) *shape {
 	default:
 		return withoutUndefined(written)
 	}
+}
+
+// partWithDefault is checkedType for a constant that a pattern gives a default value, which
+// stands in for undefined: one of two types, each of which was checked. It is nil for every
+// other expression.
+func (analyzer *Analyzer) partWithDefault(expression *shimast.Node) *shape {
+	element := analyzer.elementWithDefault(expression)
+	if element == nil {
+		return nil
+	}
+
+	around := element.Parent.Parent
+	if around.Kind != shimast.KindVariableDeclaration || !isConstantDeclaration(around) ||
+		!analyzer.trustOfDeclaration(around).checked {
+		return nil
+	}
+
+	part, standard := analyzer.readPartType(element), analyzer.checkedType(element.Initializer())
+	if part == nil || standard == nil {
+		return nil
+	}
+
+	return analyzer.unionOf([]*shape{withoutUndefined(part), standard})
+}
+
+// elementWithDefault is the element of a pattern with a default value that an expression names,
+// or nil.
+func (analyzer *Analyzer) elementWithDefault(expression *shimast.Node) *shimast.Node {
+	symbol := analyzer.valueSymbol(skipOuter(expression))
+	if symbol == nil || symbol.ValueDeclaration() == nil {
+		return nil
+	}
+
+	element := symbol.ValueDeclaration()
+	if element.Kind != shimast.KindBindingElement || element.Initializer() == nil {
+		return nil
+	}
+
+	return element
 }
 
 // checkedElements is the written type of the elements of a list that is
@@ -240,7 +283,17 @@ func (analyzer *Analyzer) trustOfDeclaration(declaration *shimast.Node) typeTrus
 	case declaration.Kind != shimast.KindVariableDeclaration:
 		return unchecked()
 	case declaration.Type() != nil:
-		return present()
+		// Another function can read a variable before its first value is assigned.
+		return typeTrust{checked: true, absent: !isConstantDeclaration(declaration) &&
+			declaration.Initializer() == nil && !isAmbient(declaration)}
+	default:
+		return analyzer.trustOfUntyped(declaration)
+	}
+}
+
+// trustOfUntyped is trustOfDeclaration for a variable without an annotation.
+func (analyzer *Analyzer) trustOfUntyped(declaration *shimast.Node) typeTrust {
+	switch {
 	case !isConstantDeclaration(declaration):
 		return unchecked()
 	case declaration.Initializer() != nil:

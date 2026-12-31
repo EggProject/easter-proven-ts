@@ -16,27 +16,15 @@
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for return value.sizes[] of copyStored"],
         "file": "src/cloned.ts",
-        "line": 21,
-        "contains": ["Contract not proven for return value.price of copyStored"]
+        "line": 21
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for return value.sizes[] of copyOfAPartStored"],
         "file": "src/cloned.ts",
-        "line": 21,
-        "contains": ["Contract not proven for return value.sizes of copyStored"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/cloned.ts",
-        "line": 27,
-        "contains": ["Contract not proven for return value.price of copyOfAPartStored."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/cloned.ts",
-        "line": 27,
-        "contains": ["Contract not proven for return value.sizes of copyOfAPartStored."]
+        "line": 27
       },
       {
         "code": "CP200",

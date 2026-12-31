@@ -591,12 +591,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
+        "contains": ["Contract not proven for return value.price of checked"],
         "file": "src/captured-indirectly-written.ts",
-        "line": 5,
-        "contains": [
-          "Contract violated: return value.price of checked can break PositiveOrZeroNumber"
-        ]
+        "line": 5
       },
       {
         "code": "CP200",
@@ -619,12 +617,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
+        "contains": ["Contract not proven for return value.price of checked"],
         "file": "src/captured-module-written.ts",
-        "line": 5,
-        "contains": [
-          "Contract violated: return value.price of checked can break PositiveOrZeroNumber"
-        ]
+        "line": 5
       },
       {
         "code": "CP200",
@@ -667,12 +663,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
+        "contains": ["Contract not proven for return value.price of checked"],
         "file": "src/captured-nested-written.ts",
-        "line": 5,
-        "contains": [
-          "Contract violated: return value.price of checked can break PositiveOrZeroNumber"
-        ]
+        "line": 5
       },
       {
         "code": "CP200",
@@ -817,6 +811,12 @@
         "file": "src/closure-then-assigned.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument item.price of run in use"],
+        "file": "src/closure-then-assigned.ts",
+        "line": 20
       },
       {
         "code": "CP403",
@@ -1079,6 +1079,14 @@
         "file": "src/constant-pattern-default.ts",
         "line": 9,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-pattern-default.ts",
+        "line": 14,
+        "contains": [
+          "Contract violated: value assigned to second.price in change can break PositiveOrZeroNumber"
+        ]
       },
       {
         "code": "CP200",
@@ -1535,6 +1543,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "contains": ["Contract not proven for parameter item.price of f when it calls Local"],
+        "file": "src/extends-clause.ts",
+        "line": 14
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for parameter item.price of f when it returns"],
+        "file": "src/extends-clause.ts",
+        "line": 14
+      },
+      {
         "code": "CP401",
         "file": "src/extends-clause.ts",
         "line": 19,
@@ -1757,6 +1777,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/generator-next-direct.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of g"]
+      },
+      {
         "code": "CP401",
         "file": "src/generator-next-direct.ts",
         "line": 17,
@@ -1777,6 +1803,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/generator-next.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of g"]
+      },
+      {
         "code": "CP401",
         "file": "src/generator-next.ts",
         "line": 20,
@@ -1795,6 +1827,12 @@
         "file": "src/generator-value.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator-value.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of g"]
       },
       {
         "code": "CP100",
@@ -2373,6 +2411,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of f"],
+        "file": "src/module-alias.ts",
+        "line": 19
+      },
+      {
         "code": "CP200",
         "file": "src/module-alias.ts",
         "line": 22,
@@ -2475,10 +2519,10 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of use"],
         "file": "src/narrowed-to-another-class.ts",
-        "line": 22,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "line": 22
       },
       {
         "code": "CP100",
@@ -2681,6 +2725,12 @@
         "file": "src/outer-variable-by-array-pattern.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: value assigned to kept in store"],
+        "file": "src/outer-variable-by-array-pattern.ts",
+        "line": 10
       },
       {
         "code": "CP401",
@@ -2995,6 +3045,12 @@
         "file": "src/pattern-default.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for value assigned to kept in use"],
+        "file": "src/pattern-default.ts",
+        "line": 15
       },
       {
         "code": "CP401",
@@ -3457,6 +3513,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of f"],
+        "file": "src/report-closure-alias.ts",
+        "line": 18
+      },
+      {
         "code": "CP403",
         "file": "src/report-closure-alias.ts",
         "line": 25,
@@ -3489,12 +3551,6 @@
         "file": "src/report-coalesce.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/report-coalesce.ts",
-        "line": 18,
-        "contains": ["Contract not proven for value assigned to c in use"]
       },
       {
         "code": "CP200",
@@ -3705,6 +3761,12 @@
         ]
       },
       {
+        "code": "CP200",
+        "contains": ["Contract not proven for value assigned to kept.item in (anonymous function)"],
+        "file": "src/shorthand-captured-stored.ts",
+        "line": 16
+      },
+      {
         "code": "CP403",
         "file": "src/shorthand-captured-stored.ts",
         "line": 18,
@@ -3799,6 +3861,12 @@
         "file": "src/shorthand-stored.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument item.price of run in use"],
+        "file": "src/shorthand-stored.ts",
+        "line": 21
       },
       {
         "code": "CP403",
@@ -4345,12 +4413,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "file": "src/weaker-override-part.ts",
-        "line": 27,
-        "contains": ["Contract not proven for argument item.price of t.step in use"]
-      },
-      {
         "code": "CP401",
         "file": "src/weaker-override-part.ts",
         "line": 28,
@@ -4727,32 +4789,6 @@
         "file": "src/writer-pattern.ts",
         "line": 20,
         "contains": ["Contract not proven for return value of use"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/generator-next-direct.ts",
-        "line": 8,
-        "contains": ["Contract not proven for return value of g"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/generator-next.ts",
-        "line": 8,
-        "contains": ["Contract not proven for return value of g"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/generator-value.ts",
-        "line": 8,
-        "contains": ["Contract not proven for return value of g"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/constant-pattern-default.ts",
-        "line": 14,
-        "contains": [
-          "Contract violated: value assigned to second.price in change can break PositiveOrZeroNumber"
-        ]
       },
       {
         "code": "CP200",

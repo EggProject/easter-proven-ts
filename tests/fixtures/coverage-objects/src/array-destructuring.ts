@@ -8,3 +8,7 @@ export function firstWrong(prices: readonly PositiveOrZeroNumber[]): PositiveOrZ
   const [, price] = prices;
   return price === undefined ? -1 : price;
 }
+export function absentWrong(prices: readonly number[]): PositiveOrZeroNumber {
+  const [first] = prices;
+  return first === undefined ? -1 : 1;
+}

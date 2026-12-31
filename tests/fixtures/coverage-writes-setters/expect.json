@@ -1,0 +1,31 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of changed"],
+        "file": "src/setter-side-effect.ts",
+        "line": 11
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument product of lower in lowered"],
+        "file": "src/setter-under-weaker-type.ts",
+        "line": 21
+      },
+      {
+        "code": "CP200",
+        "file": "src/setter-of-a-literal.ts",
+        "line": 33,
+        "contains": ["Contract not proven for initial value of variable priced in loweredWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/setter-of-a-literal.ts",
+        "line": 47,
+        "contains": ["Contract not proven for initial value of variable priced in staticWrong"]
+      }
+    ]
+  }
+}

@@ -1,0 +1,62 @@
+=== ns exported let changed outside
+want: Contract violated: initial value of variable first in module top level
+namespace Prices { export let low: number = 1; export const change = (): void => { }; other(); export const first: PositiveOrZeroNumber = low; }
+function other(): void { Prices.low = -1; }
+
+=== ns exported let ok
+namespace Prices { export let low: PositiveOrZeroNumber = 1; other(); export const first: PositiveOrZeroNumber = low; }
+function other(): void { Prices.low = 2; }
+
+=== ns outside write bad
+want: Contract violated: value assigned to Prices.low in other
+namespace Prices { export let low: PositiveOrZeroNumber = 1; }
+export function other(): void { Prices.low = -1; }
+
+=== ns read outside bad
+want: Contract not proven for return value of other
+namespace Prices { export let low: number = 1; }
+export function other(): PositiveOrZeroNumber { return Prices.low; }
+
+=== ns inner let ok
+namespace Prices { let low: number = 1; low = 2; export const first: PositiveOrZeroNumber = low; }
+export const x: number = Prices.first;
+
+=== ns merged change
+want: Contract violated: initial value of variable first in module top level
+namespace Prices { export let low: number = 1; }
+namespace Prices { low = -1; export const first: PositiveOrZeroNumber = low; }
+
+=== ns let direct
+want: Contract violated: initial value of variable first in module top level
+namespace Prices { export let low: number = 1; Prices.low = -1; export const first: PositiveOrZeroNumber = low; }
+
+=== ns nested let
+want: Contract violated: initial value of variable first in module top level
+namespace Outer { export namespace Prices { export let low: number = 1; Outer.Prices.low = -1; export const first: PositiveOrZeroNumber = low; } }
+
+=== ns object let
+want: Contract not proven for initial value of variable first in module top level
+namespace Prices { export let box: { low: number } = { low: 1 }; Prices.box = { low: -1 }; export const first: PositiveOrZeroNumber = box.low; }
+
+=== ns taken weaker
+want: Contract not proven for initial value of variable first in module top level
+namespace Prices { export let low: PositiveOrZeroNumber = 1; weaken(Prices); export const first: PositiveOrZeroNumber = low; }
+function weaken(prices: { low: number }): void { prices.low = -1; }
+
+=== ns taken weaker element
+want: Contract violated: value assigned to Prices["low" as string as "low"] in module top level
+namespace Prices { export let low: PositiveOrZeroNumber = 1; Prices["low" as string as "low"] = -1; export const first: PositiveOrZeroNumber = low; }
+
+=== ns list pushed outside
+want: Contract not proven for initial value of variable first in module top level
+namespace Prices { export const list: number[] = []; other(); export const first: PositiveOrZeroNumber = list.length === 0 ? 1 : -1; }
+function other(): void { Prices.list.push(-1); }
+
+=== ns increment outside
+want: Contract violated: initial value of variable first in module top level
+namespace Prices { export let low: number = 0; other(); export const first: PositiveOrZeroNumber = low; }
+function other(): void { Prices.low--; }
+
+=== ns no outside write ok
+namespace Prices { export let low: number = 0; low = 5; export const first: PositiveOrZeroNumber = low; }
+export function read(): number { return Prices.low; }

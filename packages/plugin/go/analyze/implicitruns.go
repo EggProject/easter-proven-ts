@@ -274,7 +274,13 @@ func (prover *prover) runsImplicitly(node *shimast.Node, run implicitRun) {
 	}
 
 	prover.obligateBorrowedDuring(node, nodeText(prover.file, node), effects)
-	prover.nextEpoch()
+
+	if run.act == readsMember {
+		// A getter that the object has from its prototype gets the object itself.
+		prover.startsRun(prover.epoch, prover.runOfImplicit(run))
+	} else {
+		prover.runsElsewhere(prover.runOfImplicit(run))
+	}
 }
 
 // implicitName evaluates a computed name, which is converted to a key before the
@@ -292,6 +298,6 @@ func (prover *prover) implicitName(name *shimast.Node) {
 func (prover *prover) patternRun(pattern *shimast.Node) {
 	if prover.analyzer.ownership && prover.analyzer.patternRuns(pattern) {
 		prover.obligateBorrowedDuring(pattern, nodeText(prover.file, pattern), nil)
-		prover.nextEpoch()
+		prover.runsElsewhere(unseenRun())
 	}
 }

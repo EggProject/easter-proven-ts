@@ -88,7 +88,7 @@ export function f({ a = make(1), b }: { a?: number; b: { c?: number } }, d: unkn
 export function f({ a = { price: 1 }, b = [] }: { a?: Good; b?: Good[] } = {}): number { const all = (): number => a.price + b.length; return all(); }
 
 === captured member list index
-want: Contract not proven for variable all.list of i when it returns
+want: Contract not proven for variable all.list[] of i when it returns
 function keep(g: { price: number }): void { g.price = -1; }
 export function f(g: Good): void { const all = { list: [g] }; const i = (): void => { keep(all.list[0]!); }; i(); }
 

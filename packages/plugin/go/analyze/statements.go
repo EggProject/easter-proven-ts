@@ -46,6 +46,7 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 		shimast.KindImportDeclaration:       noEffect,
 		shimast.KindImportEqualsDeclaration: noEffect,
 		shimast.KindDebuggerStatement:       noEffect,
+		shimast.KindModuleDeclaration:       prover.executeNamespace,
 		shimast.KindBreakStatement:          stops,
 		shimast.KindContinueStatement:       stops,
 		shimast.KindReturnStatement: func(statement *shimast.Node) bool {
@@ -97,14 +98,31 @@ func (prover *prover) executeBlock(block *shimast.Node) bool {
 	return stopped
 }
 
+// executeNamespace executes the statements of a namespace, which run once, where it is
+// written. One that only says what other code has, declare global, runs nothing.
+func (prover *prover) executeNamespace(namespace *shimast.Node) bool {
+	body := namespace.AsModuleDeclaration().Body
+
+	switch {
+	case body == nil || isAmbient(namespace):
+		return false
+	case body.Kind == shimast.KindModuleDeclaration:
+		// namespace Shop.Prices
+		return prover.executeNamespace(body)
+	default:
+		return prover.executeStatements(body.AsModuleBlock().Statements.Nodes)
+	}
+}
+
 func (prover *prover) executeIf(statement *shimast.IfStatement) bool {
 	condition := prover.condition(statement.Expression)
-	before, path := prover.state.copied(), prover.path
+	start, path := prover.branching(), prover.path
 	prover.path = appendTerm(path, condition)
 	exposed := len(prover.exposures)
 	thenStopped := prover.executeStatement(statement.ThenStatement)
-	thenState := prover.state
-	prover.state, prover.path = before.copied(), appendTerm(path, smt.Not(condition))
+	thenEnd := prover.here()
+	prover.startFrom(start)
+	prover.path = appendTerm(path, smt.Not(condition))
 
 	elseStopped := false
 
@@ -115,19 +133,19 @@ func (prover *prover) executeIf(statement *shimast.IfStatement) bool {
 		exposeAgain(taken)
 	}
 
-	elseState := prover.state
-
 	switch {
 	case thenStopped && elseStopped:
 		prover.path = path
 
 		return true
 	case thenStopped:
-		prover.state, prover.path = elseState, appendTerm(path, smt.Not(condition))
+		prover.path = appendTerm(path, smt.Not(condition))
 	case elseStopped:
-		prover.state, prover.path = thenState, appendTerm(path, condition)
+		prover.continueFrom(thenEnd)
+		prover.path = appendTerm(path, condition)
 	default:
-		prover.state, prover.path = mergeState(condition, thenState, elseState), path
+		prover.joinPaths(condition, thenEnd, prover.here())
+		prover.path = path
 	}
 
 	return false
@@ -138,28 +156,30 @@ func (prover *prover) executeIf(statement *shimast.IfStatement) bool {
 // from any point. A finally block runs with everything assigned anywhere in
 // the statement unknown.
 func (prover *prover) executeTry(statement *shimast.TryStatement) bool {
-	before, path := prover.state.copied(), prover.path
+	start, path, newest := prover.branching(), prover.path, prover.newestEpoch
 	tryStopped := prover.executeBlock(statement.TryBlock)
-	tried := branch{state: prover.state, stopped: tryStopped}
+	tried := branch{end: prover.here(), stopped: tryStopped}
 	stopped := tryStopped
 
 	if statement.CatchClause != nil {
-		prover.state, prover.path = before.copied(), path
+		prover.startFrom(start)
+		prover.path = path
+		prover.forgetSince(start.epoch, newest)
 		stopped = prover.executeCatch(statement, tried)
 	}
 
 	prover.path = path
 	if statement.FinallyBlock != nil {
-		return prover.executeFinally(statement, before) || stopped
+		return prover.executeFinally(statement, start, newest) || stopped
 	}
 
 	return stopped
 }
 
-// branch is where a block of statements left the bindings, and whether every
-// path through it stopped.
+// branch is where a block of statements ended, and whether every path through
+// it stopped.
 type branch struct {
-	state   *sharedMap[*shimast.Symbol, value]
+	end     pathEnd
 	stopped bool
 }
 
@@ -168,18 +188,24 @@ type branch struct {
 // block, and reports whether both stopped.
 func (prover *prover) executeCatch(statement *shimast.TryStatement, tried branch) bool {
 	prover.havoc(statement.TryBlock, "assigned in a try block")
+
+	if caught := statement.CatchClause.AsCatchClause().VariableDeclaration; caught != nil &&
+		caught.Name().Kind != shimast.KindIdentifier {
+		prover.declarePattern(caught.AsVariableDeclaration(), unknownValue())
+	}
+
 	catchStopped := prover.executeBlock(statement.CatchClause.AsCatchClause().Block)
-	caught := branch{state: prover.state, stopped: catchStopped}
+	caught := branch{end: prover.here(), stopped: catchStopped}
 
 	switch {
 	case tried.stopped && caught.stopped:
 	case tried.stopped:
-		prover.state = caught.state
+		prover.continueFrom(caught.end)
 	case caught.stopped:
-		prover.state = tried.state
+		prover.continueFrom(tried.end)
 	default:
 		threw := prover.opaqueValue(smt.Boolean, "whether the try block threw")
-		prover.state = mergeState(threw.term, caught.state, tried.state)
+		prover.joinPaths(threw.term, caught.end, tried.end)
 	}
 
 	return tried.stopped && caught.stopped
@@ -189,16 +215,20 @@ func (prover *prover) executeCatch(statement *shimast.TryStatement, tried branch
 // the try statement unknown, and reports whether every path through it
 // stopped. Otherwise the state after the try statement is the state before
 // the finally block, without what the finally block assigns.
-func (prover *prover) executeFinally(statement *shimast.TryStatement, before *sharedMap[*shimast.Symbol, value]) bool {
-	after := prover.state
-	prover.state = before.copied()
+func (prover *prover) executeFinally(statement *shimast.TryStatement, start pathEnd, newest int) bool {
+	after := prover.here()
+	prover.startFrom(start)
+	prover.forgetSince(start.epoch, newest)
 	prover.havoc(statement.AsNode(), "assigned in a try statement")
 
+	newest = prover.newestEpoch
 	if prover.executeBlock(statement.FinallyBlock) {
 		return true
 	}
 
-	prover.state = after
+	// The finally block ran after what the try and the catch block wrote.
+	prover.continueFrom(after)
+	prover.forgetSince(after.epoch, newest)
 	prover.havoc(statement.FinallyBlock, "assigned in a finally block")
 
 	return false
@@ -261,12 +291,18 @@ func (prover *prover) executeUnknownBecause(statement *shimast.Node, why string)
 	}
 }
 
-// executeParts runs every part of a statement from the state before it.
+// executeParts runs every part of a statement from the state before it. What
+// the part before did to an object can have happened or not.
 func (prover *prover) executeParts(statement *shimast.Node, why string) {
-	before, path := prover.state.copied(), prover.path
+	start, path, newest := prover.branching(), prover.path, prover.newestEpoch
+	begin := func() {
+		prover.startFrom(start)
+		prover.path = path
+		prover.forgetSince(start.epoch, newest)
+	}
 
 	statement.ForEachChild(func(child *shimast.Node) bool {
-		prover.state, prover.path = before.copied(), path
+		begin()
 
 		switch {
 		case child.Kind == shimast.KindVariableDeclarationList:
@@ -274,7 +310,7 @@ func (prover *prover) executeParts(statement *shimast.Node, why string) {
 			// The value it gets is known behind the expression the loop runs over.
 		case child.Kind == shimast.KindCaseBlock:
 			for _, clause := range child.AsCaseBlock().Clauses.Nodes {
-				prover.state, prover.path = before.copied(), path
+				begin()
 				clause.ForEachChild(prover.executePart)
 			}
 		case iteratesOver(statement, child):
@@ -288,7 +324,7 @@ func (prover *prover) executeParts(statement *shimast.Node, why string) {
 		return false
 	})
 
-	prover.state, prover.path = before, path
+	begin()
 }
 
 // iteratesOver reports whether part is the expression a for...in or for...of

@@ -23,11 +23,6 @@ export function byDefineProperties(): number {
   Object.defineProperties(item, { price: { value: -1 } });
   return item.price;
 }
-export function byAPrototype(): number {
-  const offer: { readonly discount?: PositiveOrZeroNumber } = {};
-  Object.setPrototypeOf(offer, { discount: -1 });
-  return offer.discount === undefined ? 0 : offer.discount;
-}
 export function byReflectDefineProperty(): number {
   const item: Item = { price: 1 };
   Reflect.defineProperty(item, "price", { value: -1 });

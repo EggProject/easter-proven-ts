@@ -130,6 +130,7 @@ func (analyzer *Analyzer) isAnalysed(declared *shape) bool {
 // every number, string or boolean with a library contract.
 func (prover *prover) obligateShape(declared *shape, stored value, where place) {
 	prover.exposeTo(declared, stored)
+	prover.obligateSetters(declared, stored, where)
 
 	if !where.written || stored.source == nil || !prover.keepsWritten(declared, stored.source, stored) {
 		prover.obligateParts(declared, stored, where)
@@ -623,7 +624,27 @@ func (prover *prover) obligateField(declaredField *field, object *objectValue, w
 	}
 
 	fieldValue := prover.readField(object, declaredField.name, nil)
+	if object.merged != nil && !fieldValue.isKnown() {
+		prover.obligateChoices(declaredField, object, where)
+
+		return
+	}
+
 	prover.obligateShape(declaredField.shape, fieldValue, where.at("."+declaredField.name, nil, declaredField.optional))
+}
+
+// obligateChoices is obligateField for each of the objects that conditions choose from: two
+// arrays, for example, have no value in common.
+func (prover *prover) obligateChoices(declaredField *field, object *objectValue, where place) {
+	path := prover.path
+
+	for _, choice := range object.choices() {
+		isChosen := object.when(func(other *objectValue) smt.Term { return smt.BooleanLiteral(other == choice) })
+		prover.path = appendTerm(path, isChosen)
+		prover.obligateField(declaredField, choice, where)
+	}
+
+	prover.path = path
 }
 
 // holdsInferred reports whether an object has a field without an annotation already with the

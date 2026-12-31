@@ -38,7 +38,7 @@ want: return value of f can break
 interface P { p: number } export function f(a: readonly P[], b: readonly P[]): PositiveOrZeroNumber { const q: readonly P[] = [...a, ...b]; if (q.every((x: P): boolean => x.p >= 0 && Number.isFinite(x.p))) { for (const x of a) { x.p = -1; } for (const x of a) { return x.p; } } return 0; }
 
 === a spread list grows before the condition
-want: return value of f can break
+want: Contract not proven for return value of f
 export function f(a: number[], b: readonly number[], c: { m: number }): PositiveOrZeroNumber { const q: readonly number[] = [...a, ...b]; a.push(-1); if (q.every((x: number): boolean => x >= 0 && Number.isFinite(x))) { for (const x of a) { return x; } } return 0; }
 
 === the condition of every element reads a field that is written later

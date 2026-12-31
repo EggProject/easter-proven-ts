@@ -185,7 +185,12 @@ func (analyzer *Analyzer) scanScope(scope []*shimast.Node) scopeNames {
 	}
 
 	for _, node := range scope {
-		if node != nil {
+		switch {
+		case node == nil:
+		case isFieldValue(node):
+			// The scope is the initial value itself.
+			names.scanOwn(node)
+		default:
 			names.scan(node)
 		}
 
@@ -244,13 +249,21 @@ func (names scopeNames) scanOwn(node *shimast.Node) {
 }
 
 // scan scans a node as code of the scope, or as nested code when it is a
-// function or a class static block.
+// function, a class static block or the initial value of a field.
 func (names scopeNames) scan(node *shimast.Node) {
-	if shimast.IsFunctionLike(node) && !names.inlined(node) || node.Kind == shimast.KindClassStaticBlockDeclaration {
+	if shimast.IsFunctionLike(node) && !names.inlined(node) ||
+		node.Kind == shimast.KindClassStaticBlockDeclaration || isFieldValue(node) {
 		names.scanNested(node)
 	} else {
 		names.scanOwn(node)
 	}
+}
+
+// isFieldValue reports whether a node is the initial value of a field, which has a proof of
+// its own: it runs where an object is made, or with the class for a static field.
+func isFieldValue(node *shimast.Node) bool {
+	return node.Parent != nil && node.Parent.Kind == shimast.KindPropertyDeclaration &&
+		node.Parent.Initializer() == node
 }
 
 // scanNested scans code in a nested function or class static block: the

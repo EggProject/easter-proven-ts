@@ -286,6 +286,7 @@ func (reader *groupReader) throwStatement(node *shimast.Node) {
 
 func (reader *groupReader) catchClause(node *shimast.Node) {
 	if variable := node.AsCatchClause().VariableDeclaration; variable != nil {
+		reader.catches = append(reader.catches, node)
 		reader.bind(variable.Name(), reader.outside)
 
 		for _, name := range boundNames(variable.Name()) {

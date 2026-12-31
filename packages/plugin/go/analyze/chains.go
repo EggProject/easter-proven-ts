@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -43,19 +45,35 @@ func isWholeChain(node *shimast.Node) bool {
 	return !isInChain(parent) || isChainStart(parent) || parent.Expression() != node
 }
 
+// chainStop is a ?. at which a chain can end.
+type chainStop struct {
+	// before is what holds when it ends there: nothing behind the ?. ran.
+	before pathEnd
+	// condition says when it ends there: the value before the ?. is undefined or null.
+	condition smt.Term
+}
+
 // chain evaluates an optional chain. When the value before a ?. is undefined or
 // null, the rest of the chain does not run and the whole chain is undefined
-// (ECMAScript, Optional Chains), whatever the type of its last part says.
+// (ECMAScript, Optional Chains), whatever the type of its last part says. So what
+// the rest assigns is assigned only in the other case.
 func (prover *prover) chain(node *shimast.Node, evaluate func(node *shimast.Node) value) value {
-	outer := prover.chainStops
+	outer, path := prover.chainStops, prover.path
 	prover.chainStops = nil
 
 	result := evaluate(node)
 	stops := prover.chainStops
-	prover.chainStops = outer
+	prover.chainStops, prover.path = outer, path
+
+	conditions := make([]smt.Term, len(stops))
+
+	for index, stop := range slices.Backward(stops) {
+		prover.joinPaths(smt.Not(stop.condition), prover.here(), stop.before)
+		conditions[index] = stop.condition
+	}
 
 	if len(stops) > settings.EmptyLength && result.isKnown() {
-		return result.withAbsent(smt.Or(stops...))
+		return result.withAbsent(smt.Or(conditions...))
 	}
 
 	return result
@@ -69,11 +87,19 @@ func (prover *prover) recordChainStart(node *shimast.Node, start value) {
 	}
 
 	if start.mayBeAbsent() {
-		prover.chainStops = append(prover.chainStops, *start.absent)
+		prover.stopChain(*start.absent)
+		prover.path = appendTerm(prover.path, smt.Not(*start.absent))
 	}
 
 	if !start.isKnown() {
+		// The rest is proven for both cases: an unknown condition would make each disproof doubtful.
 		label := nodeText(prover.file, node) + " (whether the chain stops at ?.)"
-		prover.chainStops = append(prover.chainStops, prover.opaqueValue(smt.Boolean, label).term)
+		prover.stopChain(prover.opaqueValue(smt.Boolean, label).term)
 	}
+}
+
+// stopChain records that the chain ends here under a condition, and goes on with the case in
+// which it does not.
+func (prover *prover) stopChain(condition smt.Term) {
+	prover.chainStops = append(prover.chainStops, chainStop{before: prover.branching(), condition: condition})
 }

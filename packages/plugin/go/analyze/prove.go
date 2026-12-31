@@ -56,9 +56,17 @@ type prover struct {
 	volatile       map[string]bool
 	escaping       map[string]bool
 	outerConstants map[*shimast.Symbol]value
-	declared       map[*shimast.Symbol]*shape
-	state          *sharedMap[*shimast.Symbol, value]
-	statements     map[shimast.Kind]func(statement *shimast.Node) bool
+	// changes are the epochs that differ from an earlier one only in what is noted there.
+	changes map[int]*epochChange
+	// madeNames remembers which names are those of objects that only they name (madeHere).
+	madeNames map[*shimast.Symbol]bool
+	// localNames remembers which variables only their own function names (isLocalName).
+	localNames map[holderName]bool
+	// outside is what the function knows about variables that it does not declare.
+	outside    *sharedMap[*shimast.Symbol, value]
+	declared   map[*shimast.Symbol]*shape
+	state      *sharedMap[*shimast.Symbol, value]
+	statements map[shimast.Kind]func(statement *shimast.Node) bool
 	// objectTypes are the declared types of the objects whose fields are accessed.
 	objectTypes map[*shimast.Node]*shape
 	// resolving are the expressions whose type objectType is working out.
@@ -111,9 +119,8 @@ type prover struct {
 	borrowed []borrowedValue
 	// followed are the names whose values are not known.
 	followed []*followedName
-	// chainStops are the conditions under which the optional chain being
-	// evaluated stops at one of its ?.
-	chainStops []smt.Term
+	// chainStops are the ?. at which the optional chain being evaluated can stop.
+	chainStops []chainStop
 	fresh      int
 	// carryingLoops is the number of loops around the current place that need an invariant.
 	carryingLoops int
@@ -165,7 +172,7 @@ func (analyzer *Analyzer) newProver(
 		name:           name,
 		state:          newSharedMap[*shimast.Symbol, value](),
 		declared:       map[*shimast.Symbol]*shape{},
-		outerConstants: map[*shimast.Symbol]value{},
+		outerConstants: map[*shimast.Symbol]value{}, outside: newSharedMap[*shimast.Symbol, value](),
 		volatile:       names.volatile,
 		unstable:       names.unstable,
 		escaping:       names.escaping,
@@ -176,30 +183,30 @@ func (analyzer *Analyzer) newProver(
 		obligations:    nil,
 		opaque:         nil,
 		observe:        nil,
-		hypothesisText: nil,
-		hypotheses:     nil,
-		definitions:    map[int]bool{},
-		guarded:        nil,
-		lengths:        nil,
-		results:        map[string]value{},
-		assigned:       namesAssignedAnywhere(code),
-		bigIntegers:    map[*shimast.Symbol]string{},
-		path:           nil,
-		fresh:          noVariables,
-		epoch:          firstEpoch,
-		newestEpoch:    firstEpoch,
-		past:           false,
-		present:        firstEpoch,
-		obligating:     map[obligatedObject]bool{},
-		expressions:    nil,
-		statements:     nil,
-		loops:          nil,
-		borrowed:       nil,
-		followed:       nil,
-		lending:        nil,
-		lendingSources: nil,
-		exposures:      nil,
-		chainStops:     nil,
+		hypothesisText: nil, hypotheses: nil,
+		definitions: map[int]bool{},
+		guarded:     nil,
+		lengths:     nil,
+		results:     map[string]value{},
+		assigned:    namesAssignedAnywhere(code),
+		bigIntegers: map[*shimast.Symbol]string{},
+		path:        nil,
+		fresh:       noVariables,
+		epoch:       firstEpoch,
+		newestEpoch: firstEpoch,
+		changes:     map[int]*epochChange{},
+		madeNames:   map[*shimast.Symbol]bool{},
+		localNames:  map[holderName]bool{},
+		past:        false,
+		present:     firstEpoch,
+		obligating:  map[obligatedObject]bool{},
+		expressions: nil,
+		statements:  nil,
+		loops:       nil,
+		borrowed:    nil, followed: nil,
+		lending: nil, lendingSources: nil,
+		exposures:  nil,
+		chainStops: nil,
 
 		passingToLibrary: false, exposedAround: nil, exposedSources: nil, exposing: nil, exposedObjects: nil,
 		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch, loosenings: notLoosened,
@@ -397,7 +404,7 @@ func (prover *prover) bindNamedParameter(parameter, name *shimast.Node) {
 		return
 	}
 
-	prover.obligateDefault(declaration.Initializer, declared, name.Text())
+	prover.obligateDefault(declaration.Initializer, declared, "parameter "+name.Text())
 
 	if declaration.QuestionToken != nil {
 		return
@@ -439,7 +446,7 @@ func (prover *prover) recordBorrowed(name string, declared *shape, bound value) 
 }
 
 // obligateDefault records the obligations of the default value of a parameter,
-// or of a name in the pattern of one.
+// or of a name in a pattern.
 func (prover *prover) obligateDefault(fallback *shimast.Node, declared *shape, name string) {
 	if fallback == nil {
 		return
@@ -447,7 +454,7 @@ func (prover *prover) obligateDefault(fallback *shimast.Node, declared *shape, n
 
 	prover.obligateShape(declared, prover.value(fallback), place{
 		node:      fallback,
-		target:    target("default value of parameter "+name, "", "defaults to", ""),
+		target:    target("default value of "+name, "", "defaults to", ""),
 		path:      "",
 		condition: nil,
 		optional:  false,

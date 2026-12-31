@@ -77,7 +77,7 @@ interface Goods { price: PositiveOrZeroNumber }
 export function f(): PositiveOrZeroNumber[] | null { return [1, 2]; }
 
 === an object held under a weaker type with null
-want: Contract not proven for parameter b.price of f
+want: Contract violated: parameter b.price of f
 interface Goods { price: PositiveOrZeroNumber }
 export function f(b: Goods): void { const a: { price: number } | null = b; if (a) { a.price = -1; } }
 

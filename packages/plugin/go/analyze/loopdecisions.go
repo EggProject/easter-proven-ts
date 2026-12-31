@@ -131,7 +131,7 @@ func (analyzer *Analyzer) decideAfterLoops(prover *prover, current *obligation, 
 
 	tried.unrolled = "bounded unrolling is used only for an obligation that depends on one loop"
 	if len(loops) == singleArgument {
-		counterexample := prover.unrolledCounterexample(loops[settings.FirstElement], current, &tried)
+		counterexample := prover.loopCounterexample(loops[settings.FirstElement], current, &tried)
 		if counterexample != "" {
 			analyzer.reportLoopCounterexample(prover, current, counterexample)
 
@@ -199,7 +199,8 @@ func (analyzer *Analyzer) reportLoopCounterexample(prover *prover, current *obli
 // over the boolean abstraction of the loop: the relation takes the boolean
 // state and the truth of each candidate, never a number, because over
 // Float64 state the pinned z3 answers unknown. It returns "" when the
-// obligation is proven, and otherwise what Spacer answered.
+// obligation is proven, and otherwise what Spacer answered. The invariant says
+// nothing about a run that does not reach the loop, so that is asked on its own.
 func (prover *prover) spacer(current *loop, obligation *obligation) string {
 	query := prover.hornQuery(current, obligation)
 
@@ -208,8 +209,10 @@ func (prover *prover) spacer(current *loop, obligation *obligation) string {
 	switch {
 	case solveError != nil:
 		return "failed: " + solveError.Error()
-	case result.Status == smt.Proved:
+	case result.Status == smt.Proved && prover.holdsWithout(current, obligation):
 		return ""
+	case result.Status == smt.Proved:
+		return "proved it only for a run that reaches the loop"
 	case result.Status == smt.Disproved:
 		return "derived false: no invariant over these candidates and the boolean state proves it"
 	default:
