@@ -163,7 +163,9 @@
         "$TURBO_ROOT$/tests/go-virtual-project/**",
         "$TURBO_ROOT$/tests/library-runs/programs.json",
         "$TURBO_ROOT$/tests/package.json",
-        "$TURBO_ROOT$/tests/wrong-programs/programs.json"
+        "$TURBO_ROOT$/tests/wrong-programs/programs.json",
+        "$TURBO_ROOT$/{jsconfig,tsconfig}.json",
+        "$TURBO_ROOT$/tests/{jsconfig,tsconfig}.json"
       ],
       "outputLogs": "new-only"
     },
