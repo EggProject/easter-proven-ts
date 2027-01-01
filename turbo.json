@@ -636,8 +636,7 @@
         "!examples/**/{next-env.d.ts,*.tsbuildinfo}",
         "examples/{package.json,pnpm-workspace.yaml}",
         "examples/*/example.json",
-        "packages/types/**",
-        "!packages/types/LICENSE",
+        "packages/types/{binding.gyp,index.d.mts,internal.d.ts,internal.ts,internal.tsx,package.json}",
         "tests/{brittleness,example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"
@@ -692,8 +691,9 @@
         "{.postcssrc,postcss.config}.*",
         "examples/{.postcssrc,postcss.config}",
         "examples/{.postcssrc,postcss.config}.*",
-        "packages/types/**",
-        "!packages/types/LICENSE",
+        "packages/types/*.{mts,ts}",
+        "!packages/types/index.d.ts",
+        "packages/types/{binding.gyp,internal.tsx,package.json}",
         "tests/{brittleness,example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"

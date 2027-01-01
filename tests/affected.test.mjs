@@ -74,9 +74,7 @@ const cases = [
     file: "packages/types/index.d.ts",
     selects: [
       "examples:nextjs",
-      "examples:node-cli",
       "examples:react-vite",
-      "examples:vanilla-vite",
       "fixtures ",
       "go:analyze",
       "go:predicate",
