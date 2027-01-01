@@ -71,7 +71,7 @@ func (prover *prover) isUndefined(argument *shimast.Node) bool {
 // passedFor are the arguments of a call that a parameter can get: those from a spread on
 // when one stands before it.
 func passedFor(call, parameter *shimast.Node, index int) []*shimast.Node {
-	arguments := call.Arguments()
+	arguments := argumentsOf(call)
 
 	if spread := slices.IndexFunc(arguments, isSpread); spread != notFound && spread <= index {
 		return arguments[spread:]
@@ -298,14 +298,14 @@ func (analyzer *Analyzer) collectedLike(written *shimast.Node, passed *shape) ([
 		return nil, false
 	}
 
-	switch symbol.Name() {
-	case "Iterable", "ArrayLike":
+	switch {
+	case isReadAsList(symbol.Name()):
 		element := analyzer.elementOf(passed)
 
 		return []*shape{element}, element != nil
-	case setTypeName, readonlySetTypeName:
+	case symbol.Name() == setTypeName, symbol.Name() == readonlySetTypeName:
 		return passed.members, passed.kind == shapeSet
-	case mapTypeName, readonlyMapTypeName:
+	case symbol.Name() == mapTypeName, symbol.Name() == readonlyMapTypeName:
 		return passed.members, passed.kind == shapeMap
 	default:
 		return nil, false
@@ -559,3 +559,7 @@ func (analyzer *Analyzer) scopeWithInferred(
 
 	return scope
 }
+
+// isReadAsList reports whether a type of the standard library is one whose elements are read, and
+// of which nothing more is known.
+func isReadAsList(name string) bool { return name == "Iterable" || name == "ArrayLike" }

@@ -71,6 +71,7 @@ func (prover *prover) plainCall(
 
 	resolved := prover.analysedCallee(node, calleeName)
 	if resolved.declaration == nil {
+		prover.obligatePossible(resolved.possible, calleeName, argumentNodes, arguments)
 		prover.exposeUnanalysed(func() { prover.exposeArguments(arguments) })
 		prover.runsElsewhere(unseenRun())
 
@@ -88,10 +89,10 @@ func (prover *prover) plainCall(
 	prover.exposeSpreadElements(node, declaration, effects)
 	lent := prover.lendingOf(node, declaration, effects, arguments)
 
+	prover.given = argumentsGiven(node, receiver, arguments)
 	prover.obligateLent(lent, declaration, calleeName, argumentNodes,
 		prover.withoutAdded(node, callee, receiver, arguments, lent))
-	prover.obligateArrayChange(node, callee, receiver, arguments)
-	prover.obligateCollection(node, callee, declaration, arguments)
+	prover.obligateChange(node, callee, declaration, receiver, arguments)
 	prover.libraryWrites(node, callee, declaration, receiver, arguments)
 
 	prover.exposeReceiver(node, effects, receiver)
@@ -119,6 +120,12 @@ func (prover *prover) plainCall(
 	return result
 }
 
+// obligateChange records the obligations of what a method puts into an array or a collection.
+func (prover *prover) obligateChange(node, callee, declaration *shimast.Node, receiver value, arguments []value) {
+	prover.obligateArrayChange(node, callee, receiver, arguments)
+	prover.obligateCollection(node, callee, declaration, arguments)
+}
+
 // followMeaning takes from a call what its declaration says beside the types: what a type
 // predicate promises, and that the argument is thrown.
 func (prover *prover) followMeaning(node, callee, declaration *shimast.Node, arguments []value, result value) {
@@ -143,6 +150,8 @@ func (prover *prover) resultByDeclaration(
 // calledOn is the value a method is called on, or the call of then whose
 // promise it is.
 func (prover *prover) calledOn(node, callee *shimast.Node) (*thenCall, value) {
+	prover.obligateAssertedCallee(node)
+
 	if then := prover.thenCall(node); then != nil {
 		prover.recordChainStart(callee, unknownValue())
 
@@ -535,6 +544,21 @@ func (prover *prover) believedResult(node *shimast.Node, declared func() (value,
 type resolvedCallee struct {
 	declaration *shimast.Node
 	reason      string
+	// possible are the declarations of which each can be the one, when no one says it for all.
+	possible []*shimast.Node
+}
+
+// obligatePossible records that the arguments fit each function that can be called.
+func (prover *prover) obligatePossible(
+	possible []*shimast.Node, calleeName string, argumentNodes []*shimast.Node, arguments []value,
+) {
+	for _, declaration := range possible {
+		prover.obligateArguments(declaration, calleeName, argumentNodes, arguments)
+	}
+}
+
+func unresolvedCallee(reason string) resolvedCallee {
+	return resolvedCallee{declaration: nil, possible: nil, reason: reason}
 }
 
 // analysedCallee resolves the declaration of a call: nil when the call is
@@ -542,23 +566,21 @@ type resolvedCallee struct {
 func (prover *prover) analysedCallee(node *shimast.Node, calleeName string) resolvedCallee {
 	signature := prover.analyzer.checker.GetResolvedSignature(node)
 	if signature == nil || signature.Declaration() == nil {
-		return resolvedCallee{declaration: nil, reason: nodeText(prover.file, node) + " (unresolved call)"}
+		return unresolvedCallee(nodeText(prover.file, node) + " (unresolved call)")
 	}
 
 	declaration := signature.Declaration()
 
 	packageName := cmp.Or(prover.excludedPackage(declaration), prover.analyzer.packages.excluded[node])
 	if packageName != "" {
-		return resolvedCallee{declaration: nil, reason: calleeName + "(...) from excluded package " + packageName}
+		return unresolvedCallee(calleeName + "(...) from excluded package " + packageName)
 	}
 
 	if prover.analyzer.packages.ownFunctions[node] {
-		return resolvedCallee{
-			declaration: nil, reason: calleeName + "(...), a function of the project under a type of a package",
-		}
+		return unresolvedCallee(calleeName + "(...), a function of the project under a type of a package")
 	}
 
-	return resolvedCallee{declaration: declaration, reason: ""}
+	return prover.calleeOfUnion(node, declaration, calleeName)
 }
 
 // values evaluates expressions in order.
@@ -715,7 +737,11 @@ func (prover *prover) obligateArgument(
 
 	switch {
 	case isRest || !isSpread(argumentNode):
-		prover.obligateShape(declared, arguments[index], where)
+		if !prover.followsSettled(argumentNode) {
+			prover.obligateFunctions(prover.askedFunctions(declared, parameter, argumentNode), where)
+		}
+
+		prover.obligateContents(declared, arguments[index], where)
 	case prover.analyzer.hasConditions(declared):
 		prover.obligateUnknown(declared, where, "the elements of "+nodeText(prover.file, argumentNode))
 	default:

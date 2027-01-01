@@ -13,3 +13,10 @@ interface Maker {
 export function returnedByASignature(): Maker {
   return Cheap;
 }
+
+class Fair {
+  readonly price: PositiveOrZeroNumber = 1;
+}
+export function returnedCorrectly(): Maker {
+  return Fair;
+}

@@ -1,12 +1,17 @@
 import type { ChangeEvent, ReactElement } from "react";
-import { lineLabel, lineTotal, parseName, parsePrice, parseQuantity, roundCents } from "./cart";
+import type {
+  NonEmptyString,
+  PositiveInteger,
+  PositiveOrZeroNumber,
+} from "@easter-proven-ts/types";
+import { lineLabel, lineTotal, roundCents } from "./cart";
 import { useCallback } from "react";
 
-// Properties of a component are an object: their fields are not tracked by the prover, so the component parses them before calling the cart.
+// An element is a call of its component, so each attribute of <CartLine> is proven against these types. With a plain number here, the component would have to parse the price before it calls the cart.
 interface LineProperties {
-  readonly name: string;
-  readonly price: number;
-  readonly quantity: number;
+  readonly name: NonEmptyString;
+  readonly price: PositiveOrZeroNumber;
+  readonly quantity: PositiveInteger;
   readonly onQuantity: (quantity: number) => void;
 }
 
@@ -24,12 +29,11 @@ const CartLine = (properties: LineProperties): ReactElement => {
     },
     [onQuantity],
   );
-  const checkedQuantity = parseQuantity(quantity);
-  const total = roundCents(lineTotal(parsePrice(price), checkedQuantity));
+  const total = roundCents(lineTotal(price, quantity));
 
   return (
     <li>
-      {lineLabel(parseName(name), checkedQuantity)}
+      {lineLabel(name, quantity)}
       {": "}
       {total}
       <input type="number" value={quantity} onChange={changeQuantity} />

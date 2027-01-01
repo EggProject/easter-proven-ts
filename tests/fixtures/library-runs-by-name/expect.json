@@ -851,6 +851,14 @@
         "file": "src/to-string-tag.ts",
         "line": 10,
         "contains": ["Contract violated: return value of wrong can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constructor-of-changed-prototype.ts",
+        "line": 6,
+        "contains": [
+          "Contract not proven for function in function (this: Set<unknown>): Set<unknown> { shared.price = 0; return this; } in module top level"
+        ]
       }
     ]
   }

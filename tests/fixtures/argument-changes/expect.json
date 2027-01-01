@@ -613,6 +613,18 @@
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/bivariant.ts",
+        "line": 21,
+        "contains": ["Contract not proven for member take in class DogTaker"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bivariant.ts",
+        "line": 26,
+        "contains": ["Contract not proven for initial value of variable taker in use"]
+      },
+      {
         "code": "CP100",
         "file": "src/bivariant.ts",
         "line": 6,
@@ -4981,6 +4993,134 @@
         "file": "src/thrown-value.ts",
         "line": 10,
         "contains": ["Contract not proven for thrown value in f"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/cast-class.ts",
+        "line": 18,
+        "contains": ["Contract not proven for asserted value l as T in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/cast-class.ts",
+        "line": 18,
+        "contains": ["Contract not proven for initial value of variable t in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/descriptors-object.ts",
+        "line": 16,
+        "contains": [
+          "Contract not proven for function in Object.defineProperties(t, all) in module top level"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/descriptors.ts",
+        "line": 15,
+        "contains": [
+          "Contract not proven for function in Object.defineProperties(t, { step: { value: lower } }) in module top level"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/from-entries.ts",
+        "line": 17,
+        "contains": [
+          "Contract not proven for asserted value Object.fromEntries([[\"step\", lower]]) as unknown as T in module top level"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-element.ts",
+        "line": 13,
+        "contains": [
+          "Contract not proven for asserted value table as Record<string, (given: Item) => void> in module top level"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-apply.ts",
+        "line": 12,
+        "contains": ["Contract not proven for argument target of Reflect.apply in f"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-any.ts",
+        "line": 17,
+        "contains": ["Contract not proven for member step in class L"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-any.ts",
+        "line": 21,
+        "contains": ["Contract not proven for initial value of variable t in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-array.ts",
+        "line": 17,
+        "contains": ["Contract not proven for member step in class L"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-array.ts",
+        "line": 21,
+        "contains": ["Contract not proven for initial value of variable t in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-part.ts",
+        "line": 20,
+        "contains": ["Contract not proven for member step in class L"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-part.ts",
+        "line": 24,
+        "contains": ["Contract not proven for initial value of variable t in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-rest.ts",
+        "line": 17,
+        "contains": ["Contract not proven for member step in class L"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-rest.ts",
+        "line": 23,
+        "contains": ["Contract not proven for initial value of variable t in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-through-this.ts",
+        "line": 22,
+        "contains": ["Contract not proven for member step in class L"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override.ts",
+        "line": 17,
+        "contains": ["Contract not proven for member step in class L"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override.ts",
+        "line": 21,
+        "contains": ["Contract not proven for initial value of variable t in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-structural-class.ts",
+        "line": 21,
+        "contains": ["Contract not proven for initial value of variable t in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-structural-literal.ts",
+        "line": 16,
+        "contains": ["Contract not proven for initial value of variable t in module top level"]
       }
     ]
   }

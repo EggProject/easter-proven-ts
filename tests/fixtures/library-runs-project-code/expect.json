@@ -422,6 +422,12 @@
         "file": "src/view-of-static.ts",
         "line": 11,
         "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-any.ts",
+        "line": 5,
+        "contains": ["Contract not proven for argument callbackfn of list.forEach in run"]
       }
     ]
   }

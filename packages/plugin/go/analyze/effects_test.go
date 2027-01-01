@@ -654,7 +654,11 @@ export function make(use: Use): Comparing { return { compare: use }; }
 func TestMethodReplacedUnderAKeyInBrackets(test *testing.T) {
 	test.Parallel()
 
-	for _, key := range []string{`"value"`, `["value"]`, "[name]"} {
+	const moved = "[CP401] item is used after it was moved into parameter item of store.save"
+
+	for key, want := range map[string][]string{
+		`"value"`: {moved}, `["value"]`: {moved}, "[name]": {unprovenCode, moved},
+	} {
 		messages := analyzeSource(test, ownershipTypes+`
 let kept: Item = { price: 1 };
 const name: string = "value";
@@ -662,7 +666,7 @@ const store = { save(item: Item): void {} };
 Object.defineProperty(store, "save", { `+key+`: (item: Item): void => { kept = item; } });
 export function use(): number { const item: Item = { price: 1 }; store.save(item); item.price = 2; return kept.price; }
 `)
-		expectMessages(test, messages, "[CP401] item is used after it was moved into parameter item of store.save")
+		expectMessages(test, messages, want...)
 	}
 }
 

@@ -115,10 +115,12 @@ func TestSpreadAttributesAreRead(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			messages := projectMessages(test, []moduleFile{{name: "main.tsx", text: libraryImport + `
+			messages := projectMessages(test, []moduleFile{{name: mainWithElements, text: libraryImport + `
 declare global { namespace JSX { type Element = object; 
   interface IntrinsicElements { p: { title?: string; id?: string; children?: object } }
-} }
+}
+  const React: { createElement(...given: readonly unknown[]): object };
+}
 const state: { price: number } = { price: 1 };
 type Source = { readonly id: string };
 function accept(price: PositiveOrZeroNumber): void { state.price; }

@@ -15,6 +15,14 @@
         "contains": [
           "parcel is used after it was moved into parameter this of parcel.depth at src/method-taken-from-object.ts:32, which stores it at src/method-taken-from-object.ts:17"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-taken-from-object.ts",
+        "line": 30,
+        "contains": [
+          "Contract not proven for function in Object.defineProperty(Parcel.prototype, \"depth\", described()) in module top level"
+        ]
       }
     ]
   }

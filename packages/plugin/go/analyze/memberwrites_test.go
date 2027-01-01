@@ -74,7 +74,7 @@ func TestCopyByAFunctionThatNobodySees(test *testing.T) {
 			raisingSpace+"const tool = "+inBrackets+";\n"+classIntoSpace, makesLowOfKinds)},
 		{name: "a parameter of the type any", want: wrong, source: madeWhileRead(raisingSpace+
 			"function copy(tool: any): void { "+classIntoSpace+" }\ncopy("+inBrackets+");\n", makesLowOfKinds)},
-		{name: "a value of an interface", want: wrong, source: madeWhileRead(raisingSpace+
+		{name: "a value of an interface", want: append(isUnfollowed(), wrong...), source: madeWhileRead(raisingSpace+
 			"interface Tool { assign(into: object, from: object): object }\nconst tool: Tool = "+inBrackets+";\n"+
 			classIntoSpace, makesLowOfKinds)},
 		{name: "a function that is only declared", want: wrong, source: madeWhileRead(raisingSpace+

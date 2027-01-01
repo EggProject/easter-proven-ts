@@ -22,12 +22,13 @@ const Application = (): JSX.Element => {
   const teaPrice: PositiveOrZeroNumber = 4.5;
   const discount: PositiveOrZeroNumber = 1;
   const vipRate: Percent = 10;
-  const [teaQuantity, setTeaQuantity] = useState<PositiveInteger>(initialQuantity);
+  // The JavaScript of React keeps the state, and the proof does not follow it there: what comes out is parsed again.
+  const [storedQuantity, setStoredQuantity] = useState<PositiveInteger>(initialQuantity);
   const [problem, setProblem] = useState("");
 
   const updateQuantity = useCallback((quantity: number): void => {
     try {
-      setTeaQuantity(parseQuantity(quantity));
+      setStoredQuantity(parseQuantity(quantity));
       setProblem("");
     } catch (error) {
       setProblem(error instanceof RangeError ? error.message : "invalid quantity");
@@ -35,7 +36,7 @@ const Application = (): JSX.Element => {
   }, []);
 
   const subtotal = firstLineTotal(
-    addItem(emptyCart(), parseItem("Green tea", teaPrice, teaQuantity)),
+    addItem(emptyCart(), parseItem("Green tea", teaPrice, storedQuantity)),
   );
   const total = roundCents(percentOff(applyDiscount(subtotal, discount), vipRate));
 
@@ -46,7 +47,7 @@ const Application = (): JSX.Element => {
         <CartLine
           name="Green tea"
           price={teaPrice}
-          quantity={teaQuantity}
+          quantity={parseQuantity(storedQuantity)}
           onQuantity={updateQuantity}
         />
       </ul>
