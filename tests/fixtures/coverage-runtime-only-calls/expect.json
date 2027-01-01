@@ -50,36 +50,6 @@
       "message": "violated at kept parameter price (src/function-bind-argument.ts:3): got -1"
     },
     {
-      "module": "function-constructor.js",
-      "expression": "module.computed()",
-      "throws": "ContractViolation",
-      "message": "violated at computed return value (src/function-constructor.ts:5): got -1"
-    },
-    {
-      "module": "function-type-of-argument.js",
-      "expression": "module.price()",
-      "throws": "ContractViolation",
-      "message": "violated at read return value (src/function-type-of-argument.ts:4): got -1"
-    },
-    {
-      "module": "function-type-of-parameter.js",
-      "expression": "module.store(-1)",
-      "throws": "ContractViolation",
-      "message": "violated at store parameter value (src/function-type-of-parameter.ts:3): got -1"
-    },
-    {
-      "module": "function-type-of-parameter.js",
-      "expression": "module.visited()",
-      "throws": "ContractViolation",
-      "message": "violated at kept parameter price (src/function-type-of-parameter.ts:5): got -1"
-    },
-    {
-      "module": "function-type-of-parameter.js",
-      "expression": "module.asserted()",
-      "throws": "ContractViolation",
-      "message": "violated at kept parameter price (src/function-type-of-parameter.ts:5): got -1"
-    },
-    {
       "module": "destructured-rest-parameter.js",
       "expression": "module.first(-1)",
       "throws": "ContractViolation",

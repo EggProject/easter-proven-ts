@@ -223,6 +223,10 @@ func mentionsTypeParameter(analyzer *Analyzer, typeNode *shimast.Node, typeParam
 // every type it can be when the object has one of several types.
 func (prover *prover) argumentShape(parameter, call *shimast.Node) *shape {
 	scopes, known := prover.callScopes(call, parameter.Parent)
+	if !known && prover.isUnexplainedPackage(parameter, call) {
+		return prover.analyzer.shownParameter(parameter, call)
+	}
+
 	if parameter.Type() != nil && (!known && prover.isUnexplainedArgument(parameter, call) ||
 		prover.analyzer.isOpen(parameter.Type()) && prover.analyzer.hidesTypeArguments(call)) {
 		return newShape(shapeUnsupported, nodeText(sourceFileOf(parameter), parameter.Type()))
@@ -237,6 +241,60 @@ func (prover *prover) isUnexplainedArgument(parameter, call *shimast.Node) bool 
 	return (prover.analyzer.projectFiles.has(sourceFileOf(parameter)) || prover.isOnUnknownResult(call)) &&
 		prover.isUnexplained(call, parameter.Parent, parameter.Type()) &&
 		!prover.isObjectWithoutContract(calleeOf(call)) && !prover.asksForLiteral(parameter, call)
+}
+
+// isUnexplainedPackage is isUnexplainedArgument for a function that a package declares.
+func (prover *prover) isUnexplainedPackage(parameter, call *shimast.Node) bool {
+	file := sourceFileOf(parameter)
+
+	return parameter.Type() != nil && !prover.analyzer.projectFiles.has(file) && !isStandardLibraryFile(file) &&
+		prover.isUnexplained(call, parameter.Parent, parameter.Type()) &&
+		!prover.isObjectWithoutContract(calleeOf(call)) && !prover.asksForLiteral(parameter, call)
+}
+
+// shownParameter is the type that TypeScript gives a parameter at a call, as far as it shows which
+// conditions it has: memo(Price) takes what Price takes.
+func (analyzer *Analyzer) shownParameter(parameter, call *shimast.Node) *shape {
+	index := slices.Index(argumentParameters(parameter.Parent), parameter)
+	name := nodeText(sourceFileOf(parameter), parameter.Type())
+
+	taken := analyzer.checker.GetResolvedSignature(call).Parameters()
+	if index == notFound || index >= len(taken) {
+		return newShape(shapeUnsupported, name)
+	}
+
+	shown := analyzer.inferredShape(
+		shimchecker.Checker_getTypeOfSymbol(analyzer.checker, taken[index]), name, inferredFrom{
+			conditions: analyzer.takesContract(calleeOf(call)),
+			around:     map[*shimchecker.Type]bool{}, known: map[*shimchecker.Type]*shape{},
+		})
+	if shown.unresolved && !shown.contractFree {
+		return newShape(shapeUnsupported, name)
+	}
+
+	return shown
+}
+
+// takesContract reports whether a function, or one that it was made from, has a condition: memo(Price)
+// takes what Price takes.
+func (analyzer *Analyzer) takesContract(function *shimast.Node) bool {
+	function = skipOuter(function)
+	if function.Kind == shimast.KindIdentifier {
+		if made := constantInitializer(analyzer.valueSymbol(function)); made != nil {
+			return analyzer.takesContract(made)
+		}
+	}
+
+	if isCall(function) && slices.ContainsFunc(function.Arguments(), analyzer.takesContract) {
+		return true
+	}
+
+	return analyzer.containsContract(function) || slices.ContainsFunc(
+		analyzer.declaredFunctions(analyzer.checker.GetTypeAtLocation(function)), func(declared *shape) bool {
+			return slices.ContainsFunc(askedParameters(declared), func(parameter *shimast.Node) bool {
+				return analyzer.containsContract(parameter.Type())
+			})
+		})
 }
 
 // isOnUnknownResult reports whether a method is called on an unknown result. The library takes a
@@ -424,7 +482,7 @@ func (analyzer *Analyzer) scopeOfClass(use, wanted *shimast.Node, outer *typeSco
 		return nil, false
 	}
 
-	class := analyzer.classNamed(skipOuter(use.Expression()))
+	class := analyzer.classNamed(calleeOf(use))
 	if class == nil || outer.uses(class) > settings.EmptyLength {
 		return nil, false
 	}

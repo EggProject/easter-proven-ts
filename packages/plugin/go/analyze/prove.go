@@ -31,6 +31,8 @@ type prover struct {
 	// being assigned (evaluateTarget).
 	targets map[*shimast.Node]value
 	file    *shimast.SourceFile
+	// given is the call whose callee gets its arguments, or nil.
+	given *givenArguments
 	// scope is the function being proven, or the top level of the file.
 	scope *shimast.Node
 	// inferredField is the field without an annotation whose initial value is proven, or nil.
@@ -219,7 +221,7 @@ func (analyzer *Analyzer) newProver(
 		chainStops: nil,
 
 		passingToLibrary: false, exposedAround: nil, exposedSources: nil, exposing: nil, exposedObjects: nil,
-		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch, loosenings: notLoosened,
+		given: nil, exposingUnanalysed: false, disturbed: false, resumed: firstEpoch, loosenings: notLoosened,
 		readByIndex: false, inferredField: nil, groups: nil, awaited: nil, carryingLoops: settings.EmptyLength,
 
 		objectTypes: map[*shimast.Node]*shape{}, resolving: nil, readConstants: map[*shimast.Symbol]bool{},

@@ -76,6 +76,15 @@ func (scope *typeScope) copied() *typeScope {
 	return next
 }
 
+// standing are the shapes that the type parameters stand for, also without a scope.
+func (scope *typeScope) standing() map[*shimast.Symbol]*shape {
+	if scope == nil {
+		return nil
+	}
+
+	return scope.parameters
+}
+
 // uses counts how often a declaration is being resolved around a scope.
 func (scope *typeScope) uses(declaration *shimast.Node) int {
 	count := settings.EmptyLength
@@ -386,7 +395,7 @@ func (analyzer *Analyzer) scopeOfUse(typeNode, declaration *shimast.Node) *typeS
 // isCall reports whether TypeScript infers the type arguments that are not
 // written: a type and an extends clause take the defaults in their place.
 func isCall(use *shimast.Node) bool {
-	return use.Kind == shimast.KindCallExpression || use.Kind == shimast.KindNewExpression
+	return use.Kind == shimast.KindCallExpression || use.Kind == shimast.KindNewExpression || isOpening(use)
 }
 
 // argumentWithin is what a type argument stands for. TypeScript accepts number

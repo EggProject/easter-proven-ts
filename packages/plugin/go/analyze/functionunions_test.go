@@ -26,10 +26,10 @@ export function wrong(price: number): void { remember<readonly Item[]>([{ price 
 		"a number as a result": {want: isViolated(), source: `
 export function wrong(price: number): PositiveNumber | (() => PositiveNumber) { return price; }
 `},
-		"a function with a wrong result": {want: isUnfollowed(), source: remember + `
+		"a function with a wrong result": {want: isUnfollowedTwice(), source: remember + `
 export function wrong(): void { remember<PositiveNumber>((): number => -1); }
 `},
-		"a variable that holds a function with a wrong result": {want: isUnfollowed(), source: remember + `
+		"a variable that holds a function with a wrong result": {want: isUnfollowedTwice(), source: remember + `
 export function wrong(): void { const make = (): number => -1; remember<PositiveNumber>(make); }
 `},
 	})

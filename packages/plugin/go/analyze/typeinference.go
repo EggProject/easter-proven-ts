@@ -15,8 +15,15 @@ import (
 func (prover *prover) inferredArguments(
 	call, callee *shimast.Node, parameters []*shimast.Node,
 ) map[*shimast.Symbol]*shape {
+	return prover.inferredWith(call, callee, parameters, prover.passedType)
+}
+
+// inferredWith is inferredArguments with the types that typeOf gives for the arguments.
+func (prover *prover) inferredWith(
+	call, callee *shimast.Node, parameters []*shimast.Node, typeOf func(argument *shimast.Node) *shape,
+) map[*shimast.Symbol]*shape {
 	inference, taken := newTypeInference(prover.analyzer, parameters), newTypeInference(prover.analyzer, parameters)
-	inference.taken, taken.taken = taken, inference
+	inference.taken, taken.taken, inference.typeOf = taken, inference, typeOf
 
 	for index, parameter := range argumentParameters(callee) {
 		if parameter.Type() != nil && inference.namesAny(parameter.Type()) {
@@ -50,10 +57,38 @@ func (prover *prover) infersFrom(inference *typeInference, parameter, passed *sh
 	case isRestParameter(parameter):
 		element := prover.analyzer.writtenArrayOf(written).element
 
-		return element != nil && inference.from(element, prover.partType(passed))
+		return element != nil && inference.from(element, inference.typeOf(passed))
 	default:
-		return inference.from(written, prover.partType(passed))
+		return inference.from(written, inference.typeOf(passed))
 	}
+}
+
+// passedType is partType with the types of a function that a name stands for.
+func (prover *prover) passedType(argument *shimast.Node) *shape {
+	if prover.analyzer.functionValue(argument) != nil {
+		return prover.analyzer.shownFunctions(prover.analyzer.checker.GetTypeAtLocation(argument))
+	}
+
+	return prover.partType(argument)
+}
+
+// annotatedType is passedType with what the annotation of a variable says of a number or a text. It
+// holds for every value of the variable.
+func (prover *prover) annotatedType(argument *shimast.Node) *shape {
+	analyzer, named := prover.analyzer, skipOuter(argument)
+	if named.Kind != shimast.KindIdentifier {
+		return prover.passedType(argument)
+	}
+
+	shown := analyzer.checker.GetTypeAtLocation(named)
+	if symbol := analyzer.valueSymbol(named); symbol != nil && !mayBeObject(shown) {
+		if declaration := symbol.ValueDeclaration(); declaration != nil && declaration.Type() != nil &&
+			(declaration.Kind == shimast.KindParameter || declaration.Kind == shimast.KindVariableDeclaration) {
+			return analyzer.shapeOf(declaration.Type())
+		}
+	}
+
+	return prover.passedType(argument)
 }
 
 func mayBeLeftOut(parameter *shimast.Node) bool {
@@ -71,7 +106,7 @@ func (prover *prover) isUndefined(argument *shimast.Node) bool {
 // passedFor are the arguments of a call that a parameter can get: those from a spread on
 // when one stands before it.
 func passedFor(call, parameter *shimast.Node, index int) []*shimast.Node {
-	arguments := call.Arguments()
+	arguments := argumentsOf(call)
 
 	if spread := slices.IndexFunc(arguments, isSpread); spread != notFound && spread <= index {
 		return arguments[spread:]
@@ -99,12 +134,14 @@ type typeInference struct {
 	// taken is what the functions that are passed take: (item: Item) => void says Item for
 	// (value: Type) => void. TypeScript infers from it when nothing else says the type.
 	taken *typeInference
+	// typeOf is the type of an argument.
+	typeOf func(argument *shimast.Node) *shape
 }
 
 func newTypeInference(analyzer *Analyzer, parameters []*shimast.Node) *typeInference {
 	inference := &typeInference{
 		analyzer: analyzer, candidates: map[*shimast.Symbol][]*shape{}, unknown: map[*shimast.Symbol]bool{},
-		unsaid: map[*shimast.Symbol]bool{}, taken: nil,
+		unsaid: map[*shimast.Symbol]bool{}, taken: nil, typeOf: nil,
 	}
 	for _, parameter := range parameters {
 		inference.candidates[parameter.Symbol()] = nil
@@ -298,14 +335,14 @@ func (analyzer *Analyzer) collectedLike(written *shimast.Node, passed *shape) ([
 		return nil, false
 	}
 
-	switch symbol.Name() {
-	case "Iterable", "ArrayLike":
+	switch {
+	case isReadAsList(symbol.Name()):
 		element := analyzer.elementOf(passed)
 
 		return []*shape{element}, element != nil
-	case setTypeName, readonlySetTypeName:
+	case symbol.Name() == setTypeName, symbol.Name() == readonlySetTypeName:
 		return passed.members, passed.kind == shapeSet
-	case mapTypeName, readonlyMapTypeName:
+	case symbol.Name() == mapTypeName, symbol.Name() == readonlyMapTypeName:
 		return passed.members, passed.kind == shapeMap
 	default:
 		return nil, false
@@ -559,3 +596,7 @@ func (analyzer *Analyzer) scopeWithInferred(
 
 	return scope
 }
+
+// isReadAsList reports whether a type of the standard library is one whose elements are read, and
+// of which nothing more is known.
+func isReadAsList(name string) bool { return name == "Iterable" || name == "ArrayLike" }

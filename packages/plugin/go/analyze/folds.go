@@ -100,6 +100,8 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 	prover.exposeFolded(callback, initial, receiver.array)
 
 	if !initial.isScalar() {
+		prover.obligateUnfollowed(node, callback, receiver.array, initial)
+
 		return prover.opaqueOf(
 				node,
 				nodeText(prover.file, node)+" (an accumulator that is not a number, string or boolean)",
@@ -140,18 +142,77 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 	return result, true
 }
 
+// obligateUnfollowed records the obligations of a fold that gathers objects, which no loop follows:
+// what it starts with and what the callback gives back have the type of the parameter that gets them,
+// and the elements that of theirs.
+func (prover *prover) obligateUnfollowed(node, callback *shimast.Node, elements *arrayHandle, initial value) {
+	method, argument := declarationName(calleeOf(node)), node.Arguments()[settings.FirstElement]
+	gathered, element := callback.Parameters()[settings.FirstElement], callback.Parameters()[singleArgument]
+
+	if hasOneType(element) {
+		prover.obligateGivenElement(element, argument, elements, prover.callbackEpoch(argument), method)
+	}
+
+	if !hasOneType(gathered) {
+		return
+	}
+
+	start := argument
+	if len(node.Arguments()) > initialValueArgument {
+		start = node.Arguments()[initialValueArgument]
+	}
+
+	declared, where := prover.annotatedShape(gathered), startPlace(gathered, start, method)
+	if elements != nil {
+		// The callback of an empty array never runs.
+		where.condition = []smt.Term{
+			smt.Compare(settings.GreaterThan, prover.snapshotOf(elements).length, smt.Number(settings.EmptyLength)),
+		}
+	}
+
+	prover.obligateShape(declared, initial, where)
+
+	where.node = callback
+	if prover.analyzer.newFunctionComparison().valueGap(prover.annotatedShape(callback), declared) != "" {
+		prover.obligateUnknown(declared, where, "the result of "+nodeText(prover.file, callback))
+	}
+}
+
+// startPlace is where the callback of a fold gets what is gathered.
+func startPlace(gathered, start *shimast.Node, method string) place {
+	name := declarationName(gathered)
+
+	return place{
+		node:      start,
+		target:    target(argumentPrefix+name, " of the "+method+" callback", passesPrefix+name, equalsText),
+		path:      "",
+		condition: nil,
+		optional:  false,
+		written:   false,
+	}
+}
+
 // exposeFolded exposes the objects that reduce or reduceRight gives its callback:
 // the initial value and the elements, through the types of its parameters and of
 // its result, which can be each of them.
 func (prover *prover) exposeFolded(callback *shimast.Node, initial value, elements *arrayHandle) {
-	accumulator, element := callback.Parameters()[settings.FirstElement], callback.Parameters()[singleArgument]
-	for _, place := range []*shimast.Node{accumulator, callback} {
-		prover.exposeTo(prover.annotatedShape(place), initial)
-		prover.exposeElements(prover.annotatedShape(place), elements)
-	}
+	prover.exposeGathered(callback, initial, elements)
+
+	element := callback.Parameters()[singleArgument]
 
 	if !isPattern(element.Name()) && followsElements(elements) || !prover.analyzer.leavesArgumentsAlone(callback) {
 		prover.exposeElements(prover.annotatedShape(element), elements)
+	}
+}
+
+// exposeGathered is exposeFolded for what the callback gathers.
+func (prover *prover) exposeGathered(callback *shimast.Node, initial value, elements *arrayHandle) {
+	for _, place := range []*shimast.Node{firstParameter(callback), callback} {
+		prover.exposeTo(prover.annotatedShape(place), initial)
+
+		if elements != nil {
+			prover.exposeElements(prover.annotatedShape(place), elements)
+		}
 	}
 }
 
@@ -187,15 +248,8 @@ func (prover *prover) foldIteration(callback *shimast.Node, receiver value, labe
 	symbol := prover.symbolOf(accumulator.Name())
 
 	if accumulator.Type() != nil {
-		text := accumulator.Name().Text()
-		prover.obligateShape(prover.analyzer.shapeOf(accumulator.Type()), prover.state.at(symbol), place{
-			node:      accumulator,
-			target:    target(argumentPrefix+text, " of the "+method+" callback", passesPrefix+text, equalsText),
-			path:      "",
-			condition: nil,
-			optional:  false,
-			written:   false,
-		})
+		prover.obligateShape(prover.analyzer.shapeOf(accumulator.Type()), prover.state.at(symbol),
+			startPlace(accumulator, accumulator, method))
 	}
 
 	prover.bindElementParameter(parameters[singleArgument], receiver, label, method)
@@ -346,7 +400,7 @@ func (prover *prover) obligateComparator(node *shimast.Node, receiver value, met
 		name := declarationName(parameter)
 		element, facts := prover.anyElement(receiver.array, parameter.Name(), receiver.array.label+anyElementPath)
 		prover.at(called, func() {
-			prover.obligateShape(prover.analyzer.shapeOf(parameter.Type()), element, place{
+			prover.obligateContents(prover.analyzer.shapeOf(parameter.Type()), element, place{
 				node:      node.Arguments()[settings.FirstElement],
 				target:    target(argumentPrefix+name, " of the "+method+" comparator", passesPrefix+name, equalsText),
 				path:      "",

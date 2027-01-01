@@ -10,3 +10,8 @@ export function priceWrong(): Promise<PositiveOrZeroNumber> {
     resolve(-1);
   });
 }
+export function rejected(): Promise<void> {
+  return new Promise<void>((_resolve: () => void, reject: (reason: unknown) => void): void => {
+    reject(new Error("closed"));
+  });
+}

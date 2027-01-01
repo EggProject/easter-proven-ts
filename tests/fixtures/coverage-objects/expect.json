@@ -2045,6 +2045,64 @@
         "file": "src/weak-set.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-changed-by-reflect-apply.ts",
+        "line": 4,
+        "contains": ["Contract not proven for argument target of Reflect.apply in byReflect"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-reduce-start.ts",
+        "line": 12,
+        "contains": [
+          "Contract violated: argument sum.total of the reduceRight callback in totalFromTheEnd"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-reduce-start.ts",
+        "line": 16,
+        "contains": ["Contract violated: argument list[0] of the reduce callback in listed"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-reduce-start.ts",
+        "line": 20,
+        "contains": ["Contract violated: argument sum of the reduce callback in indexed"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-reduce-start.ts",
+        "line": 8,
+        "contains": ["Contract violated: argument sum.total of the reduce callback in total"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-apply-argument.ts",
+        "line": 7,
+        "contains": ["Contract not proven for argument target of Reflect.apply in applied"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-calls.ts",
+        "line": 7,
+        "contains": ["Contract not proven for argument target of Reflect.apply in applied"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-construct-argument.ts",
+        "line": 10,
+        "contains": ["Contract not proven for argument target of Reflect.construct in made"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weak-map-contents.ts",
+        "line": 10,
+        "contains": [
+          "Contract not proven for argument callback of prices.getOrInsertComputed in known"
+        ]
       }
     ]
   }

@@ -34,6 +34,10 @@ const (
 	LibraryInternalDigest = "0cd8e7fdb1c1412bc27647410d046fcdd824abc1397d216bdc8a4cd47c537e21"
 )
 
+// IndexCondition is the condition of an index that the standard library passes to a callback: the
+// length of an array is at most 2^53 - 1 (https://tc39.es/ecma262/#sec-tolength).
+const IndexCondition = "Number.isInteger(value) && value >= 0 && value <= 9007199254740991"
+
 // The limits of the proofs. They are deterministic: none of them depends on
 // the time or on the load of the machine.
 const (

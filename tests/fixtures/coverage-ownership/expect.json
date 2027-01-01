@@ -645,6 +645,18 @@
         ],
         "file": "src/work-after-a-failure.ts",
         "line": 22
+      },
+      {
+        "code": "CP200",
+        "file": "src/overriding-parameter-type.ts",
+        "line": 12,
+        "contains": ["Contract not proven for member change in class Lowering"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/overriding-parameter-type.ts",
+        "line": 17,
+        "contains": ["Contract not proven for initial value of variable keeping in changedWrong"]
       }
     ]
   }

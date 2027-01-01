@@ -477,21 +477,30 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 		parts = append(parts, part)
 	}
 
-	label := nodeText(prover.file, node)
 	if !known {
-		unknown := arrayOf(prover.unknownArray(label))
-		if prover.analyzer.holdsReferences(node) {
-			unknown.source = node
-		}
-
-		return unknown
+		return prover.unknownList(node)
 	}
 
+	return prover.listOfParts(node, parts)
+}
+
+// unknownList is the list of a literal or of children with a part that is not followed.
+func (prover *prover) unknownList(node *shimast.Node) value {
+	unknown := arrayOf(prover.unknownArray(nodeText(prover.file, node)))
+	if prover.analyzer.holdsReferences(node) {
+		unknown.source = node
+	}
+
+	return unknown
+}
+
+// listOfParts is the list that an array literal or the children of an element make.
+func (prover *prover) listOfParts(node *shimast.Node, parts []arrayPart) value {
 	made := madeIdentity()
 	made.isLocal = prover.isLocallyMade(node)
 
 	return arrayOf(&arrayHandle{
-		element: nil, given: nil, label: label, mutable: false, isInner: false, undecided: "",
+		element: nil, given: nil, label: nodeText(prover.file, node), mutable: false, isInner: false, undecided: "",
 		epoch: prover.epoch, fresh: true,
 		identity: made, split: spreadSplit(parts),
 		snapshot: &arraySnapshot{

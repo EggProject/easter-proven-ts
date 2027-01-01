@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -17,20 +19,39 @@ type thenCall struct {
 	settled value
 }
 
-// thenCall evaluates the promise then is called on, or is nil for any other
-// call.
-func (prover *prover) thenCall(call *shimast.Node) *thenCall {
-	callee := skipOuter(call.Expression())
-	if call.Kind != shimast.KindCallExpression || !isMemberAccess(callee) ||
+// thenFunction is the function that a call of then gives the value a promise resolves to, or nil.
+func (prover *prover) thenFunction(call *shimast.Node) *shimast.Node {
+	if call.Kind != shimast.KindCallExpression || !isMemberAccess(calleeOf(call)) ||
 		len(call.Arguments()) == settings.EmptyLength || !prover.analyzer.callsStandardLibrary(call) {
 		return nil
 	}
 
-	if name, known := prover.analyzer.accessedName(callee); !known || name != thenMethod {
+	if name, known := prover.analyzer.accessedName(calleeOf(call)); !known || name != thenMethod {
 		return nil
 	}
 
-	callback := prover.analyzer.functionValue(call.Arguments()[settings.FirstElement])
+	return prover.analyzer.functionValue(call.Arguments()[settings.FirstElement])
+}
+
+// followsSettled reports whether obligateSettled proves what the function in an argument gets.
+func (prover *prover) followsSettled(argument *shimast.Node) bool {
+	call := callOfArgument(argument)
+	if call.Kind != shimast.KindCallExpression {
+		return false
+	}
+
+	callback := prover.thenFunction(call)
+
+	return callback != nil && argument == call.Arguments()[settings.FirstElement] &&
+		!slices.ContainsFunc(argumentParameters(callback), func(parameter *shimast.Node) bool {
+			return parameter.Type() == nil || isRestParameter(parameter)
+		})
+}
+
+// thenCall evaluates the promise then is called on, or is nil for any other
+// call.
+func (prover *prover) thenCall(call *shimast.Node) *thenCall {
+	callback := prover.thenFunction(call)
 	if callback == nil {
 		return nil
 	}
@@ -43,7 +64,7 @@ func (prover *prover) thenCall(call *shimast.Node) *thenCall {
 		typed = then.parameter.Name()
 	}
 
-	then.settled = prover.settled(callee.Expression(), typed)
+	then.settled = prover.settled(calleeOf(call).Expression(), typed)
 
 	return then
 }

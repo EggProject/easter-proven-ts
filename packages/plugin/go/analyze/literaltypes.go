@@ -235,7 +235,7 @@ func (prover *prover) literalType(literal *shimast.Node) *shape {
 // fieldsOfProperty are the fields that one property of an object literal writes, or nil
 // when they are not known.
 func (prover *prover) fieldsOfProperty(property *shimast.Node) []*field {
-	if property.Kind == shimast.KindSpreadAssignment {
+	if isSpreadProperty(property) {
 		return prover.fieldsOfSpread(property.Expression())
 	}
 
@@ -293,21 +293,32 @@ func (prover *prover) typeOfProperty(property *shimast.Node) *shape {
 	case shimast.KindPropertyAssignment:
 		return prover.partType(property.Initializer())
 	case shimast.KindShorthandPropertyAssignment:
-		if found := prover.analyzer.checker.GetTypeAtLocation(property.Name()); !mayBeObject(found) {
-			return prover.analyzer.primitiveType(found)
+		return prover.typeOfShorthand(property.Name())
+	case shimast.KindJsxAttribute:
+		if given := attributeExpression(property); given != nil {
+			return prover.partType(given)
 		}
 
-		symbol := prover.assignedSymbol(property.Name())
-		if declared := prover.variableType(symbol); declared != nil || prover.mayHoldConditions(symbol) {
-			return declared
-		}
-
-		return freeShape()
+		return literalShape("true")
 	case shimast.KindMethodDeclaration:
 		return prover.analyzer.signatureShape(property, property)
 	default:
 		return nil
 	}
+}
+
+// typeOfShorthand is the type of the variable in { name }.
+func (prover *prover) typeOfShorthand(name *shimast.Node) *shape {
+	if found := prover.analyzer.checker.GetTypeAtLocation(name); !mayBeObject(found) {
+		return prover.analyzer.primitiveType(found)
+	}
+
+	symbol := prover.assignedSymbol(name)
+	if declared := prover.variableType(symbol); declared != nil || prover.mayHoldConditions(symbol) {
+		return declared
+	}
+
+	return freeShape()
 }
 
 // writtenOver is a field of an object literal that has been written before. One that a

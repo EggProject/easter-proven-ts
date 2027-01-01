@@ -55,7 +55,8 @@ export default withTtsc(nextConfiguration);
 
 ## Code that the frameworks ask for
 
-- **Properties of a component are not proven.** A value with a condition passed as a JSX attribute is not compared with the type of the property. Declare the property as a plain `number` or `string` and test it inside the component, as [cart-line.tsx](https://github.com/EggProject/easter-proven-ts/blob/main/examples/react-vite/src/cart-line.tsx) does.
+- **An attribute of an element is an argument of its component.** Write the condition types into the properties, and every `<CartLine price={...} />` is proven against them, as [cart-line.tsx](https://github.com/EggProject/easter-proven-ts/blob/main/examples/react-vite/src/cart-line.tsx) does. An attribute of a tag such as `<input>` is not proven ([#36](https://github.com/EggProject/easter-proven-ts/issues/36)).
+- **The state of React is a value from a package.** `useState<PositiveInteger>(2)` is proven for what goes in. What comes out needs a guard, as in [application.tsx](https://github.com/EggProject/easter-proven-ts/blob/main/examples/react-vite/src/application.tsx).
 - **An event handler runs later.** An object it captures cannot be used outside the handler afterwards. Look an element up inside the handler, as [main.ts](https://github.com/EggProject/easter-proven-ts/blob/main/examples/vanilla-vite/src/main.ts) does.
 - **An `async` route handler** reads the request before its first `await`, as [route.ts](https://github.com/EggProject/easter-proven-ts/blob/main/examples/nextjs/app/api/total/route.ts) does.
 

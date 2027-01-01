@@ -310,23 +310,47 @@ func isFunctionSignature(node *shimast.Node) bool {
 // a part whose shape the plugin does not know. Such a type has to be written:
 // what an expression gives can have a condition that the checker has dropped.
 func (analyzer *Analyzer) isContractFree(current *shape, seen map[*shape]bool) bool {
-	if seen[current] {
-		return true
+	return !analyzer.remembered(analyzer.withCondition, current, seen, func() bool {
+		switch {
+		case current.unresolved:
+			return !current.contractFree
+		case analyzer.incomplete[current] || analyzer.hasOwnCondition(current) ||
+			current.open && !analyzer.hidesNoContract(current, seen):
+			return true
+		default:
+			return slices.ContainsFunc(shapesIn(current), func(part *shape) bool {
+				return !analyzer.isContractFree(part, seen)
+			})
+		}
+	})
+}
+
+// remembered answers whether a type or a part of it has something. It remembers the answers, because
+// a chain of types would be walked once for each type of the chain. The types in seen are being
+// looked at: inside of a circle they count as without it, and only the whole circle has an answer.
+func (analyzer *Analyzer) remembered(
+	known map[*shape]bool, current *shape, seen map[*shape]bool, has func() bool,
+) bool {
+	if answer, found := known[current]; found || seen[current] {
+		return answer
 	}
 
+	isOutermost := len(seen) == settings.EmptyLength
 	seen[current] = true
+	answer := has()
 
 	switch {
-	case current.unresolved:
-		return current.contractFree
-	case analyzer.incomplete[current] || analyzer.hasOwnCondition(current) ||
-		current.open && !analyzer.hidesNoContract(current, seen):
-		return false
+	case len(analyzer.incomplete) > settings.EmptyLength:
+	case answer:
+		known[current] = true
+	case isOutermost:
+		for part := range seen {
+			known[part] = false
+		}
 	default:
-		return !slices.ContainsFunc(shapesIn(current), func(part *shape) bool {
-			return !analyzer.isContractFree(part, seen)
-		})
 	}
+
+	return answer
 }
 
 // hidesNoContract reports whether the members that a shape leaves out have no condition:

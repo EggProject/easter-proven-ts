@@ -186,6 +186,47 @@ flowchart TD
 
 Tests: `TestTypePredicatesAreProven` and `TestNothingAfterAnAssertionIsDisproved` in [promisedpredicates_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/promisedpredicates_test.go).
 
+## Functions as values
+
+A value of a function type has no term of its own. What is proven is that the function fits the type of its place. The result of a call through the type is then a fact, and nothing has to be known about which function stands there.
+
+- **The rule** is that of [subtypes of functions](https://courses.grainger.illinois.edu/CS421/sp2024/resources/cardelli.pdf): the result goes with the type, the parameter against it. `functionComparison` in [functiontypes.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/functiontypes.go) and [functionsignatures.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/functionsignatures.go) compares two shapes and returns the part that does not fit, as the text of the reason. Methods are compared in the same way, although TypeScript [compares their parameters in both directions](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-2-6.html#strict-function-types).
+- **Only conditions are compared.** What TypeScript compares itself is left to it. A condition on a parameter is read from the two predicates, without the solver, so `PositiveNumber` fits `PositiveOrZeroNumber`.
+- **A parameter can be written too.** A function that changes its argument under a weaker type breaks the object of its caller. `lentGap` refuses it, unless the effects of the body show that it leaves the argument alone (`leavesArgument`).
+- **The places** are those of every other value: return, argument, variable, field, element, assertion. Where a type is inferred, no annotation stands at the place, so [inferredplaces.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/inferredplaces.go) compares with the type of the checker. The functions in such a type lead to their declarations, which have the conditions ([shownfunctions.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/shownfunctions.go)).
+- **A part of a literal** is compared on its own ([storedliterals.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/storedliterals.go)): with the field under its name or else with the index signatures, in a union only with the members whose written texts, numbers and booleans it has, and behind a spread tuple with the type of its real position. An object that is spread can give each member of every type that it can have, also in `...(flag && object)`. A type made from the parts of a literal (`madeShape`) leaves out what nothing shows, so a member that it lacks is a gap there (`leavesOut`).
+- **Classes:** [overriding.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/overriding.go) compares each member with the one that it overrides or implements, an overload with the body, and an interface that is merged with a class with what the class has.
+- **A method with a parameter of the type `this`** that a subclass inherits is the same function for both types, and its body is proven for every `this` (`isInherited`). One that the subclass writes again is compared, and does not fit when it is given to the base class ([overriding-method-parameter.ts](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-classes-and-async/src/overriding-method-parameter.ts)).
+- **A callback of an array method** gets values that are known. [callbackelements.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/callbackelements.go) proves the elements of the called array and the start value of `reduce` against the parameters. The index is known to be an integer from 0 on. A comparison of the types alone would refuse `[1, 2].forEach((price: PositiveOrZeroNumber): void => { ... })`, because TypeScript infers `number[]`.
+- **A type can grow without end:** `type Grow<Value> = Map<string, Grow<Value[]>>`. `shownFunctions` stops at `TypeRecursionLimit` and takes the rest as unknown.
+
+Tests: the fixture [coverage-calls](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-calls/src), the files whose names start with `function-type`, and `this-type.ts` in [coverage-types](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/this-type.ts).
+
+## Elements of JSX
+
+An element is [a call of its component with one argument](https://www.typescriptlang.org/docs/handbook/jsx.html), the object of its attributes. No library is known here: the checker says which function or class is called, and the namespace `JSX` of the file says the rest.
+
+```mermaid
+flowchart TD
+  A["Element"] --> B["Object of the attributes, spreads and children, in the order of the text"]
+  B --> C{"Is there a component?"}
+  C -- "no, a tag" --> D["No obligation yet"]
+  C -- yes --> E["Obligation of an argument"]
+  E --> F{"A class?"}
+  F -- yes --> G["Obligation of the field that JSX.ElementAttributesProperty names"]
+  F -- no --> H["Does the function that makes the element give a JSX.Element?"]
+  G --> H
+  D --> H
+```
+
+- **The attributes** ([jsxcalls.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/jsxcalls.go)) are the fields of an object literal. `key` is unknown to the component, because TypeScript gives it to the function that makes the element. One child is the value of `children`, and several are an array.
+- **`JSX.LibraryManagedAttributes`** lets an element leave out an attribute that the component asks for. Nothing says which value the library puts there, so the field is unknown (`addManaged`).
+- **The component runs later,** in code that nobody sees. After an element every object that it got counts as changed by unknown code.
+- **The function that makes the element** ([jsxmakers.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/jsxmakers.go)) gives its value, and TypeScript says `JSX.Element` without a look at it. Each of its signatures has to give this type. It is `jsx` or `jsxs` of the module in `jsxImportSource`, `createElement` for a `key` after a spread, or what `jsxFactory` or a comment `@jsx` names.
+- **A type of a package,** such as `FunctionComponent<Properties>`, has no structure for the other proofs: most of them never need it, and the types of a package refer to hundreds of others. [packagedtypes.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/packagedtypes.go) reads the structure where a type argument has a condition or a function, and otherwise only when a function of the type is called or compared (`structureOf`). A type with a member that is not read, such as one under a symbol, stays without a structure.
+
+Tests: the files of [coverage-jsx-and-packages](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-jsx-and-packages/src) whose names start with `jsx` or `react`.
+
 ## Thrown values
 
 `obligateError` in [thrownvalues.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/thrownvalues.go) asks of each `throw`, and of the argument of each function that makes other code throw it (`rejects`: `Promise.reject`, the `reject` of `new Promise` and of `Promise.withResolvers`, `abort`, `throw` of a generator, and `error` of a controller of a stream), whether the value is an `Error`. The type is no proof: `{ name: "a", message: "b" }` has the type `Error`, and an assertion gives it to everything. What counts is where the value was made or what was asked about it:

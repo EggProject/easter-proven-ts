@@ -383,6 +383,35 @@ The plugin could not decide. The code can be right or wrong, and the build fails
 
 For a construct that is not in this table, look it up in the list of its topic; [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md) leads to the lists, which hold every construct probed so far. Storing the result in a `const` and testing that `const` proves a value of the type `number` or `string`. It does not work for `any`, for `unknown` and for the result of `Map.get`; the table has their repairs. For an array element, a test that `undefined` fails is needed: [`price === undefined`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/array-element.ts) or [`Number.isFinite(price)`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/element-tested-as-number.ts).
 
+### A function does not fit its type
+
+The list contains `a function type that does not keep the conditions of ...`, or the reason is `... does not keep the conditions of the function type of its place`. A function is given to a type that promises more about its result, or that passes less than its parameter asks for:
+
+```ts
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
+
+export const callback: () => PositiveOrZeroNumber = (): number => -1;
+
+export function returned(): () => PositiveOrZeroNumber {
+  const lowest = (): number => -1;
+  return lowest;
+}
+```
+
+The text in front of it names the part: `the result of` or `the parameter price of`. TypeScript reports nothing here, because [the library types are aliases](https://github.com/EggProject/easter-proven-ts/wiki/Types-and-Conditions#the-condition-types) of `number` and `string`.
+
+Write the types of the place into the function: `(): PositiveOrZeroNumber => 1`. When the function needs the stronger parameter, write it into the type of the place, and the callers are proven against it. The same holds for a method that overrides another one, for a class that implements an interface, for a method with overloads and its body, and for an object from `JSON.parse` that gets a type with a method: build that object in the code instead.
+
+A callback of an array method is compared with the elements of that array, not with their declared type alone: `[1, 2].forEach((price: PositiveOrZeroNumber): void => { ... })` passes.
+
+Source: [results](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-calls/src/function-type-of-result.ts), [parameters](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-calls/src/function-type-of-parameter.ts), [overriding](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-classes-and-async/src/overriding-method-result.ts), [`any`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-calls/src/function-type-from-any.ts).
+
+### The function that makes an element does not give a JSX.Element
+
+The list contains `what ... gives (the function that makes the element, whose type does not say that it gives ...)`. TypeScript takes [the type of an element from `JSX.Element`](https://www.typescriptlang.org/docs/handbook/jsx.html#the-jsx-result-type), and the value from the function that `jsxFactory`, a comment `@jsx` or the module in `jsxImportSource` names. Here the two differ, or the function gives `any`.
+
+Write the same type into both: the return type of the function and `JSX.Element` of its namespace. Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-jsx-and-packages/src/jsx-element-maker.tsx), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/jsx-element-maker/src/element.tsx).
+
 ### A helper returns a bare number
 
 ```ts

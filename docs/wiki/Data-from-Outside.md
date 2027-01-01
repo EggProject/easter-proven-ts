@@ -60,7 +60,7 @@ export async function parsedPrice(read: () => Promise<number>): Promise<Positive
 }
 ```
 
-If the parameter is declared as `() => Promise<PositiveOrZeroNumber>`, the plugin believes the declaration at build time. A callback that breaks it is found only when the program runs, by the check of the return value, and only when that function promises the condition: a function that returns the value as `number` passes it on ([#35](https://github.com/EggProject/easter-proven-ts/issues/35)).
+If the parameter is declared as `() => Promise<PositiveOrZeroNumber>`, every function that the project gives to it is proven [against this type](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#a-function-does-not-fit-its-type). One that plain JavaScript gives is believed. When it breaks the declaration, only the check of the return value finds it when the program runs, and only when your function promises the condition: a function that returns the value as `number` passes it on ([#35](https://github.com/EggProject/easter-proven-ts/issues/35)).
 
 ## A package
 

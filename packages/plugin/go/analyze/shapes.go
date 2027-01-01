@@ -72,6 +72,8 @@ type shape struct {
 	// reference is a generic type with its type arguments whose structure is not read:
 	// Promise<Item>, Box<Item>.
 	reference *shimast.Node
+	// packaged is a type of a package where it is used: its functions are read, and no other member.
+	packaged *packagedType
 	// written is the annotation of a type whose structure is not read, or of an object type
 	// without a name.
 	written *shimast.Node
@@ -182,7 +184,7 @@ func newShape(kind shapeKind, name string, members ...*shape) *shape {
 		scope: nil, use: nil, promised: nil, weak: nil,
 		inferred: false, readonly: false, unresolved: false,
 		open: false, contractFree: false, enumeration: nil, void: false, indexed: nil, signatures: nil,
-		partlyIndexed: false, writableKeys: false, outside: false, fixed: false,
+		partlyIndexed: false, writableKeys: false, outside: false, packaged: nil, fixed: false,
 		unfollowed: false,
 	}
 }
@@ -740,7 +742,7 @@ func (analyzer *Analyzer) writtenShape(
 	case declaration.Kind == shimast.KindEnumMember:
 		return analyzer.enumMemberShape(declaration)
 	case !analyzer.projectFiles.has(sourceFileOf(declaration)):
-		return analyzer.outsideShape(typeNode)
+		return analyzer.packagedShape(typeNode, symbol, declaration)
 	case !isNamedType(declaration):
 		return analyzer.inferredTypeShape(typeNode)
 	case len(declaration.TypeParameters()) > settings.EmptyLength:
@@ -761,9 +763,11 @@ func (analyzer *Analyzer) declaredShape(symbol *shimast.Symbol, declaration *shi
 	resolved.declaration = declaration
 	analyzer.declaredShapes[declaration] = resolved
 
-	analyzer.within(nil, func() { analyzer.fillDeclared(resolved, symbol, declaration) })
+	return analyzer.whole(func() *shape {
+		analyzer.within(nil, func() { analyzer.fillDeclared(resolved, symbol, declaration) })
 
-	return resolved
+		return resolved
+	})
 }
 
 // fillDeclared fills the shape of a declaration.
@@ -1240,10 +1244,19 @@ func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
 	return fields
 }
 
-// hidesContract reports whether a member that makes no field has a condition.
+// hidesContract reports whether a member that makes no field has a condition. The signature of a
+// function is compared as a function type is (calledAs).
 func (analyzer *Analyzer) hidesContract(member *shimast.Node) bool {
+	if isCalledSignature(member) {
+		return false
+	}
+
 	return (analyzer.isUnread(member) || analyzer.isConcealed(member)) && analyzer.containsContract(member) ||
 		analyzer.isInferredField(member)
+}
+
+func isCalledSignature(member *shimast.Node) bool {
+	return member.Kind == shimast.KindCallSignature || member.Kind == shimast.KindConstructSignature
 }
 
 // isConcealed reports whether a field of a generic class holds what a type argument stands for
