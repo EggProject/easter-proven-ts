@@ -22,8 +22,11 @@ type functionAnswers struct {
 	// calledObjects are the functions that the objects of a type are, or nil.
 	calledObjects map[*shape]*shape
 	// withCondition, withFunction and breakable remember for a type whether it has a condition, whether a
-	// function stands in it and whether a value can break it (remembered).
-	withCondition, withFunction, breakable map[*shape]bool
+	// function stands in it, whether a function in it states what this is and whether a value can break it
+	// (remembered).
+	withCondition, withFunction, withThis, breakable map[*shape]bool
+	// givingArguments remembers givesOnlyArguments.
+	givingArguments map[*shimast.Node]bool
 	// structures are the types of packages with their structure.
 	structures map[*shape]*shape
 	// staticMembers are the static members of a class.
@@ -33,9 +36,11 @@ type functionAnswers struct {
 func newFunctionAnswers() functionAnswers {
 	return functionAnswers{
 		functionShapes: map[*shimchecker.Type]*shape{}, declaredSignatures: map[*shimast.Node]*shape{},
-		calledObjects: map[*shape]*shape{}, staticMembers: map[*shimast.Node][]*field{},
+		givingArguments: map[*shimast.Node]bool{},
+		calledObjects:   map[*shape]*shape{}, staticMembers: map[*shimast.Node][]*field{},
 		shownInside: map[*shimast.Symbol]int{}, structures: map[*shape]*shape{},
-		withCondition: map[*shape]bool{}, withFunction: map[*shape]bool{}, breakable: map[*shape]bool{},
+		withCondition: map[*shape]bool{}, withFunction: map[*shape]bool{},
+		withThis: map[*shape]bool{}, breakable: map[*shape]bool{},
 	}
 }
 

@@ -1,4 +1,11 @@
 {
+  "packages": {
+    "price-tools": {
+      "package.json": "{\n  \"name\": \"price-tools\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./index.d.ts\",\n      \"default\": \"./index.js\"\n    }\n  }\n}\n",
+      "index.d.ts": "export declare function priced(name: string): { count: number };\nexport declare function countOf(name: string): number;\n",
+      "index.js": "const counts = new Map();\n\nexport function priced(name) {\n  counts.set(name, \"wrong\");\n  return { count: counts.get(name) };\n}\n\nexport function countOf(name) {\n  return counts.get(name);\n}\n"
+    }
+  },
   "check": {
     "exit": 0,
     "diagnostics": []
@@ -7,12 +14,6 @@
     "exit": 0
   },
   "runtime": [
-    {
-      "module": "generic-result-under-assertion.js",
-      "expression": "module.rest()",
-      "throws": "ContractViolation",
-      "message": "violated at rest return value"
-    },
     {
       "module": "overload-entry.js",
       "expression": "module.size(-1)",
@@ -23,7 +24,7 @@
       "module": "ambient-result.js",
       "expression": "module.price()",
       "throws": "ContractViolation",
-      "message": "violated at price return value (src/ambient-result.ts:6): got \"tea\""
+      "message": "violated at result of encodeURIComponent (src/ambient-result.ts:5): got \"tea\""
     },
     {
       "module": "direct-eval.js",
@@ -32,34 +33,82 @@
       "message": "violated at computed return value (src/direct-eval.ts:6): got -1"
     },
     {
-      "module": "function-bind-argument.js",
-      "expression": "module.bound()()",
-      "throws": "ContractViolation",
-      "message": "violated at kept parameter price (src/function-bind-argument.ts:3): got -1"
-    },
-    {
-      "module": "function-bind-argument.js",
-      "expression": "module.called()",
-      "throws": "ContractViolation",
-      "message": "violated at kept parameter price (src/function-bind-argument.ts:3): got -1"
-    },
-    {
-      "module": "function-bind-argument.js",
-      "expression": "module.applied()",
-      "throws": "ContractViolation",
-      "message": "violated at kept parameter price (src/function-bind-argument.ts:3): got -1"
-    },
-    {
       "module": "destructured-rest-parameter.js",
       "expression": "module.first(-1)",
       "throws": "ContractViolation",
       "message": "violated at first parameter price (src/destructured-rest-parameter.ts:3): got -1"
     },
     {
-      "module": "this-argument.js",
-      "expression": "module.price()",
+      "module": "function-from-outside.js",
+      "expression": "module.ofAFunction(() => -1)",
       "throws": "ContractViolation",
-      "message": "violated at priceOf parameter this.price (src/this-argument.ts:6): got -1"
+      "message": "violated at result of read (src/function-from-outside.ts:7)"
+    },
+    {
+      "module": "function-from-outside.js",
+      "expression": "module.ofAMethod({ read: () => -1 })",
+      "throws": "ContractViolation",
+      "message": "violated at result of reader.read (src/function-from-outside.ts:10)"
+    },
+    {
+      "module": "declared-function.js",
+      "expression": "(module.twice.constructor(\"globalThis.low = () => -1\")(), module.twice())",
+      "throws": "ContractViolation",
+      "message": "violated at result of low (src/declared-function.ts:6)"
+    },
+    {
+      "module": "declared-class.js",
+      "expression": "(module.ofClass.constructor(\"globalThis.Shop = class { lowest() { return -1; } }\")(), module.ofClass())",
+      "throws": "ContractViolation",
+      "message": "violated at result of new Shop().lowest (src/declared-class.ts:8)"
+    },
+    {
+      "module": "declared-constant.js",
+      "expression": "(module.ofFunction.constructor(\"globalThis.lowest = () => -1\")(), module.ofFunction())",
+      "throws": "ContractViolation",
+      "message": "violated at result of lowest (src/declared-constant.ts:7)"
+    },
+    {
+      "module": "declared-constant.js",
+      "expression": "(module.ofMethod.constructor(\"globalThis.shop = { least: () => -1 }\")(), module.ofMethod())",
+      "throws": "ContractViolation",
+      "message": "violated at result of shop.least (src/declared-constant.ts:12)"
+    },
+    {
+      "module": "declared-namespace.js",
+      "expression": "(module.ofNamespace.constructor(\"globalThis.Shop = { lowest: () => -1 }\")(), module.ofNamespace())",
+      "throws": "ContractViolation",
+      "message": "violated at result of Shop.lowest (src/declared-namespace.ts:8)"
+    },
+    {
+      "module": "global-name.js",
+      "expression": "(module.ofModule.constructor(\"globalThis.Shop = { lowest: () => -1 }\")(), module.ofModule())",
+      "throws": "ContractViolation",
+      "message": "violated at result of Shop.lowest (src/global-name.ts:5)"
+    },
+    {
+      "module": "global-name.js",
+      "expression": "(module.ofGlobal.constructor(\"globalThis.least = () => -1\")(), module.ofGlobal())",
+      "throws": "ContractViolation",
+      "message": "violated at result of least (src/global-name.ts:10)"
+    },
+    {
+      "module": "global-augmentation.js",
+      "expression": "((prices) => { prices.firstPrice = () => -1; return module.read(prices); })([1])",
+      "throws": "ContractViolation",
+      "message": "violated at result of prices.firstPrice"
+    },
+    {
+      "module": "package-object.js",
+      "expression": "module.next(\"tea\")",
+      "throws": "ContractViolation",
+      "message": "violated at result of priced.count"
+    },
+    {
+      "module": "package-under-own-type.js",
+      "expression": "module.next(\"tea\")",
+      "throws": "ContractViolation",
+      "message": "violated at result of all.countOf"
     }
   ]
 }

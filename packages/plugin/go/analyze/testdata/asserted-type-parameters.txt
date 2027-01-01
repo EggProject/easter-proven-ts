@@ -1,19 +1,3 @@
-=== a table of functions beside a parsed text that a generic function casts
-interface Shown { price: number }
-const handlers: Record<string, () => boolean> = {};
-function cast<Value>(value: unknown): Value { return value as Value; }
-export function register(key: string, handler: () => boolean): void { handlers[key] = handler; }
-export function load(text: string): Shown { return cast<Shown>(JSON.parse(text)); }
-export function priceOf(price: number): PositiveOrZeroNumber { return Number.isFinite(price) && price >= 0 ? price : 0; }
-
-=== a table of functions beside a constant that casts to the type its place asks for
-interface Shown { price: number }
-const handlers: Record<string, () => boolean> = {};
-const cast = <Value,>(value: unknown): Value => value as Value;
-export function register(key: string, handler: () => boolean): void { handlers[key] = handler; }
-export function load(text: unknown): Shown { const shown: Shown = cast(text); return shown; }
-export function priceOf(price: number): PositiveOrZeroNumber { return Number.isFinite(price) && price >= 0 ? price : 0; }
-
 === a function in Number, which a generic function casts to a table
 want: Contract not proven for return value of priceOf
 function cast<Value>(value: unknown): Value { return value as Value; }

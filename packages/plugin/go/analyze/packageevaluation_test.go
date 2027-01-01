@@ -65,7 +65,7 @@ func TestCallsThroughEveryFormOfAnImportAreRead(test *testing.T) {
 			test.Parallel()
 
 			expectMessages(test, analyzeProject(test, packageOfPrices(declaredClamp, wrongClamp, main)),
-				"[CP200]")
+				untypedCall, "[CP200]")
 		})
 	}
 

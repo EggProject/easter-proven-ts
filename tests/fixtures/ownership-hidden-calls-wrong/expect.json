@@ -311,12 +311,18 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
+        "file": "src/methods-cross-border.ts",
+        "line": 72,
+        "contains": [
+          "Contract not proven for argument item.price of reader.called in throughCalled"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/methods-cross-border.ts",
         "line": 73,
-        "contains": [
-          "Contract violated: return value of throughCalled can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract not proven for return value of throughCalled"]
       },
       {
         "code": "CP401",
@@ -537,6 +543,12 @@
         "file": "src/reflect-runs-function.ts",
         "line": 3,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-runs-function.ts",
+        "line": 22,
+        "contains": ["Contract not proven for parameter item.price of applied when it returns"]
       },
       {
         "code": "CP401",

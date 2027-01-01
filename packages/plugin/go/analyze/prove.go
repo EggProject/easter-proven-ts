@@ -51,12 +51,14 @@ type prover struct {
 	exposedObjects map[exposedObject]bool
 	// exposedAround are the objects whose containers the exposure at work has
 	// exposed, or nil between two of them: two objects can hold each other.
-	exposedAround  map[*identity]bool
-	returnShape    *shape
-	analyzer       *Analyzer
-	unstable       map[string]bool
-	volatile       map[string]bool
-	escaping       map[string]bool
+	exposedAround map[*identity]bool
+	returnShape   *shape
+	analyzer      *Analyzer
+	unstable      map[string]bool
+	volatile      map[string]bool
+	escaping      map[string]bool
+	// nested are the names that a nested function mentions: it reads them by their type.
+	nested         map[string][]*shimast.Node
 	outerConstants map[*shimast.Symbol]value
 	// changes are the epochs that differ from an earlier one only in what is noted there.
 	changes map[int]*epochChange
@@ -185,11 +187,11 @@ func (analyzer *Analyzer) newProver(
 		state:          newSharedMap[*shimast.Symbol, value](),
 		declared:       map[*shimast.Symbol]*shape{},
 		outerConstants: map[*shimast.Symbol]value{}, outside: newSharedMap[*shimast.Symbol, value](),
-		volatile:    names.volatile,
-		unstable:    names.unstable,
-		escaping:    names.escaping,
-		targets:     map[*shimast.Node]value{},
-		returnShape: anythingShape(), resolves: false,
+		volatile: names.volatile,
+		unstable: names.unstable,
+		escaping: names.escaping,
+		nested:   names.nested,
+		targets:  map[*shimast.Node]value{}, returnShape: anythingShape(), resolves: false,
 		declarations:   nil,
 		obligations:    nil,
 		opaque:         nil,
@@ -378,12 +380,19 @@ func (analyzer *Analyzer) proveInitializer(file *shimast.SourceFile, property *s
 		name := nodeText(file, property.Name())
 		prover.obligateShape(analyzer.shapeOf(property.Type()), initial, place{
 			node:      property.Initializer(),
-			target:    target("initial value of field "+name, "", storesText+name, equalsText),
+			target:    target(initialOfField+name, "", storesText+name, equalsText),
 			path:      "",
 			condition: nil,
 			optional:  property.QuestionToken() != nil,
 			written:   false,
 		})
+	}
+
+	if property.Type() == nil {
+		prover.obligateInferred(property.Name(), property.Initializer(), initialOfField, initial)
+		prover.obligatePresentParts(analyzer.checker.GetTypeAtLocation(property.Name()), initial,
+			prover.inferredPlace(property.Name(), property.Initializer(), initialOfField),
+			map[presentPart]bool{})
 	}
 
 	prover.obligateBorrowedAtExit(property.Initializer())

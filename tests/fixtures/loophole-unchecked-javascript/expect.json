@@ -9,6 +9,12 @@
         "contains": ["Type 'number' is not assignable to type 'string'"]
       },
       {
+        "code": "CP200",
+        "file": "src/checked.js",
+        "line": 6,
+        "contains": ["Contract not proven for return value of checkedText"]
+      },
+      {
         "code": "CP900",
         "file": "src/plain.js",
         "line": 4,
@@ -17,12 +23,24 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/plain.js",
+        "line": 5,
+        "contains": ["Contract not proven for return value of text"]
+      },
+      {
         "code": "CP900",
         "file": "src/refused.js",
         "line": 5,
         "contains": [
           "TypeScript does not check the types of this JavaScript file; the proofs rely on its checks, so set \"checkJs\": true or write the file in TypeScript"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/refused.js",
+        "line": 6,
+        "contains": ["Contract not proven for return value of refusedText"]
       }
     ]
   },

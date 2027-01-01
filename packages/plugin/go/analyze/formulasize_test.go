@@ -83,18 +83,24 @@ func TestAFormulaGrowsWithTheProgram(test *testing.T) {
 func TestALongTermKeepsWhatItDependsOn(test *testing.T) {
 	test.Parallel()
 
-	for seed, code := range map[string]string{
-		"JSON.parse(text)": "[CP200] Contract not proven for return value of",
-		"0":                "[CP100] Contract violated: return value of",
+	for _, one := range []struct {
+		seed string
+		want []string
+	}{
+		{
+			seed: "JSON.parse(text)",
+			want: []string{uncheckedInitial("total"), "[CP200] Contract not proven for return value of"},
+		},
+		{seed: "0", want: []string{"[CP100] Contract violated: return value of"}},
 	} {
 		program := growingProgram{
 			name: "", steps: settings.ConditionsWithAnUnknownValue,
 			start: "export function wrong(text: string, first: number): PositiveOrZeroNumber {\n" +
-				"  let total: number = " + seed + ";\n",
+				"  let total: number = " + one.seed + ";\n",
 			step: "  if (first > #) { total = total - 1; }\n",
 			end:  "  return total;\n}\n",
 		}
 
-		expectMessages(test, analyzeSource(test, program.text(settings.ConditionsWithAnUnknownValue)), code)
+		expectMessages(test, analyzeSource(test, program.text(settings.ConditionsWithAnUnknownValue)), one.want...)
 	}
 }

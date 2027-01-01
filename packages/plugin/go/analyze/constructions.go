@@ -37,12 +37,14 @@ func (analyzer *Analyzer) constructionOf(node *shimast.Node) *construction {
 		return nil
 	}
 
-	result := &construction{runs: nil, library: nil, unseen: false, replaced: false}
-	seen := map[*shimast.Node]bool{}
+	return analyzer.constructionFrom(class,
+		calleeOf(node).Kind == shimast.KindSuperKeyword && analyzer.isRebased(classAround(node)))
+}
 
-	if calleeOf(node).Kind == shimast.KindSuperKeyword {
-		result.replaced = analyzer.isRebased(classAround(node))
-	}
+// constructionFrom is the construction of an object of a class.
+func (analyzer *Analyzer) constructionFrom(class *shimast.Node, replaced bool) *construction {
+	result := &construction{runs: nil, library: nil, unseen: false, replaced: replaced}
+	seen := map[*shimast.Node]bool{}
 
 	for class != nil && !seen[class] {
 		seen[class] = true

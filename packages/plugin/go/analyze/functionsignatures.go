@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 
@@ -149,7 +150,8 @@ func (comparison *functionComparison) signatureGap(source, asked *shape) string 
 		return comparison.resultGap(source, asked)
 	}
 
-	if gap := comparison.parametersGap(source, asked, needed, given); gap != "" {
+	gap := cmp.Or(comparison.parametersGap(source, asked, needed, given), comparison.receiverGap(source, asked))
+	if gap != "" {
 		return gap
 	}
 
@@ -170,6 +172,30 @@ func (comparison *functionComparison) parametersGap(source, asked *shape, needed
 	}
 
 	return ""
+}
+
+// receiverGap is parametersGap for the object that a function gets as this. TypeScript compares it only
+// when both functions state its type.
+func (comparison *functionComparison) receiverGap(source, asked *shape) string {
+	stated := statedThis(source.signature)
+	if stated == nil {
+		return ""
+	}
+
+	passed := unresolvedShape()
+	if given := statedThis(asked.signature); given != nil {
+		passed = comparison.analyzer.shapeWithin(asked.scope, given.Type())
+	}
+
+	gap := comparison.lentGap(passed, takenArgument{
+		wanted: comparison.analyzer.shapeWithin(source.scope, stated.Type()), function: source, caller: asked,
+		parameter: stated, index: receiverPosition,
+	})
+	if gap == "" {
+		return ""
+	}
+
+	return "the type of this"
 }
 
 // neededParameters are the parameters of a function. A class without a constructor has those of the
@@ -339,9 +365,11 @@ func (analyzer *Analyzer) leavesArgument(function *shimast.Node, index int) bool
 	}
 
 	effects := analyzer.effectsOf(function)
-	effect := effects.at(index)
+	if index == receiverPosition {
+		return !effects.disturbed.receiver.changed && effects.receiver.staysInCall()
+	}
 
-	return !effects.disturbed.at(index).changed && effect.escaped == nil && effect.awaited == nil
+	return !effects.disturbed.at(index).changed && effects.at(index).staysInCall()
 }
 
 func isVoidResult(result *shimast.Node) bool {
@@ -416,12 +444,34 @@ func (comparison *functionComparison) resultGap(source, asked *shape) string {
 		return ""
 	}
 
-	if comparison.valueGap(given, wanted) == "" || comparison.fitsAlternative(given, asked, asked.signature) ||
+	if comparison.fitsResult(source, asked, given, wanted) ||
 		comparison.givesArgument(source, asked, wanted) {
 		return ""
 	}
 
 	return resultGap
+}
+
+// fitsResult reports whether the type of a result fulfils the one that is asked for. A function that
+// gives something else for its type parameter never gives what another type parameter stands for.
+func (comparison *functionComparison) fitsResult(source, asked, given, wanted *shape) bool {
+	if comparison.givesAnother(source) {
+		if ownTypeParameter(comparison.analyzer, asked.signature, asked.signature.Type()) != nil {
+			return false
+		}
+
+		given = unresolvedShape()
+	}
+
+	return comparison.valueGap(given, wanted) == "" || comparison.fitsAlternative(given, asked, asked.signature)
+}
+
+// givesAnother reports whether the result of a generic function has the type of its type parameter, and the
+// function can give something else than it got of that type.
+func (comparison *functionComparison) givesAnother(source *shape) bool {
+	return !isClassLike(source.signature) &&
+		ownTypeParameter(comparison.analyzer, source.signature, source.signature.Type()) != nil &&
+		!comparison.analyzer.givesOnlyArguments(source.signature)
 }
 
 // givesArgument reports whether a function gives back one of its arguments, and the one that it gets

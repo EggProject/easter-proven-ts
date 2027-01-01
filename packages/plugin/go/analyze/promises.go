@@ -127,7 +127,10 @@ func (prover *prover) settled(node, typed *shimast.Node) value {
 		return result
 	}
 
-	return prover.unanalysedSettled(node, typed)
+	unanalysed := prover.unanalysedSettled(node, typed)
+	unanalysed.term.Mark |= result.term.Mark & uncheckedMark
+
+	return unanalysed
 }
 
 // unanalysedSettled is an unanalysed value of the type the expression node
@@ -150,6 +153,8 @@ func (prover *prover) unanalysedSettled(node, typed *shimast.Node) value {
 // false when the call is not one of the modelled forms.
 func (prover *prover) settledCall(call, typed *shimast.Node) (value, bool) {
 	if arguments, found := prover.analyzer.promiseMethod(call, resolveMethod); found {
+		prover.obligateStatedType(call)
+
 		return prover.settledResolve(arguments)
 	}
 
@@ -274,6 +279,11 @@ func (prover *prover) settledProjectCall(call, typed *shimast.Node) (value, bool
 	declaration := prover.analysedCallee(call, calleeName).declaration
 	if declaration == nil {
 		return unknownValue(), false
+	}
+
+	run := prover.analyzer.functionBehind(call, declaration)
+	if run != nil && !prover.analyzer.isOpen(run.signature.Type()) {
+		declaration = run.signature
 	}
 
 	promised := prover.analyzer.promisedType(declaration.Type())

@@ -163,6 +163,7 @@ func (walker *ownershipWalker) standardCall(node, callee *shimast.Node) {
 	function := standardFunctionOf(walker.analyzer.checker.GetResolvedSignature(node).Declaration())
 
 	walker.runsForStandard(node, function)
+	walker.runsPassed(node, callee)
 
 	if walker.analyzer.keepsNoArgument(node, function) {
 		return
@@ -233,6 +234,10 @@ func readingClasses() []string {
 func (walker *ownershipWalker) runsForStandard(node *shimast.Node, function standardFunction) {
 	for _, run := range walker.analyzer.standardRunsOf(node, function) {
 		walker.implicitly(run.object, run.functions, nodeText(walker.file, calleeOf(node)))
+	}
+
+	if isArrayOwner(function.owner) {
+		walker.runsSpecies(node, function.name)
 	}
 
 	if callee := calleeOf(node); isMemberAccess(callee) && slices.Contains(runningOwners(), function.owner) {

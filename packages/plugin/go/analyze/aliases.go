@@ -640,7 +640,7 @@ func (prover *prover) exposeWrittenHolders(written *shimast.Node, object value) 
 // The keys are not known without names.
 func (prover *prover) askedByObject(written *shimast.Node, object value, names nameSet) []*field {
 	if object.object == nil {
-		return nil
+		return prover.askedByInstance(written, names)
 	}
 
 	if object.object.merged != nil {
@@ -666,6 +666,25 @@ func (prover *prover) askedByObject(written *shimast.Node, object value, names n
 	}
 
 	return asked
+}
+
+// askedByInstance is askedByObject for a variable with a new instance of a class.
+func (prover *prover) askedByInstance(written *shimast.Node, names nameSet) []*field {
+	if written.Kind != shimast.KindIdentifier {
+		return nil
+	}
+
+	made := prover.state.at(prover.symbolOf(written)).source
+	if made == nil || skipOuter(made).Kind != shimast.KindNewExpression {
+		return nil
+	}
+
+	own := prover.instanceType(skipOuter(made))
+	if own == nil || !prover.writesUntyped(written, own) {
+		return nil
+	}
+
+	return prover.analyzer.fieldsAsked(own, names)
 }
 
 // fieldsAsked are the fields with a condition that a key can name, or all of them

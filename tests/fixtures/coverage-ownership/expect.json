@@ -657,6 +657,22 @@
         "file": "src/overriding-parameter-type.ts",
         "line": 17,
         "contains": ["Contract not proven for initial value of variable keeping in changedWrong"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/kept-under-a-readonly-type.ts",
+        "line": 22,
+        "contains": [
+          "lower(coin) changes the object that went into parameter coin of keep at src/kept-under-a-readonly-type.ts:21, which can still hold it, through a type that allows a write that breaks a condition of it"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/kept-under-a-readonly-type.ts",
+        "line": 29,
+        "contains": [
+          "lower(coin) changes the object that went into parameter coin of run at src/kept-under-a-readonly-type.ts:28, which can still hold it, through a type that allows a write that breaks a condition of it"
+        ]
       }
     ]
   }

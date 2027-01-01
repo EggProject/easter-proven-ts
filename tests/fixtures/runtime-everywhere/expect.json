@@ -248,6 +248,218 @@
       "module": "before-the-body.js",
       "returns": "kind, count 0",
       "expression": "module.withClass({ last: 0, count: 0 })"
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.plain(() => -1)",
+      "throws": "ContractViolation",
+      "message": "violated at result of"
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.plain(() => 2)",
+      "returns": 2
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.byCallback(() => -1)",
+      "throws": "ContractViolation",
+      "message": "violated at (anonymous function) return value"
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.byCallback(() => 2)",
+      "returns": 2
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.byCall(() => -1)",
+      "throws": "ContractViolation",
+      "message": "violated at result of"
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.byCall(() => 2)",
+      "returns": 2
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.byOptionalCall(() => -1)",
+      "throws": "ContractViolation",
+      "message": "violated at result of"
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.byOptionalCall(() => 2)",
+      "returns": 2
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.inAnArrow(() => -1)",
+      "throws": "ContractViolation",
+      "message": "violated at result of"
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.inAnArrow(() => 2)",
+      "returns": 2
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.inADefault(() => -1)",
+      "throws": "ContractViolation",
+      "message": "violated at result of"
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.inADefault(() => 2)",
+      "returns": 2
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.byOptionalCall()",
+      "returns": 7
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.inAChain({ item: () => ({ price: -1, next: { amount: 1 } }) })",
+      "throws": "ContractViolation",
+      "message": "violated at result of"
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.inAChain({ item: () => ({ price: 1, next: { amount: 3 } }) })",
+      "returns": 3
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.inAChain()",
+      "returns": 7
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.inAnAssertedChain({ item: () => ({ price: -1, next: { amount: 1 } }) })",
+      "throws": "ContractViolation",
+      "message": "violated at result of"
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.inAnAssertedChain({ item: () => ({ price: 1, next: { amount: 3 } }) })",
+      "returns": 3
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.inAnAssertedChain()",
+      "returns": 7
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.awaited({ later: async () => -1 })",
+      "rejects": "ContractViolation",
+      "message": "violated at result of"
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.awaited({ later: async () => 2 })",
+      "resolves": 2
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.awaitedInAChain({ later: async () => -1 })",
+      "rejects": "ContractViolation",
+      "message": "violated at result of"
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.awaitedInAChain({ later: async () => 2 })",
+      "resolves": 2
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.awaitedInAChain()",
+      "resolves": 7
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.constructed({ make: class { price = -1; next = { amount: 1 }; } })",
+      "throws": "ContractViolation",
+      "message": "violated at result of"
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.constructed({ make: class { price = 2; next = { amount: 1 }; } })",
+      "returns": 2
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.nested((value) => 1 - 2 * value)",
+      "throws": "ContractViolation",
+      "message": "violated at result of"
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.nested((value) => value + 1)",
+      "returns": 3
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "new module.Shelf(() => -1)",
+      "throws": "ContractViolation",
+      "message": "violated at result of"
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "new module.Shelf(() => 2).total()",
+      "returns": 2
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.keepsTheFunction(() => -1)",
+      "throws": "ContractViolation",
+      "message": "violated at result of"
+    },
+    {
+      "module": "result-from-outside.js",
+      "expression": "module.keepsTheFunction(() => 2)",
+      "returns": true
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.raised(() => \"1\")",
+      "throws": "ContractViolation",
+      "message": "violated at result of read"
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.raised(() => 1)",
+      "returns": 2
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.size(() => [1])",
+      "throws": "ContractViolation",
+      "message": "violated at result of read"
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.size(() => \"tea\")",
+      "returns": 3
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.raisedLater(async () => undefined)",
+      "rejects": "ContractViolation",
+      "message": "violated at result of read"
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.raisedLater(async () => 1)",
+      "resolves": 2
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.ran(() => 5)",
+      "returns": false
     }
   ]
 }

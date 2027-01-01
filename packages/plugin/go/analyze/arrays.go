@@ -491,6 +491,10 @@ func (prover *prover) unknownList(node *shimast.Node) value {
 		unknown.source = node
 	}
 
+	if slices.ContainsFunc(partsSpread(node), prover.isUnchecked) {
+		unknown.term.Mark |= uncheckedMark
+	}
+
 	return unknown
 }
 

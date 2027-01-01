@@ -665,7 +665,7 @@ func TestListFilesOnlyHidesNoError(test *testing.T) {
 		options: nil,
 		roots:   []string{mainFile},
 		exclude: nil,
-	}, "--listFilesOnly"), "Type 'string' is not assignable to type 'number'")
+	}, "--listFilesOnly"), "Type 'string' is not assignable to type 'number'", uncheckedInitial("count"))
 }
 
 // TestContentMapperHidesNoError runs a program that turns src/count.shop into
@@ -688,5 +688,5 @@ func TestContentMapperHidesNoError(test *testing.T) {
 	})
 
 	expectMessages(test, analyzeWithArguments(test, project, "--runExternalCode"),
-		"Type 'string' is not assignable to type 'number'")
+		"Type 'string' is not assignable to type 'number'", uncheckedInitial("count"))
 }

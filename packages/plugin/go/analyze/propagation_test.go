@@ -190,6 +190,11 @@ func closeProgram(test *testing.T, program *driver.Program) {
 	}
 }
 
+// uncheckedInitial is the message for a variable whose annotation nothing checks.
+func uncheckedInitial(name string) string {
+	return "[CP200] Contract not proven for initial value of variable " + name + " in "
+}
+
 func expectMessages(test *testing.T, messages []string, want ...string) {
 	test.Helper()
 

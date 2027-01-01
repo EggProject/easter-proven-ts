@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -17,18 +18,43 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// edit inserts text at position. Of two edits at the same position, the text of the one with the
-// larger opening stands first, and of two with the same opening the one with the smaller sequence.
+// edit inserts text at position. compareEdits has the order of two edits at the same position.
 type edit struct {
 	text     string
 	position int
 	// opening is where the expression starts that the text closes, or opensNothing.
-	opening  int
+	opening int
+	// closing is where the expression ends in front of which the text stands, or closesNothing.
+	closing  int
 	sequence int
 }
 
-// opensNothing is the opening of a text that closes no check.
-const opensNothing = -1
+const (
+	// opensNothing is the opening of a text that closes no check.
+	opensNothing = -1
+	// closesNothing is the closing of a text that stands in front of no expression.
+	closesNothing = math.MaxInt
+)
+
+// compareEdits puts the text that closes an inner expression before the one that closes an outer one,
+// and the text in front of an outer expression before the one in front of an inner one. Two checks of
+// the same expression close in the other order than they open.
+func compareEdits(first, second edit) int {
+	return cmp.Or(
+		cmp.Compare(first.position, second.position),
+		cmp.Compare(second.opening, first.opening),
+		cmp.Compare(second.closing, first.closing),
+		cmp.Compare(first.sequence, second.sequence)*closingOrder(first.opening),
+	)
+}
+
+func closingOrder(opening int) int {
+	if opening == opensNothing {
+		return settings.PositiveSign
+	}
+
+	return settings.NegativeSign
+}
 
 // fileEdits collects the runtime checks for one source file.
 type fileEdits struct {
@@ -53,6 +79,8 @@ type fileEdits struct {
 	// checksResolved is set when a function returns a Promise whose resolved
 	// value is checked, which needs the checkResolved helper.
 	checksResolved bool
+	// checksGiven is set when the result of a call is checked (checkGivenResult).
+	checksGiven bool
 	// checksPatterns is set when a helper checks a template literal type.
 	checksPatterns bool
 	// checksCase is set when one of them has a place such as Uppercase<string>.
@@ -81,6 +109,7 @@ func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
 		checksArrays:   false,
 		readsOwn:       false,
 		checksResolved: false,
+		checksGiven:    false,
 		checksPatterns: false,
 		checksCase:     false,
 		visits:         false,
@@ -92,7 +121,18 @@ func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
 
 func (edits *fileEdits) insert(position int, text string) {
 	edits.edits = append(edits.edits, edit{
-		position: position, text: text, opening: opensNothing, sequence: len(edits.edits),
+		position: position, text: text, opening: opensNothing, closing: closesNothing, sequence: len(edits.edits),
+	})
+}
+
+// insertOpening inserts the text that opens the check of an expression.
+func (edits *fileEdits) insertOpening(expression *shimast.Node, text string) {
+	edits.edits = append(edits.edits, edit{
+		position: skipTrivia(edits.file.Text(), expression.Pos()),
+		text:     text,
+		opening:  opensNothing,
+		closing:  expression.End(),
+		sequence: len(edits.edits),
 	})
 }
 
@@ -105,6 +145,7 @@ func (edits *fileEdits) insertClosing(expression *shimast.Node, text string) {
 		position: expression.End(),
 		text:     text,
 		opening:  skipTrivia(edits.file.Text(), expression.Pos()),
+		closing:  closesNothing,
 		sequence: len(edits.edits),
 	})
 }
@@ -248,8 +289,6 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 	returns returnTypeContracts,
 	name string,
 ) {
-	start := skipTrivia(edits.file.Text(), body.Pos())
-
 	var prefix strings.Builder
 
 	prefix.WriteString(settings.OpenParenthesis)
@@ -259,7 +298,7 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 	}
 
 	if checker := edits.checkerName(returns.shape); checker != "" {
-		edits.insert(start, prefix.String()+edits.exitHelper(returns)+"((")
+		edits.insertOpening(body, prefix.String()+edits.exitHelper(returns)+"((")
 		location := analyzer.location(edits.file, body)
 		edits.insertClosing(body, "), "+edits.returnCheckArguments(checker, name, location)+"))")
 
@@ -267,7 +306,7 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 	}
 
 	if len(entry) > settings.EmptyLength {
-		edits.insert(start, prefix.String()+settings.OpenParenthesis)
+		edits.insertOpening(body, prefix.String()+settings.OpenParenthesis)
 		edits.insertClosing(body, "))")
 	}
 }
@@ -326,9 +365,8 @@ func (analyzer *Analyzer) wrapReturn(
 		return
 	}
 
-	start := skipTrivia(edits.file.Text(), expression.Pos())
 	checker := edits.checkerName(returns.shape)
-	edits.insert(start, edits.exitHelper(returns)+"((")
+	edits.insertOpening(expression, edits.exitHelper(returns)+"((")
 	edits.insertClosing(
 		expression,
 		"), "+edits.returnCheckArguments(
@@ -382,13 +420,7 @@ func (edits *fileEdits) render() string {
 		edits.insert(edits.firstStatementPosition(), captures)
 	}
 
-	slices.SortFunc(edits.edits, func(first, second edit) int {
-		return cmp.Or(
-			cmp.Compare(first.position, second.position),
-			cmp.Compare(second.opening, first.opening),
-			cmp.Compare(first.sequence, second.sequence),
-		)
-	})
+	slices.SortFunc(edits.edits, compareEdits)
 
 	text := edits.file.Text()
 

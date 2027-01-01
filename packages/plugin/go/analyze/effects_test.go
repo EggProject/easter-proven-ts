@@ -16,6 +16,7 @@ const (
 	storedAtLineNine   = "which stores it at src/main.ts:9"
 	storedInvisibly    = "which can store it, because its body is not visible"
 	priceNotKeptByCall = "[CP200] Contract not proven for parameter item.price of use when it returns"
+	untypedCall        = "asks for (its type does not say it)"
 	currentCanChange   = "[CP403] current is passed to rely, which runs code that can change current"
 	priceIsBroken      = "[CP100] Contract violated: value assigned to product.price in use"
 	useCanBreak        = "[CP100] Contract violated: return value of use"
@@ -888,18 +889,19 @@ func TestConstructorReadFromAnObject(test *testing.T) {
 	)
 
 	wrong := []string{currentCanChange}
+	untyped := []string{untypedCall, currentCanChange}
 
 	expectCases(test, []effectCase{
-		{name: "the field constructor of an object", want: wrong, source: madeWhileRead(
+		{name: "the field constructor of an object", want: untyped, source: madeWhileRead(
 			"class Low "+raising+"const low = new Low();\n", "new (low.constructor as typeof Low)();")},
 		{name: "a constant with the field constructor", want: wrong, source: madeWhileRead(
 			"class Low "+raising+"const Kind = new Low().constructor as typeof Low;\n", "new Kind();")},
-		{name: "a base through the field constructor", want: wrong, source: madeWhileRead(
+		{name: "a base through the field constructor", want: untyped, source: madeWhileRead(
 			"class Base "+raising+"class Low extends (new Base().constructor as typeof Base) {}\n", makes)},
-		{name: "the field constructor under a type with a constructor", want: wrong, source: madeWhileRead(
+		{name: "the field constructor under a type with a constructor", want: untyped, source: madeWhileRead(
 			"class Base { public constructor() {} }\nclass Low extends Base "+raising+
 				"const low: Base = new Low();\n", "new (low.constructor as typeof Base)();")},
-		{name: "a base with a constructor through the field constructor", want: wrong, source: madeWhileRead(
+		{name: "a base with a constructor through the field constructor", want: untyped, source: madeWhileRead(
 			"class Base { public constructor() { current.price = 5; } }\n"+
 				"class Low extends (new Base().constructor as typeof Base) {}\n", makes)},
 		{name: "a constant with a class that has a constructor", want: wrong, source: madeWhileRead(

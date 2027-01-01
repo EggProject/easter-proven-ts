@@ -46,7 +46,10 @@ func (prover *prover) jsxElement(element *shimast.Node) value {
 		prover.childrenOf(element)
 	} else {
 		prover.receiverOf(calleeOf(opening))
-		prover.obligateComponent(opening, prover.value(opening.Attributes()))
+
+		attributes := prover.value(opening.Attributes())
+		prover.obligateComponent(opening, attributes)
+		prover.obligateMakerArguments(element, attributes)
 	}
 
 	prover.obligateMaker(element)

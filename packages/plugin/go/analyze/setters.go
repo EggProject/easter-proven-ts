@@ -173,6 +173,8 @@ func plainField(name string, held *shape) *field {
 // obligateSetters records that a value does not get a type through which a set of it can be
 // given a value that the set refuses.
 func (prover *prover) obligateSetters(declared *shape, stored value, where place) {
+	prover.obligateInstanceSetters(declared, where)
+
 	if !prover.analyzer.asksInSetters && !prover.analyzer.hasUntypedSetters() {
 		return
 	}
@@ -188,6 +190,50 @@ func (prover *prover) obligateSetters(declared *shape, stored value, where place
 		prover.obligateUnknown(lost.shape, where,
 			"what the set of "+lost.name+" gets through the type "+declared.name)
 	}
+}
+
+// obligateInstanceSetters is obligateSetters for a new instance that stands only in an argument: what
+// the callee writes into it reaches a set whose condition the parameter does not show.
+func (prover *prover) obligateInstanceSetters(declared *shape, where place) {
+	if where.node == nil || where.path != "" || !isArgument(where.node) ||
+		skipOuter(where.node).Kind != shimast.KindNewExpression || declared.kind != shapeObject {
+		return
+	}
+
+	class := prover.analyzer.classNamed(calleeOf(skipOuter(where.node)))
+	if class == nil {
+		return
+	}
+
+	for _, member := range class.Members() {
+		if name, known := prover.analyzer.fieldName(member); known && isSetter(member) {
+			prover.obligateInstanceSetter(name, declared, where)
+		}
+	}
+}
+
+func isSetter(member *shimast.Node) bool {
+	return member.Kind == shimast.KindSetAccessor && !isStatic(member)
+}
+
+func isArgument(node *shimast.Node) bool {
+	return (node.Parent.Kind == shimast.KindCallExpression || node.Parent.Kind == shimast.KindNewExpression) &&
+		slices.Contains(node.Parent.Arguments(), node)
+}
+
+func (prover *prover) obligateInstanceSetter(name string, declared *shape, where place) {
+	own := prover.instanceType(skipOuter(where.node))
+	if own == nil {
+		return
+	}
+
+	shown, asked := fieldNamed(declared.fields, name), fieldNamed(own.fields, name)
+	if shown == nil || asked == nil || shown.readonly || !prover.analyzer.hasConditions(asked.shape) ||
+		prover.analyzer.fulfils(shown.shape, asked.shape, map[shapePair]bool{}) {
+		return
+	}
+
+	prover.obligateUnknown(asked.shape, where, "what the set of "+asked.name+" gets through the parameter")
 }
 
 // lostUntyped is lostSetter for an expression whose object is a literal or a class.
@@ -209,7 +255,7 @@ func (prover *prover) lostUntyped(search *setterSearch, declared *shape, stored 
 // obligateAddedSetters is obligateSetters for what a list or a collection gets.
 func (prover *prover) obligateAddedSetters(element *shape, added value, where place) {
 	if spread, found := prover.spreads[where.node]; found {
-		prover.obligateSetters(newShape(shapeArray, element.name+"[]", element), spread, where)
+		prover.obligateSetters(arrayShape(element), spread, where)
 
 		return
 	}

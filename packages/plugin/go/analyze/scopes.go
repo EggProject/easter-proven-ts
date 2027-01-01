@@ -163,6 +163,8 @@ type scopeNames struct {
 	// those another file can name: it can alias or change the value whenever
 	// it is called.
 	escaping map[string]bool
+	// nested are the names a nested function mentions.
+	nested map[string][]*shimast.Node
 	// inlined reports whether a function is analysed as code of the scope
 	// (the callback of an inlined forEach).
 	inlined func(function *shimast.Node) bool
@@ -181,6 +183,7 @@ type scopeNames struct {
 func (analyzer *Analyzer) scanScope(scope []*shimast.Node) scopeNames {
 	names := scopeNames{
 		volatile: map[string]bool{}, unstable: map[string]bool{}, escaping: map[string]bool{},
+		nested:  map[string][]*shimast.Node{},
 		inlined: analyzer.isInlinedForEachCallback, keepsParts: analyzer.keepsParts,
 	}
 
@@ -271,6 +274,10 @@ func isFieldValue(node *shimast.Node) bool {
 func (names scopeNames) scanNested(node *shimast.Node) {
 	addAssignedNames(names.volatile, node)
 	names.recordArrayUse(node)
+
+	if node.Kind == shimast.KindIdentifier {
+		names.nested[node.Text()] = append(names.nested[node.Text()], node)
+	}
 
 	if node.Kind == shimast.KindIdentifier &&
 		(!isArrayRead(node) || !isDeclarationName(node) && !names.keepsParts(node)) {

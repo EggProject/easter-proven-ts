@@ -29,6 +29,12 @@
       {
         "code": "CP200",
         "file": "src/object-behind-a-number.ts",
+        "line": 26,
+        "contains": ["Contract not proven for return value of text"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-behind-a-number.ts",
         "line": 30,
         "contains": ["Contract not proven for asserted value value as unknown as Loose in lowered"]
       }

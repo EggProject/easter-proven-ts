@@ -321,6 +321,12 @@
       {
         "code": "CP200",
         "file": "src/false-type-through-type-parameter.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of cast"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/false-type-through-type-parameter.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of use"]
       },
@@ -351,6 +357,12 @@
         "file": "src/for-each-replaced.ts",
         "line": 3,
         "contains": ["Contract not proven for return value of look"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/for-each-replaced.ts",
+        "line": 4,
+        "contains": ["Contract not proven for value assigned to kept['forEach'] in use"]
       },
       {
         "code": "CP100",
@@ -467,6 +479,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/iterator-of-the-library.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of make"]
+      },
+      {
         "code": "CP403",
         "file": "src/iterator-of-the-library.ts",
         "line": 6,
@@ -553,6 +571,12 @@
         "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/map-set-replaced.ts",
+        "line": 7,
+        "contains": ["Contract not proven for initial value of variable wide in use"]
+      },
+      {
         "code": "CP100",
         "file": "src/math-converts-hidden-object.ts",
         "line": 2,
@@ -593,6 +617,12 @@
         "file": "src/object-create-getter.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-create-getter.ts",
+        "line": 5,
+        "contains": ["Contract not proven for initial value of variable loud in module top level"]
       },
       {
         "code": "CP100",
@@ -675,6 +705,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/replacement-with-hidden-type.ts",
+        "line": 8,
+        "contains": ["Contract not proven for argument replaceValue of 'a'.replace in run"]
+      },
+      {
         "code": "CP100",
         "file": "src/replacement-with-hidden-type.ts",
         "line": 12,
@@ -685,6 +721,12 @@
         "file": "src/replacer-with-hidden-type.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replacer-with-hidden-type.ts",
+        "line": 8,
+        "contains": ["Contract not proven for argument replaceValue of 'a'.replace in run"]
       },
       {
         "code": "CP100",

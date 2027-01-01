@@ -889,6 +889,18 @@
         "file": "src/unknown-argument.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/unknown-argument.ts",
+        "line": 6,
+        "contains": ["Contract not proven for initial value of variable raw in use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/unknown-argument.ts",
+        "line": 6,
+        "contains": ["Contract not proven for argument raw of same in use"]
       }
     ]
   }

@@ -207,6 +207,11 @@ func (effect parameterEffect) outlives() bool {
 	return effect.kept != nil && !effect.kept.isGuessed() || effect.awaited != nil
 }
 
+// staysInCall reports whether nothing but the result of a call can reach an argument after it.
+func (effect parameterEffect) staysInCall() bool {
+	return effect.escaped == nil && effect.awaited == nil
+}
+
 func (analyzer *Analyzer) isOutside(file *shimast.SourceFile) bool {
 	return !analyzer.isProjectFile(file)
 }
@@ -405,13 +410,13 @@ func (lent *lentArgument) isHeldByResult() bool {
 		lent.effect.returned && lent.effect.enclosed
 }
 
-// lentToStranger records the place that an argument can have after such a call, so
-// that a later one with a weaker type is reported.
-func (walker *ownershipWalker) lentToStranger(
+// staysLent records the place that an argument can have after a call, for the holders that keep the
+// value, so that a later change through a weaker type is reported.
+func (walker *ownershipWalker) staysLent(
 	node *shimast.Node, record *moveRecord, given []*holder, lent *lentArgument,
 ) {
 	stays := slices.DeleteFunc(slices.Clone(lent.holders), func(current *holder) bool {
-		return slices.Contains(given, current) || !walker.isLentOnly(lent, current)
+		return slices.Contains(given, current)
 	})
 
 	if len(stays) > settings.EmptyLength {
@@ -421,7 +426,9 @@ func (walker *ownershipWalker) lentToStranger(
 		})
 	}
 
-	walker.startsStrangely(node, stays, lent)
+	walker.startsStrangely(node, slices.DeleteFunc(stays, func(current *holder) bool {
+		return !walker.isLentOnly(lent, current)
+	}), lent)
 }
 
 // effectsOfOther are the effects of a function that only has the name of the member

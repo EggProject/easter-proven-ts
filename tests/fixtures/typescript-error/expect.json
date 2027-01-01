@@ -3,10 +3,10 @@
     "exit": 2,
     "diagnostics": [
       {
-        "code": "TS2322",
+        "code": "TS2554",
         "file": "src/main.ts",
         "line": 7,
-        "contains": ["Type 'number' is not assignable to type 'string'."]
+        "contains": ["Expected 0 arguments, but got 1."]
       }
     ]
   },

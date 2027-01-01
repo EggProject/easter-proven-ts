@@ -19,20 +19,32 @@ import (
 // in both directions.
 
 // obligateFunctions records that each function in a value fulfils the function type of the place
-// that the value is stored in.
-func (prover *prover) obligateFunctions(declared *shape, where place) {
+// that the value is stored in, and reports whether one does not.
+func (prover *prover) obligateFunctions(declared *shape, where place) bool {
 	stored := prover.settledExpression(storedExpression(where.node))
 	if where.path != "" || stored == nil {
-		return
+		return false
 	}
+
+	isFound := false
 
 	comparison := prover.analyzer.newFunctionComparison()
 	comparison.typeOf = prover.objectType
 
 	comparison.stored(declared, stored, func(gap string, reached *shape) {
+		isFound = true
+
 		prover.obligateUnknown(reached, where, gap+" of "+textOfStored(prover.file, stored)+
 			" (a function type that does not keep the conditions of "+prover.analyzer.nameOfPlace(reached)+")")
 	})
+
+	if !isFound && prover.analyzer.hidesAny(declared, stored) {
+		isFound = true
+
+		prover.obligateUnknown(declared, where, where.target.what("")+partsUncheckedReason)
+	}
+
+	return isFound
 }
 
 // nameOfPlace is the name of a type, or its annotation on one line when its shape has no name.
@@ -288,12 +300,22 @@ func (comparison *functionComparison) storedGap(stored *shimast.Node, declared *
 	ofParts.leavesOut = true
 
 	if gap == "" || made != nil && ofParts.functionGap(made, declared) == "" ||
-		comparison.typeOf != nil && comparison.functionGap(
-			receivedBy(declared, comparison.typeOf(stored)), declared) == "" {
+		comparison.fitsTyped(stored, declared) {
 		return ""
 	}
 
 	return gap
+}
+
+// fitsTyped reports whether the type that the prover knows of an expression fulfils a declared one.
+func (comparison *functionComparison) fitsTyped(stored *shimast.Node, declared *shape) bool {
+	if comparison.typeOf == nil {
+		return false
+	}
+
+	typed := receivedBy(declared, comparison.typeOf(stored))
+
+	return typed != nil && comparison.functionGap(typed, declared) == ""
 }
 
 // madeFunction is madeShape, for a member as the object that it is read from shows it.
@@ -364,9 +386,8 @@ const (
 // same place in asked, or nothing. The other values in the two types are not compared: where they
 // are stored, their own proof is asked for.
 func (comparison *functionComparison) functionGap(source, asked *shape) string {
-	if source == asked || comparison.analyzer.hasNoFunctionWithin(asked) || comparison.analyzer.cannotBeBroken(asked) ||
-		source != nil &&
-			(isNullish(source) || isOnePackagedType(source, asked)) {
+	if source == asked || comparison.asksNothing(source, asked) ||
+		source != nil && (isNullish(source) || isOnePackagedType(source, asked)) {
 		return ""
 	}
 
@@ -380,6 +401,12 @@ func (comparison *functionComparison) functionGap(source, asked *shape) string {
 
 		return comparison.membersGap(source, asked, comparison.functionGap)
 	})
+}
+
+// asksNothing reports whether a type asks for no function that another one could break.
+func (comparison *functionComparison) asksNothing(source, asked *shape) bool {
+	return comparison.analyzer.hasNoFunctionWithin(asked) ||
+		comparison.analyzer.cannotBeBroken(asked) && !comparison.analyzer.statesThis(source, map[*shape]bool{})
 }
 
 // membersGap takes unions and intersections apart.
@@ -646,7 +673,7 @@ func (comparison *functionComparison) unknownGap(asked *shape) string {
 }
 
 // cannotBeBroken reports whether no value can break a type: nothing in it has a condition, and its functions
-// get no argument, so that they cannot ask for more than their callers give.
+// get neither an argument nor an object as this, so that they cannot ask for more than their callers give.
 func (analyzer *Analyzer) cannotBeBroken(asked *shape) bool {
 	return !analyzer.canBeBroken(asked, map[*shape]bool{})
 }
@@ -661,8 +688,24 @@ func (analyzer *Analyzer) canBeBroken(asked *shape, seen map[*shape]bool) bool {
 				result, known := analyzer.functionResult(function)
 				needed, listed := analyzer.neededParameters(function.signature)
 
-				return !listed || len(needed) > settings.EmptyLength || known && isBroken(result)
+				return !listed || len(needed) > settings.EmptyLength || statedThis(function.signature) != nil ||
+					known && isBroken(result)
 			}) || asked.indexed != nil && isBroken(asked.indexed) || slices.ContainsFunc(shapesIn(asked), isBroken)
+	})
+}
+
+// statesThis reports whether a function in a type states what this is in it.
+func (analyzer *Analyzer) statesThis(current *shape, seen map[*shape]bool) bool {
+	if current == nil {
+		return false
+	}
+
+	return analyzer.remembered(analyzer.withThis, current, seen, func() bool {
+		isStated := func(part *shape) bool { return analyzer.statesThis(part, seen) }
+
+		return slices.ContainsFunc(analyzer.calledFunctions(current), func(function *shape) bool {
+			return statedThis(function.signature) != nil
+		}) || current.indexed != nil && isStated(current.indexed) || slices.ContainsFunc(shapesIn(current), isStated)
 	})
 }
 

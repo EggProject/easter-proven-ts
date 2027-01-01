@@ -41,7 +41,6 @@ export function around(): PositiveOrZeroNumber { const counter: { price: number 
 
 === by call
 want: counter is used after it was captured by the function
-want: Contract not proven for return value of around
 export function around(): PositiveOrZeroNumber { const counter: { price: number } = { price: 1 }; function use(item: Good): PositiveOrZeroNumber { const lower = (): void => { if (item.price < 5) { counter.price = -1; } }; lower(); return item.price; } return use.call(undefined, counter); }
 
 === by any

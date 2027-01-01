@@ -478,7 +478,7 @@ func TestDeclarationsThatToolsWrite(test *testing.T) {
 		// has a test of its own.
 		"css-modules-kit with an import": {
 			file: generatedStyles, declaration: importingStyles, main: importOfStyles, options: twoRoots,
-			want: []string{notProvenImport("./shop.module.css")},
+			want: []string{notProvenImport("./shop.module.css"), "initial value of variable title"},
 		},
 		// Who takes a type from the file relies on it.
 		"a wrong type beside the values": {

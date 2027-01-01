@@ -98,8 +98,8 @@ func (edits *fileEdits) runBefore(expression *shimast.Node, checks []string) {
 		return
 	}
 
-	edits.insert(
-		skipTrivia(edits.file.Text(), expression.Pos()),
+	edits.insertOpening(
+		expression,
 		settings.OpenParenthesis+strings.Join(checks, argumentSeparator)+argumentSeparator+settings.OpenParenthesis,
 	)
 	edits.insertClosing(expression, "))")
@@ -123,8 +123,8 @@ func (edits *fileEdits) runBeforeValue(declaration *shimast.Node, checks []strin
 		key = "[" + javaScriptString(declaration.Name().Text()) + "]"
 	}
 
-	edits.insert(
-		skipTrivia(edits.file.Text(), value.Pos()),
+	edits.insertOpening(
+		value,
 		settings.OpenParenthesis+strings.Join(checks, argumentSeparator)+argumentSeparator+"{ "+key+": ",
 	)
 	edits.insertClosing(value, " }"+key+settings.CloseParenthesis)

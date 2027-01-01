@@ -336,6 +336,12 @@
       {
         "code": "CP200",
         "file": "src/position-converted.ts",
+        "line": 5,
+        "contains": ["Contract not proven for argument start of list.slice in part"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/position-converted.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of use"]
       },

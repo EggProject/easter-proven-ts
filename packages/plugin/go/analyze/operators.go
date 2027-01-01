@@ -106,6 +106,8 @@ func (prover *prover) assignChosen(assigned *shimast.Node, given, stored value) 
 	switch {
 	case declared == nil:
 		declared = anythingShape()
+
+		prover.obligateReassigned(assigned, given)
 	case !isMet && prover.keepsCaptured(assigned, declared, given), prover.analyzer.keepsTuplePart(assigned, declared):
 	default:
 		prover.obligateShape(declared, given, place{
@@ -368,7 +370,7 @@ func (prover *prover) operation(node *shimast.Node) value {
 		result := prover.opaqueOf(node, nodeText(prover.file, node))
 		prover.learnInstance(expression, left, result)
 
-		return result
+		return prover.withPresence(expression, left, right, result)
 	}
 
 	if operation, found := arithmeticOperators()[operator]; found {

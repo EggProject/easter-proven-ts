@@ -263,8 +263,14 @@ func (analyzer *Analyzer) isPrototypeOfErrors(prototype *shimast.Node) bool {
 // Error or one that shows nothing of its objects.
 func (analyzer *Analyzer) canShowError(expression *shimast.Node) bool {
 	shown := analyzer.checker.GetTypeAtLocation(analyzer.standsFor(expression))
-	if shown.Flags()&(shimchecker.TypeFlagsAnyOrUnknown|shimchecker.TypeFlagsNonPrimitive) != noFlags ||
-		shown.Symbol() != nil && analyzer.isErrorInterface(shown.Symbol()) {
+
+	return shown.Flags()&(shimchecker.TypeFlagsAnyOrUnknown|shimchecker.TypeFlagsNonPrimitive) != noFlags ||
+		analyzer.isErrorType(shown)
+}
+
+// isErrorType reports whether a type is that of an Error, or of a class of the project that extends one.
+func (analyzer *Analyzer) isErrorType(shown *shimchecker.Type) bool {
+	if shown.Symbol() != nil && analyzer.isErrorInterface(shown.Symbol()) {
 		return true
 	}
 

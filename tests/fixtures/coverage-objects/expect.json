@@ -235,6 +235,18 @@
         "contains": ["Contract not proven for parameter prices[] of byReflect when it returns."]
       },
       {
+        "code": "CP200",
+        "file": "src/array-changed-by-reflect-apply.ts",
+        "line": 4,
+        "contains": ["Contract not proven for argument prices.push of prices.push in byReflect"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-changed-by-reflect-apply.ts",
+        "line": 4,
+        "contains": ["Contract not proven for argument prices of prices.push in byReflect"]
+      },
+      {
         "code": "CP100",
         "file": "src/array-changed-where-it-can-be-absent.ts",
         "line": 7,
@@ -1382,12 +1394,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/reflect-calls.ts",
-        "line": 7,
-        "contains": ["Contract not proven for return value of applied"]
-      },
-      {
-        "code": "CP200",
         "file": "src/reflect-changes.ts",
         "line": 13,
         "contains": ["Contract not proven for return value of changedWrong"]
@@ -2047,12 +2053,6 @@
         "contains": ["Contract not proven for return value of counted"]
       },
       {
-        "code": "CP200",
-        "file": "src/array-changed-by-reflect-apply.ts",
-        "line": 4,
-        "contains": ["Contract not proven for argument target of Reflect.apply in byReflect"]
-      },
-      {
         "code": "CP100",
         "file": "src/array-reduce-start.ts",
         "line": 12,
@@ -2080,29 +2080,129 @@
       },
       {
         "code": "CP200",
-        "file": "src/reflect-apply-argument.ts",
-        "line": 7,
-        "contains": ["Contract not proven for argument target of Reflect.apply in applied"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/reflect-calls.ts",
-        "line": 7,
-        "contains": ["Contract not proven for argument target of Reflect.apply in applied"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/reflect-construct-argument.ts",
-        "line": 10,
-        "contains": ["Contract not proven for argument target of Reflect.construct in made"]
-      },
-      {
-        "code": "CP200",
         "file": "src/weak-map-contents.ts",
         "line": 10,
         "contains": [
           "Contract not proven for argument callback of prices.getOrInsertComputed in known"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/absent-part.ts",
+        "line": 8,
+        "contains": ["Contract not proven for value assigned to item.price in ofARecord"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/absent-part.ts",
+        "line": 13,
+        "contains": ["Contract not proven for value assigned to item.price in ofText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/absent-part.ts",
+        "line": 18,
+        "contains": ["Contract not proven for value assigned to item.price in ofATypedArray"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/absent-part.ts",
+        "line": 24,
+        "contains": ["Contract not proven for value assigned to item.price in ofAMatch"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/absent-part.ts",
+        "line": 29,
+        "contains": ["Contract not proven for value assigned to item.price in ofANewArray"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/absent-part.ts",
+        "line": 35,
+        "contains": ["Contract not proven for value assigned to item.price in ofSplitThroughCall"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/absent-part.ts",
+        "line": 44,
+        "contains": ["Contract not proven for value assigned to item.price in ofSplitInABranch"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/absent-part.ts",
+        "line": 53,
+        "contains": ["Contract not proven for value assigned to item.price in ofSplitInALoop"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/absent-part.ts",
+        "line": 59,
+        "contains": ["Contract not proven for value assigned to item.price in ofSplitCloned"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/absent-part.ts",
+        "line": 64,
+        "contains": [
+          "Contract not proven for value assigned to item.price in ofAnOptionalParameter"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-change-in-another-form.ts",
+        "line": 4,
+        "contains": ["Contract not proven for argument prices of prices.push in byCall"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-change-in-another-form.ts",
+        "line": 7,
+        "contains": ["Contract not proven for argument prices of prices.push in byApply"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-change-in-another-form.ts",
+        "line": 10,
+        "contains": [
+          "Contract not proven for argument prices of Array.prototype.push in byThePrototype"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/reflect-apply-argument.ts",
+        "line": 7,
+        "contains": [
+          "Contract violated: argument [0] of kept in applied can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/reflect-calls.ts",
+        "line": 10,
+        "contains": [
+          "Contract violated: argument [0] of kept in appliedWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/reflect-construct-argument.ts",
+        "line": 10,
+        "contains": [
+          "Contract violated: argument [0] of Item in made can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/destructured-missing-key.ts",
+        "line": 3,
+        "contains": ["Contract not proven for return value of priceWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/destructured-missing-key.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of firstWrong can break number"]
       }
     ]
   }

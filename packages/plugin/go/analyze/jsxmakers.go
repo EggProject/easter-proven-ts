@@ -152,3 +152,47 @@ func (analyzer *Analyzer) typeOfNamed(symbol *shimast.Symbol) *shimchecker.Type 
 
 	return shimchecker.Checker_getTypeOfSymbol(analyzer.checker, named)
 }
+
+// attributesPosition is where the function that makes an element gets its attributes, behind the tag.
+const attributesPosition = 1
+
+// obligateMakerArguments records that what the function of the project that makes an element gets
+// fulfils its parameters: TypeScript compares the attributes only with what the component takes.
+func (prover *prover) obligateMakerArguments(element *shimast.Node, attributes value) {
+	maker := prover.analyzer.makerOf(prover.file, element)
+	if maker.made == nil {
+		return
+	}
+
+	for _, signature := range prover.analyzer.callSignatures(maker.made) {
+		declaration := signature.Declaration()
+		if declaration == nil || !prover.analyzer.isProjectFile(sourceFileOf(declaration)) {
+			continue
+		}
+
+		for position, parameter := range declaration.Parameters() {
+			prover.obligateMakerArgument(element, maker.name, position, parameter, attributes)
+		}
+	}
+}
+
+func (prover *prover) obligateMakerArgument(
+	element *shimast.Node, maker string, position int, parameter *shimast.Node, attributes value,
+) {
+	declared := prover.analyzer.argumentShape(parameter)
+	if !prover.analyzer.hasConditions(declared) {
+		return
+	}
+
+	name := nodeText(sourceFileOf(parameter), parameter.Name())
+	where := place{
+		node: element, target: target(argumentPrefix+name, ofCallee+maker, passesPrefix+name, equalsText),
+		path: "", condition: nil, optional: false, written: false,
+	}
+
+	if position == attributesPosition {
+		prover.obligateShape(declared, attributes, where)
+	} else {
+		prover.obligateUnknown(declared, where, "what "+maker+" gets as "+name)
+	}
+}

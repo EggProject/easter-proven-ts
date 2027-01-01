@@ -122,6 +122,7 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 		walker.standardCall(node, callee)
 	case walker.isDefaultConstructor(node):
 	default:
+		walker.hiddenCall(node, callee)
 		walker.outsideCall(node)
 	}
 }

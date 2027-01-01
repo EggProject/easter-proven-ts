@@ -63,6 +63,7 @@ interface Box<Type> { get value(): number; set value(next: Type | string) }
 export function wrong(box: Box<PositiveOrZeroNumber>, key: "value"): void { box[key] = -1; }
 
 === a set of a generic type without a condition
+want: value assigned to box.value
 interface Box<Type> { get value(): number; set value(next: Type | string) }
 export function right(box: Box<number>): number { box.value = -1; box.value = "2"; return box.value; }
 

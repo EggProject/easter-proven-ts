@@ -30,6 +30,8 @@ func (prover *prover) callGiving(
 	node *shimast.Node, resultOf func(declaration *shimast.Node, arguments []value) (value, bool),
 ) value {
 	callee := skipOuter(node.Expression())
+	prover.obligateGivenAny(node)
+	prover.obligateStatedType(node)
 
 	if node.Kind == shimast.KindCallExpression && node.AsCallExpression().QuestionDotToken != nil {
 		return prover.optionalCall(node, callee, resultOf)
@@ -42,19 +44,14 @@ func (prover *prover) callGiving(
 	return prover.plainCall(node, callee, resultOf)
 }
 
-// optionalCall evaluates callee?.(...): what a call asks for has to hold for
-// the case that it runs. Whether it ran is not known, so neither its result nor
-// what its arguments assign is.
+// optionalCall evaluates callee?.(...): what a call asks for has to hold for the case that it runs, and
+// what it gives and its arguments assign counts only then (chain).
 func (prover *prover) optionalCall(
 	node, callee *shimast.Node, resultOf func(declaration *shimast.Node, arguments []value) (value, bool),
 ) value {
-	label := nodeText(prover.file, node)
-
 	prover.recordChainStart(node, unknownValue())
-	prover.plainCall(node, callee, resultOf)
-	prover.havoc(node, "assigned in "+label+", which can be left out")
 
-	return prover.opaqueOf(node, label)
+	return prover.plainCall(node, callee, resultOf)
 }
 
 // plainCall evaluates a call of a function that is there.
@@ -125,6 +122,10 @@ func (prover *prover) plainCall(
 func (prover *prover) obligateChange(node, callee, declaration *shimast.Node, receiver value, arguments []value) {
 	prover.obligateArrayChange(node, callee, receiver, arguments)
 	prover.obligateCollection(node, callee, declaration, arguments)
+	prover.obligateIndirect(node, callee, declaration, arguments)
+	prover.obligateStatedThis(callee, declaration, receiver)
+	prover.obligateUncheckedReceiver(node, callee, receiver)
+	prover.obligateHidden(node, callee)
 }
 
 // followMeaning takes from a call what its declaration says beside the types: what a type
@@ -139,13 +140,14 @@ func (prover *prover) resultByDeclaration(
 	node, callee *shimast.Node, receiver value, resultOf func() (value, bool),
 ) value {
 	if result, found := prover.believedResult(node, resultOf); found {
-		return prover.withSplit(result, prover.resultSplit(node, callee, receiver))
+		return prover.doubtedResult(node, receiver,
+			prover.withSplit(result, prover.resultSplit(node, callee, receiver)))
 	}
 
 	result := prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
 	prover.awaitProvenByPackage(node, result)
 
-	return result
+	return prover.doubtedResult(node, receiver, result)
 }
 
 // calledOn is the value a method is called on, or the call of then whose
@@ -563,8 +565,11 @@ func unresolvedCallee(reason string) resolvedCallee {
 }
 
 // analysedCallee resolves the declaration of a call: nil when the call is
-// unresolved or calls into an excluded package.
+// unresolved or calls into an excluded package. It records that the type of the callee says what
+// the call has to give.
 func (prover *prover) analysedCallee(node *shimast.Node, calleeName string) resolvedCallee {
+	prover.obligateTypedCallee(node, calleeOf(node))
+
 	signature := prover.analyzer.checker.GetResolvedSignature(node)
 	if signature == nil || signature.Declaration() == nil {
 		return unresolvedCallee(nodeText(prover.file, node) + " (unresolved call)")
@@ -738,7 +743,7 @@ func (prover *prover) obligateArgument(
 
 	switch {
 	case isRest || !isSpread(argumentNode):
-		if !prover.followsSettled(argumentNode) {
+		if !prover.followsSettled(argumentNode) && !prover.analyzer.isRunIndirectly(argumentNode) {
 			prover.obligateFunctions(prover.askedFunctions(declared, parameter, argumentNode), where)
 		}
 
@@ -821,6 +826,10 @@ func (prover *prover) callResult(
 	returnType := declaration.Type()
 	if returnType == nil || node.Kind != shimast.KindCallExpression {
 		return unknownValue(), false
+	}
+
+	if result, found := prover.indirectResult(node, declaration); found {
+		return result, true
 	}
 
 	// One of the arguments tells more than the condition of its type.

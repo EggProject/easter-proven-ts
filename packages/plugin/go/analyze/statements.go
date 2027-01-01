@@ -260,7 +260,7 @@ func (prover *prover) iteratedElement(iterable value, node *shimast.Node, what s
 		return prover.anyElement(iterable.array, node, what)
 	}
 
-	return prover.opaqueOf(node, what), nil
+	return prover.doubtedBy(iterable, prover.opaqueOf(node, what), what), nil
 }
 
 // executeUnknown handles every other statement (loops, switch, labels): the

@@ -49,6 +49,10 @@ func (prover *prover) assignMember(assigned *shimast.Node, given, stored value) 
 	record(before)
 }
 
+// isDeleted reports whether a member is taken out of its object. TypeScript allows it only for one
+// that can be missing (TS2790).
+func isDeleted(member *shimast.Node) bool { return member.Parent.Kind == shimast.KindDeleteExpression }
+
 // assignProperty stores a value in object.name.
 func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 	object := prover.value(assigned.Expression())
@@ -59,7 +63,7 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 		target:    target("value assigned to "+text, "", storesText+text, equalsText),
 		path:      "",
 		condition: nil,
-		optional:  false,
+		optional:  isDeleted(assigned),
 		written:   object.array == nil,
 	}
 
@@ -74,6 +78,8 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 	// The name can be a key of an index signature, too.
 	written := append(prover.askedOfField(name, prover.symbolOf(name), name.Text()),
 		valuesUnder(prover.indexedContainer(assigned.Expression()), nameSet{name.Text(): true})...)
+
+	prover.obligateStronger(assigned, written, where)
 
 	for _, declared := range written {
 		prover.storeUnder(declared, object, stored, where)
@@ -112,7 +118,7 @@ func (prover *prover) assignElement(assigned *shimast.Node, stored value) {
 		target:    target("value assigned to "+text, "", storesText+text, equalsText),
 		path:      "",
 		condition: nil,
-		optional:  false,
+		optional:  isDeleted(assigned),
 		written:   false,
 	}
 
@@ -124,6 +130,7 @@ func (prover *prover) assignElement(assigned *shimast.Node, stored value) {
 
 		names, _ := prover.analyzer.namesOfKey(access.ArgumentExpression)
 		if element := prover.writtenElement(access.Expression, object.array, names); element != nil {
+			prover.obligateStronger(assigned, []*shape{element}, where)
 			prover.heldByWeaker(element, stored, object.array.identity)
 			prover.obligateShape(element, stored, where)
 		}
@@ -140,7 +147,10 @@ func (prover *prover) assignKeyed(
 	names, _ := prover.analyzer.namesOfKey(access.ArgumentExpression)
 	where.written = true
 
-	for _, declared := range prover.keyedTypes(access) {
+	written := prover.keyedTypes(access)
+	prover.obligateStronger(access.AsNode(), written, where)
+
+	for _, declared := range written {
 		prover.storeUnder(declared, object, stored, where)
 	}
 
@@ -704,6 +714,7 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 			prover.obligateAdded(element, receiver, arguments[index], where)
 		} else {
 			prover.obligateAddedSetters(element, arguments[index], where)
+			prover.obligatePlainAdded(element, arguments[index], where)
 		}
 	}
 }
@@ -840,6 +851,11 @@ func (prover *prover) obligateAdded(element *shape, receiver, argument value, wh
 // A function captures names whose values the prover does not know, but their
 // types still hold.
 func (prover *prover) keepsWritten(declared *shape, expression *shimast.Node, argument value) bool {
+	// The type says nothing about a value that nothing checks, or that may not be there.
+	if argument.isUnchecked() || argument.mayBeAbsent() && !acceptsUndefined(declared) {
+		return false
+	}
+
 	var written *shape
 
 	switch {

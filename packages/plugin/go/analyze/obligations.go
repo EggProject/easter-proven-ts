@@ -129,7 +129,11 @@ func (analyzer *Analyzer) isAnalysed(declared *shape) bool {
 // declared there: every field of an object, every element of an array and
 // every number, string or boolean with a library contract.
 func (prover *prover) obligateShape(declared *shape, stored value, where place) {
-	prover.obligateFunctions(declared, where)
+	if prover.obligateFunctions(declared, where) {
+		// The message about its functions says already that nothing shows the type of the value.
+		stored.term.Mark &^= uncheckedMark
+	}
+
 	prover.obligateContents(declared, stored, where)
 }
 
@@ -153,8 +157,10 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 		where.at("", nil, union || where.optional || acceptsUndefined(inner)))
 	inner = prover.functionMember(inner, stored, where)
 
-	if !prover.analyzer.hasConditions(inner) && (inner.kind != shapeScalar || !stored.mayBeAbsent()) {
+	if !prover.analyzer.hasConditions(inner) &&
+		(inner.kind != shapeScalar || !stored.mayBeAbsent() || stored.isUnchecked()) {
 		prover.obligateUnderKeys(inner, stored, where)
+		prover.obligatePlain(inner, stored, where)
 
 		return
 	}
@@ -414,7 +420,7 @@ func (prover *prover) record(where place, goal smt.Term, stored value, condition
 func (prover *prover) obligateScalar(declared *shape, stored value, where place) {
 	sort := sortOfPrimitive(declared.contract.Primitive)
 	if !stored.isScalar() || stored.term.Sort != sort {
-		if declared.contract.Predicate == nil {
+		if declared.contract.Predicate == nil && !stored.mayBeAbsent() {
 			return
 		}
 
@@ -617,6 +623,8 @@ func usesWholeThis(node *shimast.Node) bool {
 // obligateField records the conditions of one field of an object.
 func (prover *prover) obligateField(declaredField *field, object *objectValue, where place) {
 	if !prover.analyzer.hasConditions(declaredField.shape) {
+		prover.obligatePlainField(declaredField, object, where)
+
 		return
 	}
 

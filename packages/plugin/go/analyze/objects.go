@@ -583,14 +583,22 @@ func (prover *prover) bindPattern(pattern *shimast.Node, initial value) {
 	}
 
 	if pattern.Kind == shimast.KindArrayBindingPattern {
-		for position, element := range pattern.Elements() {
-			prover.bindArrayElement(element, position, initial)
-		}
+		prover.bindArrayPattern(pattern, initial)
 
 		return
 	}
 
 	prover.bindUnknownPattern(pattern)
+
+	if initial.isUnchecked() {
+		prover.doubtNames(pattern)
+	}
+}
+
+func (prover *prover) bindArrayPattern(pattern *shimast.Node, initial value) {
+	for position, element := range pattern.Elements() {
+		prover.bindArrayElement(element, position, initial)
+	}
 }
 
 // bindArrayElement binds one element of an array destructuring pattern.
@@ -707,6 +715,7 @@ func (prover *prover) bindUnknownElement(element *shimast.Node) {
 // bindDestructured binds a name of a destructuring pattern.
 func (prover *prover) bindDestructured(name *shimast.Node) {
 	if symbol := prover.symbolOf(name); symbol != nil {
-		prover.state.set(symbol, prover.opaqueOf(name, name.Text()+" (destructured)"))
+		label := name.Text() + " (destructured)"
+		prover.state.set(symbol, prover.maybeLeftOut(name, prover.opaqueOf(name, label), label))
 	}
 }
