@@ -5032,14 +5032,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/object-element.ts",
-        "line": 13,
-        "contains": [
-          "Contract not proven for asserted value table as Record<string, (given: Item) => void> in module top level"
-        ]
-      },
-      {
-        "code": "CP200",
         "file": "src/reflect-apply.ts",
         "line": 12,
         "contains": ["Contract not proven for argument target of Reflect.apply in f"]

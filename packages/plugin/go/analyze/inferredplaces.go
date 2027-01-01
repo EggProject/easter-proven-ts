@@ -24,8 +24,8 @@ func (analyzer *Analyzer) checkInferredPlaces(file *shimast.SourceFile, node *sh
 		}
 	case shimast.KindBinaryExpression:
 		assignment := node.AsBinaryExpression()
-		if assignment.OperatorToken.Kind == shimast.KindEqualsToken && !analyzer.isShownByAnnotation(assignment.Left) {
-			analyzer.checkInferred(file, analyzer.checker.GetTypeAtLocation(assignment.Left), assignment.Right)
+		if storesRight(assignment.OperatorToken.Kind) {
+			analyzer.checkAssigned(file, assignment.Left, assignment.Right)
 		}
 	case shimast.KindCallExpression, shimast.KindNewExpression:
 		analyzer.checkInferredArguments(file, node)
@@ -36,10 +36,52 @@ func (analyzer *Analyzer) checkInferredPlaces(file *shimast.SourceFile, node *sh
 	}
 }
 
-func (analyzer *Analyzer) isShownByAnnotation(expression *shimast.Node) bool {
-	written := analyzer.writtenType(expression)
+// storesRight reports whether an operator writes the value of its right side as it is.
+func storesRight(operator shimast.Kind) bool {
+	return operator == shimast.KindEqualsToken || operator == shimast.KindBarBarEqualsToken ||
+		operator == shimast.KindQuestionQuestionEqualsToken || operator == shimast.KindAmpersandAmpersandEqualsToken
+}
 
-	return written != nil && !written.unresolved
+// checkAssigned checks a function that is written into a place without an annotation of its own. What
+// the initial value of a variable shows is the type of the variable, too.
+func (analyzer *Analyzer) checkAssigned(file *shimast.SourceFile, place, stored *shimast.Node) {
+	written := analyzer.writtenType(place)
+
+	switch {
+	case written == nil || written.unresolved:
+		analyzer.checkInferred(file, analyzer.checker.GetTypeAtLocation(place), stored)
+	case analyzer.isWithoutAnnotation(skipOuter(place)) && analyzer.isKnownFunction(written):
+		analyzer.checkStored(file, written, stored)
+	default:
+	}
+}
+
+// isKnownFunction reports whether the values of a type are functions whose types name no type parameter:
+// what one stands for is not known here. The members of an object are followed through its variable.
+func (analyzer *Analyzer) isKnownFunction(written *shape) bool {
+	functions := analyzer.calledFunctions(written)
+
+	return len(functions) > settings.EmptyLength && !slices.ContainsFunc(functions, func(function *shape) bool {
+		return analyzer.isOpen(function.signature)
+	})
+}
+
+// isWithoutAnnotation reports whether an expression names a variable that has an initial value and no
+// type.
+func (analyzer *Analyzer) isWithoutAnnotation(expression *shimast.Node) bool {
+	if expression.Kind != shimast.KindIdentifier {
+		return false
+	}
+
+	symbol := analyzer.valueSymbol(expression)
+	if symbol == nil || symbol.ValueDeclaration() == nil {
+		return false
+	}
+
+	declaration := symbol.ValueDeclaration()
+
+	return declaration.Kind == shimast.KindVariableDeclaration && declaration.Type() == nil &&
+		declaration.Initializer() != nil
 }
 
 // checkInferredArguments checks the arguments for the parameters whose function type comes from a
@@ -93,7 +135,11 @@ func (analyzer *Analyzer) inferredPlace(signature *shimchecker.Signature, index 
 }
 
 func (analyzer *Analyzer) checkInferred(file *shimast.SourceFile, place *shimchecker.Type, stored *shimast.Node) {
-	analyzer.newFunctionComparison().stored(analyzer.shownFunctions(place), stored, func(gap string, asked *shape) {
+	analyzer.checkStored(file, analyzer.shownFunctions(place), stored)
+}
+
+func (analyzer *Analyzer) checkStored(file *shimast.SourceFile, place *shape, stored *shimast.Node) {
+	analyzer.newFunctionComparison().stored(place, stored, func(gap string, asked *shape) {
 		analyzer.reportFunction(file, stored, gap, asked)
 	})
 }
@@ -183,6 +229,10 @@ func (analyzer *Analyzer) checkWrittenFunctions(file *shimast.SourceFile, call *
 		comparison.writtenUnder(asked, arguments[singleArgument], argumentAfter(arguments, singleArgument), report)
 	case definePropertyMethod:
 		descriptor := argumentAfter(arguments, singleArgument)
+		if analyzer.describesNoValue(descriptor) {
+			return
+		}
+
 		comparison.writtenUnder(asked, arguments[singleArgument], analyzer.describedValue(descriptor), report)
 	case definePropertiesMethod:
 		comparison.writtenUnder(asked, nil, nil, report)
@@ -226,6 +276,20 @@ func (analyzer *Analyzer) describedValue(descriptor *shimast.Node) *shimast.Node
 	return described
 }
 
+// describesNoValue reports whether a descriptor is written out and has neither a value nor a get or a set, so
+// that a member which is there keeps its value.
+func (analyzer *Analyzer) describesNoValue(descriptor *shimast.Node) bool {
+	if descriptor == nil || descriptor.Kind != shimast.KindObjectLiteralExpression {
+		return false
+	}
+
+	return all(descriptor.Properties(), func(property *shimast.Node) bool {
+		name, named := analyzer.fieldName(property)
+
+		return named && name != describedMember && name != getMethod && name != "set"
+	})
+}
+
 // assignedValue is the value of a property that is written as name: value, or nil.
 func assignedValue(property *shimast.Node) *shimast.Node {
 	if property.Kind != shimast.KindPropertyAssignment {
@@ -257,26 +321,7 @@ func (comparison *functionComparison) writtenUnder(
 func (comparison *functionComparison) copied(
 	asked *shape, copied *shimast.Node, report func(gap string, asked *shape),
 ) {
-	copied = skipOuter(copied)
-	if copied.Kind == shimast.KindObjectLiteralExpression {
-		comparison.stored(asked, copied, report)
+	isReplaced := func(string) bool { return false }
 
-		return
-	}
-
-	source := comparison.analyzer.shownFunctions(comparison.analyzer.checker.GetTypeAtLocation(copied))
-	if source.kind != shapeObject {
-		comparison.writtenUnder(asked, nil, nil, report)
-
-		return
-	}
-
-	for _, given := range source.fields {
-		gap := firstGap(fieldsUnder(asked, given.name), func(field *shape) string {
-			return comparison.functionGap(given.shape, field)
-		})
-		if gap != "" {
-			report(gap, asked)
-		}
-	}
+	comparison.stored(comparison.analyzer.givenPart(asked, copied, isReplaced), copied, report)
 }

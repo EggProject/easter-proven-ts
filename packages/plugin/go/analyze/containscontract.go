@@ -347,6 +347,7 @@ func (analyzer *Analyzer) remembered(
 		for part := range seen {
 			known[part] = false
 		}
+	default:
 	}
 
 	return answer

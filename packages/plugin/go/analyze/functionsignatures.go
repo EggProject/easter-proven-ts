@@ -177,20 +177,34 @@ func (comparison *functionComparison) parametersGap(source, asked *shape, needed
 func (analyzer *Analyzer) neededParameters(function *shimast.Node) ([]*shimast.Node, bool) {
 	parameters, known := signatureParameters(function)
 	if !known {
-		class := shimchecker.Checker_getTypeOfSymbol(analyzer.checker, function.Symbol())
-		inherited := shimchecker.Checker_getSignaturesOfType(
-			analyzer.checker, class, shimchecker.SignatureKindConstruct)
-
-		if len(inherited) == settings.EmptyLength {
+		inherited, isConstructor := analyzer.inheritedConstructor(function)
+		if !isConstructor {
 			return nil, false
 		}
 
-		if declaration := inherited[settings.FirstElement].Declaration(); declaration != nil {
-			parameters = declaration.Parameters()
+		if inherited != nil {
+			parameters = inherited.Parameters()
 		}
 	}
 
 	return slices.DeleteFunc(slices.Clone(parameters), isThisParameter), true
+}
+
+// inheritedConstructor is the constructor that makes the objects of a class, which can stand in a class
+// that this one extends, or nil when none is written. It reports false for what makes no objects.
+func (analyzer *Analyzer) inheritedConstructor(class *shimast.Node) (*shimast.Node, bool) {
+	signatures := shimchecker.Checker_getSignaturesOfType(
+		analyzer.checker, shimchecker.Checker_getTypeOfSymbol(analyzer.checker, class.Symbol()),
+		shimchecker.SignatureKindConstruct)
+	if len(signatures) == settings.EmptyLength {
+		return nil, false
+	}
+
+	if declaration := signatures[settings.FirstElement].Declaration(); declaration != nil && !isClassLike(declaration) {
+		return declaration, true
+	}
+
+	return nil, true
 }
 
 func askedParameters(asked *shape) []*shimast.Node {
@@ -369,8 +383,8 @@ func (analyzer *Analyzer) positionShape(function *shape, parameters []*shimast.N
 // index of an element: of an array, which counts up from 0, or of an iterator
 // (https://tc39.es/ecma262/#sec-array.prototype.foreach).
 func isLibraryIndex(parameter *shimast.Node) bool {
-	return parameter.Parent.Kind == shimast.KindFunctionType && parameter.Type().Kind == shimast.KindNumberKeyword &&
-		isStandardLibraryFile(sourceFileOf(parameter)) &&
+	return parameter.Parent.Kind == shimast.KindFunctionType && isStandardLibraryFile(sourceFileOf(parameter)) &&
+		parameter.Type().Kind == shimast.KindNumberKeyword &&
 		slices.Contains([]string{"index", "currentIndex", "k"}, declarationName(parameter))
 }
 

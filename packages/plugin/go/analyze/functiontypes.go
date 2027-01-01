@@ -1,8 +1,10 @@
 package analyze
 
 import (
+	"cmp"
 	"maps"
 	"slices"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -28,9 +30,29 @@ func (prover *prover) obligateFunctions(declared *shape, where place) {
 	comparison.typeOf = prover.objectType
 
 	comparison.stored(declared, stored, func(gap string, reached *shape) {
-		prover.obligateUnknown(reached, where, gap+" of "+nodeText(prover.file, stored)+
-			" (a function type that does not keep the conditions of "+reached.name+")")
+		prover.obligateUnknown(reached, where, gap+" of "+textOfStored(prover.file, stored)+
+			" (a function type that does not keep the conditions of "+prover.analyzer.nameOfPlace(reached)+")")
 	})
+}
+
+// nameOfPlace is the name of a type, or its annotation on one line when its shape has no name.
+func (analyzer *Analyzer) nameOfPlace(declared *shape) string {
+	name := analyzer.structureOf(declared).name
+	if name != anythingShape().name || declared.written == nil {
+		return name
+	}
+
+	return strings.Join(strings.Fields(nodeText(sourceFileOf(declared.written), declared.written)), " ")
+}
+
+// textOfStored is the text of an expression. The attributes of an element can be empty, when all that
+// it gives stands between its tags: then it is the part that names the component.
+func textOfStored(file *shimast.SourceFile, stored *shimast.Node) string {
+	if text := nodeText(file, stored); text != "" {
+		return text
+	}
+
+	return nodeText(file, stored.Parent)
 }
 
 // functionMember is the one member of a union that a stored function is a value of, when each member
@@ -120,6 +142,9 @@ type functionComparison struct {
 	gaps map[comparedPair]string
 	// assumed are the pairs without a gap, in the order of their comparison.
 	assumed []comparedPair
+	// leavesOut is set when the source is a type that madeShape gives, which leaves out a part that
+	// nothing shows: a member that is not in it can still be there.
+	leavesOut bool
 }
 
 // comparedPair is a pair of types, and whether the values are compared or only the functions in
@@ -131,7 +156,9 @@ type comparedPair struct {
 }
 
 func (analyzer *Analyzer) newFunctionComparison() *functionComparison {
-	return &functionComparison{analyzer: analyzer, typeOf: nil, gaps: map[comparedPair]string{}, assumed: nil}
+	return &functionComparison{
+		analyzer: analyzer, typeOf: nil, gaps: map[comparedPair]string{}, assumed: nil, leavesOut: false,
+	}
 }
 
 // once is the answer for a pair, which compare finds when it is not known. An answer that was found
@@ -172,8 +199,7 @@ func (comparison *functionComparison) stored(
 		comparison.stored(declared, chosen.WhenFalse, report)
 	case shimast.KindBinaryExpression:
 		chosen := stored.AsBinaryExpression()
-		if operator := chosen.OperatorToken.Kind; operator == shimast.KindBarBarToken ||
-			operator == shimast.KindQuestionQuestionToken {
+		if canGiveLeft(chosen.OperatorToken.Kind) {
 			comparison.stored(declared, chosen.Left, report)
 		}
 
@@ -184,11 +210,20 @@ func (comparison *functionComparison) stored(
 		comparison.storedAttributes(declared, stored, report)
 	case shimast.KindArrayLiteralExpression:
 		comparison.storedElements(declared, stored, report)
+	case shimast.KindSpreadElement:
+		// A rest parameter gets the whole list.
+		comparison.stored(declared, stored.Expression(), report)
 	case shimast.KindCallExpression:
 		comparison.storedResult(declared, stored, report)
 	default:
 		comparison.storedValue(declared, stored, report)
 	}
+}
+
+// canGiveLeft reports whether the value of a binary expression can be a function on its left side.
+func canGiveLeft(operator shimast.Kind) bool {
+	return operator == shimast.KindBarBarToken || operator == shimast.KindQuestionQuestionToken ||
+		operator == shimast.KindBarBarEqualsToken || operator == shimast.KindQuestionQuestionEqualsToken
 }
 
 // storedResult is stored for a call: Promise.resolve gives the function that it gets.
@@ -249,7 +284,10 @@ func (comparison *functionComparison) storedGap(stored *shimast.Node, declared *
 	made = receivedBy(declared, made)
 
 	gap := comparison.functionGap(source, declared)
-	if gap == "" || made != nil && comparison.functionGap(made, declared) == "" ||
+	ofParts := analyzer.newFunctionComparison()
+	ofParts.leavesOut = true
+
+	if gap == "" || made != nil && ofParts.functionGap(made, declared) == "" ||
 		comparison.typeOf != nil && comparison.functionGap(
 			receivedBy(declared, comparison.typeOf(stored)), declared) == "" {
 		return ""
@@ -271,99 +309,6 @@ func (analyzer *Analyzer) madeFunction(stored *shimast.Node) *shape {
 	}
 
 	return analyzer.writtenType(stored)
-}
-
-func (comparison *functionComparison) storedProperties(
-	declared *shape, literal *shimast.Node, report func(gap string, reached *shape),
-) {
-	for _, property := range literal.Properties() {
-		if isSpreadProperty(property) {
-			comparison.stored(comparison.analyzer.spreadPart(declared, property), property.Expression(), report)
-		} else if name, named := comparison.analyzer.propertyName(property.Name()); named {
-			for _, asked := range fieldsUnder(declared, name) {
-				comparison.storedProperty(asked, property, report)
-			}
-		}
-	}
-}
-
-// spreadPart is a type with the members that a spread object gives. The literal writes the others
-// itself, and a member that it writes after the spread takes the place of the one of the object.
-func (analyzer *Analyzer) spreadPart(declared *shape, spread *shimast.Node) *shape {
-	shown := analyzer.checker.GetTypeAtLocation(spread.Expression())
-	if shown.Flags()&shimchecker.TypeFlagsAnyOrUnknown != noFlags {
-		return declared
-	}
-
-	part := *declared
-	part.fields = slices.DeleteFunc(slices.Clone(declared.fields), func(asked *field) bool {
-		return analyzer.checker.GetPropertyOfType(shown, asked.name) == nil ||
-			analyzer.isWrittenAfter(spread, asked.name)
-	})
-
-	if declared.kind == shapeUnion || declared.kind == shapeIntersection {
-		part.members = slices.Clone(declared.members)
-		for index, member := range part.members {
-			part.members[index] = analyzer.spreadPart(member, spread)
-		}
-	}
-
-	return &part
-}
-
-// isWrittenAfter reports whether an object literal writes a member after a spread.
-func (analyzer *Analyzer) isWrittenAfter(spread *shimast.Node, asked string) bool {
-	return slices.ContainsFunc(spread.Parent.Properties(), func(property *shimast.Node) bool {
-		if isSpreadProperty(property) || property.Pos() < spread.Pos() {
-			return false
-		}
-
-		name, named := analyzer.propertyName(property.Name())
-
-		return named && name == asked
-	})
-}
-
-// isSpreadProperty reports whether a part of an object literal or of an element is ...object.
-func isSpreadProperty(property *shimast.Node) bool {
-	return property.Kind == shimast.KindSpreadAssignment || property.Kind == shimast.KindJsxSpreadAttribute
-}
-
-func (comparison *functionComparison) storedProperty(
-	asked *shape, property *shimast.Node, report func(gap string, reached *shape),
-) {
-	switch property.Kind {
-	case shimast.KindPropertyAssignment:
-		comparison.stored(asked, property.Initializer(), report)
-	case shimast.KindShorthandPropertyAssignment:
-		comparison.stored(asked, property.Name(), report)
-	case shimast.KindJsxAttribute:
-		if value := attributeExpression(property); value != nil {
-			comparison.stored(asked, value, report)
-		}
-	case shimast.KindMethodDeclaration:
-		method := comparison.analyzer.signatureShape(property, property)
-		if gap := comparison.functionGap(method, asked); gap != "" {
-			report(gap, asked)
-		}
-	default:
-	}
-}
-
-func (comparison *functionComparison) storedElements(
-	declared *shape, literal *shimast.Node, report func(gap string, reached *shape),
-) {
-	for index, element := range literal.Elements() {
-		if element.Kind == shimast.KindSpreadElement {
-			comparison.stored(declared, element.Expression(), report)
-
-			continue
-		}
-
-		for _, asked := range elementsAt(declared, index) {
-			comparison.stored(asked, element, report)
-		}
-	}
 }
 
 // elementsAt are the types of the element at a position of each list in a type.
@@ -612,15 +557,33 @@ func (comparison *functionComparison) partsGap(
 			return gap
 		}
 
-		return indexedGap(source, asked, gapOf)
+		return comparison.indexedGap(source, asked, gapOf)
+	case isDictionary(asked) && hasKnownKeys(source):
+		return comparison.indexedGap(source, asked, gapOf)
+	default:
+		return comparison.elementsGap(source, asked, gapOf)
+	}
+}
+
+// elementsGap is partsGap for the elements or the members of two types.
+func (comparison *functionComparison) elementsGap(
+	source, asked *shape, gapOf func(source, asked *shape) string,
+) string {
+	switch {
 	case source.kind == shapeTuple && asked.kind == shapeArray:
 		return firstGap(source.members, func(member *shape) string { return gapOf(member, asked.element()) })
 	case source.kind != asked.kind || len(source.members) != len(asked.members) ||
 		len(asked.members) == settings.EmptyLength:
 		return comparison.unknownGap(asked)
+	default:
+		return pairsGap(source.members, asked.members, gapOf)
 	}
+}
 
-	return pairsGap(source.members, asked.members, gapOf)
+// hasKnownKeys reports whether a type shows every value of an object: its members, or what stands under
+// the keys.
+func hasKnownKeys(current *shape) bool {
+	return isDictionary(current) || current.kind == shapeObject && !current.open
 }
 
 // pairsGap compares the types at the same positions.
@@ -648,7 +611,7 @@ func (comparison *functionComparison) fieldsGap(
 		switch {
 		case len(found) > settings.EmptyLength:
 			return gapOf(comparison.analyzer.intersectionOf(found), declared.shape)
-		case declared.optional:
+		case declared.optional && !comparison.leavesOut:
 			return ""
 		default:
 			return comparison.unknownGap(declared.shape)
@@ -657,12 +620,16 @@ func (comparison *functionComparison) fieldsGap(
 }
 
 // indexedGap compares the values under the keys of an index signature.
-func indexedGap(source, asked *shape, gapOf func(source, asked *shape) string) string {
+func (comparison *functionComparison) indexedGap(
+	source, asked *shape, gapOf func(source, asked *shape) string,
+) string {
 	switch {
 	case asked.indexed == nil:
 		return ""
 	case source.indexed != nil:
 		return gapOf(source.indexed, asked.indexed)
+	case comparison.leavesOut:
+		return comparison.unknownGap(asked.indexed)
 	default:
 		return firstGap(source.fields, func(given *field) string { return gapOf(given.shape, asked.indexed) })
 	}
@@ -695,7 +662,7 @@ func (analyzer *Analyzer) canBeBroken(asked *shape, seen map[*shape]bool) bool {
 				needed, listed := analyzer.neededParameters(function.signature)
 
 				return !listed || len(needed) > settings.EmptyLength || known && isBroken(result)
-			}) || slices.ContainsFunc(shapesIn(asked), isBroken)
+			}) || asked.indexed != nil && isBroken(asked.indexed) || slices.ContainsFunc(shapesIn(asked), isBroken)
 	})
 }
 
@@ -709,7 +676,9 @@ func (analyzer *Analyzer) hasFunctionWithin(declared *shape, seen map[*shape]boo
 		isCalled := func(part *shape) bool { return analyzer.hasFunctionWithin(part, seen) }
 
 		return len(analyzer.calledFunctions(declared)) > settings.EmptyLength ||
-			declared.indexed != nil && isCalled(declared.indexed) || slices.ContainsFunc(shapesIn(declared), isCalled)
+			declared.indexed != nil && isCalled(declared.indexed) ||
+			declared.packaged != nil && isCalled(analyzer.structureOf(declared)) ||
+			slices.ContainsFunc(shapesIn(declared), isCalled)
 	})
 }
 
@@ -735,7 +704,7 @@ func (prover *prover) askedFunctions(declared *shape, parameter, argument *shima
 		stands[own.Symbol()] = freeShape()
 	}
 
-	maps.Copy(stands, prover.inferredArguments(call, callee, callee.TypeParameters()))
+	maps.Copy(stands, prover.inferredWith(call, callee, callee.TypeParameters(), prover.annotatedType))
 
 	if fold != nil {
 		stands[fold.symbol] = prover.obligateStart(fold, argument)
@@ -812,17 +781,32 @@ func (prover *prover) calleeOfUnion(call, declaration *shimast.Node, calleeName 
 	var possible []*shimast.Node
 
 	for _, signature := range functionsIn(newShape(shapeUnion, calleeName, members...)) {
+		called := analyzer.calledDeclaration(signature.signature)
 		if analyzer.allFulfil(members, signature) {
-			return resolvedCallee{declaration: signature.signature, reason: "", possible: nil}
+			return resolvedCallee{declaration: cmp.Or(called, declaration), reason: "", possible: nil}
 		}
 
-		possible = append(possible, signature.signature)
+		if called != nil {
+			possible = append(possible, called)
+		}
 	}
 
 	return resolvedCallee{
 		declaration: nil, possible: possible,
 		reason: calleeName + "(...), which can be functions with different conditions",
 	}
+}
+
+// calledDeclaration is the declaration with the parameters that a call of a function fills: of a class
+// its constructor, or the one that it inherits, and nil when neither is written.
+func (analyzer *Analyzer) calledDeclaration(function *shimast.Node) *shimast.Node {
+	if !isClassLike(function) {
+		return function
+	}
+
+	constructor, _ := analyzer.inheritedConstructor(function)
+
+	return constructor
 }
 
 // allFulfil reports whether each function keeps the conditions of a signature.

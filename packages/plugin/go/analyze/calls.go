@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -745,6 +746,35 @@ func (prover *prover) obligateArgument(
 	case prover.analyzer.hasConditions(declared):
 		prover.obligateUnknown(declared, where, "the elements of "+nodeText(prover.file, argumentNode))
 	default:
+		prover.obligateSpreadFunctions(declared, parameter, argumentNodes[:index+singleArgument], where)
+	}
+}
+
+// obligateSpreadFunctions records that the functions in a spread argument fulfil the type of a parameter
+// that gets one of its elements. The spread argument is the last one of those given here.
+func (prover *prover) obligateSpreadFunctions(
+	declared *shape, parameter *shimast.Node, until []*shimast.Node, where place,
+) {
+	analyzer, index := prover.analyzer, len(until)-singleArgument
+	if analyzer.hasNoFunctionWithin(declared) {
+		return
+	}
+
+	list := until[index].Expression()
+	elements := analyzer.typeArguments(analyzer.checker.GetTypeAtLocation(list))
+	position := slices.Index(argumentParameters(parameter.Parent), parameter) - index
+
+	length, known := analyzer.lengthOfTuple(list)
+	if known && position >= settings.FirstElement && position < length &&
+		!slices.ContainsFunc(until[:index], isSpread) {
+		elements = elements[position : position+singleMember]
+	}
+
+	gap := firstGap(elements, func(element *shimchecker.Type) string {
+		return analyzer.newFunctionComparison().functionGap(analyzer.shownFunctions(element), declared)
+	})
+	if gap != "" {
+		prover.obligateUnknown(declared, where, gap+" of the elements of "+nodeText(prover.file, until[index]))
 	}
 }
 
