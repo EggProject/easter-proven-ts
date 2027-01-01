@@ -169,9 +169,10 @@ func isLengthRead(expression *shimast.Node) bool {
 }
 
 // isAtLeast reports whether an expression is a number that does not change in a loop and
-// is not below a least one: such a literal, or a variable that is proven to hold one.
+// is not below a least one: such a number that the code writes, also as a constant of the
+// program, or a variable that is proven to hold one.
 func (prover *prover) isAtLeast(found *growth, expression *shimast.Node, least float64) bool {
-	if number, isNumber := literalNumber(expression); isNumber {
+	if number, isNumber := prover.analyzer.finiteNumber(expression); isNumber {
 		return number >= least
 	}
 

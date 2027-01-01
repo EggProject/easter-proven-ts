@@ -1168,3 +1168,72 @@ export function f(list: number[]): number { let n = 0; for (const x of list.valu
 
 === limited part of another list
 export function f(list: number[], other: number[]): number { let n = 0; for (const x of list.values().flatMap((v: number): IteratorObject<number, unknown, unknown> => other.values().take(3))) { n += 1; } return n; }
+
+=== a letter of a text in a private field
+export class Reader {
+  readonly #text: string;
+  public constructor(text: string) {
+    this.#text = text;
+  }
+  public spaces(): number {
+    let count = 0;
+    for (let index = 0; index < this.#text.length; index++) {
+      if (this.#text[index] === " ") {
+        count += 1;
+      }
+    }
+    return count;
+  }
+}
+
+=== a letter of a text in a field of a parameter
+export function f(box: { readonly text: string }): number {
+  let count = 0;
+  for (let index = 0; index < box.text.length; index++) {
+    if (box.text[index] === " ") {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+=== the letters of each line of a list
+export function f(lines: readonly string[]): number {
+  let count = 0;
+  for (let row = 0; row < lines.length; row++) {
+    for (let column = 0; column < lines[row]!.length; column++) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+=== a list that is cut to a constant of the program
+const KEPT = 50;
+const lines: string[] = [];
+export function f(line: string): void {
+  lines.push(line);
+  while (lines.length > KEPT) {
+    lines.shift();
+  }
+}
+
+=== a list that loses a calculated number of elements
+const TAKEN = 2 * 5;
+export function f(lines: string[]): void {
+  while (lines.length > 0) {
+    lines.splice(0, TAKEN);
+  }
+}
+
+=== a callback from outside by its name for each part of a list
+export function f(items: readonly string[], send: (item: string) => void): void { for (let index = 0; index < items.length; index += 10) { items.slice(index, index + 10).forEach(send); } }
+
+=== an async callback from outside by its name for each part of a list
+export async function f(items: readonly string[], send: (item: string) => Promise<void>): Promise<void> { for (let index = 0; index < items.length; index += 10) { await Promise.all(items.slice(index, index + 10).map(send)); } }
+
+=== a callback from outside by its name for each list of a list
+export function f(batches: readonly (readonly string[])[], sink: { readonly send: (item: string) => void }): void { for (const batch of batches) { batch.forEach(sink.send); } }
+
+=== functions of the library by their names for each list of a list
+export function f(rows: readonly (readonly string[])[]): number { let count = 0; for (const row of rows) { count += row.map(Number).filter(Boolean).length; } return count; }

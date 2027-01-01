@@ -849,3 +849,13 @@ export function gcd(a: number, b: number): number { return b > 0 && Number.isInt
 
 === lengths group or empty
 export function f(groups: Readonly<Record<string, readonly number[]>>, key: string): PositiveOrZeroNumber { const items = groups[key] ?? []; return items.length; }
+
+=== a field with the name arguments
+interface Call { readonly name: string; readonly arguments: readonly Call[] }
+export function f(call: Call): number {
+  let count = 1;
+  for (const argument of call.arguments) {
+    count += f(argument);
+  }
+  return count;
+}

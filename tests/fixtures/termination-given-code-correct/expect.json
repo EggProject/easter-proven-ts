@@ -476,6 +476,36 @@
       "module": "count-outside-nothing-pop-stopped.js",
       "expression": "module.f(globalThis.a = [undefined], () => { globalThis.a.push(undefined); })",
       "throws": "ContractViolation"
+    },
+    {
+      "module": "name-batches.js",
+      "expression": "module.f(['a', 'b', 'c'], () => {})",
+      "returns": 2
+    },
+    {
+      "module": "name-batches.js",
+      "expression": "module.f(globalThis.a = ['a', 'b'], () => { globalThis.a.push('c'); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "name-forof.js",
+      "expression": "module.f([[1], [2]], () => {})",
+      "returns": 2
+    },
+    {
+      "module": "name-forof.js",
+      "expression": "module.f(globalThis.a = [[1]], () => { globalThis.a.push([1]); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "name-same-list.js",
+      "expression": "module.f([1], (value, index, all) => { all.push(1); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "name-library.js",
+      "expression": "module.f([['1', '0'], ['2']])",
+      "returns": 2
     }
   ]
 }

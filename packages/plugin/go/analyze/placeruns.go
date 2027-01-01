@@ -25,6 +25,9 @@ type placeCalls struct {
 	turns []graphRun
 	// isOpen says that the place calls a value that code outside of the project gives.
 	isOpen bool
+	// callsBack says that a function of the library calls back a value there that code outside of
+	// the project gives, such as send in parts.forEach(send).
+	callsBack bool
 	// isUndecided says that the target or the end of the call is not known.
 	isUndecided bool
 	// onLibraryObject says that the object of the call can be one that the library made,
@@ -37,7 +40,8 @@ func (graph *callGraph) callsAt(site *shimast.Node) *placeCalls {
 	calls, found := graph.calls[site]
 	if !found {
 		calls = &placeCalls{
-			library: map[string]bool{}, turns: nil, isOpen: false, isUndecided: false, onLibraryObject: false,
+			library: map[string]bool{}, turns: nil, isOpen: false, callsBack: false, isUndecided: false,
+			onLibraryObject: false,
 		}
 		graph.calls[site] = calls
 	}
@@ -677,13 +681,44 @@ func (analyzer *Analyzer) bindsForCall(bind *shimast.Node) bool {
 // there or be one that a name always stands for, and what is read element by element has to be a list, a
 // Set or a Map, because the code of a generator belongs to the place that made it.
 func (analyzer *Analyzer) takesKnownArguments(call *shimast.Node) bool {
+	return analyzer.takesShownArguments(call, analyzer.isKnownFunction)
+}
+
+// takesGivenFunctions reports whether the only code that the program does not show at a call of the
+// library are functions among its arguments that code outside of the program gives, as in
+// parts.forEach(send): such a call runs what (part) => { send(part); } runs there. The call graph has
+// every other value that these arguments can be.
+func (analyzer *Analyzer) takesGivenFunctions(call *shimast.Node) bool {
+	if call.Kind != shimast.KindCallExpression || analyzer.recursion == nil || analyzer.isUndecidedCall(call) {
+		return false
+	}
+
+	calls := analyzer.recursion.graph.calls[call]
+
+	return calls != nil && calls.callsBack && analyzer.callsOnlyArguments(call, calls) &&
+		analyzer.takesShownArguments(call, func(*shimast.Node) bool { return true })
+}
+
+// callsOnlyArguments reports whether the library runs at a call, and calls back only what the call gives
+// it: no object there can have another function than the one of the library.
+func (analyzer *Analyzer) callsOnlyArguments(call *shimast.Node, calls *placeCalls) bool {
+	callee := skipOuter(call.Expression())
+	behaviour := analyzer.recursion.graph.ending()[analyzer.libraryCall(call)]
+
+	return behaviour.callbacks == runsCallbacks && !analyzer.runsReplacedOperation(callee) &&
+		(!calls.isOpen || analyzer.isMethodOfCollection(callee)) &&
+		(!calls.onLibraryObject || !analyzer.namesLibraryMethod(call))
+}
+
+// takesShownArguments is takesKnownArguments with the question which functions are known.
+func (analyzer *Analyzer) takesShownArguments(call *shimast.Node, isKnown func(argument *shimast.Node) bool) bool {
 	signature := analyzer.checker.GetResolvedSignature(call)
 
 	for position, argument := range call.Arguments() {
 		if !analyzer.isKnownArgument(argument, analyzer.walksParameter(signature, position)) ||
 			argument.Kind != shimast.KindSpreadElement && analyzer.typeMayBeCallable(
 				analyzer.checker.GetTypeAtLocation(argument),
-			) && !analyzer.isKnownFunction(argument) && analyzer.callsArgument(call, position) {
+			) && !isKnown(argument) && analyzer.callsArgument(call, position) {
 			return false
 		}
 	}

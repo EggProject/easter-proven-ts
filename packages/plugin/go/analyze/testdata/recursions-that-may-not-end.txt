@@ -2329,3 +2329,15 @@ want: [CP200]
 class Own implements ReadonlyArray<number> { [n: number]: number; public length: number = -1; }
 interface Own extends ReadonlyArray<number> {}
 export function f(): PositiveOrZeroNumber { const items: readonly number[] = new Own(); return items.length; }
+
+=== the object arguments that changes a list
+want: [CP200] End not proven for the recursion f -> f
+interface Call { readonly name: string; readonly parts: Call[] }
+export function f(call: Call): number {
+  (arguments[0] as Call).parts.push(call);
+  let count = 1;
+  for (const part of call.parts) {
+    count += f(part);
+  }
+  return count;
+}

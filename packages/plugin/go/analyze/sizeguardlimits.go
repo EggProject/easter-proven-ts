@@ -504,22 +504,33 @@ func (doubted *doubt) addPlace(places map[string]string, constants []string, pla
 // for (let index = 0; index < size; index += 1) { use(items[index]); } keeps what is known
 // about a size that was read in front of the loop.
 func (current *readValue) movableOf() []string {
-	if current.node != nil && current.node.Kind == shimast.KindElementAccessExpression {
+	if current.node != nil && current.namesElement() {
 		return current.valueConstants()
 	}
 
 	return current.constantsOf()
 }
 
+// namesElement reports whether the value is that of an element, or the length of an element: both
+// rest on the bounds of the element.
+func (current *readValue) namesElement() bool {
+	return current.node.Kind == shimast.KindElementAccessExpression || current.missing != nil
+}
+
 // valueConstants are the constants of a value without those of the bounds of an element.
 func (current *readValue) valueConstants() []string {
 	constants := current.constantsOf()
-	if current.node.Kind != shimast.KindElementAccessExpression {
+	if !current.namesElement() {
 		return constants
 	}
 
+	term := current.read.term
+	if current.missing != nil {
+		term = smt.Replace(term, *current.missing, smt.BooleanLiteral(false))
+	}
+
 	own := map[string]bool{}
-	addConstants(own, current.read.term)
+	addConstants(own, term)
 
 	return slices.DeleteFunc(constants, func(constant string) bool { return !own[constant] || current.index[constant] })
 }

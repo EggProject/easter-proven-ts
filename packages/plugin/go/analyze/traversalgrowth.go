@@ -673,11 +673,27 @@ func (growth *growthSearch) inFunctionOfLibrary(call *shimast.Node) {
 	}
 
 	if name := growth.analyzer.libraryCall(call); name == "" ||
-		runsGenerator(name) && !growth.analyzer.derivesShown(call) || !growth.analyzer.takesKnownArguments(call) {
+		runsGenerator(name) && !growth.analyzer.derivesShown(call) || !growth.knowsArguments(call) {
 		growth.inUnknown(call)
 	} else {
 		growth.inPlace(call, name)
 	}
+}
+
+// knowsArguments reports whether the search sees every function that the library calls back at a call,
+// or leaves the addition of one that code outside of the program gives to the count in the emitted code.
+func (growth *growthSearch) knowsArguments(call *shimast.Node) bool {
+	if growth.analyzer.takesKnownArguments(call) {
+		return true
+	}
+
+	if !growth.canReach(call) || !growth.analyzer.takesGivenFunctions(call) {
+		return false
+	}
+
+	growth.open = cmp.Or(growth.open, call)
+
+	return true
 }
 
 // derivesShown reports whether a call such as numbers().take(3) makes an iterator over a generator or a
@@ -818,7 +834,7 @@ func (analyzer *Analyzer) givesGlobal(name string) bool {
 		return !file.IsDeclarationFile && hasPart(file.AsNode(), func(part *shimast.Node) bool {
 			switch part.Kind {
 			case shimast.KindIdentifier:
-				return part.Text() == name && !isOnlyRead(part)
+				return part.Text() == name && !isOnlyRead(part) && !analyzer.isOnlyCalledBack(part)
 			case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
 				return part.Text() == name
 			default:
@@ -844,6 +860,20 @@ func isOnlyRead(identifier *shimast.Node) bool {
 		return (isCallKind(parent.Kind) || parent.Kind == shimast.KindPropertyAccessExpression) &&
 			calleeOf(parent) == identifier
 	}
+}
+
+// isOnlyCalledBack reports whether an identifier is the function that a method of a list, a Set or a Map
+// calls back, as in parts.filter(Boolean): the method calls it and gives it to nobody
+// (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.filter).
+func (analyzer *Analyzer) isOnlyCalledBack(identifier *shimast.Node) bool {
+	call := identifier.Parent
+	if call.Kind != shimast.KindCallExpression || analyzer.recursion == nil ||
+		slices.Index(call.Arguments(), identifier) != settings.FirstArgument {
+		return false
+	}
+
+	return analyzer.isMethodOfCollection(skipOuter(call.Expression())) &&
+		analyzer.recursion.graph.ending()[analyzer.libraryCall(call)].callbacks == runsCallbacks
 }
 
 // inMembers does the same for the fields that a node reads or writes without naming

@@ -2301,3 +2301,79 @@ export function f(): number {
   }
   return 0;
 }
+
+=== a text in a private field that gets a letter in each round
+want: [CP200] Contract not proven for end of the for loop in Reader.read
+export class Reader {
+  #text = "a";
+  public read(): void {
+    for (let index = 0; index < this.#text.length; index++) {
+      if (this.#text[index] === "a") {
+        this.#text += "a";
+      }
+    }
+  }
+}
+
+=== a line of a list that gets a letter in each round
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(lines: string[]): void {
+  for (let row = 0; row < lines.length; row++) {
+    for (let column = 0; column < lines[row]!.length; column++) {
+      lines[row] += "a";
+    }
+  }
+}
+
+=== a list that gets a line while the letters of a line are read
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(lines: string[]): void {
+  for (let row = 0; row < lines.length; row++) {
+    for (let column = 0; column < lines[row]!.length; column++) {
+      lines.push("a");
+    }
+  }
+}
+
+=== a list that is cut to a negative constant of the program
+want: [CP200] Contract not proven for end of the while loop in f
+const KEPT = -1;
+export function f(lines: string[]): void {
+  while (lines.length > KEPT) {
+    lines.shift();
+  }
+}
+
+=== a list that loses no element, by a constant of the program
+want: [CP200] Contract not proven for end of the while loop in f
+const TAKEN = 0;
+export function f(lines: string[]): void {
+  while (lines.length > 0) {
+    lines.splice(0, TAKEN);
+  }
+}
+
+=== a callback by its name that is from outside or adds to the list
+want: CP200
+export function f(items: number[], send: (value: number) => void, up: boolean): void { const add = (value: number): void => { items.push(value); }; for (const item of items) { [item].forEach(up ? add : send); } }
+
+=== a callback by its name that is from outside or adds to the list of a counted loop
+want: CP200
+export function f(items: number[], send: (value: number) => void, up: boolean): void { const add = (value: number): void => { items.push(value); }; for (let index = 0; index < items.length; index += 1) { [index].forEach(up ? add : send); } }
+
+=== a callback from outside by its name that adds to the list when it is missing
+want: CP200
+export function f(items: number[], send: (value: number) => void = (value: number): void => { items.push(value); }): void { for (const item of items) { [item].forEach(send); } }
+
+=== a callback from outside by its name that the function replaces
+want: CP200
+export interface Hooks { send: (value: number) => void }
+export function f(items: number[], hooks: Hooks): void { hooks.send = (value: number): void => { items.push(value); }; for (const item of items) { [item].forEach(hooks.send); } }
+
+=== a callback from outside by its name beside one that raises the limit
+want: CP200
+export function f(items: readonly number[], send: (value: number) => void): void { let limit = 10; const more = (): void => { limit += 1; }; for (let index = 0; index < limit; index += 1) { [index].forEach(send); items.forEach(more); } }
+
+=== a function of the library by its name that the program replaces
+want: CP200
+export function f(rows: readonly (readonly string[])[], other: typeof Number): number { Object.assign(globalThis, { Number: other }); let count = 0; for (const row of rows) { count += row.map(Number).length; } return count; }

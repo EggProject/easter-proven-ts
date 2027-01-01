@@ -158,7 +158,7 @@ func (prover *prover) recordTarget(name *shimast.Node) {
 
 	if symbol := prover.symbolOf(name); symbol != nil {
 		prover.reads = append(prover.reads, readValue{
-			node: nil, read: prover.state.at(symbol), constants: noVariables, index: nil,
+			node: nil, read: prover.state.at(symbol), constants: noVariables, index: nil, missing: nil,
 		})
 	}
 }
@@ -183,7 +183,10 @@ type readValue struct {
 	node *shimast.Node
 	// index are the constants of a variable that says which element is read. No code
 	// that the program does not show can change the variable, only the element.
-	index     map[string]bool
+	index map[string]bool
+	// missing says that the element is missing whose length is read, as in lines[row].length. It is
+	// nil for every other expression.
+	missing   *smt.Term
 	read      value
 	constants int
 }
@@ -216,12 +219,34 @@ func (prover *prover) recordingRead(evaluate func(node *shimast.Node) value) fun
 
 		if node.Kind != shimast.KindIdentifier || prover.volatile[node.Text()] {
 			prover.reads = append(prover.reads, readValue{
-				node: node, read: result, constants: constants, index: index,
+				node: node, read: result, constants: constants, index: index, missing: prover.missingElement(node),
 			})
 		}
 
 		return result
 	}
+}
+
+// missingElement is the condition that the element is missing whose length a node reads, or nil. The
+// element is the last value that was recorded, because it is read just before its length.
+func (prover *prover) missingElement(node *shimast.Node) *smt.Term {
+	if !isLengthRead(node) || len(prover.reads) == settings.EmptyLength {
+		return nil
+	}
+
+	element := skipOuter(node.Expression())
+
+	before := &prover.reads[len(prover.reads)-singleMember]
+	if element.Kind != shimast.KindElementAccessExpression || before.node == nil || skipOuter(before.node) != element {
+		return nil
+	}
+
+	bound := smt.Affirmed(absentTerm(before.read))
+	if !smt.JoinsAtLeast(bound, boundsOfIndex) {
+		return nil
+	}
+
+	return &bound
 }
 
 // indexConstants are the constants of the variable of the function that an element

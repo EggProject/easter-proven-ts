@@ -559,13 +559,20 @@ func (found *growth) inMembers(node, object *shimast.Node) {
 // the array longer
 // (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-typedarray-get).
 // The same holds for reading match[0] of a list behind an interface of the library: the
-// fields that the library adds to such a list have names, and no getters.
+// fields that the library adds to such a list have names, and no getters. A letter of a text is
+// no field with an accessor either
+// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-stringgetownproperty).
 func (analyzer *Analyzer) namesPlainElement(node *shimast.Node) bool {
 	if node.Kind != shimast.KindElementAccessExpression {
 		return false
 	}
 
-	symbol := analyzer.checker.GetTypeAtLocation(node.Expression()).Symbol()
+	current := analyzer.checker.GetTypeAtLocation(node.Expression())
+	if hasTextType(current) && analyzer.isNumberType(node.AsElementAccessExpression().ArgumentExpression) {
+		return true
+	}
+
+	symbol := current.Symbol()
 
 	return analyzer.isNumberType(node.AsElementAccessExpression().ArgumentExpression) && symbol != nil &&
 		isPlatformSymbol(symbol) && (slices.Contains(typedArrays(), symbol.Name()) ||
@@ -879,8 +886,10 @@ func (found *growth) inLibrary(call, callee *shimast.Node) {
 	default:
 	}
 
-	if name == "" || !isKnown || !found.analyzer.readsOnly(runs, allowed) ||
-		!found.analyzer.takesKnownArguments(call) {
+	isGiven := found.leavesOutGiven(call)
+
+	if name == "" || !isKnown && !isGiven || !found.analyzer.readsOnly(runs, allowed) ||
+		!found.analyzer.takesKnownArguments(call) && !isGiven {
 		found.inUnknownCall(call, callee)
 	} else {
 		found.inRuns(call, runs)
@@ -994,7 +1003,8 @@ func (found *growth) inMethod(call, object *shimast.Node, method string) {
 // by itself, such as toString of an element.
 func (found *growth) inOperation(call *shimast.Node) {
 	runs, isKnown := found.analyzer.runsAtPlace(call)
-	if name := found.analyzer.libraryCall(call); name != "" && isKnown && found.analyzer.readsOnly(runs, name) {
+	if name := found.analyzer.libraryCall(call); name != "" && (isKnown || found.leavesOutGiven(call)) &&
+		found.analyzer.readsOnly(runs, name) {
 		found.inRuns(call, runs)
 	} else {
 		found.unknown = true
@@ -1083,7 +1093,19 @@ func (found *growth) knowsArguments(call *shimast.Node) bool {
 		}
 	}
 
-	return found.analyzer.takesKnownArguments(call)
+	return found.analyzer.takesKnownArguments(call) || found.leavesOutGiven(call)
+}
+
+// leavesOutGiven reports whether the search leaves out what a call of the library runs that the
+// program does not show: the functions that code outside of the program gives it.
+func (found *growth) leavesOutGiven(call *shimast.Node) bool {
+	if !found.skipsGiven || !found.analyzer.takesGivenFunctions(call) {
+		return false
+	}
+
+	found.callsGiven = true
+
+	return true
 }
 
 // arePrimitive reports whether every argument is a number, a text or another

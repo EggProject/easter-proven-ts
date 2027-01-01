@@ -777,6 +777,10 @@ func (flow *programFlow) runCallbacks(call *callFlow, contents *valueCell, callb
 
 // runCallback runs one of the callbacks of a place once.
 func (flow *programFlow) runCallback(site *shimast.Node, runs *callbackRuns, held *entity) {
+	if held.kind == outsideEntity {
+		flow.graph.callsAt(site).callsBack = true
+	}
+
 	if !isFunctionFromElsewhere(held) || runs.entered[held] {
 		return
 	}

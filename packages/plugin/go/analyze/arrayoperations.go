@@ -167,12 +167,16 @@ func getsAllArguments(function *shimast.Node) bool {
 	}) || function.Kind == shimast.KindFunctionExpression && mentionsArguments(function)
 }
 
-// mentionsArguments reports whether code names the object arguments.
+// mentionsArguments reports whether code names the object arguments. A member with this name, as in
+// call.arguments or const { arguments: given } = call for a syntax tree, is another value.
 func mentionsArguments(code *shimast.Node) bool {
-	const argumentsObject = "arguments"
+	if isTypeNode(code) {
+		return false
+	}
 
-	if code.Kind == shimast.KindIdentifier && code.Text() == argumentsObject {
-		return true
+	if code.Kind == shimast.KindIdentifier && code.Text() == argumentsName {
+		return !isNameOfMember(code) &&
+			(code.Parent.Kind != shimast.KindBindingElement || code.Parent.PropertyName() != code)
 	}
 
 	found := false
