@@ -377,11 +377,23 @@ func memberOfModule(analyzer *Analyzer, expression *shimast.Node) *shimast.Node 
 	module := analyzer.checker.GetSymbolAtLocation(object)
 	if module == nil || !slices.ContainsFunc(module.Declarations(), func(declaration *shimast.Node) bool {
 		return declaration.Kind == shimast.KindNamespaceImport
-	}) || slices.ContainsFunc(analyzer.usesOfImport(module), givesModuleAway) {
+	}) || analyzer.isGivenModule(module) {
 		return expression
 	}
 
 	return expression.Name()
+}
+
+// isGivenModule reports whether a file does more with the namespace of a module than to read its
+// members. Every name behind the namespace asks it, so the answer is kept.
+func (analyzer *Analyzer) isGivenModule(module *shimast.Symbol) bool {
+	isGiven, isKnown := analyzer.givenModules[module]
+	if !isKnown {
+		isGiven = slices.ContainsFunc(analyzer.usesOfImport(module), givesModuleAway)
+		analyzer.givenModules[module] = isGiven
+	}
+
+	return isGiven
 }
 
 // usesOfImport are the places of the file that name an import, without its declaration.

@@ -305,6 +305,33 @@
         "file": "src/walks.ts",
         "line": 121,
         "contains": ["recursion walksWithoutAStack"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/namespace-of-a-module.ts",
+        "line": 6,
+        "contains": ["Contract not proven for argument item of shopDepth in ringOfTheModule."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/namespace-of-a-module.ts",
+        "line": 10,
+        "contains": ["Contract not proven for argument item of shopDepth in writtenClass."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/namespace-of-a-module.ts",
+        "line": 14,
+        "contains": [
+          "Contract not proven for argument item of shopDepth in writtenConstant.",
+          "writes a part of an object that was already made"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/namespace-writes.ts",
+        "line": 4,
+        "contains": ["market.ShopRing is stored in"]
       }
     ]
   }
