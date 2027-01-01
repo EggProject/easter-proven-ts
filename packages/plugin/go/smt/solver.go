@@ -64,7 +64,8 @@ const memoryReason = "memory limit exhausted"
 // Solver runs z3 as a child process, one process per query, with a
 // deterministic resource limit (rlimit) and a limit of its memory
 // (settings.MemoryLimit) instead of a wall-clock timeout. The plugin uses
-// settings.ResourceLimit; tests set other limits. A solver without a path runs
+// settings.ResourceLimit, and the limit of its kind for each question (WithLimit);
+// tests set other limits. A solver without a path runs
 // nothing and answers every query with an UnavailableError.
 type Solver struct {
 	// open gives the path at the first query, or is nil (OpenAtFirstQuery).
@@ -95,24 +96,33 @@ type OutputError struct {
 
 func (outputError *OutputError) Error() string { return outputError.Message }
 
-// checkCommand is the check-sat command of a query: with the string tactic
-// when a formula mentions a string constant. A declaration alone does not
-// count, because a query declares every constant of its function, and the
-// default tactic takes far fewer steps for floating-point terms.
-func checkCommand(query *Query, formulas []Term) string {
-	texts := map[string]bool{}
+// mentionedDeclarations are the declarations of the constants that the formulas of a
+// query mention. A query gets every constant of its function, and z3 needs only these.
+func mentionedDeclarations(query *Query, mentioned map[string]bool) []Declaration {
+	return slices.DeleteFunc(slices.Clone(query.Declarations), func(declaration Declaration) bool {
+		return !mentioned[declaration.Name]
+	})
+}
 
-	for _, declaration := range query.Declarations {
-		if declaration.Sort == String {
-			texts[declaration.Name] = true
+// symbolsOf are all symbols of the formulas.
+func symbolsOf(formulas []Term) map[string]bool {
+	symbols := map[string]bool{}
+
+	for _, formula := range formulas {
+		for _, symbol := range Symbols(formula) {
+			symbols[symbol] = true
 		}
 	}
 
-	mentionsText := func(formula Term) bool {
-		return slices.ContainsFunc(Symbols(formula), func(symbol string) bool { return texts[symbol] })
-	}
+	return symbols
+}
 
-	if len(texts) > settings.EmptyLength && slices.ContainsFunc(formulas, mentionsText) {
+// checkCommand is the check-sat command of a query: with the string tactic when a
+// formula mentions a string constant. The default tactic takes far fewer steps for
+// floating-point terms.
+func checkCommand(mentioned []Declaration) string {
+	isText := func(declaration Declaration) bool { return declaration.Sort == String }
+	if slices.ContainsFunc(mentioned, isText) {
 		return "(check-sat-using " + settings.StringTactic + ")\n"
 	}
 
@@ -138,12 +148,21 @@ func (solver *Solver) Script(query *Query) string {
 	builder.WriteString(solver.limits())
 	builder.WriteString(settings.RandomSeedOptions)
 
-	for _, declaration := range query.Declarations {
+	formulas := append(slices.Clone(query.Hypotheses), query.Goal)
+	formulas = append(formulas, observedTerms(query)...)
+
+	mentioned := symbolsOf(formulas)
+	declarations := mentionedDeclarations(query, mentioned)
+	formulas, products := withNamedProducts(formulas, mentioned)
+
+	for _, declaration := range slices.Concat(declarations, products.declarations) {
 		fmt.Fprintf(&builder, "(declare-const %s %s)\n", declaration.Name, declaration.Sort.SMT())
 	}
 
-	formulas := append(slices.Clone(query.Hypotheses), query.Goal)
-	formulas = append(formulas, observedTerms(query)...)
+	// The facts come first, and then the formulas with the constants of the products.
+	facts := slices.Concat(products.facts, sumFacts(formulas, formulas[len(query.Hypotheses)], mentioned))
+	formulas = slices.Concat(facts, formulas)
+	goalIndex := len(facts) + len(query.Hypotheses)
 
 	texts, fit := writtenWithin(formulas, settings.LongestScriptWithoutNames)
 	if !fit {
@@ -153,16 +172,16 @@ func (solver *Solver) Script(query *Query) string {
 		}
 	}
 
-	hypotheses, goal := texts[:len(query.Hypotheses)], texts[len(query.Hypotheses)]
+	hypotheses, goal := texts[:goalIndex], texts[goalIndex]
 	for _, hypothesis := range hypotheses {
 		fmt.Fprintf(&builder, "(assert %s)\n", hypothesis)
 	}
 
 	fmt.Fprintf(&builder, "(assert (not %s))\n", goal)
-	builder.WriteString(checkCommand(query, formulas))
+	builder.WriteString(checkCommand(declarations))
 	builder.WriteString("(get-info :reason-unknown)\n")
 
-	if observed := texts[len(query.Hypotheses)+singleTerm:]; len(observed) > settings.EmptyLength {
+	if observed := texts[goalIndex+singleTerm:]; len(observed) > settings.EmptyLength {
 		builder.WriteString("(get-value (" + strings.Join(observed, settings.Space) + "))\n")
 	}
 
@@ -179,9 +198,9 @@ func (solver *Solver) Check(query *Query) (Result, error) {
 	return parseOutput(output, query)
 }
 
-// WithLimit is the same z3 with another limit of its steps.
+// WithLimit is the same z3 with a limit of its steps that is never above its own.
 func (solver *Solver) WithLimit(limit uint64) *Solver {
-	return &Solver{open: solver.opened, Path: "", Rlimit: limit}
+	return &Solver{open: solver.opened, Path: "", Rlimit: min(limit, solver.Rlimit)}
 }
 
 // run runs z3 on a script.

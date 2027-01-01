@@ -11,6 +11,7 @@ import {
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { hasExpectedCrash, parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import assert from "node:assert/strict";
+import { expectNoBrittleProof } from "./brittleness.mjs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -224,6 +225,10 @@ const checkDirectory = async (expectation, name, directory) => {
   const check = await runTtsc(["check", "--cwd", directory], directory);
   assertOutput(check.output, expectation.check);
   assert.equal(check.status, expectation.check.exit, `ttsc check exit code\n${check.output}`);
+  // The program stops with the analysis, as the check does.
+  if (!("crashes" in expectation.check)) {
+    await expectNoBrittleProof(directory);
+  }
   if ("build" in expectation) {
     await checkBuild(expectation, name, directory);
   }

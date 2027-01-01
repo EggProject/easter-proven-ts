@@ -310,6 +310,7 @@ func (prover *prover) falsified(
 
 	result, solveError := prover.decide(&question{
 		replacements: nil, known: known, path: path, observe: observed, goal: goal, shown: goal,
+		limit: settings.InvariantLimit,
 	})
 	if solveError != nil || result.Status == smt.Unknown {
 		return nil, false
@@ -371,6 +372,7 @@ func (prover *prover) consecutive(current *loop, alive []candidate) []candidate 
 func (prover *prover) proves(known []int, path []smt.Term, goal smt.Term) bool {
 	result, solveError := prover.decide(&question{
 		replacements: nil, known: known, path: path, observe: nil, goal: goal, shown: goal,
+		limit: settings.InvariantLimit,
 	})
 
 	return solveError == nil && result.Status == smt.Proved
