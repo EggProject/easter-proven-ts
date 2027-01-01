@@ -156,7 +156,7 @@ func (analyzer *Analyzer) decideAfterLoops(prover *prover, current *obligation, 
 		Obligation: current.what,
 		Condition:  current.condition,
 		Hypotheses: prover.hypothesisText,
-		Reason:     loopReason(loops, &tried, prover.analyzer.solver.Rlimit),
+		Reason:     loopReason(loops, &tried, prover.analyzer.solver.WithLimit(settings.SpacerLimit).Rlimit),
 		Candidate:  candidate,
 		Suggestion: "guard the values the loop changes so that a library condition holds after every " +
 			"iteration (for example, keep a sum finite), or compute them in a function with a contract",
@@ -204,7 +204,7 @@ func (analyzer *Analyzer) reportLoopCounterexample(prover *prover, current *obli
 func (prover *prover) spacer(current *loop, obligation *obligation) string {
 	query := prover.hornQuery(current, obligation)
 
-	result, solveError := prover.analyzer.solver.CheckHorn(query)
+	result, solveError := prover.analyzer.solver.WithLimit(settings.SpacerLimit).CheckHorn(query)
 
 	switch {
 	case solveError != nil:
@@ -300,6 +300,22 @@ func (abstracted *abstraction) definitions(current *loop, suffix string) []smt.T
 	return terms
 }
 
+// withHypotheses is a clause with those of the hypotheses at some positions that it depends
+// on, without the definitions, which cost z3 many steps. An invariant that fewer hypotheses
+// prove holds with all of them. What is left out could only show that no run gets here, and
+// the whole question of the obligation, which was asked before, has looked at that.
+func (prover *prover) withHypotheses(clause smt.Clause, positions []int) smt.Clause {
+	terms := slices.Clone(clause.Constraints)
+	for _, premise := range clause.Premises {
+		terms = append(terms, premise.Arguments...)
+	}
+
+	known := prover.connectedTo(terms, prover.withoutPlaces(prover.withoutDefinitions(positions)), nil)
+	clause.Constraints = append(prover.hypothesesAt(known, nil), clause.Constraints...)
+
+	return clause
+}
+
 // hornQuery is the system of constrained Horn clauses of a loop and an
 // obligation: the start of the loop satisfies the invariant, one iteration
 // keeps it, and no state that satisfies it breaks the obligation.
@@ -311,9 +327,8 @@ func (prover *prover) hornQuery(current *loop, obligation *obligation) *smt.Horn
 		sorts[index] = smt.Boolean
 	}
 
-	start := slices.Concat(prover.cheapHypotheses(prover.knownAtStart(current)), current.entryPath)
-	step := slices.Concat(prover.cheapHypotheses(positionsBefore(current.bodyHypotheses)),
-		candidateTerms(current.kept), current.endPath,
+	start := slices.Concat(current.entryPath, abstracted.definitions(current, ""))
+	step := slices.Concat(candidateTerms(current.kept), current.endPath,
 		abstracted.definitions(current, ""), abstracted.definitions(current, settings.NextNameSuffix))
 
 	for index := range current.slots {
@@ -324,16 +339,22 @@ func (prover *prover) hornQuery(current *loop, obligation *obligation) *smt.Horn
 	}
 
 	now, next := abstracted.application(current, ""), abstracted.application(current, settings.NextNameSuffix)
-	query := slices.Concat(prover.cheapHypotheses(prover.allPositions()), obligation.path,
-		abstracted.definitions(current, ""), []smt.Term{smt.Not(obligation.goal)})
+	query := slices.Concat(obligation.path, abstracted.definitions(current, ""), []smt.Term{smt.Not(obligation.goal)})
 
 	return &smt.HornQuery{
 		Declarations: abstracted.declarations,
 		Relations:    []smt.Relation{{Name: settings.InvariantRelation, Sorts: sorts}},
 		Clauses: []smt.Clause{
-			{Head: &now, Premises: nil, Constraints: append(start, abstracted.definitions(current, "")...)},
-			{Head: &next, Premises: []smt.Application{now}, Constraints: step},
-			{Head: nil, Premises: []smt.Application{now}, Constraints: query},
+			prover.withHypotheses(
+				smt.Clause{Head: &now, Premises: nil, Constraints: start}, prover.knownAtStart(current),
+			),
+			prover.withHypotheses(
+				smt.Clause{Head: &next, Premises: []smt.Application{now}, Constraints: step},
+				positionsBefore(current.bodyHypotheses),
+			),
+			prover.withHypotheses(
+				smt.Clause{Head: nil, Premises: []smt.Application{now}, Constraints: query}, prover.allPositions(),
+			),
 		},
 	}
 }

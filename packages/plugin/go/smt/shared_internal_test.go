@@ -246,7 +246,7 @@ const twice = 2
 // paths before it.
 func scriptOfPaths(paths int) string {
 	query := Query{
-		Declarations: nil, Hypotheses: nil, Goal: BooleanLiteral(false), Observe: nil, Limit: settings.EmptyLength,
+		Declarations: nil, Hypotheses: nil, Goal: BooleanLiteral(false), Observe: nil,
 	}
 	before := BooleanLiteral(true)
 

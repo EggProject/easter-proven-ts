@@ -98,7 +98,7 @@ A helper that knows the limit, or that tests with `Number.isSafeInteger` because
 
 The length of a `string` is a `PositiveOrZeroInteger`. `text.length + 1` is no `PositiveInteger`: ECMAScript allows a text of the length 9007199254740991 ([The String Type](https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-ecmascript-language-types-string-type)), and the counterexample is that length. [`Math.min(text.length, 1000) + 1`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/string-length.ts) passes, and so does `text.length + 1` as `PositiveNumber`.
 
-A result that cannot leave the type needs a test only when the solver does not decide it, or where [the plugin is wrong](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail). The larger `PositiveOrZeroInteger` minus the smaller one, `left > right ? left - right : right - left`, [is proven to be a `PositiveOrZeroInteger`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/integer-difference.ts).
+A result that cannot leave the type needs a test only when the solver does not decide it, or where [the plugin is wrong](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail). The larger `PositiveOrZeroInteger` minus the smaller one, `left > right ? left - right : right - left`, [is proven to be a `PositiveOrZeroInteger`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/integer-difference.ts). Where the solver does not decide a result, store it in a `const` and test it, as `distanceTested` in that file does.
 
 ```mermaid
 flowchart TD

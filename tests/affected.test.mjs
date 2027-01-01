@@ -48,6 +48,7 @@ const cases = [
       "fixtures:declaration-errors",
       "fixtures:output-folder",
       "go:analyze",
+      "go:brittleness",
       "go:plugin",
       "go:predicate",
       "go:smt",
@@ -73,7 +74,9 @@ const cases = [
     file: "packages/types/index.d.ts",
     selects: [
       "examples:nextjs",
+      "examples:node-cli",
       "examples:react-vite",
+      "examples:vanilla-vite",
       "fixtures ",
       "go:analyze",
       "go:predicate",

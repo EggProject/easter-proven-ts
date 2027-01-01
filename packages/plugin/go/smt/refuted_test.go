@@ -16,7 +16,7 @@ func expectRefuted(test *testing.T, hypotheses, refutable, open []smt.Term) {
 
 	goals := slices.Concat(open, refutable)
 	query := smt.Query{
-		Hypotheses: hypotheses, Goal: smt.And(goals...), Observe: nil, Limit: settings.EmptyLength,
+		Hypotheses: hypotheses, Goal: smt.And(goals...), Observe: nil,
 		Declarations: []smt.Declaration{
 			{Name: "content", Sort: smt.String},
 			{Name: counterName, Sort: smt.Float},

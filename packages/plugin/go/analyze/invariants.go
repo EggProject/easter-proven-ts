@@ -488,13 +488,13 @@ func (prover *prover) falsified(
 	return dropped, result.Status == smt.Proved || len(dropped) > settings.EmptyLength
 }
 
-// candidateLimit is the resource limit for a candidate, or 0 for the one of every question.
+// candidateLimit is the limit of the steps of z3 for a candidate.
 func (prover *prover) candidateLimit(goal smt.Term) uint64 {
 	if prover.asksMeasures || smt.Divides(goal) || smt.MeasuresJoinedText(goal) {
 		return settings.DividedResourceLimit
 	}
 
-	return settings.EmptyLength
+	return settings.InvariantLimit
 }
 
 // falseIn are the candidates a counterexample shows false: the observed
@@ -547,10 +547,10 @@ func (prover *prover) consecutive(current *loop, alive []candidate) []candidate 
 // proves reports whether z3 proves goal from the hypotheses at the known
 // positions and a path.
 func (prover *prover) proves(known []int, path []smt.Term, goal smt.Term) bool {
-	return prover.provesWithin(settings.EmptyLength, known, path, goal)
+	return prover.provesWithin(settings.InvariantLimit, known, path, goal)
 }
 
-// provesWithin is proves with a resource limit, or with the one of every question for 0.
+// provesWithin is proves with another limit of the steps of z3.
 func (prover *prover) provesWithin(limit uint64, known []int, path []smt.Term, goal smt.Term) bool {
 	result, solveError := prover.decide(&question{
 		replacements: nil, known: known, path: path, observe: nil, goal: goal, shown: goal,

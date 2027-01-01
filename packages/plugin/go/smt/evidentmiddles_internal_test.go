@@ -169,7 +169,7 @@ func TestNoFalseMiddleIsEvident(test *testing.T) {
 				{Name: numberName(settings.FirstElement), Sort: Float}, {Name: numberName(singleTerm), Sort: Float},
 			},
 			Goal:       Compare(operator, current.middle().term, oneOf(current.random.IntN(comparedEnds)).term),
-			Hypotheses: current.orderedEnds(), Observe: nil, Limit: settings.EmptyLength,
+			Hypotheses: current.orderedEnds(), Observe: nil,
 		}
 
 		if EvidentInCases(query, query.Goal) {

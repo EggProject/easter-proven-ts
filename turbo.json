@@ -67,12 +67,15 @@
   },
   "tasks": {
     "check:fixtures": {
-      "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
+      "dependsOn": [
+        "@easter-proven-ts/plugin#build",
+        "@easter-proven-ts/plugin#build:brittleness",
+        "@easter-proven-ts/plugin#build:z3"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/ttsc-diagnostics.mjs",
-        "$TURBO_ROOT$/tests/expected-diagnostics.mjs",
-        "$TURBO_ROOT$/tests/fixtures.test.mjs",
+        "$TURBO_ROOT$/tests/{brittleness,expected-diagnostics,fixtures.test,runtime-calls}.mjs",
         "$TURBO_ROOT$/packages/package.json",
         "$TURBO_ROOT$/{jsconfig,tsconfig}.json",
         "$TURBO_ROOT$/tests/{jsconfig,tsconfig}.json",
@@ -104,6 +107,21 @@
         "$TURBO_ROOT$/tests/fixtures/steel-thread-fixed/{package.json,pnpm-workspace.yaml,tsconfig.json}"
       ],
       "outputs": ["$TURBO_ROOT$/.cache/ttsc/plugins/**"],
+      "outputLogs": "new-only"
+    },
+    "@easter-proven-ts/plugin#build:brittleness": {
+      "inputs": [
+        "go/analyze/*.go",
+        "go/configuration/*.go",
+        "go/diagnostic/*.go",
+        "go/internal/brittleness/*.go",
+        "go/predicate/*.go",
+        "go/settings/*.go",
+        "go/smt/*.go",
+        "go/solvers/*.go",
+        "go/solvers/binaries.json"
+      ],
+      "outputs": ["$TURBO_ROOT$/.cache/brittleness/**"],
       "outputLogs": "new-only"
     },
     "@easter-proven-ts/plugin#build:z3": {
@@ -172,6 +190,30 @@
         "$TURBO_ROOT$/tests/wrong-programs/programs.json",
         "$TURBO_ROOT$/{jsconfig,tsconfig}.json",
         "$TURBO_ROOT$/tests/{jsconfig,tsconfig}.json"
+      ],
+      "outputLogs": "new-only"
+    },
+    "@easter-proven-ts/plugin#check:go:brittleness": {
+      "dependsOn": ["build:z3"],
+      "inputs": [
+        "go/analyze/*.go",
+        "go/configuration/*.go",
+        "go/diagnostic/*.go",
+        "go/internal/brittleness/*.go",
+        "go/internal/testenvironment/*.go",
+        "go/predicate/*.go",
+        "go/settings/*.go",
+        "go/smt/*.go",
+        "go/solvers/*.go",
+        "!go/analyze/*_test.go",
+        "!go/configuration/*_test.go",
+        "!go/diagnostic/*_test.go",
+        "!go/internal/testenvironment/*_test.go",
+        "!go/predicate/*_test.go",
+        "!go/settings/*_test.go",
+        "!go/smt/*_test.go",
+        "!go/solvers/*_test.go",
+        "go/solvers/binaries.json"
       ],
       "outputLogs": "new-only"
     },
@@ -559,7 +601,11 @@
       "outputLogs": "new-only"
     },
     "//#check:examples:nextjs": {
-      "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
+      "dependsOn": [
+        "@easter-proven-ts/plugin#build",
+        "@easter-proven-ts/plugin#build:brittleness",
+        "@easter-proven-ts/plugin#build:z3"
+      ],
       "inputs": [
         "{browserslist,.browserslistrc}",
         "{jsconfig,tsconfig}.json",
@@ -574,25 +620,34 @@
         "examples/{.browserslistrc,browserslist}",
         "packages/types/**",
         "!packages/types/LICENSE",
-        "tests/{example-runs,examples.test,importing-example}.mjs"
+        "tests/{brittleness,example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"
     },
     "//#check:examples:node-cli": {
-      "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
+      "dependsOn": [
+        "@easter-proven-ts/plugin#build",
+        "@easter-proven-ts/plugin#build:brittleness",
+        "@easter-proven-ts/plugin#build:z3"
+      ],
       "inputs": [
         "examples/node-cli/**",
         "!examples/**/{.next,.turbo,dist,node_modules}/**",
         "!examples/**/{next-env.d.ts,*.tsbuildinfo}",
         "examples/{package.json,pnpm-workspace.yaml}",
         "examples/*/example.json",
-        "packages/types/{binding.gyp,index.d.mts,internal.d.ts,internal.ts,internal.tsx,package.json}",
-        "tests/{example-runs,examples.test,importing-example}.mjs"
+        "packages/types/**",
+        "!packages/types/LICENSE",
+        "tests/{brittleness,example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"
     },
     "//#check:examples:react-vite": {
-      "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
+      "dependsOn": [
+        "@easter-proven-ts/plugin#build",
+        "@easter-proven-ts/plugin#build:brittleness",
+        "@easter-proven-ts/plugin#build:z3"
+      ],
       "inputs": [
         "jsconfig.json",
         "lerna.json",
@@ -611,12 +666,16 @@
         "examples/{.postcssrc,postcss.config}.*",
         "packages/types/**",
         "!packages/types/LICENSE",
-        "tests/{example-runs,examples.test,importing-example}.mjs"
+        "tests/{brittleness,example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"
     },
     "//#check:examples:vanilla-vite": {
-      "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
+      "dependsOn": [
+        "@easter-proven-ts/plugin#build",
+        "@easter-proven-ts/plugin#build:brittleness",
+        "@easter-proven-ts/plugin#build:z3"
+      ],
       "inputs": [
         "jsconfig.json",
         "lerna.json",
@@ -633,10 +692,9 @@
         "{.postcssrc,postcss.config}.*",
         "examples/{.postcssrc,postcss.config}",
         "examples/{.postcssrc,postcss.config}.*",
-        "packages/types/*.{mts,ts}",
-        "!packages/types/index.d.ts",
-        "packages/types/{binding.gyp,internal.tsx,package.json}",
-        "tests/{example-runs,examples.test,importing-example}.mjs"
+        "packages/types/**",
+        "!packages/types/LICENSE",
+        "tests/{brittleness,example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"
     },

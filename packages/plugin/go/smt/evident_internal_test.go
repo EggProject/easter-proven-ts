@@ -291,7 +291,7 @@ func (current *questions) next() *randomQuestion {
 	goal := current.condition(current.depth())
 	question := &randomQuestion{
 		goal: goal, hypotheses: nil,
-		query: Query{Declarations: nil, Hypotheses: nil, Observe: nil, Limit: settings.EmptyLength, Goal: goal.term},
+		query: Query{Declarations: nil, Hypotheses: nil, Observe: nil, Goal: goal.term},
 	}
 
 	for index := range constantsOfQuestion {

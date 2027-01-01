@@ -113,13 +113,22 @@ const copies = [
   { file: "package.json", text: `"${fixtures}/` },
   {
     file: "docs/wiki/How-the-Proof-Works.md",
-    text: ` solver steps, ${pluginNumber("ResourceLimit")}, `,
+    text: ` solver steps, ${pluginNumber("DirectProofLimit")}, `,
   },
   {
     file: "docs/wiki/How-the-Proof-Works.md",
     text: ` up to ${pluginNumber("MaximumUnrolledIterations")} iterations `,
   },
-  { file: "docs/wiki/Speed.md", text: ` limit of ${pluginNumber("ResourceLimit")} steps` },
+  { file: "docs/wiki/Speed.md", text: ` limit of ${pluginNumber("DirectProofLimit")} steps` },
+  { file: "docs/wiki/Speed.md", text: ` cannot decide to ${pluginNumber("SpacerLimit")}.` },
+  // The names stand in front, because two limits can have the same number. The formatter fills the column up to the longest name.
+  ...["DirectProofLimit", "InvariantLimit", "SpacerLimit", "UnrolledLimit"].map((name) => {
+    const column = `\`${name}\``.padEnd("`DirectProofLimit`".length);
+    return {
+      file: "docs/wiki/Inside-the-Solver.md",
+      text: `| ${column} | ${pluginNumber(name)} |`,
+    };
+  }),
   {
     file: "docs/wiki/Inside-the-Prover.md",
     text: ` up to ${pluginNumber("MaximumUnrolledIterations")} iterations `,

@@ -11,6 +11,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { areInstalled } from "#scripts/current-packages.mjs";
 import assert from "node:assert/strict";
 import { checkImporting } from "./importing-example.mjs";
+import { expectNoBrittleProof } from "./brittleness.mjs";
 import os from "node:os";
 import path from "node:path";
 
@@ -161,6 +162,7 @@ const checkExample = async (name) => {
     name,
   );
   await runSteps(description.steps, name, directory);
+  await expectNoBrittleProof(directory);
   if (description.broken) {
     await checkBroken(description, description.broken, { directory, name });
   }

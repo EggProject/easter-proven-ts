@@ -69,6 +69,36 @@ await test("a command may start more processes than a program may have files ope
   });
 });
 
+// Stands in for strace: two processes that got the same number, one after the other. Like the real one, it empties the file of a process first, but not in the append mode.
+const REUSED_NUMBER = `#!/bin/sh
+for argument in "$@"; do
+  case $argument in
+    --output=*) file=\${argument#--output=}.7 ;;
+    --output-append-mode) append=yes ;;
+  esac
+done
+for name in first second; do
+  [ "$append" = yes ] || : > "$file"
+  echo "access(\\"/$name\\", F_OK) = 0" >> "$file"
+done
+`;
+
+await test("a later process with the number of an ended one does not remove what that one read", async () => {
+  await withDirectory(async (directory) => {
+    const programs = path.join(directory, "programs");
+    const output = path.join(directory, "output");
+    await mkdir(output);
+    await writeExecutable(path.join(programs, "strace"), REUSED_NUMBER);
+    const environment = { PATH: pathWith(programs) };
+    const { status } = await runUnderStrace(["true"], { directory, environment }, output);
+    const { found } = await readTrace(output, directory);
+    assert.deepEqual(
+      { found: [...found], status },
+      { found: ["/first", "/second"], status: SUCCESS },
+    );
+  });
+});
+
 /**
  * Reads lines of strace.
  * @param {readonly string[]} lines - The lines of one process.

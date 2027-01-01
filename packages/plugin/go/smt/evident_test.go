@@ -134,7 +134,7 @@ func TestEvident(test *testing.T) {
 			test.Parallel()
 
 			query := smt.Query{
-				Hypotheses: current.hypotheses, Goal: current.goal, Observe: nil, Limit: settings.EmptyLength,
+				Hypotheses: current.hypotheses, Goal: current.goal, Observe: nil,
 				Declarations: []smt.Declaration{
 					{
 						Name: counterName,

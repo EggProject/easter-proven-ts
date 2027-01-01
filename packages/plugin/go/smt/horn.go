@@ -48,7 +48,7 @@ func (solver *Solver) HornScript(query *HornQuery) string {
 	var builder strings.Builder
 	builder.WriteString(settings.HornOptions)
 	builder.WriteString(settings.StringEncodingOption)
-	builder.WriteString(solver.limits(settings.EmptyLength))
+	builder.WriteString(solver.limits())
 	builder.WriteString(settings.RandomSeedOptions)
 
 	for _, relation := range query.Relations {

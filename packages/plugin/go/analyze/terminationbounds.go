@@ -51,7 +51,6 @@ func (found *growth) staysInBounds(target, index *shimast.Node, list *shimast.Sy
 		analyzer: found.analyzer, target: target, numbers: map[*shimast.Symbol]smt.Term{},
 		query: smt.Query{
 			Declarations: nil, Hypotheses: nil, Goal: smt.BooleanLiteral(false), Observe: nil,
-			Limit: settings.EmptyLength,
 		},
 		lengths: nil, shown: nil,
 	}
@@ -90,7 +89,7 @@ func (question *boundsQuestion) isBelowOne(index *shimast.Node) bool {
 	}
 
 	question.query.Goal = smt.Or(goals...)
-	result, solveError := question.analyzer.solver.Check(&question.query)
+	result, solveError := question.analyzer.solver.WithLimit(settings.DirectProofLimit).Check(&question.query)
 
 	return solveError == nil && result.Status == smt.Proved
 }

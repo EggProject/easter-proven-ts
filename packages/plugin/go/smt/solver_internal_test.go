@@ -132,7 +132,7 @@ func TestTheSameQuestionRunsTheSolverOnce(test *testing.T) {
 
 	for _, goal := range []string{known, known, other, known} {
 		result, checkError := solver.Check(&Query{
-			Declarations: nil, Hypotheses: nil, Observe: nil, Limit: settings.EmptyLength,
+			Declarations: nil, Hypotheses: nil, Observe: nil,
 			Goal: Variable(goal, Boolean),
 		})
 		if checkError != nil || result.Status != Proved {
@@ -167,7 +167,7 @@ func TestMemoryLimitYieldsUnknown(test *testing.T) {
 		Declarations: []Declaration{{Name: left.Text, Sort: Float}},
 		Hypotheses:   nil,
 		Goal:         Compare(settings.GreaterOrEqual, left, Number(settings.Zero)),
-		Observe:      nil, Limit: settings.EmptyLength,
+		Observe:      nil,
 	}
 	script := solver.Script(query)
 	limited := strings.Replace(

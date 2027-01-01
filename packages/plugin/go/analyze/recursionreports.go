@@ -288,7 +288,7 @@ func (proof *recursionProof) repeats(chain []graphRun) *repeatedCall {
 	}
 
 	query := smt.Query{
-		Declarations: nil, Hypotheses: nil, Goal: smt.BooleanLiteral(false), Observe: nil, Limit: settings.EmptyLength,
+		Declarations: nil, Hypotheses: nil, Goal: smt.BooleanLiteral(false), Observe: nil,
 	}
 	start := chain[settings.FirstElement].from
 
@@ -300,7 +300,7 @@ func (proof *recursionProof) repeats(chain []graphRun) *repeatedCall {
 
 	query.Observe = proof.observed(start, proof.namesAt(chain, settings.FirstElement))
 
-	result, solveError := proof.analyzer.solver.Check(&query)
+	result, solveError := proof.analyzer.solver.WithLimit(settings.DirectProofLimit).Check(&query)
 	if solveError != nil || result.Status != smt.Disproved {
 		return nil
 	}
