@@ -494,3 +494,11 @@ func TestUnknownValuesHeld(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "unknown-values-held.txt")
 }
+
+// TestAssertedTypeParameters verifies that an assertion to a type parameter gives an object only
+// the types that the calls of its function ask for, and that the question what stands in the place
+// of JSON.parse has an end.
+func TestAssertedTypeParameters(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "asserted-type-parameters.txt")
+}

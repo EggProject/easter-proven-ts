@@ -229,6 +229,12 @@
       {
         "code": "CP200",
         "file": "src/hidden-changes.ts",
+        "line": 108,
+        "contains": ["Contract not proven for thrown value in check."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-changes.ts",
         "line": 115,
         "contains": [
           "Contract not proven for end of the while loop in inCallback.",

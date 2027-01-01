@@ -7,3 +7,6 @@ function isPositiveOrZeroNumber(value: number): value is PositiveOrZeroNumber {
 export function guarded(value: number): PositiveOrZeroNumber {
   return isPositiveOrZeroNumber(value) ? value : 0;
 }
+export function isPositiveOrZeroNumberWrong(value: number): value is PositiveOrZeroNumber {
+  return Number.isFinite(value) && value >= -1;
+}

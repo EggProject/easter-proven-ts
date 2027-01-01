@@ -29,6 +29,10 @@ func (prover *prover) prefixUnary(node *shimast.Node) value {
 		return scalarValue(result)
 	}
 
+	if unary.Operator == shimast.KindExclamationToken {
+		return scalarValue(smt.Not(prover.truthiness(unary.Operand, operand)))
+	}
+
 	return prover.opaqueOf(node, nodeText(prover.file, node))
 }
 
@@ -400,7 +404,10 @@ func (prover *prover) operation(node *shimast.Node) value {
 	}
 
 	if !left.isScalar() || !right.isScalar() {
-		return prover.opaqueOf(node, nodeText(prover.file, node))
+		result := prover.opaqueOf(node, nodeText(prover.file, node))
+		prover.learnInstance(expression, left, result)
+
+		return result
 	}
 
 	if operation, found := arithmeticOperators()[operator]; found {
@@ -758,6 +765,7 @@ func (prover *prover) conditional(node *shimast.Node) value {
 
 	prover.joinPaths(condition, trueEnd, prover.here())
 	prover.path = path
+	prover.chooseError(node, condition, whenTrue, whenFalse)
 
 	if whenTrue.isScalar() && whenFalse.isScalar() && whenTrue.term.Sort == whenFalse.term.Sort ||
 		whenTrue.object != nil && whenFalse.object != nil {

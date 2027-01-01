@@ -126,6 +126,14 @@ type prover struct {
 	declarations []smt.Declaration
 	// loops are the loops executed so far, in order.
 	loops []*loop
+	// truths are whether the parameters that nothing assigns count as true (unknownTruthiness).
+	truths map[*shimast.Symbol]smt.Term
+	// errorNames are whether the names that have one value are an Error, and chosenErrors whether
+	// the values that a condition chose are one.
+	errorNames   map[*shimast.Symbol]smt.Term
+	chosenErrors map[*shimast.Node]smt.Term
+	// promise is what the type predicate of the function promises, or nil.
+	promise *promisedPredicate
 	// borrowed are the parameters of the function and the constants of a module
 	// it uses, which must have their declared types wherever other code runs.
 	borrowed []borrowedValue
@@ -230,6 +238,8 @@ func (analyzer *Analyzer) newProver(
 		expressions:  nil,
 		statements:   nil,
 		loops:        nil, borrowed: nil, lendingSources: nil, exposures: nil, chainStops: nil,
+		promise: nil, truths: map[*shimast.Symbol]smt.Term{}, errorNames: map[*shimast.Symbol]smt.Term{},
+		chosenErrors: map[*shimast.Node]smt.Term{},
 
 		passingToLibrary: false, exposedAround: nil, exposedSources: nil, exposing: nil, exposedObjects: nil,
 		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch, loosenings: notLoosened,
@@ -279,7 +289,7 @@ func (prover *prover) opaqueOf(node *shimast.Node, what string) value {
 
 func (prover *prover) opaqueValue(sort smt.Sort, what string) value {
 	term := prover.freshVariable(sort)
-	prover.opaque = append(prover.opaque, opaqueValue{name: term.Text, what: what, witness: nil})
+	prover.unanalysed(term, what)
 
 	return scalarValue(term)
 }
@@ -342,6 +352,7 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 	entries := make([]sizedValue, settings.EmptyLength, len(function.Parameters()))
 
 	prover.returnShape, prover.resolves = returns.shape, returns.resolves
+	prover.promise = analyzer.promiseOf(function)
 	// The default value of a parameter can give this to a weaker type.
 	prover.followFields(code)
 	prover.inputsStart = len(prover.declarations)
@@ -366,6 +377,7 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 			end = statements[count-singleArgument]
 		}
 
+		prover.obligatePromiseAtEnd(function, end)
 		prover.obligateBorrowedAtExit(end)
 	}
 
@@ -489,12 +501,13 @@ func (prover *prover) recordBorrowed(name string, declared *shape, bound value) 
 }
 
 // obligateDefault records the obligations of the default value of a parameter,
-// or of a name in a pattern, and returns this value.
+// or of a name in a pattern, and returns this value. What it asserts holds only where it runs.
 func (prover *prover) obligateDefault(fallback *shimast.Node, declared *shape, name string) value {
 	if fallback == nil {
 		return unknownValue()
 	}
 
+	path := prover.path
 	standard := prover.value(fallback)
 	prover.obligateShape(declared, standard, place{
 		node:      fallback,
@@ -504,6 +517,7 @@ func (prover *prover) obligateDefault(fallback *shimast.Node, declared *shape, n
 		optional:  false,
 		written:   false,
 	})
+	prover.path = path
 	prover.havoc(fallback, defaultLeftOut)
 
 	return standard
@@ -514,7 +528,8 @@ func (prover *prover) symbolOf(identifier *shimast.Node) *shimast.Symbol {
 }
 
 func (prover *prover) returnValue(expression *shimast.Node) {
-	prover.obligateShape(prover.returnShape, prover.returned(expression), place{
+	returned := prover.returned(expression)
+	prover.obligateShape(prover.returnShape, returned, place{
 		node:      expression,
 		target:    target("return value", "", "returns", ""),
 		path:      "",
@@ -522,6 +537,7 @@ func (prover *prover) returnValue(expression *shimast.Node) {
 		optional:  false,
 		written:   false,
 	})
+	prover.obligatePromise(expression, returned)
 }
 
 // returned is the value a returned expression gives the caller: the value it

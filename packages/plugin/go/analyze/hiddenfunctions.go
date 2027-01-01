@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"slices"
-	"sync"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -288,7 +287,7 @@ func (analyzer *Analyzer) parsesText(node *shimast.Node) bool {
 	return analyzer.callsParse(node) && !analyzer.memberIndex().parseReplaced()
 }
 
-// callsParse reports whether an expression is a call of JSON.parse with a text alone.
+// callsParse is parsesText as long as nothing of the project stands in the place of JSON.parse.
 func (analyzer *Analyzer) callsParse(node *shimast.Node) bool {
 	if node.Kind != shimast.KindCallExpression || len(node.Arguments()) != singleArgument ||
 		!isMemberAccess(skipOuter(calleeOf(node))) || !analyzer.namesLibrary(calleeOf(node)) {
@@ -300,24 +299,8 @@ func (analyzer *Analyzer) callsParse(node *shimast.Node) bool {
 	return function.owner == jsonObject && function.name == parseMethod
 }
 
-// isParseReplaced reports whether the project can put a function of its own in the place of
-// JSON.parse. What JSON.parse itself gives is left out of the values of the type any that
-// can lead to the object JSON: before the first function stands there, it gives only what
-// it made of a text. Without this order the answer would wait for itself.
-func (analyzer *Analyzer) isParseReplaced() bool {
-	index := analyzer.memberIndex()
-
-	given := sync.OnceValue(func() []*shimchecker.Type {
-		return slices.Concat(index.promised, analyzer.collectUntyped(analyzer.callsParse))
-	})
-
+// isParseReplaced reports whether a function of the project can stand in the place of JSON.parse.
+func (analyzer *Analyzer) isParseReplaced(reachesLibrary func(member memberFunction) bool) bool {
 	return slices.ContainsFunc(
-		index.under(memberKey{name: parseMethod, kind: calledMember}), func(member memberFunction) bool {
-			if member.placed || index.moves || !member.written || member.into == nil {
-				return member.placed || index.moves || member.written
-			}
-
-			return analyzer.canBeLibraryObject(member.into) || analyzer.isGivenAs(given(), member.into)
-		},
-	)
+		analyzer.memberIndex().under(memberKey{name: parseMethod, kind: calledMember}), reachesLibrary)
 }

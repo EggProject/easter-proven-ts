@@ -334,6 +334,12 @@
       {
         "code": "CP200",
         "file": "src/a-thrown-list.ts",
+        "line": 10,
+        "contains": ["Contract not proven for thrown value in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-thrown-list.ts",
         "line": 13,
         "contains": [
           "End not proven for the for...of over list in run.",
@@ -419,6 +425,12 @@
           "box.numbers.push(2) at src/an-empty-list-of-two-types.ts:9 can add an element to box.pairs during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-error-gets-the-list.ts",
+        "line": 4,
+        "contains": ["Contract not proven for thrown value in run."]
       },
       {
         "code": "CP200",

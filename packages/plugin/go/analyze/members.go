@@ -410,7 +410,8 @@ func (prover *prover) exposePart(target *shimast.Node, stored value, seen map[vi
 // defaultLeftOut is why a name that a default value assigns is not known after it.
 const defaultLeftOut = "assigned in a default value, which can be left out"
 
-// standsIn evaluates the default value of a target, which runs or not.
+// standsIn evaluates the default value of a target, which runs or not: what it asserts holds only
+// where it runs.
 func (prover *prover) standsIn(standard *shimast.Node) value {
 	if standard == nil {
 		return unknownValue()
@@ -420,7 +421,9 @@ func (prover *prover) standsIn(standard *shimast.Node) value {
 		return prover.obligateDefault(standard, bound.declared, "variable "+nodeText(prover.file, bound.name))
 	}
 
+	path := prover.path
 	fallback := prover.value(standard)
+	prover.path = path
 	prover.havoc(standard, defaultLeftOut)
 
 	return fallback

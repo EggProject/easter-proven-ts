@@ -455,12 +455,11 @@ func isArrayOwner(owner string) bool { return owner == arrayTypeName || owner ==
 
 // readingConstructors make a new object that at most holds what they get.
 func readingConstructors() []string {
-	return []string{
+	return append(nativeErrorConstructors(),
 		arrayConstructor, "BooleanConstructor", dateConstructor, errorConstructorName, mapConstructor,
-		numberConstructor, objectConstructor, promiseConstructor, "RangeErrorConstructor",
-		"RegExpConstructor", "SetConstructor", stringConstructorName, "SyntaxErrorConstructor",
-		"TypeErrorConstructor", "WeakMapConstructor", "WeakSetConstructor", "WeakRefConstructor",
-	}
+		numberConstructor, objectConstructor, promiseConstructor, "RegExpConstructor", "SetConstructor",
+		stringConstructorName, "WeakMapConstructor", "WeakSetConstructor", "WeakRefConstructor",
+	)
 }
 
 // isFieldReader reports whether a function is Reflect.get, which runs no other

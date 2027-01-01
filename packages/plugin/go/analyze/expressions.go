@@ -54,8 +54,11 @@ func skipOuter(node *shimast.Node) *shimast.Node {
 // and a text unless it is empty
 // (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-toboolean).
 func (prover *prover) condition(node *shimast.Node) smt.Term {
-	result := prover.value(node)
+	return prover.truthiness(node, prover.value(node))
+}
 
+// truthiness is whether the value of an expression counts as true.
+func (prover *prover) truthiness(node *shimast.Node, result value) smt.Term {
 	if (result.object != nil || result.array != nil) && !prover.analyzer.canBePrimitive(node) {
 		// An object or array is truthy; undefined is not.
 		return smt.Not(absentTerm(result))
@@ -67,7 +70,34 @@ func (prover *prover) condition(node *shimast.Node) smt.Term {
 		}
 	}
 
-	return prover.opaqueValue(smt.Boolean, "truthiness of "+nodeText(prover.file, node)).term
+	return prover.unknownTruthiness(node)
+}
+
+// unknownTruthiness is an unanalysed boolean. It is the same one each time for a parameter that
+// nothing assigns.
+func (prover *prover) unknownTruthiness(node *shimast.Node) smt.Term {
+	unknown := func() smt.Term {
+		return prover.opaqueValue(smt.Boolean, "truthiness of "+nodeText(prover.file, node)).term
+	}
+
+	name := skipOuter(node)
+	if name.Kind != shimast.KindIdentifier || prover.assigned[name.Text()] {
+		return unknown()
+	}
+
+	symbol := prover.symbolOf(name)
+	if symbol == nil || symbol.ValueDeclaration() == nil ||
+		symbol.ValueDeclaration().Kind != shimast.KindParameter || symbol.ValueDeclaration().Parent != prover.scope {
+		return unknown()
+	}
+
+	known, found := prover.truths[symbol]
+	if !found {
+		known = unknown()
+		prover.truths[symbol] = known
+	}
+
+	return known
 }
 
 // truthOfScalar is whether a present value counts as true in a condition. False means that its
@@ -373,11 +403,15 @@ func (prover *prover) walk(node *shimast.Node) {
 }
 
 func (prover *prover) read(identifier *shimast.Node) value {
+	prover.obligateRejecting(identifier)
+
 	return prover.readSymbol(identifier, prover.symbolOf(identifier))
 }
 
 // readShorthand reads the variable a shorthand property { name } names.
 func (prover *prover) readShorthand(property *shimast.Node) value {
+	prover.obligateRejecting(property.Name())
+
 	return prover.readSymbol(property.Name(), prover.analyzer.checker.GetShorthandAssignmentValueSymbol(property))
 }
 
@@ -498,6 +532,7 @@ func (prover *prover) propertyAccess(node *shimast.Node) value {
 	access := node.AsPropertyAccessExpression()
 
 	object := prover.value(access.Expression)
+	prover.obligateRejecting(node)
 	prover.obligateTakenMethod(node)
 	prover.recordChainStart(node, object)
 	prover.givenByAccessor(object, node)
@@ -575,6 +610,7 @@ const lengthProperty = "length"
 func (prover *prover) elementAccess(node *shimast.Node) value {
 	access := node.AsElementAccessExpression()
 	object := prover.value(access.Expression)
+	prover.obligateRejecting(node)
 	prover.obligateTakenMethod(node)
 	prover.recordChainStart(node, object)
 	prover.givenByAccessor(object, node)

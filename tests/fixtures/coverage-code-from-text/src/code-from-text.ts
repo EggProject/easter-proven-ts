@@ -8,9 +8,8 @@ export function stored(value: number): number {
 
 // The original comes back before the call ends, because the probes of every fixture run in one process.
 export function storedAfterText(value: number): number {
-  const original: (...values: number[]) => number = Math.max;
-  new Function("Math.max = () => -1")();
+  new Function("globalThis.original = Math.max; Math.max = () => -1")();
   const price: number = stored(value);
-  Math.max = original;
+  new Function("Math.max = globalThis.original; delete globalThis.original")();
   return price;
 }

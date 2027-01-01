@@ -30,11 +30,11 @@ func (analyzer *Analyzer) holderOfUnnamed(object *shimast.Node) *shimchecker.Typ
 // TypeScript accepts no object of a class or an interface for a dictionary, so only an
 // assertion or a value of the type any gives one that type.
 func (analyzer *Analyzer) fromLibrary(into *shimchecker.Type) bool {
-	return analyzer.isUntyped(into) || analyzer.canBeLibraryObject(into)
+	return analyzer.isUntyped(into) || analyzer.showsLibrary(into)
 }
 
-// canBeLibraryObject is fromLibrary without the values of the type any.
-func (analyzer *Analyzer) canBeLibraryObject(into *shimchecker.Type) bool {
+// showsLibrary is fromLibrary without the values of the type any.
+func (analyzer *Analyzer) showsLibrary(into *shimchecker.Type) bool {
 	return !analyzer.isDictionary(into) ||
 		slices.ContainsFunc(analyzer.memberIndex().retyped, func(assertion retyping) bool {
 			return !assertion.literal && !analyzer.isDictionary(assertion.from) &&
@@ -179,11 +179,10 @@ func (analyzer *Analyzer) isUntyped(seen *shimchecker.Type) bool {
 	return untyped
 }
 
-// isGivenAs reports whether a value of one of some types can stand where a type is asked
-// for.
-func (analyzer *Analyzer) isGivenAs(given []*shimchecker.Type, asked *shimchecker.Type) bool {
-	return slices.ContainsFunc(given, func(current *shimchecker.Type) bool {
-		return analyzer.checker.IsTypeAssignableTo(current, asked)
+// isGivenAs reports whether a value of one of the types can stand where a type is asked for.
+func (analyzer *Analyzer) isGivenAs(types []*shimchecker.Type, seen *shimchecker.Type) bool {
+	return slices.ContainsFunc(types, func(given *shimchecker.Type) bool {
+		return analyzer.checker.IsTypeAssignableTo(given, seen)
 	})
 }
 
@@ -223,14 +222,31 @@ func (analyzer *Analyzer) withConstraints(current *shimchecker.Type) *shimchecke
 		analyzer.checker, current, shimchecker.Checker_newTypeMapper(parameters, constraints))
 }
 
-// collectUntyped are the types that a value of the type any gets where it stands, without
-// the values that isText accepts.
-func (analyzer *Analyzer) collectUntyped(isText func(node *shimast.Node) bool) []*shimchecker.Type {
+// collectUntyped are the types that a value of the type any gets where it stands. What
+// JSON.parse gives counts only when the project can put another function in its place, which
+// takes another value of the type any: so the types without it decide.
+func (analyzer *Analyzer) collectUntyped() []*shimchecker.Type {
+	index, types := analyzer.memberIndex(), analyzer.untypedWithout(analyzer.callsParse)
+
+	if !analyzer.isParseReplaced(func(member memberFunction) bool {
+		return member.placed || index.movesInto(member) ||
+			member.isConcealed() && len(index.transfers) > settings.EmptyLength ||
+			member.written && (member.into == nil || analyzer.showsLibrary(member.into) ||
+				analyzer.isGivenAs(slices.Concat(index.promised, types), member.into))
+	}) {
+		return types
+	}
+
+	return analyzer.untypedWithout(func(*shimast.Node) bool { return false })
+}
+
+// untypedWithout are the types of collectUntyped without the values that are left out.
+func (analyzer *Analyzer) untypedWithout(isLeftOut func(node *shimast.Node) bool) []*shimchecker.Type {
 	var types []*shimchecker.Type
 
 	seen := map[*shimchecker.Type]bool{}
 
-	analyzer.eachUntyped(isText, func(expected *shimchecker.Type) {
+	analyzer.eachUntyped(isLeftOut, func(expected *shimchecker.Type) {
 		if expected != nil && !hidesObject(expected) && analyzer.isReferenceType(expected) && !seen[expected] {
 			seen[expected] = true
 

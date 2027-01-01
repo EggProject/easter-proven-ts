@@ -6,12 +6,14 @@ For every function, callback, field initializer and the top level of every modul
 
 Each of them also ends: no loop, no recursion and no reading of a list, a `Set`, a generator or another iterable goes on for ever. Work that is endless on purpose is a call of [`runForever`](https://github.com/EggProject/easter-proven-ts/wiki/Work-Without-an-End). What the end does not say is in [Time, depth and memory](#time-depth-and-memory).
 
+Every value that is thrown is an `Error` or an object of a class that extends it, see [Throw only an Error](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#throw-only-an-error). A function with a type predicate, `value is PositiveNumber` or `asserts value is PositiveNumber`, returns only when its body has proven what it promises.
+
 It does not show:
 
 - that the condition is the one you need. A function that returns `0` for every input is a proven `PositiveOrZeroNumber`. Tests stay necessary.
 - when a function ends, and whether its calls fit on the stack, see [Time, depth and memory](#time-depth-and-memory).
 - that an awaited `Promise` settles. Each `await`, and each `yield` and `return` at which an async generator waits for a `Promise`, is the warning [CP201](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#cp201), and the build does not fail for it.
-- which values are thrown. A path that throws only ends.
+- which `Error` is thrown, and by which call. A path that throws only ends.
 - a change of an object by code the plugin does not see: a package, plain JavaScript that kept a reference, or a variable of the module that holds the same object. The next check at run time finds a broken value.
 - the values of JSX attributes, see [Use it in your project](https://github.com/EggProject/easter-proven-ts/wiki/Use-It-in-Your-Project#code-that-the-frameworks-ask-for).
 - that a declaration file of an installed package is right. The plugin compares only [a number, a text or a boolean that a function gives](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#the-javascript-of-a-package) with the JavaScript, and refuses the ones that it cannot decide. It believes the rest, such as an object that a function gives, also for a folder that somebody wrote into `node_modules`.

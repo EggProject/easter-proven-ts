@@ -73,7 +73,7 @@ func (prover *prover) valueAfterChange(symbol *shimast.Symbol, before value, wha
 
 // perhapsAbsent is a value that the prover does not know, or undefined.
 func (prover *prover) perhapsAbsent(changed *value, what string) value {
-	return changed.withAbsent(prover.opaqueValue(smt.Boolean, what+" is undefined").term)
+	return changed.withAbsent(prover.opaqueValue(smt.Boolean, what+absentSuffix).term)
 }
 
 // partSort is the sort that the members of a type have in common, without undefined. isScalar is

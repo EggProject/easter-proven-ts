@@ -66,11 +66,10 @@ func (prover *prover) plainCall(
 		return result
 	}
 
-	argumentNodes := node.Arguments()
+	argumentNodes, calleeName := node.Arguments(), nodeText(prover.file, callee)
 	arguments := prover.values(argumentNodes)
 	prover.recordCall(node, arguments)
 	source := prover.partSourceOf(node, callee, receiver, arguments)
-	calleeName := nodeText(prover.file, callee)
 
 	resolved := prover.analysedCallee(node, calleeName)
 	if resolved.declaration == nil {
@@ -89,7 +88,6 @@ func (prover *prover) plainCall(
 
 	prover.obligateCollected(node, callee, arguments)
 	prover.exposeSpreadElements(node, declaration, effects)
-
 	lent := prover.lendingOf(node, declaration, effects, arguments)
 
 	prover.obligateLent(lent, declaration, calleeName, argumentNodes,
@@ -109,13 +107,13 @@ func (prover *prover) plainCall(
 	prover.exposeAddedArguments(node, callee, receiver, arguments)
 	prover.followCollection(node, callee, declaration, arguments)
 	prover.obligateSettled(then)
-
 	result := prover.resultByDeclaration(node, callee, receiver, func() (value, bool) {
 		return resultOf(declaration, arguments)
 	})
 
 	prover.aliasResults(node, declaration, effects, result, receiver, arguments)
 	prover.aliasSettled(then, result)
+	prover.followMeaning(node, callee, declaration, arguments, result)
 
 	return prover.comparePart(source, result)
 }
@@ -123,6 +121,13 @@ func (prover *prover) plainCall(
 // callsReader reports whether a call only reads: a method of a text, or a plain function of the library.
 func (analyzer *Analyzer) callsReader(node, callee *shimast.Node) bool {
 	return analyzer.callsTextMethod(node, callee) || analyzer.callsPlainReader(node, callee)
+}
+
+// followMeaning takes from a call what its declaration says beside the types: what a type
+// predicate promises, and that the argument is thrown.
+func (prover *prover) followMeaning(node, callee, declaration *shimast.Node, arguments []value, result value) {
+	prover.believePromise(node, declaration, arguments, result)
+	prover.obligateRejection(node, callee, declaration, arguments, result)
 }
 
 // resultByDeclaration is what a call gives back by its declaration, or a value that nobody knows.
@@ -776,7 +781,7 @@ func (prover *prover) callResult(
 
 	declared := prover.returnedShape(node, returnType)
 	if prover.analyzer.showsFacts(declared) {
-		return prover.assumeFresh(declared, calleeName+"(...)", node), true
+		return prover.returnedResult(declared, calleeName+"(...)", node), true
 	}
 
 	return unknownValue(), false

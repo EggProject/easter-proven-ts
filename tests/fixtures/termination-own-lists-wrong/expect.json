@@ -3,6 +3,23 @@
     "exit": 2,
     "diagnostics": [
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts",
+        "line": 10,
+        "contains": ["Not proven that load goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for the for...of over ids in read",
+          "load(id) at src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts:16 can add an element to ids during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
         "code": "CP403",
         "file": "src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts",
         "line": 21,
@@ -16,6 +33,12 @@
           "End not proven for the for...of over all in read",
           "runForever of @easter-proven-ts/types"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-class-that-extends-promise-gets-a-function.ts",
+        "line": 8,
+        "contains": ["Contract not proven for argument of reject in run in read."]
       },
       {
         "code": "CP200",
@@ -606,18 +629,18 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/the-class-is-a-parameter.ts",
+        "line": 14,
+        "contains": ["End not proven for the for...of over prices in read."]
+      },
+      {
         "code": "CP403",
         "file": "src/the-class-is-a-parameter.ts",
         "line": 20,
         "contains": [
           "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/the-class-is-a-parameter.ts",
-        "line": 14,
-        "contains": ["End not proven for the for...of over prices in read."]
       },
       {
         "code": "CP200",
@@ -745,23 +768,6 @@
         "line": 15,
         "contains": [
           "End not proven for the for...of over ids in read",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "severity": "warning",
-        "code": "CP201",
-        "file": "src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts",
-        "line": 10,
-        "contains": ["Not proven that load goes on after this await."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts",
-        "line": 15,
-        "contains": [
-          "End not proven for the for...of over ids in read",
-          "load(id) at src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts:16 can add an element to ids during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },

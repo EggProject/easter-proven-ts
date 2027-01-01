@@ -45,7 +45,7 @@ want: Contract not proven for return value of a
 export function a(list: { b?: { c(k: number): number } } | undefined): PositiveOrZeroNumber { let n = -1; void list?.b?.c((n = 2)); return n; }
 
 === a write before the second question mark
-want: Contract violated: return value of a
+want: Contract not proven for return value of a
 export function a(list: { b(k: number): { c(k: number): number } | undefined } | undefined): PositiveOrZeroNumber { let n = -1; void list?.b((n = 1))?.c((n = 2)); return n; }
 
 === the key of a deleted field

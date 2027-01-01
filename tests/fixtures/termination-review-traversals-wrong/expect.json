@@ -1756,6 +1756,12 @@
       {
         "code": "CP200",
         "file": "src/path-break-in-case.ts",
+        "line": 3,
+        "contains": ["Contract not proven for thrown value in fail."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-break-in-case.ts",
         "line": 9,
         "contains": ["End not proven for the for...of over values in run."]
       },
@@ -1766,6 +1772,12 @@
         "contains": [
           "values is used after it was moved into parameter this of the iterator of values at src/path-break-in-case.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-case-second-throws.ts",
+        "line": 3,
+        "contains": ["Contract not proven for thrown value in fail."]
       },
       {
         "code": "CP200",
@@ -1818,6 +1830,12 @@
       {
         "code": "CP200",
         "file": "src/path-catch-pattern-default-throws.ts",
+        "line": 3,
+        "contains": ["Contract not proven for thrown value in fail."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-catch-pattern-default-throws.ts",
         "line": 9,
         "contains": ["End not proven for the for...of over values in run."]
       },
@@ -1828,6 +1846,12 @@
         "contains": [
           "values is used after it was moved into parameter this of the iterator of values at src/path-catch-pattern-default-throws.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-discriminant-throws.ts",
+        "line": 3,
+        "contains": ["Contract not proven for thrown value in fail."]
       },
       {
         "code": "CP200",
@@ -1860,6 +1884,12 @@
       {
         "code": "CP200",
         "file": "src/path-finally-continues.ts",
+        "line": 3,
+        "contains": ["Contract not proven for thrown value in fail."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-finally-continues.ts",
         "line": 9,
         "contains": ["End not proven for the for...of over values in run."]
       },
@@ -1870,6 +1900,12 @@
         "contains": [
           "values is used after it was moved into parameter this of the iterator of values at src/path-finally-continues.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-finally-throws.ts",
+        "line": 3,
+        "contains": ["Contract not proven for thrown value in fail."]
       },
       {
         "code": "CP200",
@@ -1888,6 +1924,12 @@
       {
         "code": "CP200",
         "file": "src/path-for-of-default-throws.ts",
+        "line": 3,
+        "contains": ["Contract not proven for thrown value in fail."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-for-of-default-throws.ts",
         "line": 9,
         "contains": ["End not proven for the for...of over values in run."]
       },
@@ -1902,8 +1944,20 @@
       {
         "code": "CP200",
         "file": "src/path-for-using-throws.ts",
+        "line": 3,
+        "contains": ["Contract not proven for thrown value in fail."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-for-using-throws.ts",
         "line": 9,
         "contains": ["End not proven for the for...of over values in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-for-using-throws.ts",
+        "line": 15,
+        "contains": ["Contract not proven for thrown value in (anonymous function)."]
       },
       {
         "code": "CP401",
@@ -1912,6 +1966,12 @@
         "contains": [
           "values is used after it was moved into parameter this of the iterator of values at src/path-for-using-throws.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-no-default.ts",
+        "line": 3,
+        "contains": ["Contract not proven for thrown value in fail."]
       },
       {
         "code": "CP200",
@@ -1968,6 +2028,12 @@
       {
         "code": "CP200",
         "file": "src/path-target-throws.ts",
+        "line": 3,
+        "contains": ["Contract not proven for thrown value in fail."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-target-throws.ts",
         "line": 9,
         "contains": ["End not proven for the for...of over values in run."]
       },
@@ -1990,8 +2056,20 @@
       {
         "code": "CP200",
         "file": "src/path-template-converts.ts",
+        "line": 3,
+        "contains": ["Contract not proven for thrown value in fail."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-template-converts.ts",
         "line": 9,
         "contains": ["End not proven for the for...of over values in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-template-converts.ts",
+        "line": 14,
+        "contains": ["Contract not proven for thrown value in toString."]
       },
       {
         "code": "CP401",
@@ -2000,6 +2078,12 @@
         "contains": [
           "values is used after it was moved into parameter this of the iterator of values at src/path-template-converts.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-throw-in-case.ts",
+        "line": 3,
+        "contains": ["Contract not proven for thrown value in next."]
       },
       {
         "code": "CP200",
@@ -2014,6 +2098,12 @@
         "contains": [
           "values is used after it was moved into parameter this of the iterator of values at src/path-throw-in-case.ts:9, which stores it at src/round-inner-forever-behind-method.ts:13."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-throw-in-catch-pattern.ts",
+        "line": 2,
+        "contains": ["Contract not proven for thrown value in work."]
       },
       {
         "code": "CP200",
@@ -2037,6 +2127,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/path-throw-then-yield.ts",
+        "line": 5,
+        "contains": ["Contract not proven for thrown value in step."]
+      },
+      {
+        "code": "CP200",
         "file": "src/path-too-early.ts",
         "line": 4,
         "contains": ["End not proven for the for...of over values in run."]
@@ -2056,6 +2152,12 @@
         "contains": [
           "values cannot be moved into parameter this of values.add, which stores it at src/round-inner-forever-behind-method.ts:13: values is declared outside this function."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/path-using.ts",
+        "line": 3,
+        "contains": ["Contract not proven for thrown value in (anonymous function)."]
       },
       {
         "code": "CP200",
@@ -2581,6 +2683,12 @@
         "file": "src/timer-executor-default.ts",
         "line": 7,
         "contains": ["End not proven for the recursion poll -> poll."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/timer-throw-before-timer.ts",
+        "line": 8,
+        "contains": ["Contract not proven for thrown value in early."]
       },
       {
         "code": "CP201",
@@ -3408,6 +3516,12 @@
         "contains": [
           "End not proven for the for...of over ones().take(Number.POSITIVE_INFINITY) in run."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/turn-caught-before-timer.ts",
+        "line": 7,
+        "contains": ["Contract not proven for thrown value in fails."]
       },
       {
         "code": "CP201",

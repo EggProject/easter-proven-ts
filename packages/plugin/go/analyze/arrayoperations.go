@@ -67,6 +67,12 @@ const (
 // prover does not inline.
 const notInlined = " (callback not inlined)"
 
+// notCountedReason describes the length of a result that the calls of a callback decide.
+const notCountedReason = " (how many elements the callback gives is not counted)"
+
+// onlyDeclaredReason describes the result of a call of which only the declared type is known.
+const onlyDeclaredReason = " (only the declared type of the result is known)"
+
 // isArrayOperationName reports whether a method name is a modelled array
 // method; scanScope treats a call of one as a read of the array.
 func isArrayOperationName(name string) bool {
@@ -452,7 +458,7 @@ func partsHeld(snapshot *arraySnapshot) []heldElement {
 func (prover *prover) arrayFilter(operation *arrayOperation) value {
 	prover.obligateCallbackParameter(operation)
 
-	length := prover.freshVariable(smt.Float)
+	length := prover.opaqueValue(smt.Float, operation.label+lengthSuffix+notCountedReason).term
 	prover.assume([]smt.Term{
 		lengthFact(length),
 		smt.Compare(settings.LessOrEqual, length, operation.copied.length),
@@ -501,7 +507,7 @@ func (prover *prover) arrayFlatMap(operation *arrayOperation) value {
 	prover.obligateCallbackParameter(operation)
 
 	returnShape := prover.callbackReturnShape(operation.callback)
-	length := prover.freshVariable(smt.Float)
+	length := prover.opaqueValue(smt.Float, operation.label+lengthSuffix+notCountedReason).term
 	prover.assume([]smt.Term{lengthFact(length)}, operation.label+".length: the length of an array")
 
 	given := anythingShape()

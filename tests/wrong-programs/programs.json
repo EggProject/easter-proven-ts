@@ -296,6 +296,9 @@
         },
         {
           "form": "stringifyReplacer"
+        },
+        {
+          "form": "promiseReject"
         }
       ],
       "endNotProven": [

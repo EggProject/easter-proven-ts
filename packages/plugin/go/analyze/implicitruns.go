@@ -305,7 +305,7 @@ func (prover *prover) testedInstance(expression *shimast.BinaryExpression, teste
 	shown := analyzer.resolvedDeclaration(expression.AsNode())
 	prover.obligateTested(expression, shown, tested)
 
-	for _, member := range analyzer.testersOf(expression.Right) {
+	for _, member := range analyzer.testersOf(expression.Right, analyzer.askingTesters()) {
 		if tester := testerOf(member); tester != shown {
 			prover.obligateTested(expression, tester, tested)
 		}
@@ -314,12 +314,11 @@ func (prover *prover) testedInstance(expression *shimast.BinaryExpression, teste
 	}
 }
 
-// testersOf are the askingTesters that can test for a class. For a class of the library that is a
-// trap of a Proxy, or a function that the project can put into an object of the library. For a class
+// testersOf are those of some functions behind Symbol.hasInstance that can test for a class. For a
+// class of the library that is a trap of a Proxy, or a function that the project can put into an
+// object of the library. For a class
 // of the project whose bases are known it is every one but the members of the other classes.
-func (analyzer *Analyzer) testersOf(class *shimast.Node) []memberFunction {
-	testers := analyzer.askingTesters()
-
+func (analyzer *Analyzer) testersOf(class *shimast.Node, testers []memberFunction) []memberFunction {
 	own, known := analyzer.knownLine(class)
 	if !known {
 		return testers

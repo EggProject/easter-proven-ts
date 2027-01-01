@@ -117,15 +117,13 @@ func (analyzer *Analyzer) collectFromAny() map[string][]*shimchecker.Type {
 }
 
 // eachUntyped visits the type that the code around each value of the type any asks
-// for, without the values that isText accepts.
-func (analyzer *Analyzer) eachUntyped(
-	isText func(node *shimast.Node) bool, visit func(expected *shimchecker.Type),
-) {
+// for, without the values that are left out.
+func (analyzer *Analyzer) eachUntyped(isLeftOut func(node *shimast.Node) bool, visit func(expected *shimchecker.Type)) {
 	var search func(node *shimast.Node) bool
 
 	search = func(node *shimast.Node) bool {
 		if shimast.IsExpressionNode(node) && !isTypeNode(node) && analyzer.holdsAny(node) &&
-			!isText(node) {
+			!isLeftOut(node) {
 			visit(analyzer.checker.GetContextualType(node, wholeContext))
 		}
 

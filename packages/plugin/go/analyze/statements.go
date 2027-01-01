@@ -60,6 +60,8 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 		shimast.KindReturnStatement: func(statement *shimast.Node) bool {
 			if expression := statement.AsReturnStatement().Expression; expression != nil {
 				prover.returnValue(expression)
+			} else {
+				prover.obligatePromise(statement, unknownValue())
 			}
 
 			prover.obligateBorrowedAtExit(statement)
@@ -67,7 +69,8 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 			return true
 		},
 		shimast.KindThrowStatement: func(statement *shimast.Node) bool {
-			prover.value(statement.AsThrowStatement().Expression)
+			thrown := statement.AsThrowStatement().Expression
+			prover.obligateError(thrown, prover.value(thrown), "thrown value", "throws")
 			prover.obligateBorrowedAt(statement, diagnostic.WhenItThrows)
 
 			return true

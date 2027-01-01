@@ -20,10 +20,12 @@ function lower(p: { price: number }): void { p.price = -1; }
 export function f(i: Failure): void { try { throw i; } catch (e) { lower(e as { price: number }); } }
 
 === catch typed ok
+want: Contract not proven for thrown value in f
 class Failure extends Error { price: PositiveOrZeroNumber = 1; }
 export function f(i: Failure): void { try { throw i; } catch (e) { (e as Failure).price = 2; } }
 
 === catch read ok
+want: Contract not proven for thrown value in f
 class Failure extends Error { price: PositiveOrZeroNumber = 1; }
 export function f(i: Failure): void { try { throw i; } catch (e) { console.log(e); } }
 
@@ -214,10 +216,13 @@ export function f(): number { return new Made<string, PositiveOrZeroNumber>([["a
 export function f(item: Good): PositiveOrZeroNumber { try { item.price = 1; JSON.parse("1"); } catch (e) { console.error(e); throw new Error("x", { cause: e }); } return item.price; }
 
 === catch rethrow ok
+want: Contract not proven for thrown value in f
+want: Contract not proven for thrown value in f
 class Failure extends Error { price: PositiveOrZeroNumber = 1; }
 export function f(i: Failure): void { try { throw i; } catch (e) { throw e; } }
 
 === catch other ok
+want: Contract not proven for thrown value in f
 class Failure extends Error { price: PositiveOrZeroNumber = 1; }
 export function f(i: Failure, o: Good): void { try { throw i; } catch (e) { if (e instanceof Failure) { console.log(e.price); } } o.price = 1; }
 

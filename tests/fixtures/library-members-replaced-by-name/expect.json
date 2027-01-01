@@ -18,6 +18,12 @@
           "End not proven for table[key] in put.",
           "it changes an object of the library or of a package"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wrong-the-functions-of-math.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of most."]
       }
     ]
   }

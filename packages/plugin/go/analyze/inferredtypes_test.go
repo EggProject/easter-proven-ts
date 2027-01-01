@@ -42,17 +42,6 @@ export function wrong(item: Item, some: boolean): void {
   holder.inner!.price = -1;
 }
 `,
-		"an element of what concat gives": `
-export function wrong(items: Item[]): void { for (const one of items.concat(items)) { one.price = -1; } }
-`,
-		"an element of what flat gives": `
-export function wrong(items: Item[][]): void { for (const one of items.flat()) { one.price = -1; } }
-`,
-		"an element of what flatMap gives": `
-export function wrong(items: Item[]): void {
-  for (const one of items.flatMap((item: Item): Item[] => [item])) { one.price = -1; }
-}
-`,
 		"an element of what map gives": `
 export function wrong(items: Item[]): void {
   for (const one of items.map((item: Item): Item => item)) { one.price = -1; }
@@ -67,6 +56,31 @@ export function wrong(item: Item): void {
 }
 `,
 	}))
+}
+
+// Nothing is known of how many elements these calls give, so the write into an element is
+// undecided and not disproved.
+func TestWrongValuesOfUncountedLists(test *testing.T) {
+	test.Parallel()
+
+	programs := map[string]reportedProgram{}
+	for name, source := range map[string]string{
+		"an element of what concat gives": `
+export function wrong(items: Item[]): void { for (const one of items.concat(items)) { one.price = -1; } }
+`,
+		"an element of what flat gives": `
+export function wrong(items: Item[][]): void { for (const one of items.flat()) { one.price = -1; } }
+`,
+		"an element of what flatMap gives": `
+export function wrong(items: Item[]): void {
+  for (const one of items.flatMap((item: Item): Item[] => [item])) { one.price = -1; }
+}
+`,
+	} {
+		programs[name] = reportedProgram{source: itemOfRaw + source, want: []string{unprovenCode}}
+	}
+
+	expectWrongPrograms(test, programs)
 }
 
 // The same holds for what a generic function or class, a method or a copy gives.

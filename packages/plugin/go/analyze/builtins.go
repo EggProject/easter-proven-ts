@@ -104,7 +104,7 @@ func builtinCall(object, method string, arguments *numberArguments) (smt.Term, b
 }
 
 // libraryObject returns the global object (Math, Number or Date) whose method a
-// call names, or "".
+// call names, or "" when the project can put another function there.
 func (analyzer *Analyzer) libraryObject(node, callee *shimast.Node) string {
 	if node.Kind != shimast.KindCallExpression || callee.Kind != shimast.KindPropertyAccessExpression {
 		return ""
@@ -112,7 +112,7 @@ func (analyzer *Analyzer) libraryObject(node, callee *shimast.Node) string {
 
 	object := skipOuter(callee.AsPropertyAccessExpression().Expression)
 	if object.Kind != shimast.KindIdentifier || !builtinObjects()[object.Text()] ||
-		!analyzer.isGlobalLibrary(object) {
+		!analyzer.isGlobalLibrary(object) || !analyzer.isKeptMember(callee) {
 		return ""
 	}
 

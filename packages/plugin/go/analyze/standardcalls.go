@@ -99,7 +99,7 @@ func collections() []string {
 // give them back in their result. The functions of any other object count as
 // code whose body is not visible.
 func readingOwners() []string {
-	return []string{
+	return append(nativeErrorConstructors(),
 		"Array",
 		arrayConstructor,
 		asyncGeneratorTypeName,
@@ -138,6 +138,16 @@ func readingOwners() []string {
 		weakMapTypeName,
 		"WeakRef",
 		weakSetTypeName,
+	)
+}
+
+// nativeErrorConstructors make the kinds of errors besides Error itself. Like that one they only
+// read the message and the options that they get
+// (https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-nativeerror).
+func nativeErrorConstructors() []string {
+	return []string{
+		"EvalErrorConstructor", "RangeErrorConstructor", "ReferenceErrorConstructor",
+		"SyntaxErrorConstructor", "TypeErrorConstructor", "URIErrorConstructor",
 	}
 }
 

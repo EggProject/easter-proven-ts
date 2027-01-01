@@ -84,10 +84,10 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/results-of-unseen-functions.ts",
         "line": 47,
-        "contains": ["Contract violated: return value of resultRead can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for return value of resultRead"]
       },
       {
         "severity": "warning",

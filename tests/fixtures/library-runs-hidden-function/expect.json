@@ -75,6 +75,12 @@
         "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/caught-value.ts",
+        "line": 11,
+        "contains": ["Contract not proven for thrown value in use"]
+      },
+      {
         "code": "CP100",
         "file": "src/computed-name.ts",
         "line": 2,

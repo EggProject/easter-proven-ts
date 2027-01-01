@@ -448,6 +448,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/reject-text.ts",
+        "line": 2,
+        "contains": ["Contract not proven for argument of Promise.reject in read."]
+      },
+      {
+        "code": "CP200",
         "file": "src/replacer-bind.ts",
         "line": 2,
         "contains": ["End not proven for the recursion change -> change."]
@@ -463,6 +469,12 @@
         "file": "src/self-math.ts",
         "line": 2,
         "contains": ["End not proven for (self as unknown as { Math: object }).Math in replace."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/self-math.ts",
+        "line": 6,
+        "contains": ["Contract not proven for end of the for loop in count."]
       },
       {
         "code": "CP200",
@@ -487,6 +499,12 @@
         "file": "src/short-globalthis.ts",
         "line": 1,
         "contains": ["End not proven for (box.globalThis as { Math: object }).Math in replace."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/short-globalthis.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in count."]
       },
       {
         "code": "CP200",
@@ -519,6 +537,12 @@
         "file": "src/static-override-inherited.ts",
         "line": 1,
         "contains": ["End not proven for the recursion First.resolve -> run -> First.resolve."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/static-override-inherited.ts",
+        "line": 1,
+        "contains": ["Contract not proven for argument of Promise.reject in First.resolve."]
       },
       {
         "code": "CP200",
@@ -556,9 +580,21 @@
       },
       {
         "code": "CP200",
+        "file": "src/throw-of-a-class.ts",
+        "line": 3,
+        "contains": ["Contract not proven for argument of x.throw in f."]
+      },
+      {
+        "code": "CP200",
         "file": "src/throw-without-an-argument.ts",
         "line": 1,
         "contains": ["End not proven for the recursion Source.throw -> f -> g -> Source.throw."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/throw-without-an-argument.ts",
+        "line": 3,
+        "contains": ["Contract not proven for argument of x.throw in f."]
       },
       {
         "code": "CP200",
@@ -614,11 +650,23 @@
       },
       {
         "code": "CP200",
+        "file": "src/window-assign.ts",
+        "line": 6,
+        "contains": ["Contract not proven for end of the for loop in count."]
+      },
+      {
+        "code": "CP200",
         "file": "src/window-key.ts",
         "line": 2,
         "contains": [
           "End not proven for (window as unknown as Record<string, object>)[\"Ma\" + \"th\"] in replace."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/window-key.ts",
+        "line": 6,
+        "contains": ["Contract not proven for end of the for loop in count."]
       },
       {
         "code": "CP200",
@@ -628,11 +676,23 @@
       },
       {
         "code": "CP200",
+        "file": "src/window-math.ts",
+        "line": 6,
+        "contains": ["Contract not proven for end of the for loop in count."]
+      },
+      {
+        "code": "CP200",
         "file": "src/window-window-math.ts",
         "line": 2,
         "contains": [
           "End not proven for (window.window as unknown as { Math: object }).Math in replace."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/window-window-math.ts",
+        "line": 6,
+        "contains": ["Contract not proven for end of the for loop in count."]
       },
       {
         "code": "CP200",
@@ -669,6 +729,12 @@
         "file": "src/yield-star-throw.ts",
         "line": 5,
         "contains": ["End not proven for the recursion throw -> run -> walk -> throw."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/yield-star-throw.ts",
+        "line": 10,
+        "contains": ["Contract not proven for argument of steps.throw in run."]
       }
     ]
   }
