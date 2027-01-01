@@ -9,27 +9,27 @@ import (
 )
 
 const (
-	firstText  = "first"
-	middleText = "middle"
-	lastText   = "last"
-	numberName = "number"
+	firstText      = "first"
+	middleText     = "middle"
+	lastText       = "last"
+	comparedNumber = "number"
 )
 
 // threeTexts asks whether the first and the last of three texts are equal when the given
 // pairs are, beside a number that is above 0.
 func threeTexts(pairs ...Term) *Query {
-	number := Variable(numberName, Float)
+	number := Variable(comparedNumber, Float)
 
 	return &Query{
 		Declarations: []Declaration{
 			{Name: firstText, Sort: String},
 			{Name: middleText, Sort: String},
 			{Name: lastText, Sort: String},
-			{Name: numberName, Sort: Float},
+			{Name: comparedNumber, Sort: Float},
 		},
 		Hypotheses: append(pairs, Compare(settings.GreaterThan, number, Number(settings.Zero))),
 		Goal:       Equal(Variable(firstText, String), Variable(lastText, String)),
-		Observe:    []Observed{{Label: numberName, Term: number}},
+		Observe:    []Observed{{Label: comparedNumber, Term: number}},
 	}
 }
 

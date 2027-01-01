@@ -85,7 +85,7 @@ When these are not enough, it goes on in this order:
 
 1. It writes out the first 3 iterations of every loop of the function and looks for a real counterexample from the start of the function. When the loops always end within these, the answer is final.
 2. It tries more facts: each number of the loop compared with the others, with the number of iterations, with the numbers that the code of the loop names and with its own first value, and a variable compared with the element of the iteration before ([`pairedCounts`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-proven/src/main.ts) needs two of them).
-3. It writes out 12 iterations, and then 48.
+3. It writes out 12 iterations, and then up to 48 iterations of every loop.
 
 A loop over `reduceRight`, and over `reduce` without a start value, is not written out. What is still open then is `CP200`, such as [two numbers whose sum stays the same](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-unproven/src/main.ts) when only some iterations change them.
 

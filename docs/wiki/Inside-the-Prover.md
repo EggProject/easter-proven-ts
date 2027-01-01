@@ -292,7 +292,7 @@ flowchart TD
   J -->|yes| E
   J -->|no| F{"Spacer: is there an invariant over the dropped candidates, the goal and the booleans?"}
   F -->|yes| E
-  F -->|"no answer or none"| K{"12 iterations, then 48: does a run break it?"}
+  F -->|"no answer or none"| K{"12 and then up to 48 iterations written out: does a run break it?"}
   K -->|"yes, and nothing unknown is needed"| H
   K -->|"no, and no run is longer"| E
   K -->|"no, or z3 gives no answer"| I
