@@ -23,9 +23,14 @@ const (
 // for floating-point numbers, which costs it more than ten times as many steps. A constant that
 // can be true or false whatever the texts are has more models than the comparison, so a proof
 // counts. When every comparison is of a constant with a literal, and no constant equals two
-// literals, the models are the same: a constant that equals none of them is another text.
+// literals, the models are the same: a constant that equals none of them is another text. When
+// two constants are compared, every comparison of few texts gets its constant, and a text that
+// equals two others makes these equal (Bryant and Velev, Boolean satisfiability with transitivity
+// constraints): then the models are the same, too.
 type comparedTexts struct {
 	isText map[string]bool
+	// texts are the constants and the literals that are compared, in the order of the query.
+	texts []string
 	// constants are the constants by the two texts of their comparison.
 	constants map[string]Term
 	// equal says of each constant that it is one of the literals it was compared with so far, and
@@ -52,7 +57,7 @@ type numbersQuery struct {
 // one than compare it.
 func withoutTexts(query *Query) *numbersQuery {
 	naming := comparedTexts{
-		isText: map[string]bool{}, constants: map[string]Term{}, equal: map[string]Term{}, exclusions: nil,
+		isText: map[string]bool{}, texts: nil, constants: map[string]Term{}, equal: map[string]Term{}, exclusions: nil,
 		replaced: map[string]Term{}, declarations: nil, isSame: true, isPossible: true,
 	}
 
@@ -74,6 +79,8 @@ func withoutTexts(query *Query) *numbersQuery {
 	if !naming.isPossible || len(naming.constants) == settings.EmptyLength {
 		return nil
 	}
+
+	naming.relateAll()
 
 	observe := slices.Clone(query.Observe)
 	for index := range observe {
@@ -148,7 +155,11 @@ func isTextLiteral(text string) bool { return strings.HasPrefix(text, `"`) }
 
 // constant is the constant of a comparison, which is the same one in both orders.
 func (naming *comparedTexts) constant(left, right string) Term {
-	if isTextLiteral(left) {
+	if left == right {
+		return BooleanLiteral(true)
+	}
+
+	if isSecond(left, right) {
 		left, right = right, left
 	}
 
@@ -156,6 +167,9 @@ func (naming *comparedTexts) constant(left, right string) Term {
 	if known, found := naming.constants[comparison]; found {
 		return known
 	}
+
+	naming.addText(left)
+	naming.addText(right)
 
 	created := Variable(settings.ComparisonNamePrefix+strconv.Itoa(len(naming.constants)), Boolean)
 	naming.constants[comparison] = created
@@ -175,4 +189,58 @@ func (naming *comparedTexts) constant(left, right string) Term {
 	naming.equal[left] = created
 
 	return naming.constants[comparison]
+}
+
+// isSecond reports whether the left text of a comparison is written behind the other one, so that
+// both orders of it are the same comparison, and a literal stands behind a constant.
+func isSecond(left, right string) bool {
+	return isTextLiteral(left) || !isTextLiteral(right) && right < left
+}
+
+func (naming *comparedTexts) addText(text string) {
+	if !slices.Contains(naming.texts, text) {
+		naming.texts = append(naming.texts, text)
+	}
+}
+
+// relateAll compares every two of the texts when two constants are compared, and says that a text
+// which equals two others makes them equal.
+func (naming *comparedTexts) relateAll() {
+	if naming.isSame || len(naming.texts) > settings.MaximumComparedTexts {
+		return
+	}
+
+	for third := range naming.texts {
+		naming.relateBefore(third)
+	}
+
+	naming.isSame = true
+}
+
+// relateBefore relates a text with every two that stand before it.
+func (naming *comparedTexts) relateBefore(third int) {
+	for second := range third {
+		for first := range second {
+			naming.relate(naming.texts[first], naming.texts[second], naming.texts[third])
+		}
+	}
+}
+
+// relate says of three texts that when two pairs of them are equal, the third pair is.
+func (naming *comparedTexts) relate(first, second, third string) {
+	pairs := []Term{naming.pair(first, second), naming.pair(second, third), naming.pair(first, third)}
+
+	for index, pair := range pairs {
+		others := slices.Delete(slices.Clone(pairs), index, index+singleTerm)
+		naming.exclusions = append(naming.exclusions, Or(Not(And(others...)), pair))
+	}
+}
+
+// pair is whether two texts are equal. A literal has one way in which it is written.
+func (naming *comparedTexts) pair(left, right string) Term {
+	if isTextLiteral(left) && isTextLiteral(right) {
+		return BooleanLiteral(left == right)
+	}
+
+	return naming.constant(left, right)
 }

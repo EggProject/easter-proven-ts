@@ -18,7 +18,10 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 24,
-        "contains": ["return value.items[].sku of addEmptyItem", "returns.items[].sku \"\""]
+        "contains": [
+          "return value.items[].sku of addEmptyItem",
+          "returns.items[].sku \"\""
+        ]
       },
       {
         "code": "CP100",
@@ -30,13 +33,19 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 35,
-        "contains": ["argument prices[1] of count in countNegative", "counterexample:"]
+        "contains": [
+          "argument prices[1] of count in countNegative",
+          "counterexample:"
+        ]
       },
       {
         "code": "CP100",
         "file": "src/main.ts",
         "line": 39,
-        "contains": ["argument items[0] of prices.push in pushNegative", "passes items[0] = -1"]
+        "contains": [
+          "argument items[0] of prices.push in pushNegative",
+          "passes items[0] = -1"
+        ]
       },
       {
         "code": "CP100",

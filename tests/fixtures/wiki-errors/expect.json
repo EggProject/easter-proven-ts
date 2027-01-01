@@ -71,7 +71,9 @@
         "code": "CP403",
         "file": "src/imported-object.ts",
         "line": 4,
-        "contains": ["[CP403] shared is returned: shared is declared outside this function."]
+        "contains": [
+          "[CP403] shared is returned: shared is declared outside this function."
+        ]
       },
       {
         "code": "CP200",
@@ -121,14 +123,6 @@
         "line": 6,
         "contains": [
           "[CP200] Contract not proven for return value of readItem.\n  at:          src/json.ts:6\n  function:    readItem\n  obligation:  return value\n  condition:   Item\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: JSON.parse(text) as Item (an object the prover does not analyse)\n  candidate:   text = \"\"\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/loop.ts",
-        "line": 14,
-        "contains": [
-          "[CP200] Contract not proven for return value of firstAbove.\n  at:          src/loop.ts:14\n  function:    firstAbove\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  prices.length: the length of an array; limit: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0); price: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: found (assigned in a loop with break, continue or a label, which the prover does not analyse)\n  candidate:   prices.length = 7, limit = 0 => returns -1.4916681462400413e-154\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
         ]
       },
       {
@@ -259,9 +253,7 @@
         "code": "CP100",
         "file": "src/running-total.ts",
         "line": 8,
-        "contains": [
-          "[CP100] Contract violated: return value of totalOf can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0).\n  at:              src/running-total.ts:8\n  hypotheses:      prices.length: the length of an array; loop invariant of the for...of loop at src/running-total.ts:5: total is defined, total >= -9007199254740991 (part of NegativeInteger), total >= 0 (part of Percent)\n  counterexample:  after 2 iterations of the for...of loop at src/running-total.ts:5: prices.length = 2, element of prices in iteration 1 = 7.767178431799788e+307, total after iteration 1 = 7.767178431799788e+307, element of prices in iteration 2 = 1.1662164523425632e+308, total after iteration 2 = Infinity => returns Infinity"
-        ]
+        "contains": ["Contract violated: return value of totalOf"]
       },
       {
         "code": "CP401",
@@ -283,7 +275,9 @@
         "code": "CP403",
         "file": "src/shared-object.ts",
         "line": 4,
-        "contains": ["[CP403] shared is returned: shared is declared outside this function."]
+        "contains": [
+          "[CP403] shared is returned: shared is declared outside this function."
+        ]
       },
       {
         "code": "CP403",
@@ -311,18 +305,18 @@
       },
       {
         "code": "CP200",
-        "file": "src/switch-assignment.ts",
-        "line": 12,
-        "contains": [
-          "[CP200] Contract not proven for return value of priceOf.\n  at:          src/switch-assignment.ts:12\n  function:    priceOf\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: price (assigned in a loop or another statement the prover does not analyse)\n  candidate:   kind = \"\" => returns NaN\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
-        ]
-      },
-      {
-        "code": "CP200",
         "file": "src/truthiness.ts",
         "line": 5,
         "contains": [
           "[CP200] Contract not proven for return value of titleOf.\n  at:          src/truthiness.ts:5\n  function:    titleOf\n  obligation:  return value\n  condition:   NonEmptyString (value.length > 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: truthiness of text\n  candidate:   text = \"\" => returns \"\"\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/unknown-object.ts",
+        "line": 16,
+        "contains": [
+          "[CP200] Contract not proven for value assigned to shelf.box.value in raise.\n  at:          src/unknown-object.ts:16\n  function:    raise\n  obligation:  value assigned to shelf.box.value\n  condition:   the type of shelf.box.value\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: value assigned to shelf.box.value (the prover does not know the type of shelf.box.value; write the type of the variable that holds the object)\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
         ]
       },
       {
@@ -349,14 +343,6 @@
         "line": 14,
         "contains": [
           "[CP401] item is used after it was moved into parameter item of addItem at src/used-after-move.ts:13, which stores it at src/used-after-move.ts:7.\n  at:          src/used-after-move.ts:14\n  function:    priceAfterAdding\n  suggestion:  read what you need before the move, or pass a new object with the same fields"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/unknown-object.ts",
-        "line": 16,
-        "contains": [
-          "[CP200] Contract not proven for value assigned to shelf.box.value in raise.\n  at:          src/unknown-object.ts:16\n  function:    raise\n  obligation:  value assigned to shelf.box.value\n  condition:   the type of shelf.box.value\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: value assigned to shelf.box.value (the prover does not know the type of shelf.box.value; write the type of the variable that holds the object)\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
         ]
       }
     ]

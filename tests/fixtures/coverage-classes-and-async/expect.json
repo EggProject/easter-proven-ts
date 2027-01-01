@@ -18,19 +18,25 @@
         "code": "CP100",
         "file": "src/access-modifiers.ts",
         "line": 12,
-        "contains": ["Contract violated: initial value of field price in field price"]
+        "contains": [
+          "Contract violated: initial value of field price in field price"
+        ]
       },
       {
         "code": "CP100",
         "file": "src/access-modifiers.ts",
         "line": 13,
-        "contains": ["Contract violated: initial value of field fee in field fee"]
+        "contains": [
+          "Contract violated: initial value of field fee in field fee"
+        ]
       },
       {
         "code": "CP100",
         "file": "src/access-modifiers.ts",
         "line": 14,
-        "contains": ["Contract violated: initial value of field tax in field tax"]
+        "contains": [
+          "Contract violated: initial value of field tax in field tax"
+        ]
       },
       {
         "code": "CP200",
@@ -54,7 +60,9 @@
         "code": "CP100",
         "file": "src/accessor-field.ts",
         "line": 8,
-        "contains": ["Contract violated: initial value of field balance in field balance"]
+        "contains": [
+          "Contract violated: initial value of field balance in field balance"
+        ]
       },
       {
         "code": "CP100",
@@ -208,7 +216,9 @@
         "code": "CP100",
         "file": "src/classes-of-one-structure.ts",
         "line": 25,
-        "contains": ["Contract violated: argument tea.price of priceOf in passedWrong"]
+        "contains": [
+          "Contract violated: argument tea.price of priceOf in passedWrong"
+        ]
       },
       {
         "code": "CP100",
@@ -268,13 +278,17 @@
         "code": "CP100",
         "file": "src/field-assignment-in-constructor.ts",
         "line": 12,
-        "contains": ["Contract violated: value assigned to this.price in ItemWrong.constructor"]
+        "contains": [
+          "Contract violated: value assigned to this.price in ItemWrong.constructor"
+        ]
       },
       {
         "code": "CP100",
         "file": "src/field-initializer.ts",
         "line": 7,
-        "contains": ["Contract violated: initial value of field price in field price"]
+        "contains": [
+          "Contract violated: initial value of field price in field price"
+        ]
       },
       {
         "code": "CP200",
@@ -285,8 +299,8 @@
       {
         "code": "CP200",
         "file": "src/for-await-loop.ts",
-        "line": 11,
-        "contains": ["Contract not proven for return value of counted"]
+        "line": 18,
+        "contains": ["Contract not proven for return value of countedWrong"]
       },
       {
         "code": "CP200",
@@ -358,13 +372,17 @@
         "code": "CP200",
         "file": "src/generic-accessors-with-two-types.ts",
         "line": 8,
-        "contains": ["Contract not proven for parameter setting in loweredWrong"]
+        "contains": [
+          "Contract not proven for parameter setting in loweredWrong"
+        ]
       },
       {
         "code": "CP200",
         "file": "src/generic-accessors-with-two-types.ts",
         "line": 9,
-        "contains": ["Contract not proven for value assigned to setting.value in loweredWrong"]
+        "contains": [
+          "Contract not proven for value assigned to setting.value in loweredWrong"
+        ]
       },
       {
         "code": "CP100",
@@ -452,7 +470,9 @@
         "code": "CP200",
         "file": "src/iterator-methods.ts",
         "line": 18,
-        "contains": ["Contract not proven for argument price of the forEach callback in visited"]
+        "contains": [
+          "Contract not proven for argument price of the forEach callback in visited"
+        ]
       },
       {
         "code": "CP200",
@@ -503,6 +523,12 @@
         "contains": ["Contract not proven for return value of made"]
       },
       {
+        "code": "CP200",
+        "file": "src/parameter-property.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of madeWrong"]
+      },
+      {
         "code": "CP100",
         "file": "src/parameter-property.ts",
         "line": 10,
@@ -510,21 +536,19 @@
       },
       {
         "code": "CP200",
-        "file": "src/parameter-property.ts",
-        "line": 10,
-        "contains": ["Contract not proven for return value of madeWrong"]
-      },
-      {
-        "code": "CP200",
         "file": "src/private-field.ts",
         "line": 7,
-        "contains": ["Contract not proven for value assigned to this.#count in Counter.increment"]
+        "contains": [
+          "Contract not proven for value assigned to this.#count in Counter.increment"
+        ]
       },
       {
         "code": "CP200",
         "file": "src/private-field.ts",
         "line": 8,
-        "contains": ["Contract not proven for return value of Counter.increment"]
+        "contains": [
+          "Contract not proven for return value of Counter.increment"
+        ]
       },
       {
         "code": "CP200",
@@ -592,7 +616,9 @@
         "code": "CP100",
         "file": "src/promise-constructor.ts",
         "line": 10,
-        "contains": ["Contract violated: argument value of resolve in (anonymous function)"]
+        "contains": [
+          "Contract violated: argument value of resolve in (anonymous function)"
+        ]
       },
       {
         "code": "CP200",
@@ -684,19 +710,25 @@
         "code": "CP100",
         "file": "src/static-field-write.ts",
         "line": 10,
-        "contains": ["Contract violated: value assigned to Item.lowest in changedWrong"]
+        "contains": [
+          "Contract violated: value assigned to Item.lowest in changedWrong"
+        ]
       },
       {
         "code": "CP100",
         "file": "src/static-field.ts",
         "line": 8,
-        "contains": ["Contract violated: initial value of field lowest in field lowest"]
+        "contains": [
+          "Contract violated: initial value of field lowest in field lowest"
+        ]
       },
       {
         "code": "CP100",
         "file": "src/static-method.ts",
         "line": 12,
-        "contains": ["Contract violated: argument price of Prices.halved in calledWrong"]
+        "contains": [
+          "Contract violated: argument price of Prices.halved in calledWrong"
+        ]
       },
       {
         "code": "CP200",
@@ -708,7 +740,9 @@
         "code": "CP100",
         "file": "src/super-call.ts",
         "line": 15,
-        "contains": ["Contract violated: argument price of super in DiscountedWrong.constructor"]
+        "contains": [
+          "Contract violated: argument price of super in DiscountedWrong.constructor"
+        ]
       },
       {
         "code": "CP100",
@@ -720,7 +754,9 @@
         "code": "CP200",
         "file": "src/thenable.ts",
         "line": 4,
-        "contains": ["Contract not proven for initial value of variable source in read"]
+        "contains": [
+          "Contract not proven for initial value of variable source in read"
+        ]
       },
       {
         "code": "CP200",
@@ -732,13 +768,17 @@
         "code": "CP200",
         "file": "src/this-field.ts",
         "line": 7,
-        "contains": ["Contract not proven for value assigned to this.count in Counter.increment"]
+        "contains": [
+          "Contract not proven for value assigned to this.count in Counter.increment"
+        ]
       },
       {
         "code": "CP200",
         "file": "src/this-field.ts",
         "line": 8,
-        "contains": ["Contract not proven for return value of Counter.increment"]
+        "contains": [
+          "Contract not proven for return value of Counter.increment"
+        ]
       },
       {
         "code": "CP200",

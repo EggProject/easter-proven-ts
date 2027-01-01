@@ -31,6 +31,8 @@ const notLoosened = 0
 type identity struct {
 	parentObject *objectValue
 	parentArray  *arrayHandle
+	// madeIn is the function that made the object when isLocal is set.
+	madeIn *shimast.Node
 	// contracts are the declared types of the parameters that callees borrowed the
 	// object as, by the epochs after the calls: when the callee returns, the object
 	// has that type and nothing else is known about it.
@@ -97,6 +99,7 @@ func newIdentity() *identity {
 		parentObject: nil, parentArray: nil, origins: nil, elementOrigins: nil, holders: nil, held: nil,
 		contracts: map[int]lentContract{}, exposedSince: notExposed, loosenedIn: notLoosened,
 		aliasedSince: notExposed, loose: false, captured: false, outer: false, made: false, isLocal: false,
+		madeIn:   nil,
 		returned: false, number: notNumbered, trustedIn: noEpoch,
 		snapshots: map[int]*arraySnapshot{},
 	}

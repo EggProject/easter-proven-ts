@@ -10,3 +10,10 @@ export async function counted(): Promise<PositiveOrZeroNumber> {
   }
   return count;
 }
+export async function countedWrong(): Promise<PositiveOrZeroNumber> {
+  let count = 0;
+  for await (const price of prices()) {
+    count = count - 1;
+  }
+  return count;
+}

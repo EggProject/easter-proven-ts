@@ -95,6 +95,12 @@ const (
 	UnrolledGrowth = 4
 	// MaximumUnrolledIterations ends it for a program about which every question is easy.
 	MaximumUnrolledIterations = 48
+	// MaximumLoopNumbers is how many of the numbers in the code of a loop are compared with
+	// what the loop changes, to find an invariant.
+	MaximumLoopNumbers = 8
+	// MaximumComparedTexts is how many texts of a question are compared with each other, every
+	// two and every three of them, so that z3 needs no theory of texts.
+	MaximumComparedTexts = 8
 	// MaximumRunIterations is how many iterations one run of a function has in all its
 	// loops together: loops in loops multiply.
 	MaximumRunIterations = 256

@@ -12,7 +12,9 @@
       },
       {
         "code": "CP100",
-        "contains": ["Contract violated: return value of readonlyFieldThroughAlias"],
+        "contains": [
+          "Contract violated: return value of readonlyFieldThroughAlias"
+        ],
         "file": "src/main.ts",
         "line": 15
       },
@@ -26,7 +28,9 @@
       },
       {
         "code": "CP100",
-        "contains": ["Contract violated: return value of mutableFieldThroughAlias"],
+        "contains": [
+          "Contract violated: return value of mutableFieldThroughAlias"
+        ],
         "file": "src/main.ts",
         "line": 21
       },
@@ -34,7 +38,9 @@
         "code": "CP200",
         "file": "src/main.ts",
         "line": 27,
-        "contains": ["parameter prices[] of elementsThroughAlias when it returns"]
+        "contains": [
+          "parameter prices[] of elementsThroughAlias when it returns"
+        ]
       },
       {
         "code": "CP100",
@@ -55,7 +61,9 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 36,
-        "contains": ["parameter item.price of passedWhereItCanChange when it returns"]
+        "contains": [
+          "parameter item.price of passedWhereItCanChange when it returns"
+        ]
       },
       {
         "code": "CP100",
@@ -81,7 +89,9 @@
       },
       {
         "code": "CP100",
-        "contains": ["Contract violated: return value of innerObjectThroughAlias"],
+        "contains": [
+          "Contract violated: return value of innerObjectThroughAlias"
+        ],
         "file": "src/main.ts",
         "line": 47
       },
@@ -103,13 +113,17 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 20,
-        "contains": ["Contract violated: value assigned to plain.price in mutableFieldThroughAlias"]
+        "contains": [
+          "Contract violated: value assigned to plain.price in mutableFieldThroughAlias"
+        ]
       },
       {
         "code": "CP100",
         "file": "src/main.ts",
         "line": 26,
-        "contains": ["Contract violated: value assigned to plain[0] in elementsThroughAlias"]
+        "contains": [
+          "Contract violated: value assigned to plain[0] in elementsThroughAlias"
+        ]
       },
       {
         "code": "CP100",
@@ -123,13 +137,17 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 46,
-        "contains": ["Contract violated: value assigned to plain.price in innerObjectThroughAlias"]
+        "contains": [
+          "Contract violated: value assigned to plain.price in innerObjectThroughAlias"
+        ]
       },
       {
         "code": "CP100",
         "file": "src/main.ts",
         "line": 53,
-        "contains": ["Contract violated: value assigned to plain.price in literalThroughAlias"]
+        "contains": [
+          "Contract violated: value assigned to plain.price in literalThroughAlias"
+        ]
       }
     ]
   }

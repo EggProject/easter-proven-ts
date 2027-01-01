@@ -89,6 +89,8 @@ type loop struct {
 	stateEnd int
 	// bodyHypotheses is the number of hypotheses at the end of the body.
 	bodyHypotheses int
+	// previous is the slot of the element of the iteration before, or notFound (followElements).
+	previous int
 }
 
 // loopSpecification describes a loop to runLoop.
@@ -372,6 +374,7 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		length:           nil,
 		count:            nil,
 		slots:            nil,
+		previous:         notFound,
 		bindings:         nil,
 		lists:            nil,
 		unknown:          nil,
@@ -386,7 +389,7 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		bodyHypotheses:   settings.EmptyLength,
 	}
 
-	prover.startLoopEpoch(specification)
+	prover.startIterations(current, specification)
 	current.before = prover.state.copied()
 
 	for _, symbol := range specification.carried {
@@ -397,11 +400,29 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 
 	if prover.strong {
 		prover.countIterations(current, specification)
+		prover.followElements(current, specification)
 	}
 
 	current.stateEnd = len(prover.declarations)
 
 	return current
+}
+
+// startIterations starts the epoch of the iterations of a loop. An array that an earlier iteration
+// can have changed is a part of the state: only a run from the start shows how long it is.
+func (prover *prover) startIterations(current *loop, specification *loopSpecification) {
+	if specification.iterated == nil || !specification.changes {
+		prover.startLoopEpoch(specification)
+
+		return
+	}
+
+	before := prover.snapshotOf(specification.iterated).length
+	prover.startLoopEpoch(specification)
+
+	if length := prover.snapshotOf(specification.iterated).length; length.Text != before.Text {
+		addConstants(current.stateNames, length)
+	}
 }
 
 // carry makes one carried binding part of the state: a number, string or
@@ -482,6 +503,7 @@ func (prover *prover) runMainIteration(current *loop, specification *loopSpecifi
 		current.slots[binding.value].next, current.slots[binding.absent].next = next.term, absentTerm(next)
 	}
 
+	current.endsWithElement(specification.element)
 	prover.endLists(current)
 
 	exit.breaks = prover.takenTo(specification.node, first)
@@ -594,6 +616,7 @@ func (prover *prover) leaveByCondition(current *loop, specification *loopSpecifi
 	prover.startLoopEpoch(specification)
 	prover.leaveParts(current, specification, exit)
 	prover.path = exit.path
+	prover.lastElement(current, specification.iterated)
 	prover.path = slices.Concat(exit.path, afterLast(current), prover.testedElements(current, specification))
 
 	return prover.pathHere(nil)

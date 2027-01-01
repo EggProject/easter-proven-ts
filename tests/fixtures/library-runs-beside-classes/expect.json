@@ -6,7 +6,9 @@
         "code": "CP100",
         "file": "src/classes.ts",
         "line": 2,
-        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+        "contains": [
+          "Contract violated: return value of control can break PositiveOrZeroNumber"
+        ]
       }
     ]
   }

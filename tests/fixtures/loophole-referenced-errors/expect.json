@@ -6,7 +6,9 @@
         "code": "TS2540",
         "file": "shop/src/read.ts",
         "line": 13,
-        "contains": ["Cannot assign to 'value' because it is a read-only property"]
+        "contains": [
+          "Cannot assign to 'value' because it is a read-only property"
+        ]
       },
       {
         "code": "CP200",
@@ -18,7 +20,9 @@
         "code": "TS2540",
         "file": "src/own.ts",
         "line": 11,
-        "contains": ["Cannot assign to 'value' because it is a read-only property"]
+        "contains": [
+          "Cannot assign to 'value' because it is a read-only property"
+        ]
       },
       {
         "code": "CP200",

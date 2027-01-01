@@ -34,7 +34,10 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 33,
-        "contains": ["argument element of the map callback in mapArgument", "counterexample:"]
+        "contains": [
+          "argument element of the map callback in mapArgument",
+          "counterexample:"
+        ]
       }
     ]
   }

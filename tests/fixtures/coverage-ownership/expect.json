@@ -164,13 +164,17 @@
       },
       {
         "code": "CP200",
-        "contains": ["Contract not proven for initial value of variable price in changed"],
+        "contains": [
+          "Contract not proven for initial value of variable price in changed"
+        ],
         "file": "src/change-in-array-callback.ts",
         "line": 48
       },
       {
         "code": "CP200",
-        "contains": ["Contract not proven for initial value of variable count in changed"],
+        "contains": [
+          "Contract not proven for initial value of variable count in changed"
+        ],
         "file": "src/change-in-array-callback.ts",
         "line": 49
       },
@@ -182,13 +186,17 @@
       },
       {
         "code": "CP200",
-        "contains": ["Contract not proven for return value of changedByATemplate"],
+        "contains": [
+          "Contract not proven for return value of changedByATemplate"
+        ],
         "file": "src/change-in-array-callback.ts",
         "line": 91
       },
       {
         "code": "CP200",
-        "contains": ["Contract not proven for return value of changedByANamedCallback"],
+        "contains": [
+          "Contract not proven for return value of changedByANamedCallback"
+        ],
         "file": "src/change-in-array-callback.ts",
         "line": 100
       },
@@ -238,7 +246,9 @@
         "code": "CP200",
         "file": "src/change-in-every-callback.ts",
         "line": 74,
-        "contains": ["Contract not proven for return value of reducedFromTheEnd"]
+        "contains": [
+          "Contract not proven for return value of reducedFromTheEnd"
+        ]
       },
       {
         "code": "CP200",
@@ -250,13 +260,17 @@
         "code": "CP200",
         "file": "src/change-in-every-callback.ts",
         "line": 89,
-        "contains": ["Contract not proven for return value of inAnAsyncCallback"]
+        "contains": [
+          "Contract not proven for return value of inAnAsyncCallback"
+        ]
       },
       {
         "code": "CP200",
         "file": "src/change-in-every-callback.ts",
         "line": 98,
-        "contains": ["Contract not proven for return value of inACallbackWithAPattern"]
+        "contains": [
+          "Contract not proven for return value of inACallbackWithAPattern"
+        ]
       },
       {
         "code": "CP401",
@@ -292,7 +306,9 @@
         "code": "CP200",
         "file": "src/change-of-an-element.ts",
         "line": 8,
-        "contains": ["Contract not proven for parameter pairs[] of ofTuples when it returns"]
+        "contains": [
+          "Contract not proven for parameter pairs[] of ofTuples when it returns"
+        ]
       },
       {
         "code": "CP200",
@@ -314,19 +330,25 @@
         "code": "CP200",
         "file": "src/change-of-an-element.ts",
         "line": 28,
-        "contains": ["Contract not proven for parameter items[] of ofAUnion when it returns"]
+        "contains": [
+          "Contract not proven for parameter items[] of ofAUnion when it returns"
+        ]
       },
       {
         "code": "CP200",
         "file": "src/change-of-an-element.ts",
         "line": 35,
-        "contains": ["Contract not proven for parameter shelves[] of ofMaps when it returns"]
+        "contains": [
+          "Contract not proven for parameter shelves[] of ofMaps when it returns"
+        ]
       },
       {
         "code": "CP200",
         "file": "src/change-of-an-element.ts",
         "line": 42,
-        "contains": ["Contract not proven for parameter shelves[] of ofSets when it returns"]
+        "contains": [
+          "Contract not proven for parameter shelves[] of ofSets when it returns"
+        ]
       },
       {
         "code": "CP200",
@@ -351,10 +373,12 @@
         "line": 27
       },
       {
-        "code": "CP200",
-        "contains": ["Contract not proven for argument item.price of read in readWrong."],
+        "code": "CP100",
         "file": "src/changed-by-the-pass-before.ts",
-        "line": 16
+        "line": 16,
+        "contains": [
+          "Contract violated: argument item.price of read in readWrong"
+        ]
       },
       {
         "code": "CP403",
@@ -424,19 +448,25 @@
       },
       {
         "code": "CP200",
-        "contains": ["Contract not proven for parameter item.price of spoil when it returns"],
+        "contains": [
+          "Contract not proven for parameter item.price of spoil when it returns"
+        ],
         "file": "src/object-assign-borrowed.ts",
         "line": 8
       },
       {
         "code": "CP200",
-        "contains": ["Contract not proven for parameter item.price of lowered when it returns"],
+        "contains": [
+          "Contract not proven for parameter item.price of lowered when it returns"
+        ],
         "file": "src/object-assign-borrowed.ts",
         "line": 12
       },
       {
         "code": "CP200",
-        "contains": ["Contract not proven for parameter prices[] of spoilElements when it returns"],
+        "contains": [
+          "Contract not proven for parameter prices[] of spoilElements when it returns"
+        ],
         "file": "src/object-assign-borrowed.ts",
         "line": 16
       },
@@ -486,13 +516,17 @@
       },
       {
         "code": "CP200",
-        "contains": ["Contract not proven for parameter item.price of spoil when it returns"],
+        "contains": [
+          "Contract not proven for parameter item.price of spoil when it returns"
+        ],
         "file": "src/reflect-set-borrowed.ts",
         "line": 8
       },
       {
         "code": "CP200",
-        "contains": ["Contract not proven for parameter item.price of lowered when it returns"],
+        "contains": [
+          "Contract not proven for parameter item.price of lowered when it returns"
+        ],
         "file": "src/reflect-set-borrowed.ts",
         "line": 12
       },
@@ -530,7 +564,9 @@
       },
       {
         "code": "CP200",
-        "contains": ["Contract not proven for return value of leasedPriceWrong"],
+        "contains": [
+          "Contract not proven for return value of leasedPriceWrong"
+        ],
         "file": "src/using-declaration.ts",
         "line": 18
       },

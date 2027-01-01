@@ -22,13 +22,17 @@
         "code": "CP200",
         "file": "src/hidden-code-between-parts.ts",
         "line": 44,
-        "contains": ["Contract not proven for return value of afterADefaultWrong."]
+        "contains": [
+          "Contract not proven for return value of afterADefaultWrong."
+        ]
       },
       {
         "code": "CP200",
         "file": "src/hidden-code-between-parts.ts",
         "line": 46,
-        "contains": ["Contract not proven for return value of afterADelegationWrong."]
+        "contains": [
+          "Contract not proven for return value of afterADelegationWrong."
+        ]
       }
     ]
   }

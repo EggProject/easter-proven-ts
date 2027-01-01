@@ -130,13 +130,28 @@ func (prover *prover) ranMembers(callee *shimast.Node, method string, kinds ...m
 		return
 	}
 
-	disturbed := prover.analyzer.disturbedByMethod(callee, method)
-	if !disturbed.changesNothing() ||
-		prover.analyzer.libraryRuns(
-			[]*shimast.Node{callee.Expression()}, append(kinds, elementsMember, speciesMember)...,
-		) {
+	disturbed, values := prover.analyzer.disturbedByMethod(callee, method), []*shimast.Node{callee.Expression()}
+
+	switch {
+	case !disturbed.changesNothing() || prover.analyzer.libraryRuns(values, membersRunBy(method)...):
+		prover.startsRun(prover.epoch, unknownMemberRun())
+	case prover.analyzer.libraryRuns(values, kinds...):
 		prover.nextEpoch()
+	default:
 	}
+}
+
+// membersRunBy are the members of an array that a method of the library can run: the getters
+// of its elements, and for a method that gives a new array the constructor of it
+// (ECMAScript, ArraySpeciesCreate).
+func membersRunBy(method string) []memberKind {
+	if slices.Contains([]string{
+		concatMethod, filterMethod, flatMethod, flatMapMethod, mapMethod, sliceMethod, spliceMethod,
+	}, method) {
+		return []memberKind{elementsMember, speciesMember}
+	}
+
+	return []memberKind{elementsMember}
 }
 
 // callsStandardLibrary reports whether a call resolves to a function of the

@@ -37,7 +37,7 @@ func (prover *prover) orderOf(call *shimast.Node, source *arrayHandle) *elementO
 	}
 
 	order.epoch = prover.epoch
-	order.showsAll = isMemberAccess(calleeOf(call)) && prover.isReadOnce(calleeOf(call).Expression())
+	order.showsAll = isMemberAccess(calleeOf(call)) && prover.isReadOnce(calleeOf(call).Expression(), call)
 	index, snapshot := prover.anyIndex(), prover.snapshotOf(source)
 	element := prover.readAt(snapshot, source.label, &index, nil)
 
@@ -224,8 +224,8 @@ func (prover *prover) sortedElement(
 }
 
 // isReadOnce reports whether an expression is a parameter that the function names nowhere else,
-// and that it reads once.
-func (prover *prover) isReadOnce(expression *shimast.Node) bool {
+// and that it reads once, for the place that the expression belongs to.
+func (prover *prover) isReadOnce(expression, place *shimast.Node) bool {
 	expression = skipOuter(expression)
 	if expression.Kind != shimast.KindIdentifier {
 		return false
@@ -238,7 +238,7 @@ func (prover *prover) isReadOnce(expression *shimast.Node) bool {
 	}
 
 	function := functionAround(expression)
-	if functionAround(symbol.ValueDeclaration()) != function || isInLoop(expression) {
+	if functionAround(symbol.ValueDeclaration()) != function || isInLoop(place) {
 		return false
 	}
 

@@ -22,7 +22,9 @@
         "code": "CP100",
         "file": "src/callbacks-of-plain-values.ts",
         "line": 44,
-        "contains": ["Contract violated: return value of changed can break PositiveOrZeroNumber"]
+        "contains": [
+          "Contract violated: return value of changed can break PositiveOrZeroNumber"
+        ]
       },
       {
         "code": "CP200",
@@ -54,7 +56,9 @@
         "code": "CP100",
         "file": "src/recursive-types.ts",
         "line": 46,
-        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+        "contains": [
+          "Contract violated: return value of control can break PositiveOrZeroNumber"
+        ]
       },
       {
         "code": "CP401",
@@ -143,28 +147,32 @@
         ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/weaker-names-in-loops.ts",
         "line": 45,
-        "contains": ["Contract not proven for value assigned to last in lastPrice"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/weaker-names-in-loops.ts",
-        "line": 50,
-        "contains": ["Contract not proven for parameter item.price of lastPrice when it returns"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/weaker-names-in-loops.ts",
-        "line": 50,
-        "contains": ["Contract not proven for return value of lastPrice"]
+        "contains": ["Contract violated: value assigned to last in lastPrice"]
       },
       {
         "code": "CP100",
         "file": "src/weaker-names-in-loops.ts",
         "line": 47,
-        "contains": ["Contract violated: value assigned to plain.price in lastPrice"]
+        "contains": [
+          "Contract violated: value assigned to plain.price in lastPrice"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-names-in-loops.ts",
+        "line": 50,
+        "contains": [
+          "Contract violated: parameter item.price of lastPrice when it returns"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-names-in-loops.ts",
+        "line": 50,
+        "contains": ["Contract violated: return value of lastPrice"]
       }
     ]
   }

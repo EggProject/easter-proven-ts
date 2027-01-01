@@ -6,37 +6,49 @@
         "code": "CP100",
         "file": "src/clone-replaced.ts",
         "line": 3,
-        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+        "contains": [
+          "Contract violated: return value of control can break PositiveOrZeroNumber"
+        ]
       },
       {
         "code": "CP401",
         "file": "src/clone-replaced.ts",
         "line": 18,
-        "contains": ["own is used after it was moved into kept at src/clone-replaced.ts:17"]
+        "contains": [
+          "own is used after it was moved into kept at src/clone-replaced.ts:17"
+        ]
       },
       {
         "code": "CP100",
         "file": "src/cloned.ts",
         "line": 3,
-        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+        "contains": [
+          "Contract violated: return value of control can break PositiveOrZeroNumber"
+        ]
       },
       {
         "code": "CP401",
         "file": "src/cloned.ts",
         "line": 18,
-        "contains": ["copy is used after it was moved into saved at src/cloned.ts:17"]
+        "contains": [
+          "copy is used after it was moved into saved at src/cloned.ts:17"
+        ]
       },
       {
         "code": "CP401",
         "file": "src/cloned.ts",
         "line": 23,
-        "contains": ["own is used after it was moved into saved at src/cloned.ts:22"]
+        "contains": [
+          "own is used after it was moved into saved at src/cloned.ts:22"
+        ]
       },
       {
         "code": "CP100",
         "file": "src/stored-in-another-form.ts",
         "line": 3,
-        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+        "contains": [
+          "Contract violated: return value of control can break PositiveOrZeroNumber"
+        ]
       },
       {
         "code": "CP401",

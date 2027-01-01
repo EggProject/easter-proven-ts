@@ -15,3 +15,9 @@ export function elementOfARow(rows: readonly (readonly number[])[], index: numbe
 export function elementBefore(prices: readonly number[], index: number): PositiveOrZeroNumber {
   return prices[index - 1] === 5 ? prices[index - 1]! : 0;
 }
+export function elementWrong(prices: readonly number[], index: number): PositiveOrZeroNumber {
+  return prices[index] === 5 ? prices[index + 1]! : 0;
+}
+export function fieldOfAnElementWrong(items: readonly Item[], index: number): PositiveOrZeroNumber {
+  return items[index]!.price === 5 ? items[0]!.price : 0;
+}

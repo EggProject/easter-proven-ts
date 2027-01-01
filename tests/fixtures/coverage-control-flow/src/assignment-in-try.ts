@@ -11,3 +11,13 @@ export function tried(run: () => void): PositiveOrZeroNumber {
   }
   return count;
 }
+export function triedWrong(run: () => void): PositiveOrZeroNumber {
+  let count = 1;
+  try {
+    run();
+    count = -1;
+  } catch {
+    return 0;
+  }
+  return count;
+}

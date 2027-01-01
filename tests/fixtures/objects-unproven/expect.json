@@ -12,7 +12,11 @@
         "code": "CP200",
         "file": "src/main.ts",
         "line": 19,
-        "contains": ["return value of parsed", "condition:   Item", "JSON.parse(text) as Item"]
+        "contains": [
+          "return value of parsed",
+          "condition:   Item",
+          "JSON.parse(text) as Item"
+        ]
       },
       {
         "code": "CP200",

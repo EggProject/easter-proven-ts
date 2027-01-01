@@ -7,51 +7,41 @@
         "file": "src/main.ts",
         "line": 12,
         "contains": [
-          "return value of lengthMinusCount",
+          "return value of notBelowTheFirst",
           "no loop invariant proves it",
-          "the reduce loop at src/main.ts:11 changes total",
-          "unrolling up to 3 iterations from the start of the loop found no counterexample"
+          "the reduce loop at src/main.ts:11 changes found"
         ]
       },
       {
         "code": "CP200",
         "file": "src/main.ts",
-        "line": 18,
+        "line": 19,
         "contains": [
-          "return value of spread",
-          "(its position after the array changed is not modelled)"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/main.ts",
-        "line": 24,
-        "contains": [
-          "return value of priceSpread",
+          "return value of negativePriceSpread",
           "(its position after the array changed is not modelled)"
         ]
       },
       {
         "code": "CP002",
         "file": "src/main.ts",
-        "line": 30
+        "line": 25
       },
       {
         "code": "CP001",
         "file": "src/main.ts",
-        "line": 30,
+        "line": 25,
         "contains": ["needs an explicit type annotation"]
       },
       {
         "code": "CP001",
         "file": "src/main.ts",
-        "line": 30,
+        "line": 25,
         "contains": ["needs an explicit type annotation"]
       },
       {
         "code": "CP200",
         "file": "src/main.ts",
-        "line": 31,
+        "line": 26,
         "contains": [
           "return value of untypedComparator",
           "the comparator does not declare the types of its two parameters and its result"

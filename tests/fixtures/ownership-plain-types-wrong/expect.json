@@ -22,7 +22,9 @@
         "code": "CP403",
         "file": "src/main.ts",
         "line": 22,
-        "contains": ["sharedNames is returned: sharedNames is declared outside this function"]
+        "contains": [
+          "sharedNames is returned: sharedNames is declared outside this function"
+        ]
       },
       {
         "code": "CP403",
@@ -102,7 +104,9 @@
         "code": "CP403",
         "file": "src/inferred-types.ts",
         "line": 99,
-        "contains": ["sharedView is returned: sharedView is declared outside this function"]
+        "contains": [
+          "sharedView is returned: sharedView is declared outside this function"
+        ]
       },
       {
         "code": "CP403",
@@ -162,13 +166,17 @@
         "code": "CP403",
         "file": "src/written-types.ts",
         "line": 104,
-        "contains": ["sharedPrices is returned: sharedPrices is declared outside this function"]
+        "contains": [
+          "sharedPrices is returned: sharedPrices is declared outside this function"
+        ]
       },
       {
         "code": "CP401",
         "file": "src/written-types.ts",
         "line": 114,
-        "contains": ["own is used after it was moved into parameter prices of shelf.keep"]
+        "contains": [
+          "own is used after it was moved into parameter prices of shelf.keep"
+        ]
       }
     ]
   }

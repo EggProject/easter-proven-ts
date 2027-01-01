@@ -430,7 +430,7 @@ func (prover *prover) objectLiteral(node *shimast.Node) value {
 		made.hides = written.hides
 	}
 
-	made.identity.isLocal = prover.isLocallyMade(node)
+	made.identity.isLocal, made.identity.madeIn = prover.isLocallyMade(node), functionAround(node)
 
 	result := objectOf(made)
 	if (made.hides || !written.known) && prover.analyzer.holdsReferences(node) {

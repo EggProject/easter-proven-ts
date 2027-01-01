@@ -81,6 +81,22 @@ func (prover *prover) recordKnownChange(before int, change *listChange) {
 	}
 }
 
+// recordCalledChange notes what a method of the library did to the array that it was called on.
+// The library says what each of them does, so a disproof does not rely on a change that is not
+// followed here.
+func (prover *prover) recordCalledChange(before int, callee *shimast.Node, receiver value, change *listChange) {
+	prover.recordKnownChange(before, change)
+
+	started := prover.changes[prover.epoch]
+	if started == nil || started.run == nil || receiver.array == nil || !isMemberAccess(callee) {
+		return
+	}
+
+	if name, known := prover.analyzer.accessedName(callee); known && slices.Contains(arrayWriters(), name) {
+		started.run.isDoubtful = true
+	}
+}
+
 // followedSnapshot is what the writes since the last unknown change left of an array, or nil
 // when the current epoch has no note.
 func (prover *prover) followedSnapshot(handle *arrayHandle) *arraySnapshot {
@@ -133,12 +149,26 @@ func (prover *prover) snapshotAfterRun(handle *arrayHandle, change *epochChange)
 	case found:
 		return carried
 	case change.run.isDoubtful:
-		return prover.doubtedSnapshot(handle)
+		return prover.snapshotAfterDoubt(handle, change)
 	case change.carried != nil:
 		return change.carried.noted(prover.nextSnapshot(handle, handle.isExposed(prover.epoch)))
 	default:
 		return nil
 	}
+}
+
+// snapshotAfterDoubt is what is known after code of which nobody knows whether it runs at all.
+// When nothing else ran, a run in which the array is as long as before is a real one.
+func (prover *prover) snapshotAfterDoubt(handle *arrayHandle, change *epochChange) *arraySnapshot {
+	after := prover.doubtedSnapshot(handle)
+
+	if change.run.isAlone {
+		opaque := len(prover.opaque) - singleArgument
+		witness := smt.Equal(after.length, prover.snapshotAt(change.before, handle).length)
+		prover.opaque[opaque].witness = &witness
+	}
+
+	return after
 }
 
 // doubtedSnapshot is what is known about an array that code can have changed of which nobody
@@ -530,7 +560,7 @@ func (prover *prover) followedMethod(node, callee *shimast.Node, receiver value)
 
 	disturbed := prover.analyzer.disturbedByMethod(callee, method)
 	if !disturbed.changesNothing() ||
-		prover.analyzer.libraryRuns([]*shimast.Node{callee.Expression()}, elementsMember, speciesMember) {
+		prover.analyzer.libraryRuns([]*shimast.Node{callee.Expression()}, membersRunBy(method)...) {
 		return ""
 	}
 

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
@@ -192,9 +193,35 @@ func (prover *prover) goesOn(specification *loopSpecification) smt.Term {
 	case specification.isEndless:
 		return smt.BooleanLiteral(true)
 	default:
-		return prover.opaqueValue(smt.Boolean,
+		hasOneMore := prover.opaqueValue(smt.Boolean,
 			"whether "+nodeText(prover.file, specification.node.Expression())+" has one more element").term
+		prover.opaque[len(prover.opaque)-singleArgument].witness = prover.canHaveOneMore(specification, hasOneMore)
+
+		return hasOneMore
 	}
+}
+
+// canHaveOneMore is the witness of whether the object that a loop goes through has one more
+// element: when the object is a parameter that the function reads only for the loop, a caller can
+// give one without an element and one with a single element. With more of them, a Set or a Map
+// never has the same one twice, which the prover does not know. The members of an object that
+// for...in finds are those that can be enumerated, which its type does not say.
+func (prover *prover) canHaveOneMore(specification *loopSpecification, hasOneMore smt.Term) *smt.Term {
+	iterated := specification.node.Expression()
+	if specification.node.Kind == shimast.KindCallExpression {
+		iterated = skipOuter(iterated).Expression()
+	}
+
+	if !prover.isReadOnce(iterated, specification.node) || !prover.hasOnly(iterated, shimchecker.TypeFlagsObject) {
+		return nil
+	}
+
+	witness := smt.BooleanLiteral(true)
+	if prover.unrolledPosition > settings.FirstElement {
+		witness = smt.Not(hasOneMore)
+	}
+
+	return &witness
 }
 
 // isWrittenOut reports whether the iterations before the current one are as many as a prover

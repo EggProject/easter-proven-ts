@@ -9,7 +9,7 @@ export function rate(kind: "low" | "middle" | "high"): PositiveOrZeroNumber {
       return 2;
   }
 }
-export function rateWrong(kind: "low" | "middle" | "high"): PositiveOrZeroNumber {
+export function rateWrong(kind: string): PositiveOrZeroNumber {
   switch (kind) {
     case "low":
     case "middle":

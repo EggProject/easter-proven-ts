@@ -392,7 +392,7 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 	}
 
 	made := prover.numbered(madeIdentity())
-	made.isLocal = prover.isLocallyMade(node)
+	made.isLocal, made.madeIn = prover.isLocallyMade(node), functionAround(node)
 
 	return arrayOf(&arrayHandle{
 		element: nil, given: nil, label: label, mutable: false, isInner: false, undecided: "",

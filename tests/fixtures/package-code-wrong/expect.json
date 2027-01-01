@@ -39,7 +39,9 @@
         "code": "CP100",
         "file": "../node_modules/price-tools/index.js",
         "line": 16,
-        "contains": ["return value of countOf of the package price-tools can break number."]
+        "contains": [
+          "return value of countOf of the package price-tools can break number."
+        ]
       }
     ]
   }

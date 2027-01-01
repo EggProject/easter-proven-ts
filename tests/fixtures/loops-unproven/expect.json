@@ -7,38 +7,9 @@
         "file": "src/main.ts",
         "line": 17,
         "contains": [
-          "return value of pairedCounts",
+          "return value of constantSum",
           "no loop invariant proves it",
-          "for...of loop at src/main.ts:11",
-          "Houdini kept",
-          "Spacer",
-          "unrolling"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/main.ts",
-        "line": 29,
-        "contains": ["return value of firstNegativeIndex", "break"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/main.ts",
-        "line": 43,
-        "contains": [
-          "return value of onlyElement",
-          "no loop invariant proves it",
-          "the for...of loop at src/main.ts:40",
-          "unrolling up to 3 iterations from the start of the loop found no counterexample"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/main.ts",
-        "line": 57,
-        "contains": [
-          "return value of laterLoop",
-          "bounded unrolling is not used: a value at the start of the loop comes from another loop"
+          "the for...of loop at src/main.ts:11 changes up, down"
         ]
       }
     ]

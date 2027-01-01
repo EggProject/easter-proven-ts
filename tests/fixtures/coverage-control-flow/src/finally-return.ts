@@ -14,3 +14,12 @@ export function stopped(): PositiveOrZeroNumber {
     throw new RangeError("stopped");
   }
 }
+export function settledWrong(isFree: boolean): PositiveOrZeroNumber {
+  try {
+    return -1;
+  } finally {
+    if (isFree) {
+      return 1;
+    }
+  }
+}

@@ -10,3 +10,14 @@ export function lastLarge(prices: readonly PositiveOrZeroNumber[]): PositiveOrZe
   }
   return found;
 }
+export function lastLargeWrong(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
+  let found = 0;
+  for (const price of prices) {
+    if (price < 100) {
+      found = -price;
+      continue;
+    }
+    found = price;
+  }
+  return found;
+}

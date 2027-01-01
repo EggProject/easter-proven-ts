@@ -9,3 +9,10 @@ export function keyCount(record: { readonly first: number }): PositiveOrZeroNumb
   }
   return count;
 }
+export function keyCountWrong(record: { readonly first: number }): PositiveOrZeroNumber {
+  let count = 0;
+  for (const key in record) {
+    count = -1;
+  }
+  return count;
+}

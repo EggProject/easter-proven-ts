@@ -62,7 +62,9 @@
         "code": "CP403",
         "file": "src/main.ts",
         "line": 83,
-        "contains": ["sharedItem is returned: sharedItem is declared outside this function"]
+        "contains": [
+          "sharedItem is returned: sharedItem is declared outside this function"
+        ]
       },
       {
         "code": "CP403",
