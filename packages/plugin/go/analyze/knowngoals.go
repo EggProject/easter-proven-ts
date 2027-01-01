@@ -86,7 +86,7 @@ func (analyzer *Analyzer) askTogether(goals []smt.Term) ([]smt.Term, bool) {
 		observed[index] = smt.Observed{Label: strconv.Itoa(index), Term: goal}
 	}
 
-	result, solveError := analyzer.solver.Check(&smt.Query{
+	result, solveError := analyzer.solver.WithLimit(settings.DirectProofLimit).Check(&smt.Query{
 		Declarations: nil, Hypotheses: nil, Goal: smt.And(goals...), Observe: observed,
 	})
 	if solveError != nil {

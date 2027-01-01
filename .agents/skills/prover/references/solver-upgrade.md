@@ -24,7 +24,7 @@ flowchart TD
    | What changed | What it was | What repaired it |
    | --- | --- | --- |
    | `CP100` became `CP200`, z3 says `incomplete` | a new theory solver could not decide a string length beside floating-point terms | another tactic for these queries (`StringTactic` in `packages/plugin/go/settings/settings.go`) |
-   | `CP100` became `CP200`, the resource limit is exhausted | the same disproof needs more steps | `ResourceLimit` in the same file raised to a measured value, with a row in `docs/performance.md` |
+   | `CP100` became `CP200`, the resource limit is exhausted | the same disproof needs more steps | the limit of its kind in the same file (`DirectProofLimit`, `InvariantLimit`, `SpacerLimit`, `UnrolledLimit`) raised to a measured value, so that the check for brittle proofs in `tests/fixtures.test.mjs` is green, with a row in `docs/performance.md` |
    | the counterexample holds a value the program can never have, such as a length of -0 | a fact was missing in the prover, also with the old version | the fact, with a test of its own |
    | the same disproof with other numbers | z3 found another counterexample | the expected text of the test |
 

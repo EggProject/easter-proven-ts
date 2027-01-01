@@ -19,15 +19,21 @@ type question struct {
 	goal    smt.Term
 	// shown is the value a counterexample is about.
 	shown smt.Term
+	// limit is the most steps of z3 for a question of this kind.
+	limit uint64
 }
 
-// decide asks z3 without the facts of the unrolled iterations first. They
-// describe only what those iterations read, so a proof seldom needs them, and
-// they are up to settings.MaximumUnrolledIterations copies of the facts of each
-// loop. Only a proof counts: every other answer comes from the whole question.
+// decide asks z3 first with the hypotheses that the question depends on, and without
+// the facts of the unrolled iterations. Those describe only what the iterations read,
+// so a proof seldom needs them, and they are up to settings.MaximumUnrolledIterations
+// copies of the facts of each loop. What proves the goal from a part of the hypotheses
+// proves it from all of them. Only a proof counts: every other answer comes from the
+// whole question, because what is left out can still show that no run gets here.
 func (prover *prover) decide(asked *question) (smt.Result, error) {
 	narrower := *asked
-	narrower.known = prover.withoutUnrolled(asked.known)
+	narrower.known = prover.connectedTo(asked.terms(), prover.withoutUnrolled(asked.known), asked.replacements)
+	// Without a counterexample there is nothing to observe.
+	narrower.observe = nil
 
 	if len(narrower.known) < len(asked.known) {
 		result, checkError := prover.decideWithAll(&narrower)
@@ -37,6 +43,23 @@ func (prover *prover) decide(asked *question) (smt.Result, error) {
 	}
 
 	return prover.decideWithAll(asked)
+}
+
+// connectedTo are those of the positions whose hypothesis, after the replacements, a
+// constant connects with one of the terms, also through other hypotheses, or that has no
+// constant.
+func (prover *prover) connectedTo(terms []smt.Term, positions []int, replacements map[string]smt.Term) []int {
+	hypotheses := prover.hypothesesAt(positions, replacements)
+	constants := connectedConstants(terms, hypotheses)
+	connected := make([]int, settings.EmptyLength, len(positions))
+
+	for index, position := range positions {
+		if isConnected(hypotheses[index], constants) {
+			connected = append(connected, position)
+		}
+	}
+
+	return connected
 }
 
 // withoutUnrolled are the positions of the hypotheses that no unrolled iteration
@@ -68,14 +91,9 @@ func (prover *prover) withoutDefinitions(positions []int) []int {
 	return slices.DeleteFunc(slices.Clone(positions), func(position int) bool { return prover.definitions[position] })
 }
 
-// cheapHypotheses are the hypotheses at some positions without the definitions.
-func (prover *prover) cheapHypotheses(positions []int) []smt.Term {
-	return prover.hypothesesAt(prover.withoutDefinitions(positions), nil)
-}
-
 // check asks z3 with the hypotheses at some positions.
 func (prover *prover) check(asked *question, positions []int) (smt.Result, error) {
-	result, checkError := prover.analyzer.solver.Check(&smt.Query{
+	result, checkError := prover.analyzer.solver.WithLimit(asked.limit).Check(&smt.Query{
 		Declarations: prover.declarations,
 		Hypotheses:   slices.Concat(prover.hypothesesAt(positions, asked.replacements), asked.path),
 		Goal:         asked.goal,

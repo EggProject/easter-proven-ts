@@ -48,6 +48,7 @@ const cases = [
       "fixtures:declaration-errors",
       "fixtures:output-folder",
       "go:analyze",
+      "go:brittleness",
       "go:plugin",
       "go:predicate",
       "go:smt",

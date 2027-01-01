@@ -130,6 +130,8 @@ const TURBOREPO_PATH = path.join(NODE_MODULES_PATH, ".bin", "turbo");
 const OXLINT_PATH = path.join(NODE_MODULES_PATH, ".bin", "oxlint");
 // Where ttsc keeps the built plugin. The examples and the tests share it, so that it is built once, and it stands outside of node_modules, which every new installation deletes.
 const PLUGIN_CACHE_PATH = path.join(REPOSITORY_ROOT, ".cache", "ttsc");
+// Where the task build:brittleness puts the program that looks for brittle proofs.
+const BRITTLENESS_PATH = path.join(REPOSITORY_ROOT, ".cache", "brittleness", "brittleness");
 
 // What decides under which name and where ttsc keeps the built plugin. Every task gets it, also one without a trace, because turbo.json stores this folder.
 const PLUGIN_ENVIRONMENT = { ...NO_C_COMPILER, TTSC_CACHE_DIR: PLUGIN_CACHE_PATH };
@@ -166,6 +168,7 @@ const KNOWN_HOLE_PREFIX = "known-hole-";
 const MAIN_BRANCH = "refs/remotes/origin/main";
 
 export {
+  BRITTLENESS_PATH,
   ARGUMENTS_START,
   BINARIES_PATH,
   BUNDLED_MODULE_VERSION,
