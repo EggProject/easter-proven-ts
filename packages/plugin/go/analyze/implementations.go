@@ -818,6 +818,7 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		}
 	}
 
+	analyzer.resolveAssertedParameters()
 	analyzer.collectConcealed()
 	analyzer.givenErrors()
 	analyzer.collectTypedCalls()
