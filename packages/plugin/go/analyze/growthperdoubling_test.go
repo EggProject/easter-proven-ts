@@ -230,10 +230,13 @@ func repeatingPrograms() []growingProgram {
 func endingPrograms() []growingProgram {
 	return []growingProgram{
 		{
-			name: "walks of an object of a class behind the namespace of its module", steps: settings.GrowthStepsOfCheapestPrograms,
+			name:  "walks of an object of a class behind the namespace of its module",
+			steps: settings.GrowthStepsOfCheapestPrograms,
 			start: "import * as shop from \"./main\";\n" +
-				"export class Item { readonly next: Item | undefined; constructor(next: Item | undefined) { this.next = next; } }\n" +
-				"export function depth(item: Item): number { return item.next === undefined ? 1 : depth(item.next); }\n",
+				"export class Item { readonly next: Item | undefined; " +
+				"constructor(next: Item | undefined) { this.next = next; } }\n" +
+				"export function depth(item: Item): number { " +
+				"return item.next === undefined ? 1 : depth(item.next); }\n",
 			step: "export function run#(): number { return shop.depth(new shop.Item(undefined)); }\n",
 			end:  "",
 		},

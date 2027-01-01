@@ -164,19 +164,7 @@ func (found *structures) isPlainUse(mention *shimast.Node) bool {
 // writeEntry writes the check of a function in front of all others: those that follow the
 // type go down along every cycle.
 func (found *structures) writeEntry(edits *fileEdits, check *structureChecks) {
-	calls := make([]string, settings.EmptyLength, len(check.obligations))
-
-	for _, obligation := range check.obligations {
-		for _, name := range namesBound(obligation.parameter.Name()) {
-			calls = append(calls, found.walkedCall(edits, obligation.names, walkedPlace{
-				value: name.Text(),
-				path:  functionName(check.function) + " parameter " + nodeText(edits.file, name),
-				node:  obligation.parameter,
-			}))
-		}
-	}
-
-	text := strings.Join(calls, argumentSeparator)
+	text := strings.Join(found.checkBeforeDefaults(edits, check), argumentSeparator)
 	if check.takesNote {
 		text = edits.prefix + takenHelper + "() || (" + text + settings.CloseParenthesis
 	}
@@ -192,6 +180,41 @@ func (found *structures) writeEntry(edits *fileEdits, check *structureChecks) {
 	}
 
 	edits.insertFirst(entryPosition(check.function), entryStatements(check.function, text))
+}
+
+// checkBeforeDefaults renders the checks of a function, and lets each one also run before the default
+// values behind its parameter: these run before the body
+// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-functiondeclarationinstantiation),
+// so total(node, sum = walk(node)) walks the value there. The body checks it again, because a default value
+// runs only when its argument is missing, and it can change the value.
+func (found *structures) checkBeforeDefaults(edits *fileEdits, check *structureChecks) []string {
+	var calls []string
+
+	ofNames := map[*shimast.Node]string{}
+
+	for _, obligation := range check.obligations {
+		for _, name := range namesBound(obligation.parameter.Name()) {
+			call := found.walkedCall(edits, obligation.names, walkedPlace{
+				value: name.Text(),
+				path:  functionName(check.function) + " parameter " + nodeText(edits.file, name),
+				node:  obligation.parameter,
+			})
+			calls = append(calls, call)
+
+			if before, found := ofNames[name]; found {
+				call = before + argumentSeparator + call
+			}
+
+			ofNames[name] = call
+		}
+	}
+
+	walk := &entryWalk{edits: edits, ofNames: ofNames, checks: nil, isOutermost: true}
+	for _, parameter := range check.function.Parameters() {
+		walk.bind(parameter)
+	}
+
+	return calls
 }
 
 // namesBound are the variables of a declaration. The body of a function reaches an object that a

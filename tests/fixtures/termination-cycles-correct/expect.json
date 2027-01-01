@@ -294,6 +294,92 @@
       "module": "namespace-of-a-module.js",
       "expression": "module.probe().join()",
       "returns": "2,1,2,2,2"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "module.total({ value: 1, next: { value: 2 } })",
+      "returns": 6
+    },
+    {
+      "module": "default-values.js",
+      "expression": "module.total({ value: 1, next: { value: 2 } }, 1)",
+      "returns": 4
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return module.total(step); })()",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at total parameter step.next (src/default-values.ts:11): got an object that contains itself"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return module.total(step, 1); })()",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at total parameter step.next (src/default-values.ts:11): got an object that contains itself"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "module.onlyInTheDefault({ value: 1, next: { value: 2 } })",
+      "returns": 3
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return module.onlyInTheDefault(step); })()",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at onlyInTheDefault parameter step.next (src/default-values.ts:15): got an object that contains itself"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "module.inAPattern({ step: { value: 1, next: { value: 2 } } })",
+      "returns": 3
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return module.inAPattern({ step }); })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "module.arrow({ value: 1, next: { value: 2 } })",
+      "returns": 6
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return module.arrow(step); })()",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at arrow parameter step.next (src/default-values.ts:29): got an object that contains itself"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "module.twoSteps({ value: 1, next: { value: 2 } })",
+      "returns": 6
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return module.twoSteps(step); })()",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at twoSteps parameter first.next (src/default-values.ts:32): got an object that contains itself"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return module.twoSteps({ value: 1 }, step); })()",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at twoSteps parameter second.next (src/default-values.ts:33): got an object that contains itself"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "new module.Sums({ value: 1, next: { value: 2 } }).sum",
+      "returns": 3
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return new module.Sums(step).sum; })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "`${module.total.length} ${module.arrow.length} ${module.twoSteps.length}`",
+      "returns": "1 1 1"
     }
   ]
 }
