@@ -161,6 +161,25 @@ func TestDefectsOfSteps(test *testing.T) {
 	}
 }
 
+// TestOnlyAProofWithoutSumsCounts verifies that a question with constants for its sums is no
+// defect when it ends late without a proof: the plugin then asks the question with the sums.
+func TestOnlyAProofWithoutSumsCounts(test *testing.T) {
+	test.Parallel()
+
+	for status, isCounted := range map[string]bool{satisfiable: false, unsatisfiable: true} {
+		current := measured{
+			question: question{
+				script: fmt.Sprintf(proofScript, settings.WithoutSumsLimit),
+				first:  answer{status: status, steps: settings.WithoutSumsLimit},
+			},
+			variants: nil,
+		}
+		if defects := current.defects(); (len(defects) > settings.EmptyLength) != isCounted {
+			test.Errorf("%s: %v", status, defects)
+		}
+	}
+}
+
 // TestTheReportTellsOurTimeFromThatOfZ3 verifies the line with the costs, and the one of each
 // limit.
 func TestTheReportTellsOurTimeFromThatOfZ3(test *testing.T) {

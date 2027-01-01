@@ -16,7 +16,9 @@ import (
 const (
 	ten  = 10
 	half = 0.5
-	plus = "+"
+	// integersOfAQuery is how many numbers every query says to be safe integers.
+	integersOfAQuery = 3
+	plus             = "+"
 )
 
 // counted are the constants of the questions about a loop.
@@ -77,9 +79,13 @@ func (names *counted) comparisons() []Term {
 		And(
 			Compare(settings.LessOrEqual, names.plus(names.count), Number(ten)),
 			Compare(settings.GreaterOrEqual, names.plus(names.count), Negate(names.plus(names.last))),
+		),
+		And(
 			Compare(
 				settings.LessThan, Arithmetic(settings.Subtraction, names.plus(names.count), names.count), names.one,
 			),
+		),
+		And(
 			Compare(settings.LessOrEqual, Arithmetic(plus, difference, names.count), names.limit),
 		),
 	}
@@ -92,24 +98,37 @@ func TestTheFactsAboutSumsHold(test *testing.T) {
 	test.Parallel()
 
 	names := newCounted()
-	for _, goal := range names.comparisons() {
-		simpler := withoutSums(names.query(goal))
-		if simpler == nil {
-			test.Fatalf("no sum of integers is read in %s", goal.Text)
-		}
+	for index, goal := range names.comparisons() {
+		test.Run(strconv.Itoa(index), func(test *testing.T) {
+			test.Parallel()
 
-		facts := simpler.Hypotheses[:len(simpler.Hypotheses)-len(names.query(goal).Hypotheses)]
-		script := names.withSums(goal) + "(assert (not " + written(And(facts...)) + "))(check-sat)"
-
-		output, runError := runScript(testenvironment.Z3(test), inHalfPrecision(script))
-		if runError != nil {
-			test.Fatal(runError)
-		}
-
-		if strings.TrimSpace(output) != noCounterexample {
-			test.Errorf("a fact about the sums of %s is false: %s", goal.Text, output)
-		}
+			output := counterexampleOfFacts(test, &names, goal)
+			if output != noCounterexample {
+				test.Errorf("a fact about the sums of %s is false: %s", goal.Text, output)
+			}
+		})
 	}
+}
+
+// counterexampleOfFacts is what z3 answers when it looks for numbers that break a fact about the
+// sums of a goal.
+func counterexampleOfFacts(test *testing.T, names *counted, goal Term) string {
+	test.Helper()
+
+	simpler := withoutSums(names.query(goal))
+	if simpler == nil {
+		test.Fatalf("no sum of integers is read in %s", goal.Text)
+	}
+
+	facts := distinctTerms(simpler.Hypotheses[:len(simpler.Hypotheses)-integersOfAQuery])
+	script := names.withSums(goal) + "(assert (not " + written(And(facts...)) + "))(check-sat)"
+
+	output, runError := runScript(testenvironment.Z3(test), inHalfPrecision(script))
+	if runError != nil {
+		test.Fatal(runError)
+	}
+
+	return strings.TrimSpace(output)
 }
 
 // withSums declares the constants of a goal, and says that those of its sums are the sums.
@@ -122,7 +141,7 @@ func (names *counted) withSums(goal Term) string {
 	}
 
 	naming := newNamedSums()
-	naming.apply(goal)
+	naming.rewriter.apply(goal)
 
 	for _, sum := range naming.declarations {
 		for text, constant := range naming.constants {
@@ -211,6 +230,40 @@ func TestComparedSumsTakeFewSteps(test *testing.T) {
 	result, checkError = solver.Check(wrong)
 	if checkError != nil || result.Status != Disproved {
 		test.Errorf("no counterexample: %+v %v", result, checkError)
+	}
+}
+
+// TestSumsBeyondTheSafeIntegersAreOrdered verifies that the order of two sums follows from that
+// of their parts where no bound keeps them exact, in few steps.
+func TestSumsBeyondTheSafeIntegersAreOrdered(test *testing.T) {
+	test.Parallel()
+
+	const limit = 500_000
+
+	names := newCounted()
+	total, nothing := Arithmetic(plus, names.last, names.limit), Number(settings.Zero)
+	query := names.query(
+		And(
+			Compare(settings.GreaterOrEqual, total, names.plus(names.count)),
+			Compare(settings.GreaterOrEqual, names.plus(names.limit), Arithmetic(plus, names.one, names.count)),
+			Compare(settings.GreaterThan, total, nothing),
+			IsFinite(names.plus(names.last)),
+			Not(IsNaN(total)),
+		),
+		Compare(settings.GreaterOrEqual, names.last, names.count),
+		Compare(settings.GreaterOrEqual, names.limit, names.one),
+		Compare(settings.GreaterOrEqual, names.limit, names.count),
+		Compare(settings.GreaterOrEqual, names.count, nothing),
+	)
+	query.Hypotheses = append(
+		query.Hypotheses[integersOfAQuery:],
+		IsFinite(names.last), IsFinite(names.count), IsFinite(names.limit),
+	)
+	solver := Solver{Path: testenvironment.Z3(test), Rlimit: limit, open: nil, answers: nil}
+
+	result, askError := solver.ask(withoutRoundings(withoutSums(query)))
+	if askError != nil || result.Status != Proved {
+		test.Errorf("no proof: %+v %v", result, askError)
 	}
 }
 

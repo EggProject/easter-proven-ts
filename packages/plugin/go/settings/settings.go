@@ -60,8 +60,8 @@ const (
 	// limit would save nothing there.
 	StrongerInvariantLimit = 35_000_000
 	// WithoutSumsLimit is for a question in which constants stand for the sums. It is asked
-	// before the question with the sums, and only a proof of it counts. The most is 12,400,000.
-	WithoutSumsLimit = 20_000_000
+	// before the question with the sums, and only a proof of it counts. The most is 3,500,000.
+	WithoutSumsLimit = 5_000_000
 	// MaximumUndecidedCandidates is how many of these questions of one function can stay
 	// undecided before the search gives up. Each costs the whole limit, and loops in each other
 	// ask them again in every round. The fixtures need three.
@@ -177,6 +177,9 @@ const (
 	// MaximumSumReadings in how many ways one can be read: each choice inside of it doubles them.
 	MaximumSumParts    = 16
 	MaximumSumReadings = 4
+	// MaximumMonotoneDepth is how deep in two compared sums the order of their parts is stated.
+	// Each level can double the facts.
+	MaximumMonotoneDepth = 3
 	// MaximumRelatedComparisons is with how many others each comparison of the same parts is
 	// related. They are sorted by their limits, so those with the nearest limits count.
 	MaximumRelatedComparisons = 8
@@ -538,6 +541,8 @@ const (
 	ProductNamePrefix = "product"
 	// SumNamePrefix starts the name of the constant that stands for a sum or a difference.
 	SumNamePrefix = "sum"
+	// WholeNamePrefix starts the name of the constant that says whether a number is an integer.
+	WholeNamePrefix = "whole"
 	// ComparisonNamePrefix starts the name of the constant that stands for a comparison of texts.
 	ComparisonNamePrefix = "comparison"
 )

@@ -19,12 +19,13 @@ type namedSums struct {
 	// constants are the constants by the text of their sum, and sums the sums by their constant.
 	constants map[string]Term
 	sums      map[string]namedSum
-	// replaced are the terms of the definitions by their names.
-	replaced map[string]Term
+	rewriter  rewriting
 	// known are the readings of the terms that were read, by their text.
 	known        map[string][]integerSum
 	declarations []Declaration
 	facts        []Term
+	// pairs are the numbers that the query compares.
+	pairs []orderedPair
 }
 
 // namedSum is a sum, or a difference when its right side is taken away.
@@ -41,19 +42,16 @@ func withoutSums(query *Query) *Query {
 	}
 
 	naming := newNamedSums()
-	goal := naming.apply(query.Goal)
+	goal := naming.rewriter.apply(query.Goal)
 
 	if !compareSums(naming.comparisonsIn(goal)) {
 		return nil
 	}
 
-	hypotheses := make([]Term, len(query.Hypotheses))
-	for index, hypothesis := range query.Hypotheses {
-		hypotheses[index] = naming.apply(hypothesis)
-	}
-
+	hypotheses := naming.rewriter.applyAll(query.Hypotheses)
 	compared := naming.comparisonsIn(slices.Concat(hypotheses, []Term{goal})...)
 	naming.facts = append(naming.facts, comparisonFacts(compared)...)
+	naming.facts = append(naming.facts, naming.monotone()...)
 
 	return &Query{
 		Declarations: slices.Concat(query.Declarations, naming.declarations),
@@ -64,10 +62,14 @@ func withoutSums(query *Query) *Query {
 }
 
 func newNamedSums() *namedSums {
-	return &namedSums{
-		constants: map[string]Term{}, sums: map[string]namedSum{}, replaced: map[string]Term{},
-		known: map[string][]integerSum{}, declarations: nil, facts: nil,
+	naming := &namedSums{
+		rewriter:  rewriting{replace: nil, replaced: map[string]Term{}},
+		constants: map[string]Term{}, sums: map[string]namedSum{},
+		known: map[string][]integerSum{}, declarations: nil, facts: nil, pairs: nil,
 	}
+	naming.rewriter.replace = naming.replacement
+
+	return naming
 }
 
 func mentionsSum(current Term) bool {
@@ -76,42 +78,25 @@ func mentionsSum(current Term) bool {
 	})
 }
 
-func (naming *namedSums) apply(original Term) Term {
-	if used := original.uses.find(original.Text); used != nil {
-		return naming.definition(used)
+// replacement is the constant of a sum. left + right is right + left in Float64, too, so both
+// have one constant.
+func (naming *namedSums) replacement(parts []string, uses *definitions) *Term {
+	if !isSum(parts) {
+		return nil
 	}
 
-	parts := listParts(original.Text)
-	if len(parts) == settings.EmptyLength {
-		return original
+	parts = slices.Clone(parts)
+	if parts[settings.FirstElement] == sumHead {
+		slices.Sort(parts[leftOperand:])
 	}
 
-	var uses *definitions
+	created := naming.constant(
+		settings.OpenParenthesis+strings.Join(parts, settings.Space)+settings.CloseParenthesis,
+		parts[settings.FirstElement],
+		termWith(parts[leftOperand], Float, uses), termWith(parts[rightOperand], Float, uses),
+	)
 
-	for index, part := range parts {
-		replacement := naming.apply(termWith(part, original.Sort, original.uses))
-		parts[index] = replacement.Text
-		uses = uses.joined(replacement.uses)
-	}
-
-	text := settings.OpenParenthesis + strings.Join(parts, settings.Space) + settings.CloseParenthesis
-	if isSum(parts) {
-		return naming.constant(text, parts[settings.FirstElement],
-			termWith(parts[leftOperand], Float, uses), termWith(parts[rightOperand], Float, uses))
-	}
-
-	return namedParts(termWith(text, original.Sort, uses))
-}
-
-func (naming *namedSums) definition(used *definition) Term {
-	if known, found := naming.replaced[used.name]; found {
-		return known
-	}
-
-	result := naming.apply(used.content)
-	naming.replaced[used.name] = result
-
-	return result
+	return &created
 }
 
 // constant is the constant of a sum, which gets its facts when the query has the sum for the
@@ -132,6 +117,7 @@ func (naming *namedSums) constant(text, head string, left, right Term) Term {
 	naming.sums[created.Text] = current
 	naming.declarations = append(naming.declarations, Declaration{Name: created.Text, Sort: Float})
 	naming.facts = append(naming.facts, sumFact(created, left, right))
+	naming.facts = append(naming.facts, current.boundFacts()...)
 
 	for _, reading := range naming.readSum(&current) {
 		naming.facts = append(naming.facts, reading.sizeFacts(created)...)

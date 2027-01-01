@@ -133,7 +133,7 @@ const copies = [
     const column = `\`${name}\``.padEnd("`StrongerInvariantLimit`".length);
     return {
       file: "docs/wiki/Inside-the-Solver.md",
-      text: `| ${column} | ${pluginNumber(name)} |`,
+      text: `| ${column} | ${pluginNumber(name).padEnd(pluginNumber("DirectProofLimit").length)} |`,
     };
   }),
   {

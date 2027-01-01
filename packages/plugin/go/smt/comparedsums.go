@@ -87,8 +87,15 @@ func isRounding(current Term) bool {
 	return strings.HasPrefix(current.Text, settings.OpenParenthesis+roundingHead)
 }
 
-// ordered are the ways to read a term that says smaller <= larger + difference.
+// ordered are the ways to read a term that says smaller <= larger + difference, for integers.
 func (naming *namedSums) ordered(said, smaller, larger Term, difference int64) []comparison {
+	if difference == settings.Zero {
+		naming.pairs = append(naming.pairs, orderedPair{smaller: smaller, larger: larger})
+	} else {
+		// smaller < larger is false when larger is at most smaller.
+		naming.pairs = append(naming.pairs, orderedPair{smaller: larger, larger: smaller})
+	}
+
 	sums := combined(naming.read(smaller), naming.read(larger), takenAway)
 	found := make([]comparison, len(sums))
 

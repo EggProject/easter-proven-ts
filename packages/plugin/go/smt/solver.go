@@ -219,7 +219,7 @@ func (solver *Solver) WithLimit(limit uint64) *Solver {
 // askNumbers asks for a query without the circuits of its sums first, which only proves.
 func (solver *Solver) askNumbers(query *Query) (Result, error) {
 	if simpler := withoutSums(query); simpler != nil {
-		result, checkError := solver.WithLimit(settings.WithoutSumsLimit).ask(simpler)
+		result, checkError := solver.WithLimit(settings.WithoutSumsLimit).ask(withoutRoundings(simpler))
 		if checkError != nil || result.Status == Proved {
 			return result, checkError
 		}
