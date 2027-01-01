@@ -38,7 +38,7 @@ const GET = async (request: Request): Promise<Response> => {
     return Response.json({ total: await totalOf(url.searchParams) });
   } catch (error) {
     if (!(error instanceof RangeError)) {
-      throw error;
+      throw error instanceof Error ? error : new Error("unexpected value", { cause: error });
     }
     return Response.json({ error: error.message }, { status: badRequest });
   }

@@ -232,7 +232,7 @@ func (prover *prover) staleField(object *objectValue, name string, node *shimast
 	}
 
 	// Whether the field is there is not known either.
-	return unknown.withAbsent(prover.opaqueValue(smt.Boolean, label+" is undefined"+exposedReason).term)
+	return unknown.withAbsent(prover.opaqueValue(smt.Boolean, label+absentSuffix+exposedReason).term)
 }
 
 // unknownField is a value that nobody knows of the type of a field.
@@ -324,6 +324,10 @@ func (prover *prover) shapedField(
 	}
 
 	fieldValue := prover.assumeFresh(fieldShape, label, node)
+	if object.identity.returned {
+		prover.onlyDeclared(fieldValue, label)
+	}
+
 	adopt(fieldValue, object, nil)
 	prover.observeValue(label, fieldValue)
 

@@ -1367,6 +1367,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP100",
+        "file": "src/constant-throw.ts",
+        "line": 14,
+        "contains": ["Contract violated: thrown value in module top level"]
+      },
+      {
         "code": "CP200",
         "file": "src/constant-throw.ts",
         "line": 23,
@@ -4957,6 +4963,24 @@
         "file": "src/never-type.ts",
         "line": 9,
         "contains": ["Contract not proven for asserted value item as never in f"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/throw-in-finally.ts",
+        "line": 12,
+        "contains": ["Contract not proven for thrown value in f"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/thrown-by-call.ts",
+        "line": 9,
+        "contains": ["Contract not proven for thrown value in t"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/thrown-value.ts",
+        "line": 10,
+        "contains": ["Contract not proven for thrown value in f"]
       }
     ]
   }

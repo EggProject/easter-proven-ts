@@ -79,6 +79,8 @@ Tests: `TestCallArgumentsAreProven` and `TestGenericCallPropagatesTheArgument` i
 - **A parameter that a function in the default of a parameter assigns** has an unknown value at each read ([default-changes-parameter.ts](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-calls/src/default-changes-parameter.ts)). `parameterCode` in [scopes.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/scopes.go) collects this code, and `newProver` scans it together with the body.
 - **A call or the `length` of a text that can be `undefined`** is an unknown value when the text is absent (`whenPresent` in [textcalls.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/textcalls.go)), because JavaScript throws there: [`names[1].length`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-objects/src/absent-element-property.ts) without a test is `CP200`.
 
+- **The result of a call that the prover does not follow** has its declared type and nothing else. The parts of an object or an array from such a call, and the `length` of the result of `filter` and `flatMap`, are facts that no disproof may rest on (`returnedResult` in [undecided.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/undecided.go)): `Object.keys({ a: 1 }).length === 1 ? 1 : -1` is right, and z3 would choose another length. What the type promises still proves. A number, a text or a boolean with a condition keeps its `CP100`: the condition is the contract of the function, and every value it allows counts as possible.
+
 `havoc` makes the variables that a statement assigns unknown. [The table in How the proof works](https://github.com/EggProject/easter-proven-ts/wiki/How-the-Proof-Works#when-a-fact-is-dropped) lists the statements. A `catch` starts with everything unknown that the `try` block assigns, a `finally` with everything the whole statement assigns, and what the `finally` assigns is unknown after it. The callback of an inlined `forEach` in the statement counts as its code. The new value has the sorts of the declared type of the variable: one that can be `undefined` can be absent again (`valueAfterChange`). A `let` that an inner function assigns has only the condition of its declared type at a read, except in an inlined `forEach`.
 
 Tests: [loops-unproven](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-unproven/src/main.ts) and [wiki-errors](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/expect.json) fail when `havoc` keeps a value.
@@ -161,6 +163,37 @@ A function that takes or returns a `Record` with any `string` as its key, or an 
 [The ownership rules](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules) find a second name for a parameter outside the function, except in [the cases they do not check](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time#what-is-not-checked).
 
 Tests: [chosenvalues_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/chosenvalues_test.go) analyses the programs of the folder `testdata` beside it, among them [computed-keys.txt](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/testdata/computed-keys.txt) and [objects-under-a-weaker-type.txt](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/testdata/objects-under-a-weaker-type.txt). The fixture [shared-results](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/shared-results/src) has a program for each way two names reach one object through a result, and correct ones whose names start with `correct-`. The fixture [aliasing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/aliasing/src/main.ts), and `TestBorrowedParameterChangedThroughAnAliasIsUnprovenWhenItReturns` in [ownership_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/ownership_test.go).
+
+## Type predicates
+
+TypeScript believes `value is PositiveNumber` and `asserts value is PositiveNumber` without a look at the body. `promiseOf` in [promisedpredicates.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/promisedpredicates.go) reads the promise, and two sides use it:
+
+```mermaid
+flowchart TD
+  A["A function with a type predicate"] --> B{"A scalar type with a condition, or asserts value, about a parameter that nothing assigns?"}
+  B -- no --> C["The predicate is an unsupported construct: CP200"]
+  B -- yes --> D["obligatePromise: the condition holds at each return, for a test only where the answer is true"]
+  D --> E{"Does the call name this function?"}
+  E -- yes --> F["believePromise: the caller gets the condition"]
+  E -- "no: a method, a parameter, an overload" --> G["Nothing is known after the call"]
+```
+
+- **After the call of an assertion function nothing is disproved.** It is not known whether the function returned, so the path gets an unknown boolean, and a `CP100` behind it would be false.
+- **A test about `this`, about an object or about `unknown`** gives the caller nothing: `this` is no parameter, and the structure of an object can change after the test.
+- **The truth of a parameter** that has no term, such as `condition: unknown`, is one unknown boolean for the whole body (`unknownTruthiness` in [expressions.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/expressions.go)), because `asserts condition` compares the test in the body with the promise.
+
+Tests: `TestTypePredicatesAreProven` and `TestNothingAfterAnAssertionIsDisproved` in [promisedpredicates_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/promisedpredicates_test.go).
+
+## Thrown values
+
+`obligateError` in [thrownvalues.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/thrownvalues.go) asks of each `throw`, and of the argument of each function that makes other code throw it (`rejects`: `Promise.reject`, the `reject` of `new Promise` and of `Promise.withResolvers`, `abort`, and `throw` of a generator), whether the value is an `Error`. The type is no proof: `{ name: "a", message: "b" }` has the type `Error`, and an assertion gives it to everything. What counts is where the value was made or what was asked about it:
+
+- **A value that is made there** (`makesError`): `new` of a class whose chain of `extends` ends at a class of errors of the library, a constant that holds one, `Object.assign` of one, and the call of a function of the project that returns only such values.
+- **A test before it** (`learnInstance`, `learnError`): `instanceof` of such a class, `Error.isError`, and a function with a type predicate whose body only returns that `instanceof`.
+- **A class proves nothing** when a decorator, `Object.setPrototypeOf` or a constructor that returns an object can give another one (`isErrorClass`), when only a declaration describes it, and for `instanceof` when a function of the project can answer under `Symbol.hasInstance` (`showsError`, with `testersOf` of [implicitruns.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/implicitruns.go)).
+- **A value that is a literal, a number, a text or an object written in place** is `CP100`; everything else is an unknown boolean and `CP200`. That boolean is the same at each place for a name that has one value as long as it exists, so the test and the `throw` speak of the same value.
+
+Tests: `TestOnlyAnErrorIsThrown` in [thrownvalues_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/thrownvalues_test.go) has a program for each of these forms.
 
 ## Arrays
 

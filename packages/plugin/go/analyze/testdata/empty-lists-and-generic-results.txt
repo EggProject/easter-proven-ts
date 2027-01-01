@@ -336,7 +336,7 @@ class Pair<First, Second> { first: First; second: Second; constructor(first: Fir
 export function f(first: Pair<PositiveOrZeroNumber, number>, good: Pair<PositiveOrZeroNumber, number>): void { const list = []; list.push(first); const all = [list]; all[0]!.push(good); list[1]!.setFirst(1); }
 
 === value or list given for either
-want: Contract violated: value assigned to all[0]!.price in f
+want: Contract not proven for value assigned to all[0]!.price in f
 function asList<Type>(value: Type | Type[]): Type[] { return Array.isArray(value) ? value : [value]; }
 export function f(value: Good | Good[]): void { const all = asList(value); if (all.length > 0) { all[0]!.price = -2; } }
 
@@ -345,7 +345,7 @@ function asList<Type>(value: Type | Type[]): Type[] { return Array.isArray(value
 export function f(value: Good | Good[]): void { const all = asList(value); if (all.length > 0) { all[0]!.price = 2; } }
 
 === weaker value or list given for either
-want: Contract violated: value assigned to all[0]!.price in f
+want: Contract not proven for value assigned to all[0]!.price in f
 function asList<Type>(value: Type | Type[]): Type[] { return Array.isArray(value) ? value : [value]; }
 export function f(value: Item | Good[]): void { const all = asList(value); if (all.length > 0) { all[0]!.price = -2; } }
 

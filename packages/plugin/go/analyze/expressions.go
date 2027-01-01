@@ -51,8 +51,11 @@ func skipOuter(node *shimast.Node) *shimast.Node {
 // condition evaluates a branch condition. A condition that is not a boolean
 // (truthiness of a number, a string or an object) is an unanalysed boolean.
 func (prover *prover) condition(node *shimast.Node) smt.Term {
-	result := prover.value(node)
+	return prover.truthiness(node, prover.value(node))
+}
 
+// truthiness is whether the value of an expression counts as true.
+func (prover *prover) truthiness(node *shimast.Node, result value) smt.Term {
 	switch {
 	case result.isScalar() && result.term.Sort == smt.Boolean:
 		return smt.And(smt.Not(absentTerm(result)), result.term)
@@ -60,8 +63,35 @@ func (prover *prover) condition(node *shimast.Node) smt.Term {
 		// An object or array is truthy; undefined is not.
 		return smt.Not(absentTerm(result))
 	default:
+		return prover.unknownTruthiness(node)
+	}
+}
+
+// unknownTruthiness is an unanalysed boolean. It is the same one each time for a parameter that
+// nothing assigns.
+func (prover *prover) unknownTruthiness(node *shimast.Node) smt.Term {
+	unknown := func() smt.Term {
 		return prover.opaqueValue(smt.Boolean, "truthiness of "+nodeText(prover.file, node)).term
 	}
+
+	name := skipOuter(node)
+	if name.Kind != shimast.KindIdentifier || prover.assigned[name.Text()] {
+		return unknown()
+	}
+
+	symbol := prover.symbolOf(name)
+	if symbol == nil || symbol.ValueDeclaration() == nil ||
+		symbol.ValueDeclaration().Kind != shimast.KindParameter || symbol.ValueDeclaration().Parent != prover.scope {
+		return unknown()
+	}
+
+	known, found := prover.truths[symbol]
+	if !found {
+		known = unknown()
+		prover.truths[symbol] = known
+	}
+
+	return known
 }
 
 // asserted is the value of an expression that an assertion gives another type.
@@ -304,6 +334,8 @@ func (prover *prover) walk(node *shimast.Node) {
 }
 
 func (prover *prover) read(identifier *shimast.Node) value {
+	prover.obligateRejecting(identifier)
+
 	return prover.readSymbol(identifier, prover.symbolOf(identifier))
 }
 

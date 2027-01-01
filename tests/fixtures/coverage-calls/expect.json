@@ -207,10 +207,10 @@
         "contains": ["Contract violated: value assigned to item.price in ofEvery"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/default-of-callback-parameter.ts",
         "line": 28,
-        "contains": ["Contract violated: value assigned to item.price in ofFilter"]
+        "contains": ["Contract not proven for value assigned to item.price in ofFilter"]
       },
       {
         "code": "CP100",
@@ -305,10 +305,10 @@
         "contains": ["Contract violated: return value[] of pricesOfWrong"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/destructured-callback.ts",
         "line": 61,
-        "contains": ["Contract violated: return value[].price of knownWrong"]
+        "contains": ["Contract not proven for return value[].price of knownWrong"]
       },
       {
         "code": "CP100",
@@ -419,6 +419,30 @@
         "contains": ["Contract not proven for return value of price"]
       },
       {
+        "code": "CP200",
+        "file": "src/helper-object-result.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of ofAField"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/helper-object-result.ts",
+        "line": 22,
+        "contains": ["Contract not proven for return value of ofAnAbsentField"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/helper-object-result.ts",
+        "line": 26,
+        "contains": ["Contract not proven for return value of ofAnElement"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/helper-object-result.ts",
+        "line": 29,
+        "contains": ["Contract not proven for return value of ofTheLength"]
+      },
+      {
         "code": "CP100",
         "file": "src/immediately-invoked-function.ts",
         "line": 7,
@@ -437,10 +461,10 @@
         "contains": ["Contract violated: argument action of send in sentWrong"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/method-by-element-access.ts",
         "line": 10,
-        "contains": ["Contract violated: return value of copiedWrong"]
+        "contains": ["Contract not proven for return value of copiedWrong"]
       },
       {
         "code": "CP100",

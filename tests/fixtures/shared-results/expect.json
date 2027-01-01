@@ -299,18 +299,16 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/filter-guard.ts",
         "line": 6,
-        "contains": [
-          "Contract violated: value assigned to total in use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/filter-guard.ts",
         "line": 6,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for value assigned to total in use"]
       },
       {
         "code": "CP200",
@@ -343,18 +341,16 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/filter-limit-late.ts",
         "line": 8,
-        "contains": [
-          "Contract violated: value assigned to total in use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/filter-limit-late.ts",
         "line": 8,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for value assigned to total in use"]
       },
       {
         "code": "CP100",
@@ -375,18 +371,16 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/filter-read-late.ts",
         "line": 8,
-        "contains": [
-          "Contract violated: value assigned to total in use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/filter-read-late.ts",
         "line": 8,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for value assigned to total in use"]
       },
       {
         "code": "CP100",
@@ -395,10 +389,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/filter-readonly-written.ts",
         "line": 8,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",

@@ -124,7 +124,7 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `AbstractKeyword`                              | [abstract-method.ts](../../tests/fixtures/coverage-classes-and-async/src/abstract-method.ts)                          |
 | `AccessorKeyword`                              | [accessor-field.ts](../../tests/fixtures/coverage-classes-and-async/src/accessor-field.ts)                            |
 | `AsKeyword`                                    | [type-assertion.ts](../../tests/fixtures/coverage-types/src/type-assertion.ts)                                        |
-| `AssertsKeyword`                               | [assertion-function.ts](../../tests/fixtures/known-hole-false-disproof-types/src/assertion-function.ts)               |
+| `AssertsKeyword`                               | [assertion-function.ts](../../tests/fixtures/coverage-types/src/assertion-function.ts)                                |
 | `AnyKeyword`                                   | [any-type.ts](../../tests/fixtures/coverage-types/src/any-type.ts)                                                    |
 | `AsyncKeyword`                                 | [async-function.ts](../../tests/fixtures/coverage-classes-and-async/src/async-function.ts)                            |
 | `AwaitKeyword`                                 | [awaited-value.ts](../../tests/fixtures/coverage-classes-and-async/src/awaited-value.ts)                              |

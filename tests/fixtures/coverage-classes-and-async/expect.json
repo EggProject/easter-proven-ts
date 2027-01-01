@@ -414,6 +414,18 @@
       },
       {
         "code": "CP200",
+        "file": "src/iterator-from.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/iterator-from.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of joined"]
+      },
+      {
+        "code": "CP200",
         "file": "src/iterator-helpers.ts",
         "line": 4,
         "contains": ["Contract not proven for return value[] of doubled"]
@@ -447,6 +459,24 @@
         "file": "src/iterator-own-iterator.ts",
         "line": 5,
         "contains": ["Contract not proven for return value of same"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/iterator-take.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/iterator-zip.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/iterator-zip.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of countedByKey"]
       },
       {
         "code": "CP100",

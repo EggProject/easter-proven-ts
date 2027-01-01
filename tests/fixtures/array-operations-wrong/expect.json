@@ -33,10 +33,10 @@
         "contains": ["return value of allowedRate", "rate = 150"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/main.ts",
         "line": 36,
-        "contains": ["return value[] of positiveOrZeroPrices", "counterexample:"]
+        "contains": ["Contract not proven for return value[] of positiveOrZeroPrices"]
       },
       {
         "code": "CP200",

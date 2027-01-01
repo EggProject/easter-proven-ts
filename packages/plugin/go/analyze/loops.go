@@ -410,7 +410,7 @@ func (prover *prover) carry(current *loop, symbol *shimast.Symbol, initial value
 	})
 	current.slots = append(current.slots,
 		loopSlot{state: valueState, initial: initial.term, next: valueState, label: name},
-		loopSlot{state: absentState, initial: absentTerm(initial), next: absentState, label: name + " is undefined"},
+		loopSlot{state: absentState, initial: absentTerm(initial), next: absentState, label: name + absentSuffix},
 	)
 
 	carried := scalarValue(valueState)

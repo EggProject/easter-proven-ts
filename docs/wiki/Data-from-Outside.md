@@ -22,6 +22,29 @@ export function parsePrice(raw: string): PositiveOrZeroNumber {
 
 `JSON.parse` returns `any`. A cast after it checks nothing: `return JSON.parse(text) as Item;` is `CP200`, and so is a test of the cast value itself. A field of it can be tested. [Reading an error](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#a-value-comes-from-json) has a function that reads an object field by field and is proven.
 
+## Throw only an Error
+
+A value that is thrown has to be an `Error` or an object of a class that extends it, and so has the reason of `Promise.reject`, of the `reject` of `new Promise` and of `abort`. `throw "bad price"` is `CP100`, also as `throw "bad price" as unknown as Error`.
+
+A caught value can be anything, so the plugin does not let you throw it again as it is:
+
+```ts
+export function rethrown(run: () => PositiveOrZeroNumber): PositiveOrZeroNumber {
+  let found = -1;
+  try {
+    found = run();
+  } catch (error: unknown) {
+    throw error instanceof Error ? error : new Error("unexpected value", { cause: error });
+  }
+  return found;
+}
+```
+
+- `throw error;` in the `catch` [is `CP200`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-control-flow/src/rethrown-unknown.ts). Test it with `instanceof` first. Never leave the `throw` out: the error would be lost.
+- A parameter or a field of the type `Error` [needs the same test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-control-flow/src/thrown-parameter.ts), because an object that only has a `name` and a `message` has this type too.
+- A helper that makes the error is fine, when [each of its `return` statements has a new error](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-control-flow/src/thrown-error.ts).
+- An error of a class that only a declaration file describes, such as one of a package, is `CP200`. Put it into `new Error("...", { cause: error })`.
+
 ## A promise
 
 `await` of a function that returns `Promise<number>` gives an unknown number. Test it after the `await`:
