@@ -59,6 +59,9 @@ const (
 	// most that a proof of tests/fixtures/loops-proven needs is 24,700,000, and with a limit of
 	// 20,000,000 two of them are lost.
 	StrongerInvariantLimit = 35_000_000
+	// WithoutSumsLimit is for a question in which constants stand for the sums. It is asked
+	// before the question with the sums, and only a proof of it counts.
+	WithoutSumsLimit = 20_000_000
 	// MaximumUndecidedCandidates is how many of these questions of one function can stay
 	// undecided before the search gives up. Each costs the whole limit, and loops in each other
 	// ask them again in every round. The fixtures need three.
@@ -170,6 +173,13 @@ const (
 	// them, and eleven additions of one integer 73,506,115 with and 39,845,426 without. No
 	// query of tests/fixtures has more than three.
 	MaximumSumFacts = 5
+	// MaximumSumParts is how many parts a sum can have that is read as one of integers, and
+	// MaximumSumReadings in how many ways one can be read: each choice inside of it doubles them.
+	MaximumSumParts    = 16
+	MaximumSumReadings = 4
+	// MaximumRelatedComparisons is with how many others each comparison of the same parts is
+	// related. They are sorted by their limits, so those with the nearest limits count.
+	MaximumRelatedComparisons = 8
 	// LongestScriptWithoutNames is the length of the formulas of one query from which
 	// on they share the names of their parts. The longest query of tests/fixtures has
 	// 269,184 characters, so all of them keep the steps they have without names. A
@@ -526,6 +536,8 @@ const (
 	PriorNamePrefix = "prior"
 	// ProductNamePrefix starts the name of the constant that stands for a product.
 	ProductNamePrefix = "product"
+	// SumNamePrefix starts the name of the constant that stands for a sum or a difference.
+	SumNamePrefix = "sum"
 	// ComparisonNamePrefix starts the name of the constant that stands for a comparison of texts.
 	ComparisonNamePrefix = "comparison"
 )

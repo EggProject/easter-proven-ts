@@ -26,7 +26,7 @@ func TestRealsWouldWronglyProveAddSub(test *testing.T) {
 		test.Fatal(runError)
 	}
 
-	if strings.TrimSpace(output) != "unsat" {
+	if strings.TrimSpace(output) != noCounterexample {
 		test.Fatalf("expected unsat over Reals, got %q", output)
 	}
 }

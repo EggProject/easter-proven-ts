@@ -10,6 +10,9 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
+// noCounterexample is what z3 writes when nothing breaks the question.
+const noCounterexample = "unsat"
+
 // TestProductFactsHoldForEveryProduct asks z3 for two numbers that break a fact about
 // their product, among all numbers of half precision. For doubles z3 finds no answer in
 // a minute; the facts do not depend on the precision (productFacts).
@@ -48,7 +51,7 @@ func expectFactInHalfPrecision(test *testing.T, operator string, fact func(resul
 		test.Fatal(runError)
 	}
 
-	if strings.TrimSpace(output) != "unsat" {
+	if strings.TrimSpace(output) != noCounterexample {
 		test.Errorf("a result of %s breaks a fact: %s", operator, output)
 	}
 }

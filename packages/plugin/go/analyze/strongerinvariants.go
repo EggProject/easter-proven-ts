@@ -171,7 +171,6 @@ func strongerCandidates(current *loop) []candidate {
 	}
 
 	others = append(others, numbersIn(current.node)...)
-	others = append(others, current.steppedNumbers(slots)...)
 
 	if current.length != nil {
 		others = append(others, namedNumber{text: "the length of the array", term: *current.length})
@@ -185,7 +184,8 @@ func strongerCandidates(current *loop) []candidate {
 			candidate{element: nil, term: smt.IsInteger(number.term), text: number.text + " is an integer"},
 		)
 
-		for _, other := range slices.Concat(numbers[index+singleArgument:], others) {
+		compared := slices.Concat(numbers[index+singleArgument:], others, current.steppedNumbers(&slots[index]))
+		for _, other := range compared {
 			candidates = append(candidates, number.comparedWith(other)...)
 		}
 	}
@@ -193,27 +193,26 @@ func strongerCandidates(current *loop) []candidate {
 	return candidates
 }
 
-// steppedNumbers are the first values of the numbers of a loop with the number of iterations added
+// steppedNumbers are the first value of a number of a loop with the number of iterations added
 // or taken away: what goes up or down by one in every iteration has them.
-func (current *loop) steppedNumbers(slots []loopSlot) []namedNumber {
-	if current.count == nil {
+func (current *loop) steppedNumbers(slot *loopSlot) []namedNumber {
+	if current.count == nil || slot.state.Text == current.count.Text {
 		return nil
 	}
 
-	var stepped []namedNumber
+	// From 0 on, both are the number of iterations itself, which is compared anyway, and the
+	// negative of it. z3 would calculate a sum and a difference for every candidate.
+	if slot.initial.Text == smt.Number(settings.Zero).Text {
+		return []namedNumber{{text: "the negative number of iterations", term: smt.Negate(*current.count)}}
+	}
 
-	for index := range slots {
-		slot := &slots[index]
-		if slot.state.Text == current.count.Text {
-			continue
-		}
+	stepped := make([]namedNumber, settings.EmptyLength, len([]string{addition, settings.Subtraction}))
 
-		for _, operator := range []string{addition, settings.Subtraction} {
-			stepped = append(stepped, namedNumber{
-				text: slot.label + " before the loop " + operator + " the number of iterations",
-				term: smt.Arithmetic(operator, slot.initial, *current.count),
-			})
-		}
+	for _, operator := range []string{addition, settings.Subtraction} {
+		stepped = append(stepped, namedNumber{
+			text: slot.label + " before the loop " + operator + " the number of iterations",
+			term: smt.Arithmetic(operator, slot.initial, *current.count),
+		})
 	}
 
 	return stepped
@@ -248,9 +247,10 @@ type namedNumber struct {
 	term smt.Term
 }
 
-// comparedWith are the candidates that compare a number with another one.
+// comparedWith are the candidates that compare a number with another one. Two that are equal
+// keep both, so a candidate that says it again would only make the question larger.
 func (number namedNumber) comparedWith(other namedNumber) []candidate {
-	operators := []string{"===", settings.LessOrEqual, settings.GreaterOrEqual}
+	operators := []string{settings.LessOrEqual, settings.GreaterOrEqual}
 	compared := make([]candidate, settings.EmptyLength, len(operators))
 
 	for _, operator := range operators {

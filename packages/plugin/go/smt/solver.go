@@ -195,13 +195,13 @@ func (solver *Solver) Script(query *Query) string {
 // Check decides query.
 func (solver *Solver) Check(query *Query) (Result, error) {
 	if simpler := withoutTexts(query); simpler != nil {
-		result, checkError := solver.ask(&simpler.query)
+		result, checkError := solver.askNumbers(&simpler.query)
 		if checkError != nil || result.Status != Disproved || simpler.isSame {
 			return result, checkError
 		}
 	}
 
-	return solver.ask(query)
+	return solver.askNumbers(query)
 }
 
 // Remembering is the same z3, which answers a script from memory when it was asked before:
@@ -214,6 +214,18 @@ func (solver *Solver) Remembering() *Solver {
 // WithLimit is the same z3 with a limit of its steps that is never above its own.
 func (solver *Solver) WithLimit(limit uint64) *Solver {
 	return &Solver{open: solver.opened, answers: solver.answers, Path: "", Rlimit: min(limit, solver.Rlimit)}
+}
+
+// askNumbers asks for a query without the circuits of its sums first, which only proves.
+func (solver *Solver) askNumbers(query *Query) (Result, error) {
+	if simpler := withoutSums(query); simpler != nil {
+		result, checkError := solver.WithLimit(settings.WithoutSumsLimit).ask(simpler)
+		if checkError != nil || result.Status == Proved {
+			return result, checkError
+		}
+	}
+
+	return solver.ask(query)
 }
 
 // ask asks z3 for a query as it is.
