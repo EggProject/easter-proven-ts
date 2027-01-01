@@ -140,12 +140,10 @@ func (names *counted) withSums(goal Term) string {
 // integers are exact up to 2^11 and not up to 2^53: a large number becomes one that is 2^42
 // times smaller, and a small distance to a power of two stays the same.
 func inHalfPrecision(script string) string {
-	const doubleBits = 64
-
 	literal := regexp.MustCompile(`\(fp #b[01] #b[01]{11} #b[01]{52}\)`)
 	smaller := literal.ReplaceAllStringFunc(script, func(text string) string {
 		number, _ := numberIn(text)
-		size := strconv.FormatFloat(smallerSize(math.Abs(number)), 'f', singleTerm, doubleBits)
+		size := strconv.FormatFloat(smallerSize(math.Abs(number)), 'f', singleTerm, settings.DoubleBits)
 		result := "((_ to_fp 5 11) RNE " + size + settings.CloseParenthesis
 
 		if math.Signbit(number) {
