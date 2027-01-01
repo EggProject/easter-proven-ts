@@ -691,10 +691,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/optional-method-awaited.ts",
         "line": 6,
-        "contains": ["Contract violated: return value of use can break PositiveNumber"]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -703,10 +703,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/optional-method.ts",
         "line": 6,
-        "contains": ["Contract violated: return value of use can break PositiveNumber"]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",

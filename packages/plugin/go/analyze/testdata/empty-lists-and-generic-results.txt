@@ -267,7 +267,7 @@ export function f(list: Prices, weak: number[]): void { second(weak, list).push(
 
 === list of a generic alias in a generic call
 type Many<V> = V[];
-function first<V>(list: V[]): V { return list[0]!; }
+function first<V>(list: V[]): V { if (list.length === 0) { throw new Error("none"); } return list[0]!; }
 export function f(items: Many<PositiveOrZeroNumber>[]): void { first(items).push(5); }
 
 === list of a generic alias in a generic call, wrong

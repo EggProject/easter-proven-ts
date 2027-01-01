@@ -64,7 +64,11 @@ type shape struct {
 	scope     *typeScope
 	// use is what the type parameters of a generic declaration stand for in a use of it.
 	use *typeScope
-	// promised is the type argument of a Promise of the standard library.
+	// walked is the type of what an Iterable or an Iterator of the standard library gives.
+	walked *shape
+	// either are the members of a union with one whose structure is not read, which has no other trace.
+	either []*shape
+	// promised is the type argument of a Promise or a PromiseLike of the standard library.
 	promised *shape
 	// weak are the key and the value of a WeakMap, or the element of a WeakSet. Nobody can
 	// list what they hold, so no check at run time reads it.
@@ -181,7 +185,7 @@ func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
 		kind: kind, name: name, members: members, contract: nil, declaration: nil, reference: nil, written: nil,
 		dependent: false, literal: "", texts: nil, fields: nil, setters: nil, signature: nil,
-		scope: nil, use: nil, promised: nil, weak: nil,
+		scope: nil, use: nil, promised: nil, walked: nil, either: nil, weak: nil,
 		inferred: false, readonly: false, unresolved: false,
 		open: false, contractFree: false, enumeration: nil, void: false, indexed: nil, signatures: nil,
 		partlyIndexed: false, writableKeys: false, outside: false, packaged: nil, fixed: false,
@@ -904,8 +908,13 @@ func (analyzer *Analyzer) collectionShape(typeNode *shimast.Node, name string) *
 // unlistedShape is the shape of a type of the library whose contents no check can list.
 func (analyzer *Analyzer) unlistedShape(typeNode *shimast.Node, name string, members []*shape) *shape {
 	resolved := analyzer.outsideShape(typeNode)
-	if analyzer.promisedType(typeNode) != nil {
+
+	switch isGeneric := len(members) > settings.EmptyLength; {
+	case analyzer.promisedType(typeNode) != nil, isGeneric && name == promiseLikeName:
 		resolved.promised = members[elementMember]
+	case isGeneric && (isReadAsList(name) || givesElements(name)):
+		resolved.walked = members[elementMember]
+	default:
 	}
 
 	if name == weakMapTypeName || name == weakSetTypeName {

@@ -134,6 +134,11 @@ func (prover *prover) obligateStored(
 	for index, argument := range node.Arguments()[:min(len(contents), len(node.Arguments()))] {
 		where := prover.storedPlace(argument, "argument "+strconv.Itoa(index+singleArgument), node)
 
+		if index == len(contents)-singleMember {
+			prover.obligateStrongerPlaces(
+				heldNamePrefix+mapTypeName, skipOuter(node.Expression()).Expression(), contents[index:], where)
+		}
+
 		switch {
 		case isSpread(argument):
 			prover.obligateUnseen(contents[index:], where)
@@ -187,7 +192,6 @@ func (prover *prover) obligateHeld(content *shape, stored value, where place) {
 	if !prover.analyzer.hasConditions(content) {
 		prover.obligateAddedSetters(content, stored, where)
 		prover.obligatePlainAdded(content, stored, where)
-		prover.obligateNoAny(content, where)
 
 		return
 	}

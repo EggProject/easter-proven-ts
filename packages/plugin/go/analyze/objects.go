@@ -311,7 +311,7 @@ func (prover *prover) shapedField(
 ) value {
 	declared, found := objectShape.field(name)
 	if !found {
-		return prover.opaqueOf(node, label+" (not a field of "+objectShape.name+")")
+		return prover.partUnderKey(node, label+" (not a field of "+objectShape.name+")")
 	}
 
 	if cached, found := prover.cachedField(object, name); found {
@@ -326,6 +326,10 @@ func (prover *prover) shapedField(
 	fieldValue := prover.assumeFresh(fieldShape, label, node)
 	if object.identity.returned {
 		prover.onlyDeclared(fieldValue, label)
+	}
+
+	if prover.analyzer.claimsField(objectShape.declaration, name) && !fieldValue.mayBeAbsent() {
+		fieldValue = fieldValue.withAbsent(prover.opaqueValue(smt.Boolean, label+absentSuffix+uncheckedReason).term)
 	}
 
 	adopt(fieldValue, object, nil)

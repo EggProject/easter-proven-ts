@@ -2150,6 +2150,18 @@
       },
       {
         "code": "CP200",
+        "file": "src/absent-part.ts",
+        "line": 69,
+        "contains": ["Contract not proven for value assigned to item.price in ofAnIndexSignature"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/absent-part.ts",
+        "line": 75,
+        "contains": ["Contract not proven for value assigned to item.price in ofObjectFromEntries"]
+      },
+      {
+        "code": "CP200",
         "file": "src/array-change-in-another-form.ts",
         "line": 4,
         "contains": ["Contract not proven for argument prices of prices.push in byCall"]

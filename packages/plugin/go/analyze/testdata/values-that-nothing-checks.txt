@@ -654,3 +654,147 @@ export class Mixed extends right1(Asked) { }
 === a member that can be missing, and is deleted: right
 export function right1(): void { const sizes: Record<string, number> = { a: 1 }; delete sizes["a"]; delete sizes["b".trim()]; delete sizes.c; }
 export function right2(): void { const size: { a?: number } = { a: 1 }; delete size.a; }
+=== any in a spread: right
+type Pair = { a: number; b: string };
+function total(...list: number[]): number { return list.length; }
+function log(...list: unknown[]): number { return list.length; }
+export function right1(given: any): Pair { return { ...given, a: 1, b: "" }; }
+export function right2(given: { a: any }, full: Pair): Pair { return { ...given, ...full }; }
+export function right3(given: any[]): unknown[] { return [...given]; }
+export function right4(given: any[]): any[] { return [...given, 1]; }
+export function right5(given?: { b: string }): Pair { return { a: 1, b: "", ...given }; }
+export function right6(given: readonly number[], more: Set<number>): number[] { return [...given, ...more]; }
+export function right7(given: number[], more: any[]): number { return total(...given) + log(...more) + Math.max(...more); }
+export function right8(given: number[], out: number[], more: any[], all: unknown[]): void { out.push(...given); all.push(...more); all.push(more); }
+=== any in a spread: wrong
+want: Contract not proven for return value of wrong1
+want: Contract not proven for return value of wrong2
+want: Contract not proven for return value of wrong3
+want: Contract not proven for return value of wrong4
+want: Contract not proven for return value of wrong5
+want: Contract not proven for argument list[0] of total in wrong6
+want: Contract not proven for argument a of sum in wrong7
+want: Contract not proven for argument b of sum in wrong7
+want: Contract not proven for argument items[0] of out.push in wrong8
+want: Contract not proven for argument items[0] of out.splice in wrong9
+want: Contract not proven for argument items[0] of out.push in wrong10
+want: Contract not proven for argument items[0] of Array.of in wrong11
+type Pair = { a: number; b: string };
+function total(...list: number[]): number { return list.length; }
+function sum(a: number, b: number): number { return a + b; }
+export function wrong1(given: any[]): number[] { return [1, ...given]; }
+export function wrong2(given: Set<any>): number[] { return [...given]; }
+export function wrong3(given: any): Pair { return { a: 1, b: "", ...given }; }
+export function wrong4(given: { a: any }): Pair { return { b: "", ...given }; }
+export function wrong5(given: any[]): { list: number[] } { return { list: [...given] }; }
+export function wrong6(given: any[]): number { return total(...given); }
+export function wrong7(given: [any, any]): number { return sum(...given); }
+export function wrong8(given: any[], out: number[]): void { out.push(...given); }
+export function wrong9(given: any[], out: number[]): void { out.splice(0, 1, ...given); }
+export function wrong10(given: any[], out: number[][]): void { out.push(given); }
+export function wrong11(given: any[]): readonly number[] { return Array.of<number>(...given); }
+=== a key that is read again: right
+function use(text: string): number { return text.length; }
+function held(list: number[]): number { return list.length; }
+export function right1(env: Record<string, string>): number { return env.HOME !== undefined ? use(env.HOME) : 0; }
+export function right2(env: { readonly [key: string]: string }, key: string): number { if (!env[key]) { throw new Error("no"); } return use(env[key]); }
+export function right3(box: { env: Record<string, string> }): number { return typeof box.env["A"] === "string" ? use(box.env["A"]) : 0; }
+export function right4(env: Record<string, string>, key: string): number { env[key] = "a"; return use(env[key]); }
+export function right5(env: Record<string, string>, key: string): number { if (!env[key]) { env[key] = "a"; } return use(env[key]); }
+export function right6(groups: Record<string, number[]>, key: string): number { groups[key] ??= []; return held(groups[key]); }
+export function right7(words: string[]): Record<string, number> { const counts: Record<string, number> = {}; for (const word of words) { if (counts[word] === undefined) { counts[word] = 0; } counts[word] = counts[word] + 1; } return counts; }
+=== a key that is read again: wrong
+want: Contract not proven for argument text of use in wrong1
+want: Contract not proven for argument text of use in wrong2
+want: Contract not proven for argument text of use in wrong3
+want: Contract not proven for argument text of use in wrong4
+want: Contract not proven for argument text of use in wrong5
+want: Contract not proven for argument text of use in wrong6
+want: Contract not proven for argument text of use in wrong7
+want: Contract not proven for argument text of use in wrong8
+want: Contract not proven for argument text of use in wrong9
+want: Contract not proven for argument text of use in wrong10
+want: Contract not proven for argument text of use in wrong11
+want: Contract not proven for argument text of use in wrong12
+function use(text: string): number { return text.length; }
+function clear(env: Record<string, string>): void { delete env["A"]; }
+export function wrong1(env: Record<string, string>): number { if (env["A"] === undefined) { return 0; } clear(env); return use(env["A"]); }
+export function wrong2(env: Record<string, string>, other: Record<string, string>): number { if (env["A"] === undefined) { return 0; } delete other["A"]; return use(env["A"]); }
+export function wrong3(env: Record<string, string>, one: string, other: string): number { return env[one] === undefined ? 0 : use(env[other]); }
+export function wrong4(env: Record<string, string>, more: Record<string, string>): number { let held = env; if (held["A"] === undefined) { return 0; } held = more; return use(held["A"]); }
+export function wrong5(env: Record<string, string>, one: string): number { let key = one; if (env[key] === undefined) { return 0; } key = "b"; return use(env[key]); }
+export function wrong6(env: Record<string, string>): number { return env["A"] === undefined ? use(env["A"]) : 0; }
+export function wrong7(env: Record<string, string>): number { if (typeof env["A"] === "string") { return 0; } return use(env["A"]); }
+export function wrong8(first: Record<string, string>, second: Record<string, string>): number { let total = 0; let index = 0; for (const env of [first, second]) { if (index === 0) { if (env["A"] === undefined) { return 0; } } else { total = use(env["A"]); } index = 1; } return total; }
+export function wrong9(env: Record<string, string>, key: string, flag: boolean): number { if (flag) { env[key] = "a"; } return use(env[key]); }
+export function wrong10(env: Record<string, string>, key: string): number { let name = key; env[name] = (name = "b"); return use(env[name]); }
+export function wrong11(env: Record<string, string>, key: string): number { env[key] = "a"; delete env[key]; return use(env[key]); }
+export function wrong12(env: { readonly [key: string]: string }): number { return use(env["HOME"]); }
+=== a variable that gets a value with an exclamation mark: right
+function use(text: string): number { return text.length; }
+export function right1(list: string[]): number { const last = list.pop()!; return last === undefined ? 0 : use(last); }
+export function right2(text: string): number { const same = text.trim()!; return use(same); }
+=== a variable that gets a value with an exclamation mark: wrong
+want: Contract not proven for argument text of use in wrong1
+want: Contract not proven for return value of wrong2
+want: Contract not proven for argument text of use in wrong3
+want: Contract not proven for argument text of use in wrong4
+want: Contract not proven for argument text of use in wrong5
+function use(text: string): number { return text.length; }
+function read(key: string): string | undefined { return key === "A" ? "x" : undefined; }
+function named(key: string): string | null { return key === "A" ? "x" : null; }
+export function wrong1(): number { const second = read("B")!; return use(second); }
+export function wrong2(): string { const second = read("B")!; return second; }
+export function wrong3(): number { let second = "a"; second = read("B")!; return use(second); }
+export function wrong4(list: string[]): number { const last = list.pop()!; return use(last); }
+export function wrong5(): number { const second = named("B")!; return use(second); }
+=== a key that the code found: right
+function use(text: string): number { return text.length; }
+function add(sum: number, size: number): number { return sum; }
+export function right1(env: Record<string, string>, key: string): number { return key in env ? use(env[key]) : 0; }
+export function right2(env: { readonly [key: string]: string }, key: string): number { if (!Object.hasOwn(env, key)) { throw new Error("no"); } return use(env[key]); }
+export function right3(env: Record<string, string>, key: string): number { return env.hasOwnProperty(key) ? use(env[key]) : 0; }
+export function right4(env: Record<string, string>): number { return "A" in env && env["A"] !== "" ? use(env["A"]) : 0; }
+export function right5(shop: Record<string, number>): number { let sum = 0; for (const key of Object.keys(shop)) { sum = add(sum, shop[key]); } return sum; }
+export function right6(shop: Record<string, number>): number { let sum = 0; for (const key in shop) { sum = add(sum, shop[key]); } return sum; }
+export function right7(shop: Record<string, string>, stop: string): number { let sum = 0; for (const key of Object.keys(shop)) { if (key === stop) { continue; } sum = use(shop[key]); } return sum; }
+export function right8(shop: Record<string, string>): number[] { return Object.keys(shop).map((key: string): number => use(shop[key])); }
+export function right9(shop: Record<string, string>): number { let sum = 0; Object.keys(shop).forEach((key: string): void => { sum = use(shop[key]); }); return sum; }
+=== a key that the code found: wrong
+want: Contract not proven for argument text of use in wrong1
+want: Contract not proven for argument text of use in wrong2
+want: Contract not proven for argument text of use in wrong3
+want: Contract not proven for argument text of use in wrong4
+want: Contract not proven for argument text of use in wrong5
+want: Contract not proven for argument text of use in wrong6
+want: Contract not proven for argument text of use in (anonymous function)
+want: Contract not proven for argument text of use in wrong8
+function use(text: string): number { return text.length; }
+export function wrong1(env: Record<string, string>, key: string): number { return key in env ? 0 : use(env[key]); }
+export function wrong2(env: Record<string, string>, key: string, other: string): number { return key in env ? use(env[other]) : 0; }
+export function wrong3(env: Record<string, string | undefined>, key: string): number { return key in env ? use(env[key]!) : 0; }
+export function wrong4(env: Record<string, string>, key: string): number { if (key in env) { delete env[key]; return use(env[key]); } return 0; }
+export function wrong5(first: Record<string, string>, second: Record<string, string>): number { let sum = 0; let shop = first; for (const key of Object.keys(shop)) { sum = use(shop[key]); shop = second; } return sum; }
+export function wrong6(shop: Record<string, string>, other: string): number { let sum = 0; for (const key of Object.keys(shop)) { sum = use(shop[key]); delete shop[other]; } return sum; }
+export function wrong7(shop: Record<string, string>, other: string): number[] { return Object.keys(shop).map((key: string): number => { const length = use(shop[key]); delete shop[other]; return length; }); }
+export function wrong8(shop: Record<string, string>, second: Record<string, string>): number { let sum = 0; for (const key in shop) { sum = use(second[key]); } return sum; }
+=== a loop that gives its elements to a pattern of variables: right
+function use(text: string): number { return text.length; }
+export function right1(map: Map<string, string>): number { let key = ""; let held = ""; let total = 0; for ([key, held] of map) { total = use(key) + use(held); } return total; }
+export function right2(list: readonly [string, string][]): number { let held = ""; let total = 0; for ([, held] of list) { total = use(held); } return total; }
+=== a loop that gives its elements to a pattern of variables: wrong
+want: Contract violated: argument text of use in wrong1
+function use(text: string): number { return text.length; }
+export function wrong1(list: string[][]): number { let key = ""; let total = 0; for ([key] of list) { total = use(key); } return total; }
+=== generic functions that call each other: right
+export function right1(price: PositiveOrZeroNumber): PositiveOrZeroNumber { return first(price, 1); }
+export function right2(price: PositiveOrZeroNumber): PositiveOrZeroNumber { return second(price, 1); }
+function first<Value extends number>(value: Value, count: number): Value { return count > 0 ? second(value, count - 1) : value; }
+function second<Value extends number>(value: Value, count: number): Value { return first(value, count); }
+=== generic functions that call each other: wrong
+want: Contract not proven for return value of wrong1
+want: Contract not proven for return value of wrong2
+export function wrong1(price: PositiveOrZeroNumber): PositiveOrZeroNumber { return first(price, 1); }
+export function wrong2(price: PositiveOrZeroNumber): PositiveOrZeroNumber { return second(price, 1); }
+function first<Value extends number>(value: Value, count: number): Value { if (count > 0) { return second(value, count - 1); } return (value - 1000) as Value; }
+function second<Value extends number>(value: Value, count: number): Value { return first(value, count); }

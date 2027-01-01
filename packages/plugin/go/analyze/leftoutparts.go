@@ -55,6 +55,11 @@ func (prover *prover) takenFrom(pattern *shimast.Node) *shimchecker.Type {
 		if !inAssignmentPattern(parent) {
 			return checker.GetTypeAtLocation(parent.AsBinaryExpression().Right)
 		}
+	case shimast.KindForOfStatement:
+		if !isForAwait(parent) {
+			return shimchecker.Checker_getSynchronousIterationYieldType(
+				checker, checker.GetTypeAtLocation(parent.Expression()))
+		}
 	case shimast.KindPropertyAssignment:
 		name, _ := prover.analyzer.propertyName(parent.Name())
 

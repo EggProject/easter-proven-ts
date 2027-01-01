@@ -279,3 +279,48 @@ export function member(store: Store): void { const item: Good = { price: 1 }; st
 export function value(run: (item: Shown) => void): PositiveOrZeroNumber { const item: Good = { price: 1 }; run(item); return item.price; }
 export function copied(run: (item: Shown) => void): void { const item: Good = { price: 1 }; run({ price: item.price }); low(item); }
 export async function settled(saver: Saver): Promise<PositiveOrZeroNumber> { const item: Good = { price: 1 }; await saver.save(item); item.price = 4; return item.price; }
+=== a spread that gives this or the function, too: right
+function both(first: number, second: number): number { return first + second; }
+export function right1(given: [undefined, number, number]): number { return both.call(...given); }
+export function right2(given: [undefined, [number, number]]): number { return both.apply(...given); }
+export function right3(given: [undefined, number[]]): unknown { return Reflect.apply(both, ...given); }
+export function right4(): unknown { return both.bind(undefined); }
+=== a spread that gives this or the function, too: wrong
+want: Contract not proven for argument [0] of keep in wrong1
+want: Contract not proven for argument [0] of keep in wrong2
+want: Contract not proven for argument [0] of keep in wrong3
+want: Contract not proven for argument [0] of keep in wrong4
+want: Contract not proven for argument arguments of ...given in wrong5
+want: Contract not proven for argument arguments of named in wrong6
+function keep(price: PositiveOrZeroNumber): number { return price; }
+function named(this: { readonly name: string }, price: PositiveOrZeroNumber): number { return price; }
+const given: [(price: number) => number, undefined, number[]] = [Math.abs, undefined, [-1]];
+export function wrong1(): number { return keep.call(...([undefined, -1] as [undefined, number])); }
+export function wrong2(list: [undefined, [number]]): number { return keep.apply(...list); }
+export function wrong3(list: [undefined, number]): number { return keep.bind(...list)(); }
+export function wrong4(list: [undefined, number[]]): void { Reflect.apply(keep, ...list); }
+export function wrong5(): void { Reflect.apply(...given); }
+export function wrong6(shop: { readonly name: string }): number { const bound = named.bind(shop); return bound(-1); }
+=== a weaker function under another name: right
+const list: (() => number)[] = [];
+const held: Map<string, () => number> = new Map();
+export function strong(given: (() => PositiveOrZeroNumber)[], more: Map<string, () => PositiveOrZeroNumber>): number { return given.length + more.size; }
+export function right1(): void { list.push((): number => -1); list[0] = (): number => -1; held.set("a", (): number => -1); }
+=== a weaker function under another name: wrong
+want: Contract not proven for value assigned to weak[0] in wrong1
+want: Contract not proven for argument items[0] of weak.push in wrong2
+want: Contract not proven for argument 2 of weak.set in wrong3
+want: Contract not proven for value assigned to weak.ask in wrong4
+want: Contract not proven for value assigned to weak.give in wrong5
+want: Contract not proven for value assigned to weak.price in wrong6
+type Strong = () => PositiveOrZeroNumber;
+interface Methods { ask(): PositiveOrZeroNumber }
+class Given { constructor(public give: () => PositiveOrZeroNumber) {} }
+interface Named { price: Strong }
+export function strong(list: Strong[], held: Map<string, Strong>, methods: Methods, given: Given, named: Named): number { return list.length + held.size + methods.ask() + given.give() + named.price(); }
+export function wrong1(weak: (() => number)[]): void { weak[0] = (): number => -1; }
+export function wrong2(weak: (() => number)[]): void { weak.push((): number => -1); }
+export function wrong3(weak: Map<string, () => number>): void { weak.set("a", (): number => -1); }
+export function wrong4(weak: { ask(): number }): void { weak.ask = (): number => -1; }
+export function wrong5(weak: { give: () => number }): void { weak.give = (): number => -1; }
+export function wrong6(weak: { price: () => number }): void { weak.price = (): number => -1; }

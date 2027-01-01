@@ -1481,6 +1481,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP100",
+        "file": "src/copied-with-element.ts",
+        "line": 9,
+        "contains": ["Contract violated: argument value of items.with in f can break Item"]
+      },
+      {
         "code": "CP401",
         "file": "src/copied-with-element.ts",
         "line": 15,

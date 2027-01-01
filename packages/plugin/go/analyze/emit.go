@@ -64,6 +64,8 @@ type fileEdits struct {
 	names    map[*shape]string
 	// lastNumbers are the numbers of the last names with each base (uniqueName).
 	lastNumbers map[string]int
+	// splits are the types that splitPromises has split.
+	splits map[*shape]resultParts
 	// recursions tell which shapes are recursive.
 	recursions map[*shape]recursion
 	// classes are the classes of the standard library the helpers check.
@@ -81,6 +83,8 @@ type fileEdits struct {
 	checksResolved bool
 	// checksGiven is set when the result of a call is checked (checkGivenResult).
 	checksGiven bool
+	// checksEither is set when such a result can be a promise or not.
+	checksEither bool
 	// checksPatterns is set when a helper checks a template literal type.
 	checksPatterns bool
 	// checksCase is set when one of them has a place such as Uppercase<string>.
@@ -110,6 +114,8 @@ func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
 		readsOwn:       false,
 		checksResolved: false,
 		checksGiven:    false,
+		checksEither:   false,
+		splits:         map[*shape]resultParts{},
 		checksPatterns: false,
 		checksCase:     false,
 		visits:         false,

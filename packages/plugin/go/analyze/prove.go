@@ -60,6 +60,10 @@ type prover struct {
 	// nested are the names that a nested function mentions: it reads them by their type.
 	nested         map[string][]*shimast.Node
 	outerConstants map[*shimast.Symbol]value
+	// partReads are the parts that an index signature gives, as they were read (readAgain).
+	partReads map[partKey]value
+	// keptParts are the epochs that took no part away (keepsParts).
+	keptParts map[int]keptParts
 	// changes are the epochs that differ from an earlier one only in what is noted there.
 	changes map[int]*epochChange
 	// madeNames remembers which names are those of objects that only they name (madeHere).
@@ -179,13 +183,13 @@ func (analyzer *Analyzer) newProver(
 ) *prover {
 	names := analyzer.scanScope(code)
 	prover := &prover{
-		analyzer:       analyzer,
-		file:           file,
-		scope:          scope,
-		spreads:        map[*shimast.Node]value{},
-		name:           name,
-		state:          newSharedMap[*shimast.Symbol, value](),
-		declared:       map[*shimast.Symbol]*shape{},
+		analyzer: analyzer,
+		file:     file,
+		scope:    scope,
+		spreads:  map[*shimast.Node]value{},
+		name:     name,
+		state:    newSharedMap[*shimast.Symbol, value](),
+		declared: map[*shimast.Symbol]*shape{}, partReads: map[partKey]value{}, keptParts: map[int]keptParts{},
 		outerConstants: map[*shimast.Symbol]value{}, outside: newSharedMap[*shimast.Symbol, value](),
 		volatile: names.volatile,
 		unstable: names.unstable,
@@ -332,6 +336,8 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 		prover.bindParameter(parameter)
 		prover.followParameter(parameter)
 	}
+
+	prover.believeCallbackKey(function)
 
 	body := function.Body()
 	if body.Kind != shimast.KindBlock {

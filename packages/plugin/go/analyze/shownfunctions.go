@@ -31,13 +31,16 @@ type functionAnswers struct {
 	structures map[*shape]*shape
 	// staticMembers are the static members of a class.
 	staticMembers map[*shimast.Node][]*field
+	// assumedGiving are the functions whose answer in givingArguments is assumed until the walk over their
+	// bodies ends.
+	assumedGiving []*shimast.Node
 }
 
 func newFunctionAnswers() functionAnswers {
 	return functionAnswers{
 		functionShapes: map[*shimchecker.Type]*shape{}, declaredSignatures: map[*shimast.Node]*shape{},
-		givingArguments: map[*shimast.Node]bool{},
-		calledObjects:   map[*shape]*shape{}, staticMembers: map[*shimast.Node][]*field{},
+		givingArguments: map[*shimast.Node]bool{}, assumedGiving: nil,
+		calledObjects: map[*shape]*shape{}, staticMembers: map[*shimast.Node][]*field{},
 		shownInside: map[*shimast.Symbol]int{}, structures: map[*shape]*shape{},
 		withCondition: map[*shape]bool{}, withFunction: map[*shape]bool{},
 		withThis: map[*shape]bool{}, breakable: map[*shape]bool{},

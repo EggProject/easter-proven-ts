@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
@@ -153,8 +154,9 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 	}
 
 	inner, union := optionalInner(declared)
+	stored = prover.claimedThere(expressionGiven(stored, where), stored)
 	stored, where = prover.defined(declared, inner, stored,
-		where.at("", nil, union || where.optional || acceptsUndefined(inner)))
+		where.at("", nil, union || where.optional || prover.acceptsMissing(inner, stored, where)))
 	inner = prover.functionMember(inner, stored, where)
 
 	if !prover.analyzer.hasConditions(inner) &&
@@ -376,6 +378,46 @@ func acceptsUndefined(declared *shape) bool {
 	}
 }
 
+// acceptsMissing is acceptsUndefined for the place of a value. Where the type of the place is not read, as
+// a type parameter, TypeScript compared it with the type of the value: that one says undefined, or the
+// place does not accept it.
+func (prover *prover) acceptsMissing(declared *shape, stored value, where place) bool {
+	if declared.kind != shapeAnything || !declared.unresolved || !stored.mayBeAbsent() {
+		return acceptsUndefined(declared)
+	}
+
+	if slices.ContainsFunc(declared.either, acceptsNothing) {
+		return true
+	}
+
+	given := expressionGiven(stored, where)
+
+	return given == nil || hasPart(prover.analyzer.checker.GetTypeAtLocation(given),
+		shimchecker.TypeFlagsAnyOrUnknown|shimchecker.TypeFlagsUndefined|shimchecker.TypeFlagsVoid)
+}
+
+// acceptsNothing reports whether a member of a union is undefined, or accepts it as every value.
+func acceptsNothing(member *shape) bool { return !member.unresolved && acceptsUndefined(member) }
+
+// expressionGiven is the expression that a place gets, or nil when only a part of an expression is stored there.
+func expressionGiven(stored value, where place) *shimast.Node {
+	switch {
+	case where.path == "":
+		return storedExpression(where.node)
+	case stored.source == nil:
+		return nil
+	default:
+		return outside(stored.source)
+	}
+}
+
+// hasPart reports whether one of the members of a type has one of the flags.
+func hasPart(shown *shimchecker.Type, flags shimchecker.TypeFlags) bool {
+	return slices.ContainsFunc(typeParts(shown), func(part *shimchecker.Type) bool {
+		return part.Flags()&flags != noFlags
+	})
+}
+
 // defined handles a value that can be undefined: in an optional place the
 // obligations of the shape apply when it is defined; elsewhere it must be
 // defined (a number, string or boolean checks this with its condition).
@@ -390,7 +432,7 @@ func (prover *prover) defined(declared, inner *shape, stored value, where place)
 	case where.optional:
 		stored.absent = nil
 	case inner.kind != shapeScalar:
-		prover.record(where, isDefined, absentOnly(stored), declared.name)
+		prover.record(where, isDefined, absentOnly(stored), prover.placeName(declared, stored, where))
 
 		stored.absent = nil
 	default:
@@ -398,6 +440,17 @@ func (prover *prover) defined(declared, inner *shape, stored value, where place)
 	}
 
 	return stored, where.at("", []smt.Term{isDefined}, false)
+}
+
+// placeName is the type that a message names for a place: one whose structure is not read has the name of
+// the type that TypeScript shows for what it gets.
+func (prover *prover) placeName(declared *shape, stored value, where place) string {
+	given := expressionGiven(stored, where)
+	if given == nil || !declared.unresolved {
+		return declared.name
+	}
+
+	return prover.analyzer.checker.TypeToString(prover.analyzer.checker.GetTypeAtLocation(given))
 }
 
 // record adds an obligation about a value.
@@ -489,6 +542,11 @@ func objectOrNull(declared *shape) *shape {
 // (keepsItsType), or null or new instances for a union of null and an object type. It reports
 // false for any other value.
 func (prover *prover) obligateBySource(declared *shape, stored value, where place) bool {
+	if stored.mayBeAbsent() {
+		// The type of a name says nothing about a value that is known to be undefined: names!.
+		return false
+	}
+
 	if prover.keepsItsType(declared, stored, where) {
 		return true
 	}

@@ -201,7 +201,7 @@ func (prover *prover) addedElement(argument *shimast.Node, method string) *shape
 
 // takingMethods are the methods of an array that return one of its elements.
 func takingMethods() []string {
-	return []string{"at", findMethod, findLastMethod, popMethod, shiftMethod}
+	return []string{atMethod, findMethod, findLastMethod, popMethod, shiftMethod}
 }
 
 // partMethods are the methods of an array that return a new array of its elements.

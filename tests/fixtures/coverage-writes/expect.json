@@ -1244,6 +1244,14 @@
       },
       {
         "code": "CP100",
+        "file": "src/unproven-value-stored.ts",
+        "line": 15,
+        "contains": [
+          "Contract violated: value assigned to box.item in assertedWrong can break Item"
+        ]
+      },
+      {
+        "code": "CP100",
         "contains": ["Contract violated: value assigned to held.item.price in withoutATypeWrong"],
         "file": "src/unproven-value-stored.ts",
         "line": 19

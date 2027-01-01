@@ -460,6 +460,61 @@
       "module": "plain-result-from-outside.js",
       "expression": "module.ran(() => 5)",
       "returns": false
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.tagged(() => \"1\")",
+      "throws": "ContractViolation",
+      "message": "violated at result of read"
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.tagged(() => 1)",
+      "returns": 1
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.raisedLaterOrNow(() => 1)",
+      "resolves": 2
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.raisedLaterOrNow(async () => 1)",
+      "resolves": 2
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.raisedLaterOrNow(() => \"1\")",
+      "rejects": "ContractViolation",
+      "message": "violated at result of read"
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.raisedLaterOrNow(async () => \"1\")",
+      "rejects": "ContractViolation",
+      "message": "violated at result of read"
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.raisedLike(async () => \"1\")",
+      "rejects": "ContractViolation",
+      "message": "violated at result of read"
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.counted(undefined)",
+      "returns": 0
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.counted({ count: () => 2 })",
+      "returns": 2
+    },
+    {
+      "module": "plain-result-from-outside.js",
+      "expression": "module.counted({ count: () => \"2\" })",
+      "throws": "ContractViolation",
+      "message": "violated at result of counter?.count"
     }
   ]
 }

@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
@@ -19,36 +21,135 @@ func (analyzer *Analyzer) checkGivenResult(edits *fileEdits, call *shimast.Node)
 		return
 	}
 
-	checker := edits.checkerName(result.shape)
-	if checker == "" {
+	checks := edits.checksOfGiven(result)
+	if checks == nil {
 		return
 	}
 
-	helper := givenHelper
-	if result.resolves {
-		helper = givenLaterHelper
-		edits.checksResolved = true
-	}
-
-	edits.checksGiven = true
-	arguments := edits.prefix + checker + argumentSeparator +
-		javaScriptString("result of "+nodeText(edits.file, call.Expression())) + argumentSeparator +
+	arguments := checks.passed + argumentSeparator +
+		javaScriptString("result of "+nodeText(edits.file, functionNamed(call))) + argumentSeparator +
 		javaScriptString(analyzer.location(edits.file, call))
 
 	if isInChain(call) {
-		arguments += argumentSeparator + "true"
+		arguments += argumentSeparator + settings.TrueText
 
 		edits.continueChain(call)
 	}
 
-	edits.insertOpening(call, edits.prefix+helper+"((")
+	edits.insertOpening(call, edits.prefix+checks.helper+"((")
 	edits.insertClosing(call, "), "+arguments+settings.CloseParenthesis)
+}
+
+// resultChecks are the helper that checks a result, and the checks that it gets.
+type resultChecks struct {
+	helper string
+	passed string
+}
+
+// checksOfGiven is nil when the type of a result asks for no check.
+func (edits *fileEdits) checksOfGiven(result *returnTypeContracts) *resultChecks {
+	parts := edits.splitPromises(result)
+	whenLater, whenDirect := edits.checkOfPart(parts.later), edits.checkOfPart(parts.direct)
+
+	if whenLater == "" && whenDirect == "" {
+		return nil
+	}
+
+	edits.checksGiven = true
+	edits.checksResolved = edits.checksResolved || parts.later.kind != shapeNever
+
+	switch {
+	case parts.later.kind == shapeNever:
+		return &resultChecks{helper: givenHelper, passed: whenDirect}
+	case parts.direct.kind == shapeNever:
+		return &resultChecks{helper: givenLaterHelper, passed: whenLater}
+	default:
+		edits.checksEither = true
+
+		return &resultChecks{
+			helper: givenEitherHelper,
+			passed: checkOrNone(whenLater) + argumentSeparator + checkOrNone(whenDirect),
+		}
+	}
+}
+
+// checkOfPart is the check of a part of a result, or "" when there is no such part or its type asks for none.
+func (edits *fileEdits) checkOfPart(part *shape) string {
+	if part.kind == shapeNever {
+		return ""
+	}
+
+	if checker := edits.checkerName(part); checker != "" {
+		return edits.prefix + checker
+	}
+
+	return ""
+}
+
+func checkOrNone(check string) string {
+	if check == "" {
+		return "() => \"\""
+	}
+
+	return check
+}
+
+// resultParts are what the promises among the members of a result resolve to, and its other members:
+// Promise<number> | number. The type never stands for none of them.
+type resultParts struct {
+	later  *shape
+	direct *shape
+}
+
+// splitPromises finds the parts of a result.
+func (edits *fileEdits) splitPromises(result *returnTypeContracts) resultParts {
+	analyzer := edits.analyzer
+	never := analyzer.unionOf(nil)
+
+	switch {
+	case result.resolves:
+		return resultParts{later: result.shape, direct: never}
+	case result.shape.promised != nil:
+		return resultParts{later: result.shape.promised, direct: never}
+	}
+
+	if split, found := edits.splits[result.shape]; found {
+		return split
+	}
+
+	var later, direct []*shape
+
+	for _, member := range result.shape.either {
+		if member.promised != nil {
+			later = append(later, member.promised)
+		} else {
+			direct = append(direct, member)
+		}
+	}
+
+	split := resultParts{later: never, direct: result.shape}
+	if len(later) > settings.EmptyLength && !slices.ContainsFunc(direct, hasThen) {
+		split = resultParts{later: analyzer.unionOf(later), direct: analyzer.unionOf(direct)}
+	}
+
+	edits.splits[result.shape] = split
+
+	return split
+}
+
+// hasThen reports whether the objects of a type have a method then, as a promise does.
+func hasThen(member *shape) bool {
+	_, found := member.field(thenName)
+
+	return found
 }
 
 // givenResult is what a call gives by the type of a function without a body that the plugin proves, or
 // nil.
 func (analyzer *Analyzer) givenResult(call *shimast.Node) *returnTypeContracts {
-	if call.Kind != shimast.KindCallExpression && call.Kind != shimast.KindNewExpression {
+	switch call.Kind {
+	case shimast.KindCallExpression, shimast.KindNewExpression, shimast.KindTaggedTemplateExpression:
+	default:
 		return nil
 	}
 
@@ -59,6 +160,15 @@ func (analyzer *Analyzer) givenResult(call *shimast.Node) *returnTypeContracts {
 	}
 
 	return analyzer.writtenResult(declaration)
+}
+
+// functionNamed is the function that a call, a new expression or a tagged template names.
+func functionNamed(call *shimast.Node) *shimast.Node {
+	if call.Kind == shimast.KindTaggedTemplateExpression {
+		return call.AsTaggedTemplateExpression().Tag
+	}
+
+	return call.Expression()
 }
 
 // givesVoid reports whether the type of a call is void: a function with another result can stand there
@@ -75,8 +185,10 @@ func (analyzer *Analyzer) functionCalled(call *shimast.Node) *shimast.Node {
 		return nil
 	}
 
-	if run := analyzer.functionBehind(call, signature.Declaration()); run != nil {
-		return run.signature
+	if call.Kind != shimast.KindTaggedTemplateExpression {
+		if run := analyzer.functionBehind(call, signature.Declaration()); run != nil {
+			return run.signature
+		}
 	}
 
 	return signature.Declaration()
@@ -140,7 +252,8 @@ func (analyzer *Analyzer) isCheckedReturn(call *shimast.Node, result *returnType
 
 	returns := checkedReturns(function, *written)
 
-	return returns.shape == result.shape && (returns.resolves || !result.resolves)
+	return returns.shape == result.shape && returns.shape.kind != shapeAnything &&
+		(returns.resolves || !result.resolves)
 }
 
 // continueChain writes ?. behind a call of an optional chain that goes on: the check around the call ends
@@ -178,6 +291,17 @@ func (edits *fileEdits) givenHelpersSource() string {
 		return source
 	}
 
-	return source + functionKeyword + edits.prefix + givenLaterHelper + "<Type>(value: Type, " + arguments +
+	source += functionKeyword + edits.prefix + givenLaterHelper + "<Type>(value: Type, " + arguments +
 		edits.prefix + resolvedHelper + "(value, check, path, location) as any; } "
+	if !edits.checksEither {
+		return source
+	}
+
+	const check = "(value: unknown, path: string, location: string) => string, "
+
+	return source + functionKeyword + edits.prefix + givenEitherHelper + "<Type>(value: Type, later: " + check +
+		"direct: " + check + "path: string, location: string, optional?: boolean): Type { const given: any = value; " +
+		"return given !== undefined && given !== null && typeof given.then === \"function\" ? " +
+		edits.prefix + givenLaterHelper + "(value, later, path, location) : " +
+		edits.prefix + givenHelper + "(value, direct, path, location, optional); } "
 }

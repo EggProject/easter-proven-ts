@@ -164,6 +164,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/collection-of-another-type.ts",
+        "line": 44,
+        "contains": ["Contract not proven for return value of missingWrong"]
+      },
+      {
+        "code": "CP200",
         "file": "src/computed-enum.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of base"]

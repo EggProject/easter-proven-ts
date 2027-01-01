@@ -67,12 +67,19 @@ func (prover *prover) typePresence(expression *shimast.BinaryExpression, isEqual
 		return nil
 	}
 
-	value := skipOuter(tested.Expression())
-	if value.Kind != shimast.KindIdentifier {
-		return nil
+	shownBy, operand := isEqual == (name.Text() != undefinedText), skipOuter(tested.Expression())
+
+	if operand.Kind == shimast.KindIdentifier {
+		return &presenceTest{tested: prover.value(operand), shownBy: shownBy}
 	}
 
-	return &presenceTest{tested: prover.value(value), shownBy: isEqual == (name.Text() != undefinedText)}
+	if key, isSteady := prover.partKeyOf(operand); isSteady {
+		if read, found := prover.partReads[key]; found {
+			return &presenceTest{tested: read, shownBy: shownBy}
+		}
+	}
+
+	return nil
 }
 
 // isSameAsUndefined reports whether a value is undefined, or null where == makes no difference between the two.

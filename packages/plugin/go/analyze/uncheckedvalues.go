@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -27,6 +28,9 @@ const partsUncheckedReason = " (nothing checks a part of the value, whose type i
 const (
 	uncheckedMark uint32 = 1 << iota
 	assertedMark
+	// hiddenMark is on what an optional chain gives when the check of a function in it accepts undefined
+	// (canHideMissing).
+	hiddenMark
 
 	noMark uint32 = 0
 )
@@ -165,6 +169,7 @@ func (prover *prover) obligateUncheckedReceiver(call, callee *shimast.Node, rece
 // captured is a variable that the function does not follow: it has the type of an assertion when
 // its first value has.
 func (prover *prover) captured(read value, symbol *shimast.Symbol, label string) value {
+	read = prover.claimedName(read, symbol, label)
 	if symbol == nil || symbol.ValueDeclaration() == nil || isModuleVariable(symbol) ||
 		symbol.ValueDeclaration().Kind != shimast.KindVariableDeclaration {
 		return read
@@ -201,16 +206,24 @@ func (prover *prover) doubtNames(pattern *shimast.Node) {
 // partRead is a part of an object that the prover does not know: nobody knows whether it is there
 // when nothing checks the object, or when an index signature gives it.
 func (prover *prover) partRead(node *shimast.Node, object value, label string) value {
-	read := prover.opaqueOf(node, label)
-
-	switch {
-	case object.isUnchecked():
-		return prover.doubted(read, label)
-	case !prover.isNamed(node):
-		return read.withAbsent(prover.opaqueValue(smt.Boolean, label+absentSuffix+uncheckedReason).term)
-	default:
-		return read
+	if object.isUnchecked() {
+		return prover.doubted(prover.opaqueOf(node, label), label)
 	}
+
+	return prover.partUnderKey(node, label)
+}
+
+// partUnderKey is a part of an object whose type may not name it.
+func (prover *prover) partUnderKey(node *shimast.Node, label string) value {
+	if node == nil || !isMemberAccess(node) || prover.isNamed(node) && !prover.readsClaimedField(node) {
+		return prover.opaqueOf(node, label)
+	}
+
+	return prover.readAgain(node, func() value {
+		read := prover.opaqueOf(node, label)
+
+		return read.withAbsent(prover.opaqueValue(smt.Boolean, label+absentSuffix+uncheckedReason).term)
+	})
 }
 
 // doubtedResult is what a method gives back: nothing checks the one of an object that nothing checks.
@@ -313,8 +326,19 @@ func (prover *prover) obligatePlain(declared *shape, stored value, where place) 
 		for _, declaredField := range declared.fields {
 			prover.obligatePlainField(declaredField, stored.object, where)
 		}
-	case declared.kind == shapeArray && stored.array != nil && stored.array.snapshot.literal:
-		prover.obligatePlainElements(declared.element(), prover.snapshotOf(stored.array).parts, where)
+	case stored.array != nil && stored.array.snapshot.literal:
+		prover.obligatePlainList(declared, prover.snapshotOf(stored.array).parts, where)
+	default:
+	}
+}
+
+// obligatePlainList is obligatePlain for a list or a tuple that an array literal writes.
+func (prover *prover) obligatePlainList(declared *shape, parts []arrayPart, where place) {
+	switch declared.kind {
+	case shapeArray:
+		prover.obligatePlainElements(declared.element(), parts, where)
+	case shapeTuple:
+		prover.obligatePlainPositions(declared, parts, where)
 	default:
 	}
 }
@@ -328,16 +352,32 @@ func (prover *prover) obligatePlainElements(element *shape, parts []arrayPart, w
 	}
 }
 
+// obligatePlainPositions is obligatePlainElements for the positions of a tuple.
+func (prover *prover) obligatePlainPositions(declared *shape, parts []arrayPart, where place) {
+	for index, part := range parts {
+		if part.spread != nil || index >= len(declared.members) {
+			return
+		}
+
+		prover.obligateParts(declared.members[index], part.value, where.at("["+strconv.Itoa(index)+"]", nil, false))
+	}
+}
+
 // obligatePlainAdded is obligatePlain for what a method puts into a list or a collection.
 func (prover *prover) obligatePlainAdded(element *shape, added value, where place) {
 	if isSpread(where.node) {
 		list := arrayShape(element)
-		prover.obligatePlain(list, prover.spreadOr(where.node, added), where)
+		if prover.analyzer.hidesAny(list, where.node) {
+			prover.obligateNoAny(list, where)
+		} else {
+			prover.obligatePlain(list, prover.spreadOr(where.node, added), where)
+		}
 
 		return
 	}
 
 	prover.obligateParts(element, added, where)
+	prover.obligateNoAny(element, where)
 }
 
 // partsSpread are the expressions whose elements an array literal takes.

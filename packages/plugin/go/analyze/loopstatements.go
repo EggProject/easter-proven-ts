@@ -157,6 +157,7 @@ func (prover *prover) executeForOf(statement *shimast.Node) {
 	prover.iterate(specification, iterable)
 	specification.iteration = func() bool {
 		prover.bindIteration(loop.Initializer, iterable, label)
+		prover.believeLoopKey(statement)
 		stopped := prover.executeStatement(loop.Statement)
 
 		if loop.Initializer.Kind == shimast.KindVariableDeclarationList {
@@ -348,6 +349,8 @@ func (prover *prover) forEachIteration(callback *shimast.Node, receiver value, l
 	if parameters := callback.Parameters(); len(parameters) == singleParameter {
 		prover.bindElementParameter(parameters[settings.FirstElement], receiver, label, forEachMethod)
 	}
+
+	prover.believeCallbackKey(callback)
 
 	body := callback.Body()
 	if body.Kind == shimast.KindBlock {

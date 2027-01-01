@@ -64,3 +64,14 @@ export function ofAnOptionalParameter(item: Item, prices?: readonly number[]): v
     item.price = -1;
   }
 }
+export function ofAnIndexSignature(item: Item, prices: { readonly [name: string]: number }): void {
+  if (prices["tea"] === undefined) {
+    item.price = -1;
+  }
+}
+export function ofObjectFromEntries(item: Item): void {
+  const prices = Object.fromEntries([["milk", 1]]);
+  if (prices["tea"] === undefined) {
+    item.price = -1;
+  }
+}

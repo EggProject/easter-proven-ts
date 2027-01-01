@@ -321,6 +321,7 @@ func (prover *prover) executeParts(statement *shimast.Node, why string) {
 			prover.implicitRun(statement)
 			prover.assignLoopTarget(statement.AsForInOrOfStatement(), iterable)
 		default:
+			prover.believeLoopKey(statement)
 			prover.executeUnknownPart(child, why)
 		}
 

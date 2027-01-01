@@ -47,6 +47,8 @@ func (prover *prover) assignMember(assigned *shimast.Node, given, stored value) 
 	before := prover.epoch
 	prover.nextOwnEpoch()
 	record(before)
+	prover.keepsParts(before, assigned, stored)
+	prover.writePart(assigned, stored)
 }
 
 // isDeleted reports whether a member is taken out of its object. TypeScript allows it only for one
@@ -709,6 +711,8 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 			optional:  false,
 			written:   receiver.array == nil,
 		}
+
+		prover.obligateStrongerPlaces(heldNamePrefix+arrayTypeName, callee.Expression(), []*shape{element}, where)
 
 		if prover.analyzer.hasConditions(element) {
 			prover.obligateAdded(element, receiver, arguments[index], where)

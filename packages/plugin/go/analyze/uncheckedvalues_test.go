@@ -15,3 +15,10 @@ func TestCallsOfAFunctionAsAValue(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "calls-of-a-function-as-a-value.txt")
 }
+
+// TestValuesThatTheCodeClaims verifies that a !, an assertion and a type argument prove nothing about a value,
+// and that a part which is known to be there stays known.
+func TestValuesThatTheCodeClaims(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "values-that-the-code-claims.txt")
+}

@@ -26,7 +26,9 @@ const (
 	// givenHelper and givenLaterHelper check what a call gives (checkGivenResult).
 	givenHelper      = "_given"
 	givenLaterHelper = "_givenLater"
-	patternHelper    = "_matches"
+	// givenEitherHelper checks a result that can be a promise or not.
+	givenEitherHelper = "_givenEither"
+	patternHelper     = "_matches"
 	// These check one place of a template literal type.
 	bigIntegerHelper = "_isBigInteger"
 	changeHelper     = "_changeCase"
@@ -127,7 +129,7 @@ func isSharedHelper(name string) bool {
 	class, isReader := strings.CutPrefix(name, readerPrefix)
 
 	return isReader && readersOfClasses()[class] != "" || slices.Contains([]string{
-		checkHelper, failureHelper, describeHelper, givenHelper, givenLaterHelper,
+		checkHelper, failureHelper, describeHelper, givenHelper, givenLaterHelper, givenEitherHelper,
 		isArrayHelper, hasOwnHelper, resolvedHelper, patternHelper,
 		standsAtHelper,
 		bigIntegerHelper, changeHelper, upperHelper, lowerHelper, readableHelper, applyHelper, newMapHelper,

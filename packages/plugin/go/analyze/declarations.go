@@ -49,8 +49,13 @@ func (prover *prover) declareVariable(declaration *shimast.Node) {
 	variable := declaration.AsVariableDeclaration()
 
 	initial := unknownValue()
-	if variable.Initializer != nil {
-		initial = prover.value(variable.Initializer)
+
+	switch {
+	case variable.Initializer != nil:
+		initial = prover.claimedPresent(variable.Initializer, prover.value(variable.Initializer))
+	case startsUndefined(declaration):
+		initial = absentValue()
+	default:
 	}
 
 	name := declaration.Name()
@@ -74,6 +79,12 @@ func (prover *prover) declareVariable(declaration *shimast.Node) {
 		prover.assignCaught(caught, initial)
 	default:
 	}
+}
+
+// startsUndefined reports whether a declaration gives its variable the value undefined: let price!: number. A
+// var keeps the value that it has.
+func startsUndefined(declaration *shimast.Node) bool {
+	return declaration.Parent.Flags&shimast.NodeFlagsLet != noFlags && !isLoop(declaration.Parent.Parent)
 }
 
 // bindVariable gives the variable of a declaration its first value.

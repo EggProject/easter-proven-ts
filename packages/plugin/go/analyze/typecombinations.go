@@ -58,6 +58,10 @@ func (analyzer *Analyzer) knownWhole(whole *shape) *shape {
 		resolved := unresolvedShape()
 		resolved.contractFree = analyzer.isContractFree(whole, map[*shape]bool{})
 
+		if whole.kind == shapeUnion {
+			resolved.either = whole.members
+		}
+
 		return resolved
 	}
 }

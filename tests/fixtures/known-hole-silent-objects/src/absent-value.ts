@@ -3,17 +3,6 @@ import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 interface Item {
   price: PositiveOrZeroNumber;
 }
-export function ofAnIndexSignature(item: Item, prices: { readonly [name: string]: number }): void {
-  if (prices["tea"] === undefined) {
-    item.price = -1;
-  }
-}
-export function ofObjectFromEntries(item: Item): void {
-  const prices = Object.fromEntries([["milk", 1]]);
-  if (prices["tea"] === undefined) {
-    item.price = -1;
-  }
-}
 export function ofSplitThroughThePattern(item: Item, text: string): void {
   const parts = /(a)?,/u[Symbol.split](text);
   if (parts.length > 2 && parts[1] === undefined) {

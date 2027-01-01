@@ -40,7 +40,8 @@ func indirectCallOf(node, callee, declaration *shimast.Node) *indirectCall {
 		return callOfObject(node, callee, function.name)
 	}
 
-	if function.owner == reflectNamespace && len(node.Arguments()) >= reflectArguments {
+	if function.owner == reflectNamespace &&
+		(len(node.Arguments()) >= reflectArguments || slices.ContainsFunc(node.Arguments(), isSpread)) {
 		return callOfReflect(node, function.name)
 	}
 
@@ -55,8 +56,13 @@ func callOfObject(node, callee *shimast.Node, name string) *indirectCall {
 		firstGiven: singleArgument, list: nil, makes: false, leaves: name == bindMethod,
 	}
 
-	if name == applyMethod {
+	switch {
+	case isSpread(passed.receiver):
+		// Nobody knows which element is this, so the first one can be an argument, too.
+		passed.firstGiven = settings.FirstElement
+	case name == applyMethod:
 		passed.firstGiven, passed.list = len(arguments), writtenAt(arguments, singleArgument)
+	default:
 	}
 
 	return passed
@@ -67,15 +73,19 @@ func callOfReflect(node *shimast.Node, name string) *indirectCall {
 	arguments := node.Arguments()
 	passed := &indirectCall{
 		node: node, function: arguments[settings.FirstElement], receiver: nil, firstGiven: len(arguments),
-		list: arguments[singleArgument], makes: true, leaves: false,
+		list: writtenAt(arguments, singleArgument), makes: true, leaves: false,
 	}
 
 	switch name {
 	case constructMethod:
 		return passed
 	case applyMethod:
-		passed.makes, passed.receiver = false, arguments[singleArgument]
+		passed.makes, passed.receiver = false, writtenAt(arguments, singleArgument)
 		passed.list = argumentAfter(arguments, singleArgument)
+
+		if isSpread(passed.receiver) {
+			passed.firstGiven, passed.list = singleArgument, nil
+		}
 
 		return passed
 	default:
@@ -136,6 +146,11 @@ type runFunction struct {
 
 // functionsRun are the functions that the value of an expression can be.
 func (analyzer *Analyzer) functionsRun(function *shimast.Node) []*shape {
+	if isSpread(function) {
+		// Nobody knows which element is the function.
+		return nil
+	}
+
 	if made := analyzer.madeFunction(skipOuter(function)); made != nil {
 		if functions := analyzer.calledFunctions(made); len(functions) > settings.EmptyLength {
 			return functions
@@ -286,9 +301,10 @@ func (prover *prover) obligateGiven(passed *indirectCall, function runFunction, 
 		prover.obligateShape(prover.askedAt(function, position), arguments[index], where)
 	}
 
-	if passed.leaves && passed.firstGiven < len(given) {
-		// The type of the new function has the parameters that are left without their conditions.
-		prover.obligateLeft(function, len(given)-passed.firstGiven,
+	if passed.leaves && (passed.firstGiven < len(given) || statedThis(function.signature) != nil) {
+		// The type of the new function has the parameters that are left without their conditions, also when
+		// only the one of this is taken away.
+		prover.obligateLeft(function, max(len(given)-passed.firstGiven, settings.FirstElement),
 			prover.passedPlace(passed, passed.node, passedArguments),
 			"what the function that "+nodeText(prover.file, passed.node)+" makes gets")
 	}

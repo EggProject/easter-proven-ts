@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
@@ -98,6 +99,10 @@ func (prover *prover) assignChosen(assigned *shimast.Node, given, stored value) 
 	symbol := prover.assignedSymbol(assigned)
 	if symbol == nil {
 		return
+	}
+
+	if isGivenRight(assigned) {
+		stored = prover.claimedPresent(assigned.Parent.AsBinaryExpression().Right, stored)
 	}
 
 	_, isMet := prover.declared[symbol]
@@ -369,6 +374,7 @@ func (prover *prover) operation(node *shimast.Node) value {
 	if !left.isScalar() || !right.isScalar() {
 		result := prover.opaqueOf(node, nodeText(prover.file, node))
 		prover.learnInstance(expression, left, result)
+		prover.believeFoundKey(expression, result)
 
 		return prover.withPresence(expression, left, right, result)
 	}
@@ -511,7 +517,7 @@ func (prover *prover) logicalOperand(node *shimast.Node) chosenOperand {
 	}
 
 	before := prover.branching()
-	right := prover.value(expression.Right)
+	right := prover.claimedPresent(expression.Right, prover.value(expression.Right))
 	after := prover.here()
 
 	prover.path = path
@@ -561,7 +567,7 @@ func rightRuns(expression *shimast.BinaryExpression, decided smt.Term) smt.Term 
 // does not follow. ran is the condition under which the right one ran.
 func (prover *prover) unknownOperand(node *shimast.Node, left, right value, ran smt.Term) value {
 	result := prover.chosen(node, left, right)
-	if !result.isScalar() {
+	if !result.isScalar() && !prover.saysPresent(node, result) {
 		return result
 	}
 
@@ -604,12 +610,12 @@ func (prover *prover) nullishOperand(node *shimast.Node) chosenOperand {
 
 	before := prover.branching()
 	prover.path = appendTerm(path, ran)
-	right := prover.value(expression.Right)
+	right := prover.claimedPresent(expression.Right, prover.value(expression.Right))
 	prover.joinPaths(ran, prover.here(), before)
 	prover.path = path
 
 	result := prover.chosen(node, left, right)
-	if result.isScalar() && (!left.isKnown() || left.mayBeAbsent()) {
+	if result.isScalar() && (!left.isKnown() || left.mayBeAbsent()) || prover.saysPresent(node, result) {
 		result = withAbsentOperand(result, unknownValue(), right, ran)
 	}
 
@@ -621,11 +627,11 @@ func (prover *prover) conditional(node *shimast.Node) value {
 	condition := prover.condition(expression.Condition)
 	start, path := prover.branching(), prover.path
 	prover.path = appendTerm(path, condition)
-	whenTrue := prover.value(expression.WhenTrue)
+	whenTrue := prover.claimedPresent(expression.WhenTrue, prover.value(expression.WhenTrue))
 	trueEnd := prover.here()
 	prover.startFrom(start)
 	prover.path = appendTerm(path, smt.Not(condition))
-	whenFalse := prover.value(expression.WhenFalse)
+	whenFalse := prover.claimedPresent(expression.WhenFalse, prover.value(expression.WhenFalse))
 
 	prover.joinPaths(condition, trueEnd, prover.here())
 	prover.path = path
@@ -636,7 +642,21 @@ func (prover *prover) conditional(node *shimast.Node) value {
 		return mergeValue(condition, whenTrue, whenFalse)
 	}
 
-	return prover.chosen(node, whenTrue, whenFalse)
+	result := prover.chosen(node, whenTrue, whenFalse)
+	if !prover.saysPresent(node, result) || !whenTrue.mayBeAbsent() && !whenFalse.mayBeAbsent() {
+		return result
+	}
+
+	return result.withAbsent(smt.IfThenElse(condition, absentTerm(whenTrue), absentTerm(whenFalse)))
+}
+
+// saysPresent reports whether the prover knows of a result only that its type leaves undefined and null
+// out.
+func (prover *prover) saysPresent(node *shimast.Node, result value) bool {
+	const unknownFlags = shimchecker.TypeFlagsAnyOrUnknown | shimchecker.TypeFlagsUndefined | shimchecker.TypeFlagsNull
+
+	return !result.isKnown() && !result.mayBeAbsent() &&
+		!hasPart(prover.analyzer.checker.GetTypeAtLocation(node), unknownFlags)
 }
 
 // calculation encodes the arithmetic and bitwise operators on two numbers.

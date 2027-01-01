@@ -3,6 +3,8 @@ package analyze
 import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // A function whose result has the type of its type parameter can give back only what it got of that type,
@@ -21,13 +23,33 @@ func (analyzer *Analyzer) givesOnlyArguments(declaration *shimast.Node) bool {
 	}
 
 	// A function that calls itself follows the rule when the rest of its body does.
+	started := len(analyzer.assumedGiving)
+	analyzer.assumedGiving = append(analyzer.assumedGiving, declaration)
 	analyzer.givingArguments[declaration] = true
 
 	body := analyzer.bodyBehind(declaration)
 	gives := body != nil && !analyzer.leavesItsTypes(body)
-	analyzer.givingArguments[declaration] = gives
+
+	if !gives {
+		analyzer.dropAssumed(started)
+	}
+
+	if started == settings.FirstElement {
+		analyzer.assumedGiving = nil
+	}
 
 	return gives
+}
+
+// dropAssumed remembers that the function whose walk started there breaks the rule. The answers for the
+// functions behind it can rest on the assumption that it does not, so they go.
+func (analyzer *Analyzer) dropAssumed(started int) {
+	for _, assumed := range analyzer.assumedGiving[started:] {
+		delete(analyzer.givingArguments, assumed)
+	}
+
+	analyzer.givingArguments[analyzer.assumedGiving[started]] = false
+	analyzer.assumedGiving = analyzer.assumedGiving[:started]
 }
 
 // isComparedSignature reports whether a declaration of the project is a part of a type, so that each

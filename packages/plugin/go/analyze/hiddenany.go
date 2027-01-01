@@ -42,24 +42,44 @@ func (search *anySearch) inExpression(declared *shape, stored *shimast.Node) boo
 	stored = skipOuter(stored)
 
 	switch stored.Kind {
+	case shimast.KindSpreadElement:
+		// A spread argument goes to a rest parameter, whose type is that of all arguments.
+		inner = onlyMember(inner, shapeArray)
+
+		return inner.kind == shapeArray && search.inSpreadList(inner.element(), stored)
 	case shimast.KindNewExpression:
 		// An empty Map or Set without type arguments has the type Map<any, any>, and holds nothing.
 		return len(stored.Arguments()) > settings.EmptyLength && search.inValue(inner, stored)
 	case shimast.KindObjectLiteralExpression:
-		inner = onlyMember(inner, shapeObject)
-
-		return slices.ContainsFunc(stored.Properties(), func(property *shimast.Node) bool {
-			return search.inProperty(inner, property)
-		})
+		return search.inObject(onlyMember(inner, shapeObject), stored)
 	case shimast.KindArrayLiteralExpression:
-		inner = onlyMember(inner, shapeArray)
-
-		return inner.kind == shapeArray && slices.ContainsFunc(stored.Elements(), func(element *shimast.Node) bool {
-			return !isSpread(element) && search.inExpression(inner.element(), element)
-		})
+		return search.inList(onlyMember(inner, shapeArray), stored)
 	default:
 		return search.inValue(inner, stored)
 	}
+}
+
+// inObject looks into the parts of an object literal.
+func (search *anySearch) inObject(declared *shape, literal *shimast.Node) bool {
+	for position, property := range literal.Properties() {
+		if search.inProperty(declared, property) || property.Kind == shimast.KindSpreadAssignment &&
+			search.inSpreadObject(declared, property, literal.Properties()[position+singleMember:]) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// inList looks into the elements of an array literal.
+func (search *anySearch) inList(declared *shape, literal *shimast.Node) bool {
+	return declared.kind == shapeArray && slices.ContainsFunc(literal.Elements(), func(element *shimast.Node) bool {
+		if isSpread(element) {
+			return search.inSpreadList(declared.element(), element)
+		}
+
+		return search.inExpression(declared.element(), element)
+	})
 }
 
 // inValue looks into the type of an expression. One that is any itself has a mark.
@@ -84,6 +104,79 @@ func (search *anySearch) inProperty(declared *shape, property *shimast.Node) boo
 	default:
 		return false
 	}
+}
+
+// inSpreadList looks into what a spread element adds to a list. The list does not have the mark of it.
+func (search *anySearch) inSpreadList(element *shape, spread *shimast.Node) bool {
+	given := search.analyzer.checker.GetTypeAtLocation(skipOuter(spread.Expression()))
+	if given == nil {
+		return false
+	}
+
+	if isUntyped(given) {
+		return search.inType(element, given)
+	}
+
+	return slices.ContainsFunc(typeParts(given), func(part *shimchecker.Type) bool {
+		return search.inElements(element, part)
+	})
+}
+
+// inElements looks into what a list, a Set or another object that can be walked gives.
+func (search *anySearch) inElements(element *shape, given *shimchecker.Type) bool {
+	if added := search.analyzer.checker.GetNumberIndexType(given); added != nil {
+		return search.inType(element, added)
+	}
+
+	arguments := search.analyzer.typeArguments(given)
+	if len(arguments) == settings.EmptyLength || given.Symbol() == nil {
+		return false
+	}
+
+	isWalked := isReadAsList(given.Symbol().Name()) || givesElements(given.Symbol().Name()) ||
+		isStandardType(given, setTypeName) || isStandardType(given, readonlySetTypeName)
+
+	return isWalked && search.inType(element, arguments[settings.FirstElement])
+}
+
+// inSpreadObject looks into the fields that a spread object adds to a literal, and that no later part of
+// the literal writes over.
+func (search *anySearch) inSpreadObject(declared *shape, spread *shimast.Node, later []*shimast.Node) bool {
+	given := search.analyzer.checker.GetTypeAtLocation(skipOuter(spread.Expression()))
+	if given == nil || declared.kind != shapeObject {
+		return false
+	}
+
+	added := *declared
+	added.fields = slices.DeleteFunc(slices.Clone(declared.fields), func(one *field) bool {
+		return slices.ContainsFunc(later, func(property *shimast.Node) bool {
+			return search.writes(property, one.name)
+		})
+	})
+
+	if isUntyped(given) {
+		return slices.ContainsFunc(added.fields, func(one *field) bool { return search.inType(one.shape, given) })
+	}
+
+	return slices.ContainsFunc(typeParts(given), func(part *shimchecker.Type) bool {
+		return added.indexed != nil && search.inIndexed(added.indexed, part) || search.inFields(&added, part)
+	})
+}
+
+// writes reports whether a part of an object literal always writes a field.
+func (search *anySearch) writes(property *shimast.Node, name string) bool {
+	if property.Kind != shimast.KindSpreadAssignment {
+		return nameOfMember(property) == name
+	}
+
+	given := search.analyzer.checker.GetTypeAtLocation(property.Expression())
+	if given == nil || isUntyped(given) {
+		return false
+	}
+
+	written := search.analyzer.checker.GetPropertyOfType(given, name)
+
+	return written != nil && written.Flags()&shimast.SymbolFlagsOptional == noFlags
 }
 
 // inType reports whether a type has any where a shape asks for something.
@@ -115,7 +208,7 @@ func (analyzer *Analyzer) asksForType(current *shape, place *shimast.Node) bool 
 	switch {
 	case current.kind == shapeNonNullish && analyzer.isLibraryArgument(place):
 		return false
-	case current.kind != shapeAnything || current.indexed != nil || current.promised != nil:
+	case current.kind != shapeAnything || current.indexed != nil || current.promised != nil || current.walked != nil:
 		return true
 	case !current.unresolved || current.written == nil:
 		return false
@@ -136,7 +229,10 @@ func (search *anySearch) inPart(declared *shape, given *shimchecker.Type) bool {
 
 	switch {
 	case declared.promised != nil:
-		return isStandardType(given, promiseTypeName) && search.inArguments([]*shape{declared.promised}, arguments)
+		return (isStandardType(given, promiseTypeName) || isStandardType(given, promiseLikeName)) &&
+			search.inArguments([]*shape{declared.promised}, arguments)
+	case declared.walked != nil:
+		return search.inElements(declared.walked, given)
 	case isStandardType(given, promiseTypeName):
 		// A function that gives back a promise is compared by what the promise gives.
 		return search.inArguments([]*shape{declared}, arguments)
@@ -152,9 +248,7 @@ func (search *anySearch) inMembers(
 ) bool {
 	switch declared.kind {
 	case shapeArray:
-		element := search.analyzer.checker.GetNumberIndexType(given)
-
-		return element != nil && search.inType(declared.element(), element)
+		return search.inElements(declared.element(), given)
 	case shapeTuple, shapeMap, shapeSet:
 		return search.inArguments(declared.members, arguments)
 	case shapeObject:
@@ -277,24 +371,63 @@ func (prover *prover) obligateStatedType(call *shimast.Node) {
 		return
 	}
 
+	declaration := prover.analyzer.checker.GetResolvedSignature(call).Declaration()
+	function := standardFunctionOf(declaration)
+
 	declared := prover.analyzer.shapeOf(stated[settings.FirstElement])
 
-	function := standardFunctionOf(prover.analyzer.checker.GetResolvedSignature(call).Declaration())
-
-	switch {
-	case function.name == resolveMethod, call.Kind == shimast.KindNewExpression && function.owner == arrayConstructor:
-	case function.name == fromMethod:
+	switch isNew := call.Kind == shimast.KindNewExpression; {
+	case function.name == fromMethod, takesIterable(declaration):
 		declared = arrayShape(declared)
-	default:
+	case function.owner != promiseConstructor && (!isNew || function.owner != arrayConstructor):
 		return
+	default:
 	}
 
+	prover.obligateStatedArguments(call, declared)
+}
+
+// obligateStatedArguments is obligateStatedType for the arguments of a call.
+func (prover *prover) obligateStatedArguments(call *shimast.Node, declared *shape) {
 	for index, argument := range call.Arguments() {
-		prover.obligateNoAny(
-			declared,
-			prover.storedPlace(argument, "argument "+strconv.Itoa(index+singleArgument), call),
-		)
+		where := prover.storedPlace(argument, "argument "+strconv.Itoa(index+singleArgument), call)
+
+		if prover.analyzer.copiesAny(declared, argument) {
+			prover.obligateUnknown(declared, where, where.target.what("")+partsUncheckedReason)
+		} else {
+			prover.obligateNoAny(declared, where)
+		}
 	}
+}
+
+// copiesAny reports whether Array.from gets an array literal that has an element which is any. It gives back a
+// new list, so that no other place gets the element itself.
+func (analyzer *Analyzer) copiesAny(declared *shape, argument *shimast.Node) bool {
+	list, copying := skipOuter(argument), analyzer.checker.GetResolvedSignature(argument.Parent)
+	if standardFunctionOf(copying.Declaration()).name != fromMethod {
+		return false
+	}
+
+	return declared.kind == shapeArray && analyzer.asksForType(declared.element(), list) &&
+		list.Kind == shimast.KindArrayLiteralExpression &&
+		slices.ContainsFunc(list.Elements(), func(element *shimast.Node) bool {
+			return !isSpread(element) &&
+				analyzer.checker.GetTypeAtLocation(element).Flags()&shimchecker.TypeFlagsAny != noFlags
+		})
+}
+
+// takesIterable reports whether a function of the library takes an iterable of what its type argument says, as
+// one of the two declarations of Promise.all does.
+func takesIterable(declaration *shimast.Node) bool {
+	parameters := declaration.Parameters()
+	if len(parameters) == settings.EmptyLength || parameters[settings.FirstElement].Type() == nil {
+		return false
+	}
+
+	written := parameters[settings.FirstElement].Type()
+
+	return written.Kind == shimast.KindTypeReference && isReadAsList(referencedName(written).Text()) &&
+		len(declaration.TypeParameters()) == singleArgument
 }
 
 // obligateGivenAny records that a function which a call runs gets the types that it states, where the
