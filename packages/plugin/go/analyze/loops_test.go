@@ -247,11 +247,12 @@ export function f(values: readonly number[]): PositiveOrZeroNumber {
 }
 
 // TestADoubtfulRunAsksLittle verifies that the iterations behind one that breaks the obligation in
-// doubt are no more questions: a value that is not known makes all of them doubtful.
+// doubt are no more questions: a value that is not known makes all of them doubtful. Six of its 23
+// questions are asked twice, because the one without sums is no proof.
 func TestADoubtfulRunAsksLittle(test *testing.T) {
 	test.Parallel()
 
-	const queriesInDoubt = 23
+	const queriesInDoubt = 29
 
 	recorded := recordedAnalysis(test, `
 export function f(list: PositiveOrZeroNumber[], numbers: number[]): void {
