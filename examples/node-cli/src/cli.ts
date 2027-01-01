@@ -40,7 +40,7 @@ try {
   console.log(await describeLine());
 } catch (error) {
   if (!(error instanceof RangeError)) {
-    throw error instanceof Error ? error : new Error("unexpected value", { cause: error });
+    throw Error.isError(error) ? error : new Error("unexpected value", { cause: error });
   }
   console.error(error.message);
   process.exitCode = 1;
