@@ -331,13 +331,14 @@ func (prover *prover) isAboutState(current smt.Term, about *loop) bool {
 // replacements. z3 checks the conjunction of the remaining candidates, and
 // every candidate its counterexample makes false is dropped, until the
 // conjunction is proven. When a counterexample makes none false, or z3
-// answers unknown, each remaining candidate is checked alone.
+// answers unknown, each half of the remaining candidates is checked on its own,
+// down to a single one: what is proven alone is never lost.
 func (prover *prover) partHolding(part *independentPart, replacements map[string]smt.Term) []candidate {
 	remaining := part.candidates
-	for len(remaining) > settings.EmptyLength {
+	for len(remaining) > settings.EmptyLength && !prover.hasGivenUp() {
 		falsified, decided := prover.falsified(part.known, part.path, remaining, replacements)
 		if !decided {
-			return prover.eachHolding(part.known, part.path, remaining, replacements)
+			return prover.halvesHolding(part, remaining, replacements)
 		}
 
 		if len(falsified) == settings.EmptyLength {
@@ -348,6 +349,43 @@ func (prover *prover) partHolding(part *independentPart, replacements map[string
 	}
 
 	return nil
+}
+
+// hasGivenUp reports whether the search for more candidates has met so many questions without an
+// answer that it ends: the candidates that are still open are dropped.
+func (prover *prover) hasGivenUp() bool {
+	return prover.strong && prover.unanswered > settings.MaximumUndecidedCandidates
+}
+
+// halvesHolding checks each half of candidates that z3 does not decide together.
+func (prover *prover) halvesHolding(
+	part *independentPart, candidates []candidate, replacements map[string]smt.Term,
+) []candidate {
+	prover.unanswered++
+
+	if len(candidates) == singleArgument {
+		return nil
+	}
+
+	var holding []candidate
+
+	for half := range slices.Chunk(candidates, (len(candidates)+singleArgument)/settings.Halves) {
+		holding = append(holding, prover.partHolding(&independentPart{
+			known: part.known, path: part.path, candidates: half,
+		}, replacements)...)
+	}
+
+	return holding
+}
+
+// invariantLimit is the limit of the steps for a question about candidates. The search for more
+// of them has the lower one: it asks again for the halves of what stays undecided.
+func (prover *prover) invariantLimit() uint64 {
+	if prover.strong {
+		return settings.StrongerInvariantLimit
+	}
+
+	return settings.InvariantLimit
 }
 
 // falsified asks z3 for the conjunction of the candidates and returns the
@@ -372,7 +410,7 @@ func (prover *prover) falsified(
 
 	result, solveError := prover.decide(&question{
 		replacements: nil, known: known, path: path, observe: observed, goal: goal, shown: goal,
-		limit: settings.InvariantLimit,
+		limit: prover.invariantLimit(),
 	})
 	if solveError != nil || result.Status == smt.Unknown {
 		return nil, false
@@ -396,24 +434,6 @@ func falseIn(model []smt.Value, candidates []candidate) []candidate {
 	}
 
 	return dropped
-}
-
-// eachHolding checks each candidate alone.
-func (prover *prover) eachHolding(
-	known []int,
-	path []smt.Term,
-	candidates []candidate,
-	replacements map[string]smt.Term,
-) []candidate {
-	var holding []candidate
-
-	for index := range candidates {
-		if prover.proves(known, path, smt.Substitute(candidates[index].term, replacements)) {
-			holding = append(holding, candidates[index])
-		}
-	}
-
-	return holding
 }
 
 // consecutive are the candidates that hold at the end of the body when all

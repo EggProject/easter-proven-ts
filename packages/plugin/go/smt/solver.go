@@ -196,7 +196,7 @@ func (solver *Solver) Script(query *Query) string {
 func (solver *Solver) Check(query *Query) (Result, error) {
 	if simpler := withoutTexts(query); simpler != nil {
 		result, checkError := solver.ask(&simpler.query)
-		if checkError != nil || result.Status == Proved || simpler.isSame && result.Status == Disproved {
+		if checkError != nil || result.Status != Disproved || simpler.isSame {
 			return result, checkError
 		}
 	}

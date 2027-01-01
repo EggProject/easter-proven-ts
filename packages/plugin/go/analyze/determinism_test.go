@@ -108,10 +108,16 @@ const queryLogSuffix = ".smt2"
 func recordingSolver(test *testing.T) *smt.Solver {
 	test.Helper()
 
-	solverPath := testenvironment.Z3(test)
+	return wrappedSolver(test, shellQuoted(testenvironment.Z3(test))+` "$@"`)
+}
+
+// wrappedSolver returns a solver that gives every query to a shell command, and appends it to the
+// file at its path plus queryLogSuffix.
+func wrappedSolver(test *testing.T, command string) *smt.Solver {
+	test.Helper()
+
 	wrapper := filepath.Join(test.TempDir(), "z3")
-	log, solver := shellQuoted(wrapper+queryLogSuffix), shellQuoted(solverPath)
-	script := "#!/bin/sh\ntee -a " + log + " | " + solver + ` "$@"` + "\n"
+	script := "#!/bin/sh\ntee -a " + shellQuoted(wrapper+queryLogSuffix) + " | " + command + "\n"
 
 	// The wrapper is a shell script the solver runs, so it must be executable.
 	//nolint:gosec // the wrapper is a test executable in a temporary directory of the test
@@ -123,7 +129,6 @@ func recordingSolver(test *testing.T) *smt.Solver {
 	return &smt.Solver{Path: wrapper, Rlimit: settings.ResourceLimit}
 }
 
-// shellQuoted quotes text as one word of a POSIX shell command.
 func shellQuoted(text string) string {
 	// A single quote ends the quoted word, adds an escaped quote and opens the next.
 	const singleQuote, escapedSingleQuote = "'", `'\''`

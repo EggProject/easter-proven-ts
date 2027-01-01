@@ -55,6 +55,14 @@ const (
 	// The most is 22,000,000. None of these questions of the fixtures stays undecided, so a
 	// lower limit would save nothing there and could lose the proof of a larger loop.
 	InvariantLimit = 70_000_000
+	// StrongerInvariantLimit is for the same question in the search for more candidates. The
+	// most that a proof of tests/fixtures/loops-proven needs is 24,700,000, and with a limit of
+	// 20,000,000 two of them are lost.
+	StrongerInvariantLimit = 35_000_000
+	// MaximumUndecidedCandidates is how many of these questions of one function can stay
+	// undecided before the search gives up. Each costs the whole limit, and loops in each other
+	// ask them again in every round. The fixtures need three.
+	MaximumUndecidedCandidates = 4
 	// SpacerLimit is for the search of Spacer for an invariant. The most is 49,900,000. A
 	// search that stays undecided, as some of the fixtures do, uses all of the limit, so it is
 	// as low as LargestShareOfLimit allows.

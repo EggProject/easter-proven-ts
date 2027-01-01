@@ -1,8 +1,12 @@
 package analyze_test
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // loopsAndJumpsWrongly are programs of TestLoopsAndJumps that give a wrong value.
@@ -261,4 +265,28 @@ export function f(list: PositiveOrZeroNumber[], numbers: number[]): void {
 `)
 	expectMessages(test, recorded.messages, unprovenCode, violatedCode)
 	expectQueries(test, recorded.queries, queriesInDoubt)
+}
+
+// TestTheSearchForMoreGivesUp verifies that the search for more candidates of a loop ends after
+// some questions without an answer: each of them costs all of its steps, and loops in each other
+// ask them again in every round.
+func TestTheSearchForMoreGivesUp(test *testing.T) {
+	test.Parallel()
+
+	solver := wrappedSolver(test, "{ cat > /dev/null; echo unknown; }")
+	analyzeWithSolver(test, `
+export function f(values: readonly number[]): PositiveOrZeroNumber {
+  let low = 0; let high = 1;
+  for (let outer = 0; outer < values.length; outer += 1) {
+    for (let inner = 0; inner < 3; inner += 1) { low = low + 1; high = high + 1; }
+  }
+  return high - low - 1;
+}
+`, solver)
+
+	limit := fmt.Sprintf("(set-option :rlimit %d)", settings.StrongerInvariantLimit)
+	asked := slices.DeleteFunc(recordedQueries(test, solver), func(query string) bool {
+		return !strings.Contains(query, limit)
+	})
+	expectQueries(test, asked, settings.MaximumUndecidedCandidates+singleRow)
 }

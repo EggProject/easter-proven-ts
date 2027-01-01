@@ -104,6 +104,7 @@ type prover struct {
 	unrolling          int
 	iterations         int
 	guarding           int
+	unanswered         int
 	cutKnown           bool
 	cutPossible        bool
 	past               bool
@@ -172,6 +173,7 @@ func (analyzer *Analyzer) newProver(
 		code: nil, attempts: map[attempt]*prover{}, unrolling: settings.EmptyLength, iterations: settings.EmptyLength,
 		cut: nil, cutKnown: false, cutPossible: false, runs: nil, marks: settings.EmptyLength,
 		hasSeveralLoops: false, strong: false, exactly: false, unrolledPosition: notUnrolling,
+		unanswered: settings.EmptyLength,
 	}
 	prover.expressions = prover.expressionEvaluators()
 	prover.statements = prover.statementExecutors()
