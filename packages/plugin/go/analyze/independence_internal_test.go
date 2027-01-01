@@ -35,9 +35,17 @@ func TestIndependentParts(test *testing.T) {
 		aboutEnd   = smt.Compare(settings.GreaterOrEqual, end, limit)
 		never      = smt.BooleanLiteral(false)
 
-		ofCounter       = candidate{term: smt.Compare(settings.LessOrEqual, counter, limit), text: "counter"}
-		ofText          = candidate{term: smt.Not(smt.Equal(text, empty)), text: "text"}
-		ofCounterAndEnd = candidate{term: smt.Compare(settings.LessOrEqual, counter, end), text: "counter and end"}
+		ofCounter = candidate{
+			element: nil,
+			term:    smt.Compare(settings.LessOrEqual, counter, limit),
+			text:    "counter",
+		}
+		ofText          = candidate{element: nil, term: smt.Not(smt.Equal(text, empty)), text: "text"}
+		ofCounterAndEnd = candidate{
+			element: nil,
+			term:    smt.Compare(settings.LessOrEqual, counter, end),
+			text:    "counter and end",
+		}
 	)
 
 	var known prover

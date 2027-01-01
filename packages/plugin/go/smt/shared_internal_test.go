@@ -255,7 +255,7 @@ func scriptOfPaths(paths int) string {
 		query.Hypotheses = append(query.Hypotheses, apply(Boolean, "=>", before, Variable("path"+number, Boolean)))
 	}
 
-	return (&Solver{Path: "", Rlimit: settings.TestResourceLimit, open: nil}).Script(&query)
+	return (&Solver{Path: "", Rlimit: settings.TestResourceLimit, open: nil, answers: nil}).Script(&query)
 }
 
 // TestAScriptGrowsWithItsPaths verifies that a condition of many assertions is written

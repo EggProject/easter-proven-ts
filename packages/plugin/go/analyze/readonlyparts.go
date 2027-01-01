@@ -52,7 +52,14 @@ func (run codeRun) joined(other codeRun) codeRun {
 // startsRun starts a new epoch after code that ran since another one.
 func (prover *prover) startsRun(before int, run codeRun) {
 	prover.nextEpoch()
-	prover.changes[prover.epoch] = &epochChange{write: nil, list: nil, joined: nil, run: &run, before: before}
+	prover.changes[prover.epoch] = &epochChange{
+		carried: nil,
+		write:   nil,
+		list:    nil,
+		joined:  nil,
+		run:     &run,
+		before:  before,
+	}
 }
 
 // runsElsewhere starts a new epoch after code of other functions.
@@ -103,14 +110,20 @@ func (prover *prover) outlasts(object *objectValue, name string, run codeRun) bo
 		return true
 	}
 
+	return object.keepsField(name, run) && !object.identity.isLoose() && !prover.analyzer.writesName(name)
+}
+
+// keepsField reports whether the type of an object shows that code does not write a field of it,
+// when nothing in the project writes one with that name.
+func (object *objectValue) keepsField(name string, run codeRun) bool {
 	if object.shape == nil {
-		return false
+		// A literal without a type has only the fields that are written in it.
+		return run.isSeen && isPlainLiteral(object)
 	}
 
 	declared, found := object.shape.field(name)
 
-	return found && (run.isSeen || declared.readonly && declared.private) && !object.identity.isLoose() &&
-		!prover.analyzer.writesName(name)
+	return found && (run.isSeen || declared.readonly && declared.private)
 }
 
 // writesName reports whether the project writes a field with a name after its object was made.

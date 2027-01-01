@@ -78,7 +78,7 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 
 		if !confirmed {
 			unproven(
-				"the proof depends on values the prover does not analyse: "+strings.Join(descriptions(unknown), ", "),
+				doubted(unknown),
 				renderModel(result.Model, current.shows),
 				suggestionForUnanalysed(current),
 			)

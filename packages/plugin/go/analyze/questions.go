@@ -23,15 +23,13 @@ type question struct {
 	limit uint64
 }
 
-// decide asks z3 first with the hypotheses that the question depends on, and without
-// the facts of the unrolled iterations. Those describe only what the iterations read,
-// so a proof seldom needs them, and they are up to settings.MaximumUnrolledIterations
-// copies of the facts of each loop. What proves the goal from a part of the hypotheses
-// proves it from all of them. Only a proof counts: every other answer comes from the
-// whole question, because what is left out can still show that no run gets here.
+// decide asks z3 first with the hypotheses that the question depends on. What proves the goal
+// from a part of the hypotheses proves it from all of them. Only a proof counts: every other
+// answer comes from the whole question, because what is left out can still show that no run
+// gets here.
 func (prover *prover) decide(asked *question) (smt.Result, error) {
 	narrower := *asked
-	narrower.known = prover.connectedTo(asked.terms(), prover.withoutUnrolled(asked.known), asked.replacements)
+	narrower.known = prover.connectedTo(asked.terms(), asked.known, asked.replacements)
 	// Without a counterexample there is nothing to observe.
 	narrower.observe = nil
 
@@ -60,16 +58,6 @@ func (prover *prover) connectedTo(terms []smt.Term, positions []int, replacement
 	}
 
 	return connected
-}
-
-// withoutUnrolled are the positions of the hypotheses that no unrolled iteration
-// made.
-func (prover *prover) withoutUnrolled(positions []int) []int {
-	return slices.DeleteFunc(slices.Clone(positions), func(position int) bool {
-		return slices.ContainsFunc(prover.loops, func(current *loop) bool {
-			return position >= current.unrolledHypotheses.start && position < current.unrolledHypotheses.end
-		})
-	})
 }
 
 // decideWithAll asks z3 without the definitions first, which cost it many steps. Only
@@ -196,9 +184,14 @@ func (prover *prover) allPositions() []int { return positionsBefore(len(prover.h
 
 // positionsBefore are the positions of the hypotheses before end.
 func positionsBefore(end int) []int {
-	positions := make([]int, end)
+	return positionsBetween(settings.EmptyLength, end)
+}
+
+// positionsBetween are some positions of hypotheses, one after the other.
+func positionsBetween(start, count int) []int {
+	positions := make([]int, count)
 	for index := range positions {
-		positions[index] = index
+		positions[index] = start + index
 	}
 
 	return positions

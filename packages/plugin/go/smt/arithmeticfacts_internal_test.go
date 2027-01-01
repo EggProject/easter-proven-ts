@@ -73,7 +73,7 @@ func TestFactsHoldForDoubles(test *testing.T) {
 		}
 	}
 
-	solver := Solver{Path: testenvironment.Z3(test), Rlimit: settings.TestResourceLimit, open: nil}
+	solver := Solver{Path: testenvironment.Z3(test), Rlimit: settings.TestResourceLimit, open: nil, answers: nil}
 
 	result, checkError := solver.Check(&Query{
 		Declarations: nil, Hypotheses: nil, Goal: And(facts...), Observe: nil,
@@ -106,7 +106,7 @@ func TestEveryProductHasOneConstant(test *testing.T) {
 		sum = Arithmetic("+", sum, total)
 	}
 
-	solver := Solver{Path: "", Rlimit: settings.TestResourceLimit, open: nil}
+	solver := Solver{Path: "", Rlimit: settings.TestResourceLimit, open: nil, answers: nil}
 	script := solver.Script(&Query{
 		Declarations: []Declaration{{Name: price.Text, Sort: Float}, {Name: count.Text, Sort: Float}},
 		Hypotheses:   []Term{Equal(squared, price)},
@@ -134,7 +134,7 @@ func TestAPriceWithADiscountIsCheap(test *testing.T) {
 
 	price, discount := Variable("price", Float), Variable("discount", Float)
 	factor := Arithmetic("-", Number(largestShrinkingFactor), Arithmetic("/", discount, Number(percent)))
-	solver := Solver{Path: testenvironment.Z3(test), Rlimit: limit, open: nil}
+	solver := Solver{Path: testenvironment.Z3(test), Rlimit: limit, open: nil, answers: nil}
 
 	result, checkError := solver.Check(&Query{
 		Declarations: []Declaration{{Name: price.Text, Sort: Float}, {Name: discount.Text, Sort: Float}},
@@ -168,7 +168,7 @@ func TestTheDistanceOfIntegersIsCheap(test *testing.T) {
 		Compare(settings.GreaterThan, first, second),
 		Arithmetic(settings.Subtraction, first, second), Arithmetic(settings.Subtraction, second, first),
 	)
-	solver := Solver{Path: testenvironment.Z3(test), Rlimit: limit, open: nil}
+	solver := Solver{Path: testenvironment.Z3(test), Rlimit: limit, open: nil, answers: nil}
 
 	result, checkError := solver.Check(&Query{
 		Declarations: []Declaration{{Name: first.Text, Sort: Float}, {Name: second.Text, Sort: Float}},

@@ -46,7 +46,7 @@ func (prover *prover) freshValue(declared *shape, label string, node *shimast.No
 // freshPresent is freshValue for a type that is no union with undefined.
 func (prover *prover) freshPresent(declared *shape, label string, node *shimast.Node) (value, []smt.Term) {
 	if declared.kind == shapeAnything && declared.indexed != nil {
-		return objectOf(shapedObject(declared, label)), nil
+		return objectOf(prover.metObject(declared, label)), nil
 	}
 
 	switch declared.kind {
@@ -58,7 +58,7 @@ func (prover *prover) freshPresent(declared *shape, label string, node *shimast.
 
 		return scalarValue(term), []smt.Term{smt.ApplyPredicate(declared.contract.Predicate, term)}
 	case shapeObject:
-		return objectOf(shapedObject(declared, label)), nil
+		return objectOf(prover.metObject(declared, label)), nil
 	case shapeArray:
 		return arrayOf(prover.shapedArray(declared, label)), nil
 	default:
@@ -336,6 +336,8 @@ func (prover *prover) shapedField(
 	} else {
 		object.remember(name, fieldValue, prover.epoch)
 	}
+
+	prover.compareField(object, name, fieldValue)
 
 	return fieldValue
 }

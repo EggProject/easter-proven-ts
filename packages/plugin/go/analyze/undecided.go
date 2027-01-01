@@ -1,8 +1,6 @@
 package analyze
 
 import (
-	"strconv"
-
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
@@ -57,34 +55,33 @@ func (prover *prover) undecidedArray(known *arrayHandle, label, reason string) *
 func (prover *prover) undecidedParts(known *arraySnapshot, array, reason string) *arraySnapshot {
 	length := array + lengthSuffix + reason
 
-	return &arraySnapshot{
-		length: prover.equalUnknown(scalarValue(known.length), length, length).term,
-		element: func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
+	return arbitrarySnapshot(
+		prover.equalUnknown(scalarValue(known.length), length, length).term,
+		func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
 			element, facts := prover.elementOf(known, node, label, exists)
 
 			return prover.undecided(element, label, reason), facts
 		},
-		at: func(position int) (value, []smt.Term, bool) {
-			element, facts, isPlaced := known.placed(position)
+		func(index elementIndex) (value, []smt.Term, bool) {
+			element, facts, isPlaced := known.placed(index)
 			if !isPlaced {
 				return unknownValue(), nil, false
 			}
 
-			return prover.undecided(element, array+"["+strconv.Itoa(position)+"]", reason), facts, true
+			return prover.undecided(element, array+"["+index.text+"]", reason), facts, true
 		},
-		indexed: map[int]value{}, parts: nil, taken: nil, quantified: nil, instantiating: false,
-		read: nil, literal: false,
-	}
+	)
 }
 
 // placed is the element at a position of which more is known than of an arbitrary element, and false
 // for any other position.
-func (snapshot *arraySnapshot) placed(position int) (value, []smt.Term, bool) {
+func (snapshot *arraySnapshot) placed(index elementIndex) (value, []smt.Term, bool) {
 	switch {
-	case snapshot.literal && position < len(snapshot.parts) && !hasSpread(snapshot.parts[:position+singleArgument]):
-		return snapshot.parts[position].value, nil, true
+	case snapshot.literal && index.isLiteral && index.position < len(snapshot.parts) &&
+		!hasSpread(snapshot.parts[:index.position+singleArgument]):
+		return snapshot.parts[index.position].value, nil, true
 	case snapshot.at != nil:
-		return snapshot.at(position)
+		return snapshot.at(index)
 	default:
 		return unknownValue(), nil, false
 	}

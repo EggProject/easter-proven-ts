@@ -116,51 +116,106 @@ func mentionsAny(current smt.Term, names map[string]bool) bool {
 
 // loopDecision is what deciding an obligation that depends on loops tried.
 type loopDecision struct {
-	unrolled string
-	spacer   []string
+	// doubt is why a run that breaks the obligation may not be real, and candidate shows it.
+	doubt     string
+	candidate string
+	spacer    []string
+	unrolled  int
 }
 
-// decideAfterLoops decides an obligation that the invariants Houdini found
-// do not prove: bounded unrolling of a single loop looks for a real
-// counterexample; Spacer searches an invariant over the boolean abstraction of
-// the candidates of each loop it depends on; otherwise it is CP200 with what was
-// tried. Unrolling comes first, because it costs z3 less, and a counterexample
-// it finds leaves nothing to search an invariant for.
+// loopOutcome is what was found about an obligation that depends on loops.
+type loopOutcome int
+
+const (
+	nothingFound loopOutcome = iota
+	isProvenAfterLoops
+	isDisproved
+	isDoubtful
+)
+
+// decideAfterLoops decides an obligation that the invariants Houdini found do not prove. A
+// counterexample is the one of a run that the program can have. Otherwise it is CP200 with what
+// was tried.
 func (analyzer *Analyzer) decideAfterLoops(prover *prover, current *obligation, loops []*loop, candidate string) {
-	tried := loopDecision{spacer: nil, unrolled: ""}
-
-	tried.unrolled = "bounded unrolling is used only for an obligation that depends on one loop"
-	if len(loops) == singleArgument {
-		counterexample := prover.loopCounterexample(loops[settings.FirstElement], current, &tried)
-		if counterexample != "" {
-			analyzer.reportLoopCounterexample(prover, current, counterexample)
-
-			return
-		}
-	}
-
-	for _, dependent := range slices.Backward(loops) {
-		answer := prover.spacer(dependent, current)
-		if answer == "" {
-			analyzer.proved++
-
-			return
-		}
-
-		tried.spacer = append(tried.spacer, answer)
-	}
-
-	analyzer.reportUnproven(prover.file, current.node, &diagnostic.UnprovenReport{
+	tried := loopDecision{doubt: "", candidate: candidate, spacer: nil, unrolled: settings.FirstUnrolledIterations}
+	report := diagnostic.UnprovenReport{
 		Location:   analyzer.location(prover.file, current.node),
 		Function:   prover.name,
 		Obligation: current.what,
 		Condition:  current.condition,
 		Hypotheses: prover.hypothesisText,
-		Reason:     loopReason(loops, &tried, prover.analyzer.solver.WithLimit(settings.SpacerLimit).Rlimit),
-		Candidate:  candidate,
-		Suggestion: "guard the values the loop changes so that a library condition holds after every " +
-			"iteration (for example, keep a sum finite), or compute them in a function with a contract",
-	})
+		Reason:     "",
+		Candidate:  "",
+		Suggestion: suggestionForUnanalysed(current),
+	}
+
+	switch prover.searchAfterLoops(current, loops, &tried) {
+	case isProvenAfterLoops:
+		analyzer.proved++
+
+		return
+	case isDisproved:
+		analyzer.reportLoopCounterexample(prover, current, tried.candidate)
+
+		return
+	case isDoubtful:
+		report.Reason = tried.doubt
+	default:
+		report.Reason = loopReason(loops, &tried, prover.analyzer.solver.WithLimit(settings.SpacerLimit).Rlimit)
+		report.Suggestion = "guard the values the loop changes so that a library condition holds after every " +
+			"iteration (for example, keep a sum finite), or compute them in a function with a contract"
+	}
+
+	report.Candidate = tried.candidate
+	analyzer.reportUnproven(prover.file, current.node, &report)
+}
+
+// searchAfterLoops looks for a proof or a counterexample of an obligation that depends on loops.
+// A run with the first iterations of the loops written out looks for a real counterexample; then
+// the search for an invariant goes on with more candidates, and with Spacer over the boolean
+// abstraction of the candidates of each loop it depends on; then longer runs are looked at. A run
+// that breaks the obligation, but depends on a value that is not known, ends the search: an
+// invariant would hold for that run too. The short runs come first, because they cost z3 less, and
+// a counterexample leaves nothing to search an invariant for.
+func (prover *prover) searchAfterLoops(current *obligation, loops []*loop, tried *loopDecision) loopOutcome {
+	for {
+		answer := prover.askUnrolled(current, loops, tried.unrolled)
+
+		switch {
+		case answer.counterexample != "":
+			tried.candidate = answer.counterexample
+
+			return isDisproved
+		case answer.doubt != "":
+			tried.doubt, tried.candidate = answer.doubt, answer.candidate
+
+			return isDoubtful
+		case answer.isProven, tried.spacer == nil && prover.findsInvariant(current, loops, tried):
+			return isProvenAfterLoops
+		case answer.isSettled, tried.unrolled*settings.UnrolledGrowth > settings.MaximumUnrolledIterations:
+			return nothingFound
+		default:
+			tried.unrolled *= settings.UnrolledGrowth
+		}
+	}
+}
+
+// findsInvariant looks for an invariant that proves an obligation.
+func (prover *prover) findsInvariant(current *obligation, loops []*loop, tried *loopDecision) bool {
+	if prover.holdsStronger(current) {
+		return true
+	}
+
+	for _, dependent := range slices.Backward(loops) {
+		answer := prover.spacer(dependent, current)
+		if answer == "" {
+			return true
+		}
+
+		tried.spacer = append(tried.spacer, answer)
+	}
+
+	return false
 }
 
 // loopReason explains a CP200 of an obligation that depends on loops.
@@ -179,7 +234,9 @@ func loopReason(loops []*loop, tried *loopDecision, rlimit uint64) string {
 			strconv.FormatUint(rlimit, settings.DecimalBase)+") "+tried.spacer[len(loops)-singleArgument-index])
 	}
 
-	return "no loop invariant proves it: " + strings.Join(parts, "; ") + "; " + tried.unrolled
+	return "no loop invariant proves it: " + strings.Join(parts, "; ") + "; unrolling up to " +
+		strconv.Itoa(tried.unrolled) + iterationsText(tried.unrolled) +
+		" from the start of the loop found no counterexample"
 }
 
 // reportLoopCounterexample reports a CP100 found by bounded unrolling.
@@ -357,4 +414,19 @@ func (prover *prover) hornQuery(current *loop, obligation *obligation) *smt.Horn
 			),
 		},
 	}
+}
+
+// holdsWithout reports whether an obligation is proven for every run that does not reach a loop.
+func (prover *prover) holdsWithout(current *loop, obligation *obligation) bool {
+	reached := len(current.entryPath)
+	if len(obligation.path) >= reached && slices.Equal(obligation.path[:reached], current.entryPath) {
+		// Every way to the obligation leads through the loop.
+		return true
+	}
+
+	asked := prover.questionOf(obligation)
+	asked.path = appendTerm(obligation.path, smt.Not(smt.And(current.entryPath...)))
+	result, solveError := prover.decide(asked)
+
+	return solveError == nil && result.Status == smt.Proved
 }

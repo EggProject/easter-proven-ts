@@ -23,9 +23,14 @@ type obligation struct {
 	condition string
 	what      string
 	shows     string
-	path      []smt.Term
+	// stored says what place the whole value is stored in, and part which part of it this is.
+	stored string
+	part   string
+	path   []smt.Term
 	// hidden marks an obligation whose term is not a value of the program.
 	hidden bool
+	// observed is the number of values that were observed before.
+	observed int
 }
 
 // obligationTarget names the place a value is stored in, for messages: what
@@ -398,7 +403,10 @@ func (prover *prover) record(where place, goal smt.Term, stored value, condition
 		condition: condition,
 		what:      where.target.what(where.path),
 		shows:     where.target.shows(where.path),
+		stored:    where.target.what(""),
+		part:      where.path,
 		path:      slices.Concat(prover.path, where.condition),
+		observed:  len(prover.observe),
 	})
 }
 

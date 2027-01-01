@@ -20,14 +20,11 @@ type listChange struct {
 
 // listContents is what is known about an array after a change.
 type listContents struct {
-	// at is the element at a position, or false when it is not known; it is nil when none is.
-	at func(position int) (value, bool)
-	// taken is how much of the array behind parts is used (appended).
+	at     func(index elementIndex) (value, bool)
 	taken  *int
+	order  *elementOrder
 	length smt.Term
-	// parts are all elements in order, for an array of which every element is known.
-	parts []arrayPart
-	// listed is set when parts are known.
+	parts  []arrayPart
 	listed bool
 }
 
@@ -43,12 +40,18 @@ func (prover *prover) earlierList(handle *arrayHandle, epoch int) *earlierList {
 	return &earlierList{prover: prover, handle: handle, snapshot: prover.snapshotAt(epoch, handle), epoch: epoch}
 }
 
-// at is the element that a position had, undefined behind the end.
-func (earlier *earlierList) at(position int) value {
+// at is the element that an index had, undefined behind the end.
+func (earlier *earlierList) at(index elementIndex) value {
+	if parts := earlier.snapshot.parts; earlier.isListed() && index.isLiteral && index.position >= len(parts) {
+		behind := unknownValue()
+
+		return behind.withAbsent(smt.BooleanLiteral(true))
+	}
+
 	var element value
 
 	earlier.prover.at(earlier.epoch, func() {
-		element = earlier.prover.indexReadIn(earlier.snapshot, earlier.handle.label, position, nil)
+		element = earlier.prover.indexReadIn(earlier.snapshot, earlier.handle.label, index, nil)
 	})
 
 	return element
@@ -61,7 +64,14 @@ func (earlier *earlierList) isListed() bool {
 
 // recordListChange notes that the current epoch differs from the one before only in an array.
 func (prover *prover) recordListChange(before int, change *listChange) {
-	prover.changes[prover.epoch] = &epochChange{write: nil, list: change, joined: nil, run: nil, before: before}
+	prover.changes[prover.epoch] = &epochChange{
+		carried: nil,
+		write:   nil,
+		list:    change,
+		joined:  nil,
+		run:     nil,
+		before:  before,
+	}
 }
 
 // recordKnownChange is recordListChange for a change that can be nil, because nobody knows it.
@@ -83,7 +93,7 @@ func (prover *prover) followedSnapshot(handle *arrayHandle) *arraySnapshot {
 	case change.joined != nil:
 		return prover.joinedSnapshot(handle, change.joined)
 	case change.run != nil && !change.run.keepsList(handle):
-		return prover.snapshotAfterRun(handle, change.run)
+		return prover.snapshotAfterRun(handle, change)
 	case change.run != nil, change.write != nil && !change.write.canBeList():
 		return prover.snapshotAt(change.before, handle)
 	case change.list == nil:
@@ -103,9 +113,7 @@ func (prover *prover) snapshotAfterChange(handle *arrayHandle, change *epochChan
 		return prover.snapshotWith(handle, &contents)
 	}
 
-	if change.list.list.identity != handle.identity && earlier.snapshot.literal &&
-		change.list.list.snapshot.literal {
-		// Two array literals are two arrays.
+	if change.list.list.identity.differs(handle.identity) {
 		return earlier.snapshot
 	}
 
@@ -118,12 +126,19 @@ func (prover *prover) snapshotAfterChange(handle *arrayHandle, change *epochChan
 
 // snapshotAfterRun is what is known after code that can have changed an array: nil after code
 // that nobody sees.
-func (prover *prover) snapshotAfterRun(handle *arrayHandle, run *codeRun) *arraySnapshot {
-	if run.isDoubtful {
-		return prover.doubtedSnapshot(handle)
-	}
+func (prover *prover) snapshotAfterRun(handle *arrayHandle, change *epochChange) *arraySnapshot {
+	carried, found := change.carried.list(handle.identity)
 
-	return nil
+	switch {
+	case found:
+		return carried
+	case change.run.isDoubtful:
+		return prover.doubtedSnapshot(handle)
+	case change.carried != nil:
+		return change.carried.noted(prover.nextSnapshot(handle, handle.isExposed(prover.epoch)))
+	default:
+		return nil
+	}
 }
 
 // doubtedSnapshot is what is known about an array that code can have changed of which nobody
@@ -132,7 +147,10 @@ func (prover *prover) doubtedSnapshot(handle *arrayHandle) *arraySnapshot {
 	length := prover.opaqueValue(smt.Float, handle.label+".length (another name can have changed the array)").term
 	prover.assume([]smt.Term{lengthFact(length)}, handle.label+".length: the length of an array")
 
-	return prover.snapshotWith(handle, &listContents{length: length, at: nil, parts: nil, taken: nil, listed: false})
+	return prover.snapshotWith(
+		handle,
+		&listContents{length: length, at: nil, parts: nil, taken: nil, listed: false, order: nil},
+	)
 }
 
 // canBeList reports whether the written object can be an array under a type with only this
@@ -162,10 +180,10 @@ func (prover *prover) joinedSnapshot(handle *arrayHandle, joined *joinedEpochs) 
 
 	return prover.snapshotWith(handle, &listContents{
 		length: smt.IfThenElse(joined.condition, whenTrue.snapshot.length, whenFalse.snapshot.length),
-		at: func(position int) (value, bool) {
-			return chosenBy(joined.condition, whenTrue.at(position), whenFalse.at(position)), true
+		at: func(index elementIndex) (value, bool) {
+			return chosenBy(joined.condition, whenTrue.at(index), whenFalse.at(index)), true
 		},
-		parts: nil, taken: nil, listed: false,
+		parts: nil, taken: nil, listed: false, order: nil,
 	})
 }
 
@@ -191,11 +209,7 @@ func chosenBy(condition smt.Term, whenTrue, whenFalse value) value {
 // are known. Another element has the declared type, and a disproof does not rely on it.
 func (prover *prover) snapshotWith(handle *arrayHandle, known *listContents) *arraySnapshot {
 	if known.listed {
-		return &arraySnapshot{
-			length: known.length, element: nil, indexed: map[int]value{}, parts: known.parts,
-			taken: known.taken, quantified: nil,
-			instantiating: false, read: nil, at: nil, literal: true,
-		}
+		return literalSnapshot(known.parts, known.taken, known.length)
 	}
 
 	declared := handle.element
@@ -203,23 +217,20 @@ func (prover *prover) snapshotWith(handle *arrayHandle, known *listContents) *ar
 		declared = nil
 	}
 
-	return &arraySnapshot{
-		length: known.length,
-		element: func(node *shimast.Node, label string, _ smt.Term) (value, []smt.Term) {
-			return prover.elementOfType(handle, declared, node, label)
-		},
-		at: func(position int) (value, []smt.Term, bool) {
-			if known.at == nil {
-				return unknownValue(), nil, false
-			}
+	after := arbitrarySnapshot(known.length, func(node *shimast.Node, label string, _ smt.Term) (value, []smt.Term) {
+		return prover.elementOfType(handle, declared, node, label)
+	}, func(index elementIndex) (value, []smt.Term, bool) {
+		if known.at == nil {
+			return unknownValue(), nil, false
+		}
 
-			element, found := known.at(position)
+		element, found := known.at(index)
 
-			return element, nil, found && (element.isKnown() || element.mayBeAbsent())
-		},
-		indexed: map[int]value{}, parts: nil, taken: nil, quantified: nil, instantiating: false,
-		read: nil, literal: false,
-	}
+		return element, nil, found && (element.isKnown() || element.mayBeAbsent())
+	})
+	after.order = known.order
+
+	return after
 }
 
 // elementOfType is an element of an array of which only the declared type is known, or not
@@ -243,7 +254,14 @@ func (prover *prover) elementOfType(
 
 // listed are the contents of an array of which every element is known.
 func listed(parts []arrayPart) listContents {
-	return listContents{length: smt.Number(float64(len(parts))), at: nil, parts: parts, taken: nil, listed: true}
+	return listContents{
+		length: smt.Number(float64(len(parts))),
+		at:     nil,
+		parts:  parts,
+		taken:  nil,
+		listed: true,
+		order:  nil,
+	}
 }
 
 // partsOf are values as the elements of an array literal.
@@ -263,38 +281,63 @@ func (prover *prover) elementWritten(list *arrayHandle, index, stored value) *li
 		return nil
 	}
 
-	position, found := literalIndex(index)
-	if !found {
+	if index.mayBeAbsent() {
 		return &listChange{list: list, derive: nil}
 	}
 
+	place := indexOfTerm(index.term, "...")
+
 	return &listChange{list: list, derive: func(earlier *earlierList) listContents {
-		return earlier.withElement(position, stored)
+		return earlier.withElement(place, stored)
 	}}
 }
 
-// withElement are the contents of the array after a write of the element at a position.
-func (earlier *earlierList) withElement(position int, stored value) listContents {
-	if parts := earlier.snapshot.parts; earlier.isListed() && position <= len(parts) {
+// withElement are the contents of the array after a write of the element at an index. A number
+// that is no index of an array writes a member with another name.
+func (earlier *earlierList) withElement(index elementIndex, stored value) listContents {
+	parts := earlier.snapshot.parts
+	if position := index.position; earlier.isListed() && index.isLiteral && position <= len(parts) {
 		written := slices.Clone(parts[:position])
 		written = append(written, earlier.prover.partsOf([]value{stored})...)
 
 		return listed(append(written, parts[min(position+singleArgument, len(parts)):]...))
 	}
 
-	end := smt.Number(float64(position + singleArgument))
 	length := earlier.snapshot.length
+	isBehind := smt.And(
+		index.isIn(smt.Number(longestLength)), smt.Compare(settings.GreaterOrEqual, index.term, length),
+	)
 
 	return listContents{
-		length: smt.IfThenElse(smt.Compare(settings.GreaterOrEqual, length, end), length, end),
-		at: func(asked int) (value, bool) {
-			if asked == position {
-				return stored, true
-			}
-
-			return earlier.at(asked), true
+		length: smt.IfThenElse(isBehind, lengthened(index.term, singleArgument), length),
+		at: func(asked elementIndex) (value, bool) {
+			return chosenAt(asked, index.term, stored, func() value { return earlier.at(asked) }), true
 		},
-		parts: nil, taken: nil, listed: false,
+		parts: nil, taken: nil, listed: false, order: nil,
+	}
+}
+
+// chosenAmong is the one of some values that stand side by side from a place on, or another one.
+func chosenAmong(asked elementIndex, first smt.Term, placed []value, other value) value {
+	for index, one := range placed {
+		otherwise := other
+		other = chosenAt(asked, calculated(addition, first, smt.Number(float64(index))), one, func() value {
+			return otherwise
+		})
+	}
+
+	return other
+}
+
+// chosenAt is one value when an index is a given one, and otherwise the value of other.
+func chosenAt(asked elementIndex, given smt.Term, one value, other func() value) value {
+	switch isHere := compared("===", asked.term, given); isHere.Text {
+	case settings.TrueText:
+		return one
+	case settings.FalseText:
+		return other()
+	default:
+		return chosenBy(isHere, one, other())
 	}
 }
 
@@ -311,7 +354,7 @@ func listChanges() map[string]func(prover *prover, earlier *earlierList, argumen
 
 // keepsLength is a change that moves elements: their number stays.
 func keepsLength(earlier *earlierList) listContents {
-	return listContents{length: earlier.snapshot.length, at: nil, parts: nil, taken: nil, listed: false}
+	return listContents{length: earlier.snapshot.length, at: nil, parts: nil, taken: nil, listed: false, order: nil}
 }
 
 func pushed(prover *prover, earlier *earlierList, added []value) listContents {
@@ -327,17 +370,10 @@ func pushed(prover *prover, earlier *earlierList, added []value) listContents {
 
 	return listContents{
 		length: lengthened(length, len(added)),
-		at: func(position int) (value, bool) {
-			element := earlier.at(position)
-
-			for index, last := range added {
-				isLast := smt.Equal(smt.Number(float64(position)), lengthened(length, index))
-				element = chosenBy(isLast, last, element)
-			}
-
-			return element, true
+		at: func(asked elementIndex) (value, bool) {
+			return chosenAmong(asked, length, added, earlier.at(asked)), true
 		},
-		parts: nil, taken: nil, listed: false,
+		parts: nil, taken: nil, listed: false, order: nil,
 	}
 }
 
@@ -357,14 +393,14 @@ func unshifted(prover *prover, earlier *earlierList, added []value) listContents
 
 	return listContents{
 		length: lengthened(earlier.snapshot.length, len(added)),
-		at: func(position int) (value, bool) {
-			if position < len(added) {
-				return added[position], true
+		at: func(asked elementIndex) (value, bool) {
+			if asked.isLiteral && asked.position < len(added) {
+				return added[asked.position], true
 			}
 
-			return earlier.at(position - len(added)), true
+			return chosenAmong(asked, smt.Number(settings.Zero), added, earlier.at(asked.movedBy(-len(added)))), true
 		},
-		parts: nil, taken: nil, listed: false,
+		parts: nil, taken: nil, listed: false, order: nil,
 	}
 }
 
@@ -383,8 +419,8 @@ func popped(_ *prover, earlier *earlierList, _ []value) listContents {
 
 	return listContents{
 		length: shortened(earlier.snapshot.length),
-		at:     func(position int) (value, bool) { return earlier.at(position), true },
-		parts:  nil, taken: nil, listed: false,
+		at:     func(index elementIndex) (value, bool) { return earlier.at(index), true },
+		parts:  nil, taken: nil, listed: false, order: nil,
 	}
 }
 
@@ -395,8 +431,8 @@ func shifted(_ *prover, earlier *earlierList, _ []value) listContents {
 
 	return listContents{
 		length: shortened(earlier.snapshot.length),
-		at:     func(position int) (value, bool) { return earlier.at(position + singleArgument), true },
-		parts:  nil, taken: nil, listed: false,
+		at:     func(index elementIndex) (value, bool) { return earlier.at(index.movedBy(singleArgument)), true },
+		parts:  nil, taken: nil, listed: false, order: nil,
 	}
 }
 
@@ -404,7 +440,7 @@ func shifted(_ *prover, earlier *earlierList, _ []value) listContents {
 func filled(_ *prover, earlier *earlierList, arguments []value) listContents {
 	contents := keepsLength(earlier)
 	if len(arguments) == singleArgument {
-		contents.at = func(int) (value, bool) { return arguments[settings.FirstElement], true }
+		contents.at = func(elementIndex) (value, bool) { return arguments[settings.FirstElement], true }
 	}
 
 	return contents
@@ -434,14 +470,14 @@ func spliced(_ *prover, earlier *earlierList, arguments []value) listContents {
 
 	return listContents{
 		length: lengthened(left, len(arguments)-spliceCounts),
-		at: func(position int) (value, bool) {
-			if position < start {
-				return earlier.at(position), true
+		at: func(index elementIndex) (value, bool) {
+			if index.isLiteral && index.position < start {
+				return earlier.at(index), true
 			}
 
 			return unknownValue(), false
 		},
-		parts: nil, taken: nil, listed: false,
+		parts: nil, taken: nil, listed: false, order: nil,
 	}
 }
 

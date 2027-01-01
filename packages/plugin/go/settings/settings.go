@@ -86,12 +86,26 @@ const (
 	// the queries of tests/fixtures z3 5.5.0 decides, the largest needs 278
 	// (docs/performance.md).
 	MemoryLimit = 512
-	// MaximumUnrolledIterations is how many iterations bounded unrolling
-	// follows a loop for a counterexample. The fixtures with loops and folds
-	// need two: with one, three of their disproofs are lost, and three to six
-	// find no more than two. Each further iteration adds a query for every
-	// obligation that no iteration breaks.
-	MaximumUnrolledIterations = 3
+	// FirstUnrolledIterations is how many iterations of each loop are written out first, to
+	// look for a run that breaks an obligation. The fixtures with loops and folds need two.
+	FirstUnrolledIterations = 3
+	// UnrolledGrowth is how many times more iterations are written out next, when those
+	// before decide nothing. The steps of z3 end it (UnrolledLimit), or the program does,
+	// when it has no more iterations.
+	UnrolledGrowth = 4
+	// MaximumUnrolledIterations ends it for a program about which every question is easy.
+	MaximumUnrolledIterations = 48
+	// MaximumRunIterations is how many iterations one run of a function has in all its
+	// loops together: loops in loops multiply.
+	MaximumRunIterations = 256
+	// MaximumJoinedPaths is how many paths are compared where they meet, to leave out the
+	// conditions that one of them always fulfils. With more paths every condition stays.
+	MaximumJoinedPaths = 64
+	// MaximumComparedElements is how many elements read of one array are compared with one
+	// another, because two reads of one place give the same element, and how many parts of an
+	// array literal are told apart for an index that is not known. A disproof does not rely
+	// on an element read after that.
+	MaximumComparedElements = 64
 	// MaximumFollowedChanges is how many writes and conditions one read of a field goes
 	// back through. Behind them, the field has only its type.
 	MaximumFollowedChanges = 1000
@@ -493,6 +507,8 @@ const (
 	PriorNamePrefix = "prior"
 	// ProductNamePrefix starts the name of the constant that stands for a product.
 	ProductNamePrefix = "product"
+	// ComparisonNamePrefix starts the name of the constant that stands for a comparison of texts.
+	ComparisonNamePrefix = "comparison"
 )
 
 // ExtensionsOfData are those of files that no program runs, so that one of them beside

@@ -5,6 +5,7 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -102,6 +103,8 @@ type objectValue struct {
 	merged *mergedObject
 	// cache keeps the fields read so far, each value with the epochs it holds in.
 	cache map[string][]cachedField
+	// peers are the objects that are this one when a condition holds (relateObjects).
+	peers []objectPeer
 	// identity is the runtime object, shared by the copies of the value.
 	identity *identity
 	// label names the object in messages: item, cart.items[].
@@ -244,7 +247,7 @@ func (object *objectValue) addChoices(choices []*objectValue, visited map[*objec
 
 func literalObject(fields []objectField, label string, epoch int) *objectValue {
 	return &objectValue{
-		isLiteral: true, literal: fields, hides: false, shape: nil, merged: nil,
+		isLiteral: true, literal: fields, hides: false, shape: nil, merged: nil, peers: nil,
 		cache: map[string][]cachedField{}, label: label,
 		epoch: epoch, mutable: false, isInner: false, identity: madeIdentity(), undecided: "",
 	}
@@ -252,10 +255,18 @@ func literalObject(fields []objectField, label string, epoch int) *objectValue {
 
 func shapedObject(declared *shape, label string) *objectValue {
 	return &objectValue{
-		shape: declared, label: label, isLiteral: false, hides: false, literal: nil, merged: nil,
+		shape: declared, label: label, isLiteral: false, hides: false, literal: nil, merged: nil, peers: nil,
 		cache: map[string][]cachedField{},
 		epoch: noEpoch, mutable: false, isInner: false, identity: newIdentity(), undecided: "",
 	}
+}
+
+// metObject is an object of a declared type that the prover meets now.
+func (prover *prover) metObject(declared *shape, label string) *objectValue {
+	met := shapedObject(declared, label)
+	prover.numbered(met.identity)
+
+	return met
 }
 
 // unknownObject is an object whose fields the prover does not know.
@@ -292,34 +303,40 @@ type arrayHandle struct {
 
 // arraySnapshot is what the prover knows about an array at one epoch.
 type arraySnapshot struct {
-	// element returns an arbitrary element, labelled label, and the facts it
-	// satisfies; node, when not nil, has the type of an element. exists is the
-	// condition under which the element is one of the array.
-	element func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term)
-	// indexed keeps the elements read at a literal index.
-	indexed map[int]value
-	// at returns the element at a literal index, and the facts it satisfies when
-	// the index is in bounds, for an array whose elements are known by their
-	// position; it is nil for any other array, and false for a position it does
-	// not know.
-	at     func(position int) (value, []smt.Term, bool)
-	length smt.Term
-	// parts are the listed elements and spread arrays of an array literal.
-	parts []arrayPart
-	// taken is how much of the array behind parts is used (appended).
-	taken *int
-	// quantified are the facts every element satisfies when their guard holds
-	// (every, some, includes, find).
-	quantified []quantifiedFact
-	// read are the elements read so far, which every new quantified fact
-	// applies to.
-	read []readElement
-	// instantiating is set while a quantified fact is asked about an element: what
-	// its callback reads of the array gets no quantified fact, which would run the
-	// callback again without an end.
+	element       func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term)
+	indexed       map[string]*readElement
+	at            func(index elementIndex) (value, []smt.Term, bool)
+	order         *elementOrder
+	taken         *int
+	length        smt.Term
+	quantified    []quantifiedFact
+	read          []readElement
+	peers         []arrayPeer
+	parts         []arrayPart
+	unplaced      int
 	instantiating bool
-	// literal marks an array literal; parts lists all its elements.
-	literal bool
+	literal       bool
+}
+
+// literalSnapshot is what is known about an array with listed parts.
+func literalSnapshot(parts []arrayPart, taken *int, length smt.Term) *arraySnapshot {
+	listed := arbitrarySnapshot(length, nil, nil)
+	listed.parts, listed.taken, listed.literal = parts, taken, true
+
+	return listed
+}
+
+// arbitrarySnapshot is what is known about an array of which nothing was read.
+func arbitrarySnapshot(
+	length smt.Term,
+	element func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term),
+	at func(index elementIndex) (value, []smt.Term, bool),
+) *arraySnapshot {
+	return &arraySnapshot{
+		element: element, indexed: map[string]*readElement{}, at: at, length: length, parts: nil, taken: nil,
+		quantified: nil, read: nil, peers: nil, unplaced: settings.EmptyLength, instantiating: false, order: nil,
+		literal: false,
+	}
 }
 
 // arrayPart is a listed element or a spread array of an array literal.
@@ -344,6 +361,9 @@ func (part *arrayPart) held() value {
 // readElement is an element read from an array and the condition under which
 // it is an element (its index is in bounds).
 type readElement struct {
+	// index is where the element was read, or nil for an arbitrary element that was not
+	// compared with another one yet.
+	index    *elementIndex
 	value    value
 	inBounds smt.Term
 }
@@ -371,14 +391,9 @@ func (prover *prover) unknownSnapshot(label string) *arraySnapshot {
 func (prover *prover) unknownSnapshotBecause(label, lengthReason, elementReason string) *arraySnapshot {
 	length := prover.opaqueValue(smt.Float, label+lengthSuffix+lengthReason).term
 
-	return &arraySnapshot{
-		length: length,
-		element: func(node *shimast.Node, elementLabel string, _ smt.Term) (value, []smt.Term) {
-			return prover.opaqueOf(node, elementLabel+elementReason), nil
-		},
-		indexed: map[int]value{}, parts: nil, taken: nil, quantified: nil, instantiating: false,
-		read: nil, at: nil, literal: false,
-	}
+	return arbitrarySnapshot(length, func(node *shimast.Node, elementLabel string, _ smt.Term) (value, []smt.Term) {
+		return prover.opaqueOf(node, elementLabel+elementReason), nil
+	}, nil)
 }
 
 // mergeValue joins the values of a binding in the two branches of a condition.

@@ -288,6 +288,8 @@ type Analyzer struct {
 	objectNames  map[objectName]bool
 	// leavingBlocks are the answers of leavesEarly for the blocks behind a try.
 	leavingBlocks map[*shimast.Node]bool
+	// ownObjects says which variables hold only objects that their function writes for them.
+	ownObjects map[*shimast.Symbol]bool
 	// trusted remembers for each variable whether its declared type always holds in
 	// other functions than its own (trustedVariable).
 	trusted map[*shimast.Symbol]bool
@@ -369,9 +371,9 @@ func New(
 		noVariables:    newSharedMap[*shimast.Symbol, bool](),
 		changeOwners:   newChangeOwners(),
 		objectNames:    map[objectName]bool{},
-		leavingBlocks:  map[*shimast.Node]bool{},
-		trusted:        map[*shimast.Symbol]bool{},
-		variableUses:   nil, common: nil, unchanged: map[*shimast.Symbol]bool{},
+		leavingBlocks:  map[*shimast.Node]bool{}, ownObjects: map[*shimast.Symbol]bool{},
+		trusted:      map[*shimast.Symbol]bool{},
+		variableUses: nil, common: nil, unchanged: map[*shimast.Symbol]bool{},
 		errorMakers: map[*shimast.Node]bool{}, errorFunctions: map[*shimast.Node]bool{},
 		reportedPlaces: map[*shimast.Node]map[*shimast.Node]bool{},
 		ownership:      true,

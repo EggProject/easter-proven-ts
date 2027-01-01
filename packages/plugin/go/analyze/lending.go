@@ -604,7 +604,7 @@ func (prover *prover) renewElements(snapshot *arraySnapshot, before int, seen ma
 	}
 
 	for _, element := range snapshot.indexed {
-		prover.renew(element, before, seen)
+		prover.renew(element.value, before, seen)
 	}
 
 	for index := range snapshot.parts {

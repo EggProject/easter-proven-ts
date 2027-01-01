@@ -306,11 +306,8 @@ func (prover *prover) derivedArray(
 	return arrayOf(&arrayHandle{
 		element: nil, given: given, label: operation.label, mutable: false, isInner: false, undecided: "",
 		epoch: prover.epoch, fresh: true,
-		identity: madeIdentity(), split: groupsOf(operation.source),
-		snapshot: &arraySnapshot{
-			length: length, element: element, indexed: map[int]value{}, parts: nil, taken: nil, quantified: nil,
-			instantiating: false, read: nil, at: nil, literal: false,
-		},
+		identity: prover.numbered(madeIdentity()), split: groupsOf(operation.source),
+		snapshot: arbitrarySnapshot(length, element, nil),
 	})
 }
 
@@ -339,6 +336,16 @@ func (prover *prover) arrayMap(operation *arrayOperation) value {
 			return mapped, facts
 		},
 	)
+	result.array.snapshot.at = func(index elementIndex) (value, []smt.Term, bool) {
+		source := prover.copiedElementAt(operation.elementsEpoch, operation.source, index)
+
+		mapped, inlined := prover.mappedFrom(operation, returnShape, source)
+		if inlined {
+			adopt(mapped, nil, result.array)
+		}
+
+		return mapped, nil, inlined
+	}
 	prover.linkElements(operation, returnShape, result)
 
 	return result
@@ -354,16 +361,23 @@ func (prover *prover) mappedElement(
 	source, facts := prover.copiedElement(
 		operation.elementsEpoch, operation.source, nil, operation.source.label+anyElementPath, exists)
 
+	mapped, inlined := prover.mappedFrom(operation, returnShape, source)
+
+	return mapped, facts, inlined
+}
+
+// mappedFrom is mappedElement for one element of the source.
+func (prover *prover) mappedFrom(operation *arrayOperation, returnShape *shape, source value) (value, bool) {
 	mapped, inlined := prover.inline(operation, source)
 	if !inlined || !mapped.isScalar() && mapped.object == nil && mapped.array == nil {
-		return unknownValue(), nil, false
+		return unknownValue(), false
 	}
 
 	if mapped.object != nil && mapped.object.isLiteral || mapped.array != nil && mapped.array.snapshot.literal {
 		mapped = prover.changeable(mapped, returnShape, operation)
 	}
 
-	return mapped, facts, true
+	return mapped, true
 }
 
 // changeable is an array or object literal that the callback of an operation

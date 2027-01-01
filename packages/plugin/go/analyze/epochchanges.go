@@ -20,6 +20,9 @@ type epochChange struct {
 	list   *listChange
 	joined *joinedEpochs
 	run    *codeRun
+	// carried is what the prover follows from one iteration to the next, when run is the code of
+	// a loop, or nil.
+	carried *carriedParts
 	// before is the epoch before the write, the change of the list or the run.
 	before int
 }
@@ -70,7 +73,7 @@ func (prover *prover) startFrom(start pathEnd) {
 	if prover.newestEpoch != start.newest {
 		prover.epoch = prover.reserveEpoch()
 		prover.changes[prover.epoch] = &epochChange{
-			write: nil, list: nil, run: nil, before: noEpoch,
+			carried: nil, write: nil, list: nil, run: nil, before: noEpoch,
 			joined: &joinedEpochs{condition: smt.BooleanLiteral(true), whenTrue: start.epoch, whenFalse: start.epoch},
 		}
 	}
@@ -96,7 +99,7 @@ func (prover *prover) joinPaths(condition smt.Term, whenTrue, whenFalse pathEnd)
 	if whenTrue.epoch != whenFalse.epoch {
 		prover.epoch = prover.reserveEpoch()
 		prover.changes[prover.epoch] = &epochChange{
-			write: nil, list: nil, run: nil, before: noEpoch,
+			carried: nil, write: nil, list: nil, run: nil, before: noEpoch,
 			joined: &joinedEpochs{condition: condition, whenTrue: whenTrue.epoch, whenFalse: whenFalse.epoch},
 		}
 	}
@@ -114,7 +117,7 @@ func (prover *prover) forgetSince(before, newest int) {
 func (prover *prover) recordWrite(before int, object *objectValue, name string, stored value) {
 	prover.changes[prover.epoch] = &epochChange{
 		write: &fieldWrite{object: object, name: name, stored: stored, aliases: map[*identity]writtenCondition{}},
-		list:  nil, joined: nil, run: nil, before: before,
+		list:  nil, joined: nil, run: nil, before: before, carried: nil,
 	}
 }
 
@@ -172,7 +175,14 @@ func (prover *prover) noteUnknownWrite(before int, assigned *shimast.Node) {
 		run := unseenRun()
 		run.isDoubtful = true
 		run.isElsewhere = !prover.namesLocal(assigned.Expression())
-		prover.changes[prover.epoch] = &epochChange{write: nil, list: nil, joined: nil, run: &run, before: before}
+		prover.changes[prover.epoch] = &epochChange{
+			carried: nil,
+			write:   nil,
+			list:    nil,
+			joined:  nil,
+			run:     &run,
+			before:  before,
+		}
 	}
 }
 
@@ -361,6 +371,8 @@ func (reading *fieldReading) afterRun(epoch int, change *epochChange) value {
 	switch {
 	case !reading.runsGetter && reading.prover.outlasts(reading.object, reading.name, *change.run):
 		return reading.in(change.before)
+	case change.carried != nil:
+		return reading.afterIterations(epoch, change)
 	case change.run.isDoubtful:
 		return reading.doubtful(epoch)
 	default:
