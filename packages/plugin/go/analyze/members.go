@@ -411,19 +411,19 @@ func (prover *prover) exposePart(target *shimast.Node, stored value, seen map[vi
 const defaultLeftOut = "assigned in a default value, which can be left out"
 
 // standsIn evaluates the default value of a target, which runs or not.
-func (prover *prover) standsIn(standard *shimast.Node) {
+func (prover *prover) standsIn(standard *shimast.Node) value {
 	if standard == nil {
-		return
+		return unknownValue()
 	}
 
 	if bound, found := prover.analyzer.defaultInDeclaration(standard); found {
-		prover.obligateDefault(standard, bound.declared, "variable "+nodeText(prover.file, bound.name))
-
-		return
+		return prover.obligateDefault(standard, bound.declared, "variable "+nodeText(prover.file, bound.name))
 	}
 
-	prover.value(standard)
+	fallback := prover.value(standard)
 	prover.havoc(standard, defaultLeftOut)
+
+	return fallback
 }
 
 // defaultInDeclaration is what a default value in the pattern of a variable stands in for,

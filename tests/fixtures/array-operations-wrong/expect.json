@@ -39,10 +39,10 @@
         "contains": ["return value[] of positiveOrZeroPrices", "counterexample:"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/main.ts",
         "line": 40,
-        "contains": ["return value[] of flattened", "counterexample:"]
+        "contains": ["Contract not proven for return value[] of flattened"]
       },
       {
         "code": "CP100",

@@ -283,9 +283,8 @@ func statementsOf(node *shimast.Node) []*shimast.Node {
 func hasExactStart(function *shimast.Node) bool {
 	return function.Kind != shimast.KindConstructor &&
 		(function.BodyData() == nil || function.BodyData().AsteriskToken == nil) &&
-		hasIdentifierParameters(function) &&
 		!slices.ContainsFunc(function.Parameters(), func(parameter *shimast.Node) bool {
-			return parameter.Initializer() != nil
+			return parameter.Initializer() != nil || parameter.Name().Kind != shimast.KindIdentifier
 		})
 }
 

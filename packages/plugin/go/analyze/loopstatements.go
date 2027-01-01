@@ -241,7 +241,13 @@ func (prover *prover) iterationElement(iterable value, node *shimast.Node, label
 	position := float64(prover.unrolledPosition)
 	inBounds := smt.Compare(settings.LessThan, smt.Number(position), prover.snapshotOf(iterable.array).length)
 
-	return prover.indexRead(iterable.array, prover.unrolledPosition, node), []smt.Term{inBounds}
+	element := prover.indexRead(iterable.array, prover.unrolledPosition, node)
+	if element.mayBeAbsent() && element.absent.Text == smt.Not(inBounds).Text {
+		// The iteration runs only when the array has the position.
+		element.absent = nil
+	}
+
+	return element, []smt.Term{inBounds}
 }
 
 // forEachMethod is the array method whose callback the prover runs as the
@@ -251,10 +257,17 @@ const forEachMethod = "forEach"
 // isInlinedForEach reports whether a call is values.forEach(callback) of the
 // standard library whose callback the prover runs as the body of a loop: a
 // function or arrow expression, not async and not a generator, with at most
-// one parameter named by an identifier, and without a return statement.
+// one parameter, a name or a pattern that takes fields of an object, and without a
+// return statement.
 func (analyzer *Analyzer) isInlinedForEach(call *shimast.Node) bool {
-	return isMethodCall(call, forEachMethod) && len(call.Arguments()) == singleArgument &&
-		isInlinableCallback(skipOuter(call.Arguments()[settings.FirstElement])) && analyzer.callsStandardLibrary(call)
+	if !isMethodCall(call, forEachMethod) || len(call.Arguments()) != singleArgument {
+		return false
+	}
+
+	callback := skipOuter(call.Arguments()[settings.FirstElement])
+
+	return isInlinableCallback(callback) && analyzer.takesPlainFields(call, callback) &&
+		analyzer.callsStandardLibrary(call)
 }
 
 // isMethodCall reports whether a call is value.method(...) without optional
@@ -272,11 +285,10 @@ func isMethodCall(call *shimast.Node, method string) bool {
 }
 
 // isInlinableCallback reports whether a callback can be the body of a loop:
-// a function or arrow expression of at most one parameter named by an
-// identifier, neither async nor a generator, without a return statement.
+// a function or arrow expression of at most one parameter, neither async nor a
+// generator, without a return statement.
 func isInlinableCallback(callback *shimast.Node) bool {
-	return isCallback(callback) && !hasReturn(callback.Body()) && hasIdentifierParameters(callback) &&
-		isPlainFunction(callback)
+	return isCallback(callback) && !hasReturn(callback.Body()) && isPlainFunction(callback)
 }
 
 // isPlainFunction reports whether a function is neither async nor a generator.
@@ -293,18 +305,6 @@ func (analyzer *Analyzer) isInlinedForEachCallback(function *shimast.Node) bool 
 
 	return parent != nil && parent.Kind == shimast.KindCallExpression && len(parent.Arguments()) == singleArgument &&
 		skipOuter(parent.Arguments()[settings.FirstElement]) == function && analyzer.isInlinedForEach(parent)
-}
-
-// hasIdentifierParameters reports whether every parameter of a function is
-// named by an identifier.
-func hasIdentifierParameters(function *shimast.Node) bool {
-	for _, parameter := range function.Parameters() {
-		if parameter.Name() == nil || parameter.Name().Kind != shimast.KindIdentifier {
-			return false
-		}
-	}
-
-	return true
 }
 
 // hasReturn reports whether a function body has a return statement outside
@@ -336,6 +336,7 @@ func hasReturn(body *shimast.Node) bool {
 func (prover *prover) forEachLoop(node, callee *shimast.Node, receiver value) value {
 	callback := skipOuter(node.Arguments()[settings.FirstElement])
 	label := "element of " + nodeText(prover.file, callee.Expression())
+	prover.exposeForEachElements(callback, receiver)
 
 	specification := &loopSpecification{
 		iteration:       func() bool { return prover.forEachIteration(callback, receiver, label) },
@@ -364,44 +365,4 @@ func (prover *prover) forEachIteration(callback *shimast.Node, receiver value, l
 	prover.value(body)
 
 	return false
-}
-
-// bindElementParameter binds a callback parameter to an arbitrary element of
-// the receiver. A parameter with a declared type gets the obligations of the
-// type for the element; when the receiver is not a known array, the
-// parameter is a value of its type, which the entry check of the callback
-// checks.
-func (prover *prover) bindElementParameter(parameter *shimast.Node, receiver value, label, method string) {
-	name := parameter.Name()
-	element, facts := prover.iterationElement(receiver, name, label)
-	prover.path = append(appendTerm(prover.path), facts...)
-	prover.observeValue(label, element)
-
-	if parameter.Type() == nil {
-		prover.standsIn(parameter.Initializer())
-	} else {
-		declared := prover.analyzer.shapeOf(parameter.Type())
-		text := name.Text()
-		prover.obligateDefault(parameter.Initializer(), declared, "parameter "+text)
-		prover.obligateShape(declared, element, place{
-			node:      parameter,
-			target:    target(argumentPrefix+text, " of the "+method+" callback", passesPrefix+text, equalsText),
-			path:      "",
-			condition: nil,
-			optional:  false,
-			written:   false,
-		})
-
-		if receiver.array == nil {
-			element = prover.assumeFresh(declared, text, name)
-			if receiver.source != nil {
-				prover.exposeSourceTo(declared, receiver.source)
-				element.source = receiver.source
-			}
-		}
-	}
-
-	if symbol := prover.symbolOf(name); symbol != nil {
-		prover.state.set(symbol, element)
-	}
 }

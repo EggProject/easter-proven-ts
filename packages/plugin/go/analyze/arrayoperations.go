@@ -222,23 +222,18 @@ func (prover *prover) inline(operation *arrayOperation, argument value) (value, 
 	state, path, obligations := prover.state, prover.path, len(prover.obligations)
 	prover.state = operation.state.copied()
 
-	if parameters := operation.callback.Parameters(); len(parameters) == singleParameter {
-		name := parameters[settings.FirstElement].Name()
-		if name.Kind != shimast.KindIdentifier || prover.symbolOf(name) == nil {
-			prover.state = state
-
-			return unknownValue(), false
-		}
-
-		prover.state.set(prover.symbolOf(name), argument)
-	}
-
 	inlined, epoch := unknownValue(), operation.epoch
 	if operation.changes {
 		epoch = prover.reserveEpoch()
 	}
 
-	prover.at(epoch, func() { inlined = prover.value(result) })
+	prover.at(epoch, func() {
+		if parameters := operation.callback.Parameters(); len(parameters) == singleParameter {
+			prover.bindCallbackParameter(parameters[settings.FirstElement], argument)
+		}
+
+		inlined = prover.value(result)
+	})
 
 	prover.state, prover.path, prover.obligations = state, path, prover.obligations[:obligations]
 
@@ -278,11 +273,12 @@ func (prover *prover) obligateCallbackParameter(operation *arrayOperation) {
 		operation.elementsEpoch, operation.source, parameter.Name(), operation.source.label+anyElementPath,
 		smt.BooleanLiteral(true),
 	)
+	element, given := withoutDefault(parameter, element)
 	prover.obligateShape(declared, element, place{
 		node:      operation.argument,
 		target:    target(argumentPrefix+name, " of the "+operation.method+" callback", passesPrefix+name, equalsText),
 		path:      "",
-		condition: facts,
+		condition: append(facts, given...),
 		optional:  false,
 		written:   false,
 	})
@@ -302,7 +298,7 @@ func (prover *prover) derivedArray(
 	element func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term),
 ) value {
 	return arrayOf(&arrayHandle{
-		element: nil, given: given, label: operation.label, mutable: false, isInner: false,
+		element: nil, given: given, label: operation.label, mutable: false, isInner: false, undecided: "",
 		epoch: prover.epoch, fresh: true,
 		identity: madeIdentity(), split: groupsOf(operation.source),
 		snapshot: &arraySnapshot{
@@ -329,7 +325,7 @@ func (prover *prover) arrayMap(operation *arrayOperation) value {
 		func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
 			mapped, facts, inlined := prover.mappedElement(operation, returnShape, exists)
 			if !inlined {
-				mapped, facts = prover.freshValue(returnShape, label, node)
+				mapped, facts = prover.undecidedResult(returnShape, label, node)
 			}
 
 			adopt(mapped, nil, result.array)
@@ -467,10 +463,10 @@ func (prover *prover) arrayFilter(operation *arrayOperation) value {
 		func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
 			element, facts := prover.copiedElement(operation.elementsEpoch, operation.source, node, label, exists)
 			if condition, known := holds(element); known {
-				facts = append(facts, condition)
+				return element, append(facts, condition)
 			}
 
-			return element, facts
+			return prover.undecided(element, label, notInlined), facts
 		},
 	)
 	shareElements(result.array, operation.source)
@@ -523,7 +519,7 @@ func (prover *prover) arrayFlatMap(operation *arrayOperation) value {
 				), nil
 			}
 
-			element, facts := prover.freshValue(given, label, node)
+			element, facts := prover.undecidedResult(given, label, node)
 			adopt(element, nil, result.array)
 
 			return element, facts
@@ -613,12 +609,17 @@ func (prover *prover) quantified(
 		return kind.expected(condition), known
 	}}, before, "every element when "+text+" is "+kind.guardText)
 
-	if condition, known := holds(witness); known {
-		prover.assume(
-			[]smt.Term{implies(smt.Not(guard), smt.And(append(facts, smt.Not(kind.expected(condition)))...))},
-			"an element shows when "+text+" is "+kind.witnessText,
-		)
+	condition, known := holds(witness)
+	if !known {
+		unknown := prover.equalUnknown(scalarValue(result), text+notInlined, text)
+
+		return unknown.term, witness
 	}
+
+	prover.assume(
+		[]smt.Term{implies(smt.Not(guard), smt.And(append(facts, smt.Not(kind.expected(condition)))...))},
+		"an element shows when "+text+" is "+kind.witnessText,
+	)
 
 	return result, witness
 }

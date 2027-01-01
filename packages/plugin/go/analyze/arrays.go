@@ -24,7 +24,7 @@ func implies(condition, consequence smt.Term) smt.Term {
 func (prover *prover) shapedArray(declared *shape, label string) *arrayHandle {
 	handle := &arrayHandle{
 		element: declared.element(), given: nil, label: label, mutable: !declared.readonly,
-		isInner: false, epoch: prover.epoch,
+		isInner: false, undecided: "", epoch: prover.epoch,
 		snapshot: nil, fresh: false, identity: newIdentity(), split: nil,
 	}
 	handle.snapshot = prover.shapedSnapshot(handle, handle.element)
@@ -36,6 +36,10 @@ func (prover *prover) shapedArray(declared *shape, label string) *arrayHandle {
 // elements that satisfy the element shape.
 func (prover *prover) shapedSnapshot(handle *arrayHandle, elementShape *shape) *arraySnapshot {
 	length := prover.freshVariable(smt.Float)
+	if handle.undecided != "" {
+		length = prover.opaqueValue(smt.Float, handle.label+".length"+handle.undecided).term
+	}
+
 	prover.observe = append(prover.observe, smt.Observed{Label: handle.label + ".length", Term: length})
 	prover.assume([]smt.Term{lengthFact(length)}, handle.label+".length: the length of an array")
 
@@ -43,6 +47,10 @@ func (prover *prover) shapedSnapshot(handle *arrayHandle, elementShape *shape) *
 		length: length,
 		element: func(node *shimast.Node, label string, _ smt.Term) (value, []smt.Term) {
 			element, facts := prover.freshValue(elementShape, label, node)
+			if handle.undecided != "" {
+				element = prover.undecided(element, label, handle.undecided)
+			}
+
 			adopt(element, nil, handle)
 
 			return element, facts
@@ -75,7 +83,7 @@ func leastLengthFacts(length smt.Term) []smt.Term {
 // unknownArray is an array whose length and elements are not known.
 func (prover *prover) unknownArray(label string) *arrayHandle {
 	return &arrayHandle{
-		element: nil, given: nil, label: label, mutable: false, isInner: false, epoch: prover.epoch,
+		element: nil, given: nil, label: label, mutable: false, isInner: false, undecided: "", epoch: prover.epoch,
 		snapshot: prover.unknownSnapshot(label), fresh: false, identity: newIdentity(), split: nil,
 	}
 }
@@ -482,7 +490,8 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 	made.isLocal = prover.isLocallyMade(node)
 
 	return arrayOf(&arrayHandle{
-		element: nil, given: nil, label: label, mutable: false, isInner: false, epoch: prover.epoch, fresh: true,
+		element: nil, given: nil, label: label, mutable: false, isInner: false, undecided: "",
+		epoch: prover.epoch, fresh: true,
 		identity: made, split: spreadSplit(parts),
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, taken: nil, length: literalLength(parts), element: nil,
