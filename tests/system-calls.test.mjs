@@ -1,8 +1,8 @@
 // Tests that the traces of a command that starts very many processes are read, and which question counts as no access (scripts/system-calls.mjs). What a line of a trace says is tested in trace.test.mjs.
+import { REPOSITORY_ROOT, SUCCESS } from "#scripts/settings.mjs";
 import { addCall, readTrace, runUnderStrace } from "#scripts/system-calls.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { pathWith, withDirectory, writeExecutable } from "./setup-fakes.mjs";
-import { REPOSITORY_ROOT, SUCCESS } from "#scripts/settings.mjs";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
