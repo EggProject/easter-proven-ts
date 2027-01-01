@@ -148,16 +148,6 @@
       "returns": -1
     },
     {
-      "module": "replaced-built-in.js",
-      "expression": "((item) => { module.byItsResult(item, 1, 2); return item.price; })({ price: 1 })",
-      "returns": -1
-    },
-    {
-      "module": "replaced-built-in.js",
-      "expression": "((item) => { module.byItsAnswer(item, Infinity); return String(item.price); })({ price: 1 })",
-      "returns": "Infinity"
-    },
-    {
       "module": "package-getter-under-another-type.js",
       "expression": "module.price()",
       "returns": -1

@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"slices"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -27,6 +28,7 @@ const (
 	rejectFunction = "reject"
 	abortFunction  = "abort"
 	throwFunction  = "throw"
+	errorFunction  = "error"
 	// errorCondition describes what a thrown value has to be.
 	errorCondition = "Error (an object of Error or of a class that extends it)"
 	// nothingThrown stands for a function that does not throw what it gets.
@@ -40,8 +42,15 @@ const (
 // Error.
 func (prover *prover) obligateError(thrown *shimast.Node, given value, what, shows string) {
 	isError, known := prover.errorTerm(thrown, given)
-	if !known {
+
+	switch {
+	case !known:
 		isError = prover.opaqueValue(smt.Boolean, nodeText(prover.file, thrown)+isAnError).term
+	case skipOuter(thrown).Kind == shimast.KindIdentifier &&
+		(given.array != nil || given.object != nil && given.object.isLiteral):
+		// An array, or an object written in place, under a name.
+		isError = smt.BooleanLiteral(false)
+	default:
 	}
 
 	prover.record(
@@ -54,7 +63,9 @@ func (prover *prover) obligateError(thrown *shimast.Node, given value, what, sho
 }
 
 // errorTerm is the condition under which the value of an expression is an Error, and false when
-// nothing shows it.
+// nothing shows it. A value that can be undefined can also be an Error, and an object under a name
+// can have got the prototype of one: only what is certainly no Error is refused here, because
+// learnError would otherwise assume something that a run makes false.
 func (prover *prover) errorTerm(node *shimast.Node, given value) (smt.Term, bool) {
 	node = skipOuter(node)
 
@@ -63,10 +74,12 @@ func (prover *prover) errorTerm(node *shimast.Node, given value) (smt.Term, bool
 	}
 
 	switch {
+	case prover.analyzer.memberIndex().unmakesClasses:
+		return smt.BooleanLiteral(false), false
 	case prover.analyzer.makesError(node):
 		return smt.BooleanLiteral(true), true
-	case given.isScalar(), given.array != nil, given.object != nil && given.object.isLiteral,
-		node.Kind == shimast.KindNullKeyword, !given.isKnown() && given.mayBeAbsent():
+	case given.isScalar(), isAlwaysAbsent(&given), node.Kind == shimast.KindNullKeyword,
+		node.Kind == shimast.KindArrayLiteralExpression, isLiteralWithoutPrototype(node):
 		return smt.BooleanLiteral(false), true
 	case node.Kind == shimast.KindIdentifier:
 		return prover.errorTermOfName(node)
@@ -75,11 +88,20 @@ func (prover *prover) errorTerm(node *shimast.Node, given value) (smt.Term, bool
 	}
 }
 
+// isLiteralWithoutPrototype reports whether an expression is an object written in place that
+// names no prototype: { __proto__: Error.prototype } is an Error for instanceof.
+func isLiteralWithoutPrototype(node *shimast.Node) bool {
+	return node.Kind == shimast.KindObjectLiteralExpression &&
+		!slices.ContainsFunc(node.Properties(), func(property *shimast.Node) bool {
+			return property.Kind == shimast.KindPropertyAssignment && nameOfMember(property) == prototypeName
+		})
+}
+
 // errorTermOfName is errorTerm for a name that has one value as long as it exists: whether that
 // is an Error is the same at each place that asks.
 func (prover *prover) errorTermOfName(name *shimast.Node) (smt.Term, bool) {
 	symbol := prover.analyzer.valueSymbol(name)
-	if symbol == nil || !prover.hasOneValue(symbol) {
+	if symbol == nil || !prover.hasOneValue(symbol) || prover.analyzer.memberIndex().unmakesErrors {
 		return smt.BooleanLiteral(false), false
 	}
 
@@ -118,9 +140,14 @@ func (prover *prover) chooseError(node *shimast.Node, condition smt.Term, whenTr
 	first, isFirstKnown := prover.errorTerm(expression.WhenTrue, whenTrue)
 	second, isSecondKnown := prover.errorTerm(expression.WhenFalse, whenFalse)
 
-	if isFirstKnown && isSecondKnown {
-		prover.chosenErrors[node] = smt.IfThenElse(condition, first, second)
+	if !isFirstKnown || !isSecondKnown {
+		// A loop evaluates the expression again.
+		delete(prover.chosenErrors, node)
+
+		return
 	}
+
+	prover.chosenErrors[node] = smt.IfThenElse(condition, first, second)
 }
 
 // keepError gives a constant what is known about the error that it holds.
@@ -145,14 +172,14 @@ func (prover *prover) learnInstance(expression *shimast.BinaryExpression, left, 
 	}
 }
 
-// learnError records that a value is an Error when a test holds.
+// learnError records that a value is an Error, and so not undefined, when a test holds.
 func (prover *prover) learnError(tested *shimast.Node, given, holds value) {
 	if !holds.isScalar() || holds.term.Sort != smt.Boolean {
 		return
 	}
 
 	if isError, known := prover.errorTerm(tested, given); known {
-		prover.assume([]smt.Term{implies(holds.term, isError)},
+		prover.assume([]smt.Term{implies(holds.term, smt.And(smt.Not(absentTerm(given)), isError))},
 			nodeText(prover.file, tested)+isAnError+" when the test holds")
 	}
 }
@@ -177,10 +204,85 @@ func (prover *prover) obligateRejection(node, callee, declaration *shimast.Node,
 	switch {
 	case rejected != nothingThrown:
 		prover.obligateError(first, given, argumentOf+name, name+whichGets)
-	case isStandardCall(declaration, "ErrorConstructor", errorTest), prover.analyzer.asksInstance(node, declaration):
+	case node.Kind == shimast.KindNewExpression:
+		prover.obligateExecutor(callee, first)
+	case callee.Kind == shimast.KindSuperKeyword:
+		prover.obligateExecutor(extendedBy(classAround(callee)), first)
+	case isStandardCall(declaration, "ErrorConstructor", errorTest) && prover.analyzer.isKeptMember(callee),
+		prover.analyzer.asksInstance(node, declaration):
 		prover.learnError(first, given, result)
 	default:
 	}
+}
+
+// obligateExecutor leaves it undecided what new Promise rejects with when its function is not written
+// in the call.
+func (prover *prover) obligateExecutor(class, executor *shimast.Node) {
+	if prover.analyzer.isPromiseClass(class) && !prover.analyzer.showsRejections(executor) {
+		prover.obligateError(executor, unknownValue(),
+			argumentOf+rejectFunction+" in "+nodeText(prover.file, executor), rejectFunction+whichGets)
+	}
+}
+
+// unmakesError records whether an object that gets another prototype can be an Error that is none
+// afterwards. The prototype of a class of errors, as in
+// Object.setPrototypeOf(this, new.target.prototype), keeps it one, and a class, an object that is
+// written in place, and this in a class without a base are no Error.
+func (analyzer *Analyzer) unmakesError(change rebasing) {
+	index, object := analyzer.effects.members, analyzer.standsFor(change.object)
+
+	switch {
+	case change.value != nil && analyzer.isPrototypeOfErrors(skipOuter(change.value)),
+		object.Kind == shimast.KindObjectLiteralExpression, object.Kind == shimast.KindArrayLiteralExpression,
+		object.Kind == shimast.KindThisKeyword && isMadeObject(object) && extendedBy(classAround(object)) == nil,
+		analyzer.isClassValue(object):
+	case object.Kind == shimast.KindThisKeyword, analyzer.canShowError(object),
+		isMemberAccess(object) && analyzer.isPrototypeOfClass(object):
+		index.unmakesErrors, index.unmakesClasses = true, true
+	default:
+		index.unmakesErrors = true
+	}
+}
+
+// isPrototypeOfErrors reports whether an expression is the prototype of a class of errors, which
+// new.target in the constructor of such a class names too.
+func (analyzer *Analyzer) isPrototypeOfErrors(prototype *shimast.Node) bool {
+	if !isMemberAccess(prototype) || !analyzer.isPrototypeOfClass(prototype) {
+		return false
+	}
+
+	class := skipOuter(prototype.Expression())
+	if class.Kind == shimast.KindMetaProperty {
+		class = extendedBy(classAround(class))
+	}
+
+	return class != nil && analyzer.isErrorClass(class)
+}
+
+// canShowError reports whether the type of an expression, whatever an assertion says, is that of an
+// Error or one that shows nothing of its objects.
+func (analyzer *Analyzer) canShowError(expression *shimast.Node) bool {
+	shown := analyzer.checker.GetTypeAtLocation(analyzer.standsFor(expression))
+	if shown.Flags()&(shimchecker.TypeFlagsAnyOrUnknown|shimchecker.TypeFlagsNonPrimitive) != noFlags ||
+		shown.Symbol() != nil && analyzer.isErrorInterface(shown.Symbol()) {
+		return true
+	}
+
+	class := declarationOf(shown.Symbol())
+
+	return class != nil && isClass(class) && extendedBy(class) != nil && analyzer.isErrorClass(extendedBy(class))
+}
+
+// isKeptMember reports whether a callee still is the function that the library put there: the
+// project can write another one into Error.isError.
+func (analyzer *Analyzer) isKeptMember(callee *shimast.Node) bool {
+	if !isMemberAccess(callee) {
+		return analyzer.namesLibrary(callee)
+	}
+
+	name, known := analyzer.accessedName(callee)
+
+	return known && analyzer.isGlobalMember(callee.Expression(), name)
 }
 
 func isStandardCall(declaration *shimast.Node, owner, name string) bool {
@@ -189,7 +291,8 @@ func isStandardCall(declaration *shimast.Node, owner, name string) bool {
 }
 
 // asksInstance reports whether a call names a function with a type predicate for its first
-// parameter whose body only returns whether this is an object of a class of errors.
+// parameter whose body only returns whether this is an object of a class of errors. A default value
+// would be tested in place of the argument undefined.
 func (analyzer *Analyzer) asksInstance(call, declaration *shimast.Node) bool {
 	predicate := predicateOf(declaration)
 	if predicate == nil || declaration.Body() == nil || isAssertion(declaration) ||
@@ -198,16 +301,22 @@ func (analyzer *Analyzer) asksInstance(call, declaration *shimast.Node) bool {
 	}
 
 	first := firstParameter(declaration)
-	returned := returnedExpression(declaration.Body())
 
-	if first == nil || returned == nil || returned.Kind != shimast.KindBinaryExpression {
+	return first != nil && analyzer.isInstanceTest(returnedExpression(declaration.Body()), first) &&
+		analyzer.keepsArgument(declaration, first)
+}
+
+// isInstanceTest reports whether an expression asks only whether a parameter is an object of a
+// class of errors.
+func (analyzer *Analyzer) isInstanceTest(asked, parameter *shimast.Node) bool {
+	if asked == nil || asked.Kind != shimast.KindBinaryExpression {
 		return false
 	}
 
-	test := returned.AsBinaryExpression()
+	test := asked.AsBinaryExpression()
 
 	return test.OperatorToken.Kind == shimast.KindInstanceOfKeyword &&
-		namesParameter(skipOuter(test.Left), first) && analyzer.showsError(test.Right)
+		namesParameter(skipOuter(test.Left), parameter) && analyzer.showsError(test.Right)
 }
 
 // showsError reports whether every value that instanceof finds to be an object of a class is an
@@ -235,51 +344,132 @@ func (analyzer *Analyzer) rejects(callee, declaration *shimast.Node) string {
 		function.name = nameOfMember(declaration.Parent)
 	}
 
-	switch function.name {
-	case rejectFunction, abortFunction, throwFunction:
+	if throwsArgument(function) {
 		return function.name
-	default:
-		return nothingThrown
 	}
+
+	return nothingThrown
+}
+
+// throwsArgument reports whether a function of the library gives its first argument to code that
+// throws it. What the error of a controller of a stream gets is thrown where the stream is read or
+// written.
+func throwsArgument(function standardFunction) bool {
+	return slices.Contains([]string{rejectFunction, abortFunction, throwFunction}, function.name) ||
+		function.name == errorFunction && strings.HasSuffix(function.owner, "Controller")
 }
 
 // isRejecting reports whether a name is the second parameter of the function that new Promise
 // gets.
 func (analyzer *Analyzer) isRejecting(symbol *shimast.Symbol) bool {
-	if symbol == nil || symbol.ValueDeclaration() == nil || symbol.ValueDeclaration().Kind != shimast.KindParameter {
+	parameter := declarationOf(symbol)
+	if parameter == nil || parameter.Kind != shimast.KindParameter {
 		return false
 	}
-
-	parameter := symbol.ValueDeclaration()
 
 	executor := parameter.Parent
-	if !isFunctionExpression(executor) || slices.Index(executor.Parameters(), parameter) != rejectPosition {
+	if !isFunctionExpression(executor) || slices.Index(argumentParameters(executor), parameter) != rejectPosition {
 		return false
 	}
 
-	maker := outerParent(executor).parent
-	if maker.Kind != shimast.KindNewExpression {
-		return false
-	}
+	maker := placedAt(executor).parent
 
-	class := skipOuter(maker.Expression())
-
-	return analyzer.isLibraryName(class) && class.Text() == "Promise"
+	return maker.Kind == shimast.KindNewExpression && analyzer.isPromiseClass(maker.Expression())
 }
 
-// obligateRejecting leaves it undecided what a function of new Promise that rejects gets where it is
+// isPromiseClass reports whether an expression names the class Promise of the library, also as
+// globalThis.Promise, or a class of the project that extends it and has no constructor of its own.
+func (analyzer *Analyzer) isPromiseClass(class *shimast.Node) bool {
+	line, isKnown := analyzer.knownLine(class)
+	if !isKnown || slices.ContainsFunc(line, func(own *shimast.Node) bool { return constructorOf(own) != nil }) {
+		return false
+	}
+
+	if len(line) > settings.EmptyLength {
+		class = extendedBy(line[len(line)-singleArgument])
+	}
+
+	if class == nil {
+		return false
+	}
+
+	named := analyzer.namedValue(analyzer.standsFor(class))
+
+	return named != nil && named.Name() == "Promise"
+}
+
+// showsRejections reports whether each value that the function of new Promise rejects with is
+// found where it is written: the function is written in the call and names its parameters, or it
+// does not take reject at all.
+func (analyzer *Analyzer) showsRejections(executor *shimast.Node) bool {
+	function := analyzer.functionValue(executor)
+	if function == nil || getsAllArguments(function) {
+		return false
+	}
+
+	parameters := argumentParameters(function)
+
+	return len(parameters) <= rejectPosition ||
+		function == skipOuter(executor) && !isPattern(parameters[rejectPosition].Name())
+}
+
+// placedAt is outerParent that also goes through the assertions around a node.
+func placedAt(node *shimast.Node) placement {
+	placed := outerParent(node)
+	for placed.parent != nil && skipOuter(placed.parent) != placed.parent {
+		placed = outerParent(placed.parent)
+	}
+
+	return placed
+}
+
+// obligateRejecting leaves it undecided what a function that rejects a promise gets where it is
 // handed on: the code that calls it then is not followed.
-func (prover *prover) obligateRejecting(name *shimast.Node) {
-	if !prover.analyzer.isRejecting(prover.analyzer.valueSymbol(name)) {
+func (prover *prover) obligateRejecting(function *shimast.Node) {
+	placed := placedAt(function)
+	if placed.parent.Kind == shimast.KindCallExpression && placed.parent.Expression() == placed.child ||
+		!prover.analyzer.canReject(function) {
 		return
 	}
 
-	placed := outerParent(name)
-	if placed.parent.Kind == shimast.KindCallExpression && placed.parent.Expression() == placed.child {
-		return
+	name := nodeText(prover.file, function)
+	prover.obligateError(function, unknownValue(), argumentOf+name+" where it is handed on", name+whichGets)
+}
+
+// canReject reports whether an expression is a function that rejects a promise: the one that new
+// Promise gives, or the member reject of the library, also in a constant that takes it out of its object.
+func (analyzer *Analyzer) canReject(function *shimast.Node) bool {
+	if isMemberAccess(function) {
+		name, known := analyzer.accessedName(function)
+
+		return known && name == rejectFunction && analyzer.hasTypeOfReject(function)
 	}
 
-	prover.obligateError(name, unknownValue(), argumentOf+name.Text()+" where it is handed on", name.Text()+whichGets)
+	symbol := analyzer.valueSymbol(function)
+
+	return analyzer.isRejecting(symbol) || canTakeReject(declarationOf(symbol)) && analyzer.hasTypeOfReject(function)
+}
+
+// canTakeReject reports whether a declaration is the part of a pattern that takes the member
+// reject, also under a computed name.
+func canTakeReject(part *shimast.Node) bool {
+	if part == nil || part.Kind != shimast.KindBindingElement {
+		return false
+	}
+
+	key := keyOfPart(part)
+
+	return key.Kind == shimast.KindComputedPropertyName || nameText(key) == rejectFunction
+}
+
+// hasTypeOfReject reports whether the library declares the function that an expression gives as
+// one that rejects.
+func (analyzer *Analyzer) hasTypeOfReject(function *shimast.Node) bool {
+	return slices.ContainsFunc(analyzer.signaturesOf(analyzer.checker.GetTypeAtLocation(function)),
+		func(signature *shimchecker.Signature) bool {
+			return signature.Declaration() != nil &&
+				analyzer.rejects(function, signature.Declaration()) == rejectFunction
+		})
 }
 
 // makesError reports whether an expression always gives an Error: a new object of a class of errors,
@@ -290,7 +480,6 @@ func (analyzer *Analyzer) makesError(node *shimast.Node) bool {
 
 	known, found := analyzer.errorMakers[node]
 	if !found {
-		// A function that returns what it returns itself makes nothing.
 		analyzer.errorMakers[node] = false
 		known = analyzer.searchErrorMaker(node)
 		analyzer.errorMakers[node] = known
@@ -318,7 +507,8 @@ func (analyzer *Analyzer) searchErrorMaker(node *shimast.Node) bool {
 
 // holdsMadeError reports whether a name is a constant that an error was made for.
 func (analyzer *Analyzer) holdsMadeError(symbol *shimast.Symbol) bool {
-	if symbol == nil || !isConstant(symbol) || isPattern(symbol.ValueDeclaration().Name()) {
+	if symbol == nil || !isConstant(symbol) || analyzer.memberIndex().unmakesErrors ||
+		isPattern(symbol.ValueDeclaration().Name()) {
 		return false
 	}
 
@@ -333,11 +523,13 @@ func (analyzer *Analyzer) callMakesError(call *shimast.Node) bool {
 	switch {
 	case call.AsCallExpression().QuestionDotToken != nil || declaration == nil:
 		return false
-	case analyzer.isLibraryErrorClass(skipOuter(call.Expression())):
+	case analyzer.isErrorClass(call.Expression()):
 		// Error("text") is new Error("text").
 		return true
 	case isStandardCall(declaration, "ObjectConstructor", assignFunction):
-		return !hasSpreadBefore(call.Arguments(), settings.FirstElement) &&
+		// TypeScript refuses the call without an argument, and the plugin still reads it.
+		return len(call.Arguments()) > settings.EmptyLength &&
+			!hasSpreadBefore(call.Arguments(), settings.FirstElement) &&
 			analyzer.makesError(call.Arguments()[settings.FirstElement])
 	default:
 		return analyzer.isCalledByName(call, declaration) && analyzer.returnsMadeErrors(declaration)
@@ -347,6 +539,18 @@ func (analyzer *Analyzer) callMakesError(call *shimast.Node) bool {
 // returnsMadeErrors reports whether every return of a function gives an error that is made there.
 // A function whose type allows undefined can also end without one.
 func (analyzer *Analyzer) returnsMadeErrors(function *shimast.Node) bool {
+	known, found := analyzer.errorFunctions[function]
+	if !found {
+		// A function that returns what it returns itself makes nothing.
+		analyzer.errorFunctions[function] = false
+		known = analyzer.searchMadeErrors(function)
+		analyzer.errorFunctions[function] = known
+	}
+
+	return known
+}
+
+func (analyzer *Analyzer) searchMadeErrors(function *shimast.Node) bool {
 	if function.Body() == nil || function.Type() == nil || isGenerator(function) ||
 		analyzer.canEndWithout(analyzer.checker.GetTypeAtLocation(function.Type())) ||
 		function.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags {

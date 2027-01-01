@@ -51,7 +51,7 @@ func (analyzer *Analyzer) promiseOf(function *shimast.Node) *promisedPredicate {
 	promise.index = slices.IndexFunc(parameters, func(parameter *shimast.Node) bool {
 		return namesParameter(written.ParameterName, parameter)
 	})
-	if promise.index == notFound || !keepsArgument(function, parameters[promise.index]) {
+	if promise.index == notFound || !analyzer.keepsArgument(function, parameters[promise.index]) {
 		return nil
 	}
 
@@ -66,11 +66,11 @@ func isConditionOfScalar(declared *shape) bool {
 }
 
 // keepsArgument reports whether a parameter is its argument as long as the function runs.
-func keepsArgument(function, parameter *shimast.Node) bool {
+func (analyzer *Analyzer) keepsArgument(function, parameter *shimast.Node) bool {
 	declaration := parameter.AsParameterDeclaration()
 
 	return declaration.DotDotDotToken == nil && declaration.Initializer == nil &&
-		!namesAssignedAnywhere([]*shimast.Node{function.Body()})[parameter.Name().Text()]
+		!analyzer.assignedAnywhere(function)[parameter.Name().Text()]
 }
 
 // obligatePromise records what the type predicate of the function promises, where it returns at

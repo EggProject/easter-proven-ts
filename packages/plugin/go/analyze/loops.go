@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 
@@ -502,9 +503,14 @@ func (prover *prover) nextValue(current *loop, binding loopBinding) value {
 // the iteration and evaluates the condition after the body (do...while). It
 // returns the condition, the state right after it when it stands before the body, which
 // while (count-- > 0) has changed, and whether every path through the body stopped.
+// A constant of the body has another value in each iteration, so what one of them shows about an
+// error (errorNames) is not known in the next.
 func (prover *prover) runIteration(
 	specification *loopSpecification,
 ) (smt.Term, *sharedMap[*shimast.Symbol, value], bool) {
+	errorNames := maps.Clone(prover.errorNames)
+	defer func() { prover.errorNames = errorNames }()
+
 	guard := smt.BooleanLiteral(true)
 	if specification.guard != nil && !specification.guardAfterBody {
 		guard = prover.condition(specification.guard)

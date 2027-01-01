@@ -41,6 +41,7 @@
     "tests/fixtures/coverage-numbers-and-strings",
     "tests/fixtures/coverage-objects",
     "tests/fixtures/coverage-objects-arrays",
+    "tests/fixtures/coverage-objects-replaced",
     "tests/fixtures/coverage-objects-unknown-base",
     "tests/fixtures/coverage-ownership",
     "tests/fixtures/coverage-ownership-hidden-objects",

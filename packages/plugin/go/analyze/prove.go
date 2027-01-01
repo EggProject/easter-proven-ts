@@ -459,12 +459,13 @@ func (prover *prover) recordBorrowed(name string, declared *shape, bound value) 
 }
 
 // obligateDefault records the obligations of the default value of a parameter,
-// or of a name in a pattern, and returns this value.
+// or of a name in a pattern, and returns this value. What it asserts holds only where it runs.
 func (prover *prover) obligateDefault(fallback *shimast.Node, declared *shape, name string) value {
 	if fallback == nil {
 		return unknownValue()
 	}
 
+	path := prover.path
 	standard := prover.value(fallback)
 	prover.obligateShape(declared, standard, place{
 		node:      fallback,
@@ -474,6 +475,7 @@ func (prover *prover) obligateDefault(fallback *shimast.Node, declared *shape, n
 		optional:  false,
 		written:   false,
 	})
+	prover.path = path
 	prover.havoc(fallback, defaultLeftOut)
 
 	return standard

@@ -134,6 +134,51 @@ export function f(value: number): PositiveOrZeroNumber {
   assertPrice(value);
   return value;
 }
+=== an assertion in the default of a pattern
+function assertPrice(value: number): asserts value is PositiveOrZeroNumber {
+  if (!(Number.isFinite(value) && value >= 0)) {
+    throw new RangeError("a");
+  }
+}
+export function f(value: number, given: { a?: unknown }): PositiveOrZeroNumber {
+  const { a = assertPrice(value) } = given;
+  console.log(a);
+  return value;
+}
+=== an assertion in the default of an assigned pattern
+function assertPrice(value: number): asserts value is PositiveOrZeroNumber {
+  if (!(Number.isFinite(value) && value >= 0)) {
+    throw new RangeError("a");
+  }
+}
+export function f(value: number, given: { a?: unknown }): PositiveOrZeroNumber {
+  let a: unknown;
+  ({ a = assertPrice(value) } = given);
+  console.log(a);
+  return value;
+}
+=== an assertion in the default of a parameter
+function assertPrice(value: number): asserts value is PositiveOrZeroNumber {
+  if (!(Number.isFinite(value) && value >= 0)) {
+    throw new RangeError("a");
+  }
+}
+export function f(value: number, a: unknown = assertPrice(value)): PositiveOrZeroNumber {
+  console.log(a);
+  return value;
+}
+=== an assertion in a branch
+function assertPrice(value: number): asserts value is PositiveOrZeroNumber {
+  if (!(Number.isFinite(value) && value >= 0)) {
+    throw new RangeError("a");
+  }
+}
+export function f(value: number, asks: boolean): PositiveOrZeroNumber {
+  if (asks) {
+    assertPrice(value);
+  }
+  return value;
+}
 `
 
 // TestTypePredicatesAreProven verifies that the body of a function with a type predicate has to

@@ -341,6 +341,8 @@ func (prover *prover) read(identifier *shimast.Node) value {
 
 // readShorthand reads the variable a shorthand property { name } names.
 func (prover *prover) readShorthand(property *shimast.Node) value {
+	prover.obligateRejecting(property.Name())
+
 	return prover.readSymbol(property.Name(), prover.analyzer.checker.GetShorthandAssignmentValueSymbol(property))
 }
 
@@ -432,6 +434,7 @@ func (prover *prover) propertyAccess(node *shimast.Node) value {
 	access := node.AsPropertyAccessExpression()
 
 	object := prover.value(access.Expression)
+	prover.obligateRejecting(node)
 	prover.obligateTakenMethod(node)
 	prover.recordChainStart(node, object)
 	prover.givenByAccessor(object, node)
@@ -474,6 +477,7 @@ const lengthProperty = "length"
 func (prover *prover) elementAccess(node *shimast.Node) value {
 	access := node.AsElementAccessExpression()
 	object := prover.value(access.Expression)
+	prover.obligateRejecting(node)
 	prover.obligateTakenMethod(node)
 	prover.recordChainStart(node, object)
 	prover.givenByAccessor(object, node)

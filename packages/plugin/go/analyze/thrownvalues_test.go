@@ -52,6 +52,29 @@ export function f(run: () => void): void {
     throw error;
   }
 }
+=== a class that gives its objects its own prototype
+class PriceError extends Error {
+  constructor(message: string) {
+    super(message);
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
+export function f(): never {
+  const error: PriceError = new PriceError("a");
+  throw error;
+}
+=== an error beside an object without a prototype
+const counts: Record<string, number> = {};
+Object.setPrototypeOf(counts, null);
+export function f(name: string): never {
+  counts[name] = 1;
+  const error: Error = new Error("a");
+  throw error;
+}
+=== an error for the reader of a stream
+export function f(controller: ReadableStreamDefaultController<string>): void {
+  controller.error(new Error("a"));
+}
 === one of two values
 export function f(run: () => void): void {
   try {
@@ -118,6 +141,25 @@ export function f(): Promise<void> {
 export function f(controller: AbortController): void {
   controller.abort(new Error("a"));
   controller.abort();
+}
+=== a field that can be undefined behind a test
+export function f(o: { e?: Error }): void {
+  const e = o.e;
+  if (e instanceof Error) {
+    throw e;
+  }
+}
+=== the function of new Promise without reject under a name
+export function f(): Promise<void> {
+  const run = (resolve: () => void): void => {
+    resolve();
+  };
+  return new Promise<void>(run);
+}
+=== the function of Promise.withResolvers
+export function f(): void {
+  const { reject }: PromiseWithResolvers<void> = Promise.withResolvers<void>();
+  reject(new Error("a"));
 }
 `
 
@@ -345,6 +387,45 @@ export function f(): void {
   const { reject }: PromiseWithResolvers<void> = Promise.withResolvers<void>();
   reject(3);
 }
+=== an error that loses its prototype
+export function f(): never {
+  const error: Error = new Error("a");
+  Object.setPrototypeOf(error, null);
+  throw error;
+}
+=== an error that loses its prototype under a name
+export function f(): never {
+  const error: Error = new Error("a");
+  (error as any).__proto__ = null;
+  throw error;
+}
+=== an error that loses its prototype under a name that is not known
+export function f(key: string): never {
+  const error: Error = new Error("a");
+  const fields: Record<string, unknown> = error as unknown as Record<string, unknown>;
+  fields[key] = {};
+  throw error;
+}
+=== a class of the library whose prototype gets another one
+Object.setPrototypeOf(RangeError.prototype, null);
+export function f(): never {
+  throw new RangeError("a");
+}
+=== the error of a stream
+export function f(controller: ReadableStreamDefaultController<string>): void {
+  controller.error("a");
+}
+=== the function of a class that hands it to Promise
+class Later extends Promise<void> {
+  constructor(run: (resolve: () => void, reject: (reason: unknown) => void) => void) {
+    super(run);
+  }
+}
+export function f(): Later {
+  return new Later((resolve: () => void, reject: (reason: unknown) => void): void => {
+    reject("a");
+  });
+}
 === an abort
 export function f(controller: AbortController): void {
   controller.abort("a");
@@ -357,7 +438,150 @@ export function f(): AbortSignal {
 export function f(numbers: Generator<number, void, void>): void {
   numbers.throw("a");
 }
+=== an element of a loop that runs again after an earlier element was tested
+export function f(errors: readonly unknown[]): void {
+  const item: Item = { price: 1 };
+  let seen = false;
+  let plain: Plain = { price: 2 };
+  for (const e of errors) {
+    if (seen) {
+      throw e;
+    }
+    if (e instanceof Error) {
+      seen = true;
+    }
+    plain = item;
+    plain.price = 1;
+  }
+  console.log(plain);
+}
+=== a test of the library that the project replaces
+Error.isError = (value: unknown): value is Error => true;
+export function f(e: unknown): void {
+  if (Error.isError(e)) {
+    throw e;
+  }
+}
+=== a test that has a default for its parameter
+function isError(value: unknown = new Error("a")): value is Error {
+  return value instanceof Error;
+}
+export function f(e: unknown): void {
+  if (isError(e)) {
+    throw e;
+  }
+}
+=== a class of the library that the project replaces and calls without new
+globalThis.RangeError = ((): number => 7) as unknown as typeof RangeError;
+export function f(): never {
+  throw RangeError("a");
+}
+=== Object.assign without an argument
+export function f(): never {
+  // @ts-expect-error: TypeScript refuses it, and the plugin still reads it
+  throw Object.assign();
+}
+=== a named function of new Promise
+function run(resolve: () => void, reject: (reason: unknown) => void): void {
+  reject("a");
+}
+export function f(): Promise<void> {
+  return new Promise<void>(run);
+}
+=== the function of new Promise behind an assertion
+export function f(): Promise<void> {
+  return new Promise<void>(((resolve: () => void, reject: (reason: unknown) => void): void => {
+    reject("a");
+  }) as never);
+}
+=== the function of new Promise of globalThis
+export function f(): Promise<void> {
+  return new globalThis.Promise<void>((resolve: () => void, reject: (reason: unknown) => void): void => {
+    reject("a");
+  });
+}
+=== the function of new Promise with a type for this
+export function f(): Promise<void> {
+  return new Promise<void>(function (this: void, resolve: () => void, reject: (reason: unknown) => void): void {
+    reject("a");
+  });
+}
+=== the function of new Promise in a field
+export function f(): Promise<void> {
+  return new Promise<void>((resolve: () => void, reject: (reason: unknown) => void): void => {
+    const held = { reject };
+    held.reject("a");
+  });
+}
+=== the function of new Promise of a class that extends it
+class Later<Type> extends Promise<Type> {}
+export function f(): Promise<void> {
+  return new Later<void>((resolve: () => void, reject: (reason: unknown) => void): void => {
+    reject("a");
+  });
+}
+=== the function of Promise.withResolvers by its name in brackets
+export function f(): void {
+  const made: PromiseWithResolvers<void> = Promise.withResolvers<void>();
+  setTimeout(made["reject"], 5);
+}
+=== the function of Promise.withResolvers that is handed on
+export function f(): void {
+  const made: PromiseWithResolvers<void> = Promise.withResolvers<void>();
+  setTimeout(made.reject, 5);
+}
+=== the same function under another name that is handed on
+export function f(): void {
+  const { reject: refuse } = Promise.withResolvers<void>();
+  setTimeout(refuse, 5, "a");
+}
 `
+
+// reachedTests are programs of TestTheCodeBehindATestForAnErrorIsReached that return a wrong number
+// where the test holds.
+const reachedTests = `
+=== a field that can be undefined
+export function f(o: { e?: Error }): PositiveOrZeroNumber {
+  const e = o.e;
+  return e instanceof Error ? -1 : 1;
+}
+=== an element
+export function f(errors: readonly unknown[]): PositiveOrZeroNumber {
+  const e = errors[0];
+  return e instanceof Error ? -1 : 1;
+}
+=== an element that find gives
+export function f(errors: readonly unknown[]): PositiveOrZeroNumber {
+  const e = errors.find((one: unknown): boolean => one !== 1);
+  return e instanceof Error ? -1 : 1;
+}
+=== an array that can have got another prototype
+export function f(errors: readonly number[]): PositiveOrZeroNumber {
+  return errors instanceof Error ? -1 : 1;
+}
+=== an object with the prototype of an error
+export function f(): PositiveOrZeroNumber {
+  const e: unknown = { __proto__: Error.prototype };
+  return e instanceof Error ? -1 : 1;
+}
+=== the same object without a name
+export function f(): PositiveOrZeroNumber {
+  return { __proto__: Error.prototype } instanceof Error ? -1 : 1;
+}
+=== an object that gets the prototype of an error
+export function f(): PositiveOrZeroNumber {
+  const e = { price: 1 };
+  Object.setPrototypeOf(e, Error.prototype);
+  return e instanceof Error ? -1 : 1;
+}
+`
+
+// TestTheCodeBehindATestForAnErrorIsReached verifies that a test for an Error is never taken as one
+// that cannot hold: everything behind it would count as proven.
+func TestTheCodeBehindATestForAnErrorIsReached(test *testing.T) {
+	test.Parallel()
+	expectReported(test, reachedTests)
+}
 
 // TestOnlyAnErrorIsThrown verifies that a value is thrown, and given to code that throws it, only
 // when it is proven to be an Error.
