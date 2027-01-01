@@ -145,7 +145,7 @@ func (comparison *functionComparison) signatureGap(source, asked *shape) string 
 	given := askedParameters(asked)
 	source = analyzer.boundTo(source, needed, given, asked)
 
-	if isInherited(source, asked) {
+	if isInheritedMethod(source, asked) {
 		return comparison.resultGap(source, asked)
 	}
 
@@ -156,9 +156,9 @@ func (comparison *functionComparison) signatureGap(source, asked *shape) string 
 	return comparison.resultGap(source, asked)
 }
 
-// isInherited reports whether two signatures are one method that two types have. Its body is proven for
+// isInheritedMethod reports whether two signatures are one method that two types have. Its body is proven for
 // every type that this can stand for, so a parameter of the type this takes what either of them passes.
-func isInherited(source, asked *shape) bool {
+func isInheritedMethod(source, asked *shape) bool {
 	return source.signature == asked.signature && maps.Equal(source.scope.standing(), asked.scope.standing())
 }
 

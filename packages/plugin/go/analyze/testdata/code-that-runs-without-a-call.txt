@@ -16,6 +16,7 @@ function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price
 export function use(): number { return run(new Trap()); }
 
 === gen spread, harmless
+end not proven: the spread of trap
 class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { yield 0; } }
 function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = [...trap]; void c; return trap.price; }
 export function use(): number { return run(new Trap()); }
@@ -27,6 +28,7 @@ function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price
 export function use(): number { return run(new Trap()); }
 
 === gen forof, harmless
+end not proven: the for...of over trap
 class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { yield 0; } }
 function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } for (const e of trap) { void e; } return trap.price; }
 export function use(): number { return run(new Trap()); }
@@ -38,6 +40,7 @@ function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price
 export function use(): number { return run(new Trap()); }
 
 === gen from, harmless
+end not proven: the call Array.from(...)
 class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { yield 0; } }
 function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = Array.from(trap); void c; return trap.price; }
 export function use(): number { return run(new Trap()); }
@@ -66,6 +69,7 @@ function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price
 export function use(): number { return run(new Trap()); }
 
 === gen set, harmless
+end not proven: new Set(...)
 class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { yield 0; } }
 function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: Set<number> = new Set(trap); void c; return trap.price; }
 export function use(): number { return run(new Trap()); }
@@ -88,6 +92,7 @@ function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price
 export function use(): number { return run(new Trap()); }
 
 === own spread, harmless
+end not proven: the spread of trap
 class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { let n: number = 0; return { next(): IteratorResult<number, undefined> { n += 1; return n > 2 ? { done: true, value: undefined } : { done: false, value: n }; } }; } }
 function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = [...trap]; void c; return trap.price; }
 export function use(): number { return run(new Trap()); }
@@ -99,6 +104,7 @@ function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price
 export function use(): number { return run(new Trap()); }
 
 === own forof, harmless
+end not proven: the for...of over trap
 class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { let n: number = 0; return { next(): IteratorResult<number, undefined> { n += 1; return n > 2 ? { done: true, value: undefined } : { done: false, value: n }; } }; } }
 function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } for (const e of trap) { void e; } return trap.price; }
 export function use(): number { return run(new Trap()); }
@@ -110,6 +116,7 @@ function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price
 export function use(): number { return run(new Trap()); }
 
 === own from, harmless
+end not proven: the call Array.from(...)
 class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { let n: number = 0; return { next(): IteratorResult<number, undefined> { n += 1; return n > 2 ? { done: true, value: undefined } : { done: false, value: n }; } }; } }
 function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = Array.from(trap); void c; return trap.price; }
 export function use(): number { return run(new Trap()); }
@@ -132,6 +139,7 @@ function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price
 export function use(): number { return run(new Trap()); }
 
 === arr spread, harmless
+end not proven: the spread of trap
 class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { return [1][Symbol.iterator](); } }
 function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } const c: number[] = [...trap]; void c; return trap.price; }
 export function use(): number { return run(new Trap()); }
@@ -335,6 +343,7 @@ function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price
 export function use(): number { return run(new Trap()); }
 
 === rest, harmless
+end not proven: the pattern [...all]
 export class Trap {
  price: number = 1;
  get reading(): number { return 0; }
@@ -358,6 +367,7 @@ function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price
 export function use(): number { return run(new Trap()); }
 
 === spread, harmless
+end not proven: the spread of trap
 export class Trap {
  price: number = 1;
  get reading(): number { return 0; }
@@ -496,6 +506,7 @@ function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price
 export function use(): number { return run(new Trap()); }
 
 === setterless, harmless
+end not proven: the for...of over trap
 export class Trap {
  price: number = 1;
  get reading(): number { return 0; }

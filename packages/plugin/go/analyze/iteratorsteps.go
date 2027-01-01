@@ -156,7 +156,7 @@ func (analyzer *Analyzer) closingEffects(name *shimast.Node) []*functionEffects 
 		return effects
 	}
 
-	return append(effects, analyzer.effectsUnder(receiver, []string{"return"})...)
+	return append(effects, analyzer.effectsUnder(receiver, []string{returnMember})...)
 }
 
 // ownSteps are the effects of the functions of the project that a method of Iterator.prototype runs

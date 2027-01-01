@@ -1,0 +1,75 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/callback-to-itself.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion again -> again."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/closure-variable.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> (anonymous function)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constructor-recursion.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion new Item -> new Item."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-recursion.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion Item.price -> Item.price."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/literal-around-cycle.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the recursion walk -> (anonymous function) -> walk.",
+          "the calls walk along the parts of a value, but children.push at src/literal-around-cycle.ts:5 can put something into a list that a caller can also give as a part of the walked value"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-recursion.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion Item.total -> Item.total."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursion-in-map.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion f -> (anonymous function) -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reviver-cycle.ts",
+        "line": 7,
+        "contains": ["not proven for argument tree of walk in f", "JSON.parse"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/self-in-constructor.ts",
+        "line": 5,
+        "contains": [
+          "not proven for argument link of walk in f",
+          "this at src/self-in-constructor.ts:3 gives an object whose construction may not have ended"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/to-string-recursion.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion Item.toString -> Item.toString."]
+      }
+    ]
+  }
+}

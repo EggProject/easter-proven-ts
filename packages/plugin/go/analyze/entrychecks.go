@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"math"
 	"slices"
 	"strings"
 
@@ -18,13 +19,15 @@ type entryWalk struct {
 	ofNames map[*shimast.Node]string
 	// checks are those of the names that have their value.
 	checks []string
+	// isOutermost says that the checks run in front of all others that stand before the same value.
+	isOutermost bool
 }
 
 // entryChecks renders the check of every parameter whose declared type has a condition. A default
 // value runs before the body of the function, so the checks of what stands before it are also
 // written into it.
 func (analyzer *Analyzer) entryChecks(edits *fileEdits, functionNode *shimast.Node, name string) []string {
-	walk := &entryWalk{edits: edits, ofNames: nil, checks: nil}
+	walk := &entryWalk{edits: edits, ofNames: nil, checks: nil, isOutermost: false}
 
 	for _, parameter := range functionNode.Parameters() {
 		walk.ofNames = analyzer.parameterChecks(edits, parameter, name)
@@ -82,14 +85,27 @@ func (walk *entryWalk) bind(declaration *shimast.Node) {
 // The start of the body repeats them, because a default value runs only when its argument is missing.
 func (walk *entryWalk) checkBefore(declaration *shimast.Node) {
 	key := declaration.PropertyNameOrName()
-	if key.Kind == shimast.KindComputedPropertyName && !runsNoCode(key.Expression()) {
+	if key.Kind == shimast.KindComputedPropertyName && !walk.edits.analyzer.canRunLater(key.Expression()) {
 		walk.edits.runBefore(key.Expression(), walk.checks)
-		walk.edits.hasCheckedKey = walk.edits.hasCheckedKey || len(walk.checks) > settings.EmptyLength
+		walk.putOutermost()
 	}
 
-	if value := declaration.Initializer(); value != nil && !runsNoCode(value) {
+	if value := declaration.Initializer(); value != nil && !walk.edits.analyzer.canRunLater(value) {
 		walk.edits.runBeforeValue(declaration, walk.checks)
+		walk.putOutermost()
 	}
+}
+
+// putOutermost puts the two texts that were written last, which stand before and behind a value, around
+// those of every other check of the value.
+func (walk *entryWalk) putOutermost() {
+	if !walk.isOutermost || len(walk.checks) == settings.EmptyLength {
+		return
+	}
+
+	written := walk.edits.edits
+	written[len(written)-singleMember-singleMember].start = -singleMember
+	written[len(written)-singleMember].sequence = math.MaxInt
 }
 
 // runBefore puts checks before an expression, in a comma expression that has its value.
@@ -171,7 +187,8 @@ func (analyzer *Analyzer) entryCheck(
 	}
 
 	if parameterDeclaration.QuestionToken != nil {
-		return settings.OpenParenthesis + text + " === undefined || " + call + settings.CloseParenthesis, true
+		return settings.OpenParenthesis + text + " === " + missingValue + orElse + call +
+			settings.CloseParenthesis, true
 	}
 
 	return call, true
@@ -359,6 +376,20 @@ func runsNoCode(expression *shimast.Node) bool {
 	default:
 		return false
 	}
+}
+
+// canRunLater reports whether nothing can see when an expression runs: it runs no other code and assigns
+// nothing. A pattern whose elements are counted can move behind such a value, so no check of its
+// names may stand in front of it.
+func (analyzer *Analyzer) canRunLater(expression *shimast.Node) bool {
+	return runsNoCode(expression) || analyzer.runsNoOtherCode(expression) &&
+		!holdsOutsideFunctions(expression, isAssignment)
+}
+
+// isAssignment reports whether a node gives a variable a new value.
+func isAssignment(node *shimast.Node) bool {
+	return node.Kind == shimast.KindBinaryExpression &&
+		isAssignmentOperator(node.AsBinaryExpression().OperatorToken.Kind)
 }
 
 // propertyRunsCode reports whether a property of an object literal does more than hold a value.

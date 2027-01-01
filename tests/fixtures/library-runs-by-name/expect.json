@@ -45,6 +45,15 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/class-extends-iterator.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the spread of items in run",
+          "the program can replace an operation of the built-in lists at src/some-reads-element-getter.ts:6, so items can have elements without an end"
+        ]
+      },
+      {
         "code": "CP403",
         "file": "src/class-extends-iterator.ts",
         "line": 7,
@@ -119,6 +128,15 @@
         "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/console-log-replaced.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for wide.log in use",
+          "it changes an object of the library or of a package"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/console-table-iterates.ts",
         "line": 2,
@@ -147,6 +165,15 @@
         "file": "src/constructor-of-changed-prototype.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constructor-of-changed-prototype.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for Set.prototype.add in module top level",
+          "it changes an object of the library or of a package"
+        ]
       },
       {
         "code": "CP100",
@@ -171,6 +198,15 @@
         "file": "src/decorated-class.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/decorated-class.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for @counted in module top level",
+          "a decorator is not analysed"
+        ]
       },
       {
         "code": "CP100",
@@ -183,6 +219,15 @@
         "file": "src/decorated-field.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/decorated-field.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for @counted in module top level",
+          "a decorator is not analysed"
+        ]
       },
       {
         "code": "CP100",
@@ -353,6 +398,12 @@
         "contains": ["Contract not proven for return value of look"]
       },
       {
+        "code": "CP200",
+        "file": "src/for-each-replaced.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the forEach loop in look."]
+      },
+      {
         "code": "CP100",
         "file": "src/getter-closure.ts",
         "line": 2,
@@ -375,6 +426,15 @@
         "file": "src/global-function-replaced.ts",
         "line": 6,
         "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/global-function-replaced.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for Object.assign(globalThis, { parseInt: ((): number => { item.price = 0; return 1; }) }) in use",
+          "it changes an object of the library or of a package"
+        ]
       },
       {
         "code": "CP100",
@@ -435,6 +495,15 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/iterator-as-prototype.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for new Set(...) in run",
+          "the program can replace an operation of the built-in lists at src/some-reads-element-getter.ts:6, so items can have elements without an end"
+        ]
+      },
+      {
         "code": "CP403",
         "file": "src/iterator-as-prototype.ts",
         "line": 6,
@@ -455,6 +524,15 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/iterator-of-generator.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over values in run",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/iterator-of-generator.ts",
         "line": 10,
@@ -465,6 +543,15 @@
         "file": "src/iterator-of-the-library.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/iterator-of-the-library.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over items in run",
+          "the program can replace an operation of the built-in lists at src/some-reads-element-getter.ts:6, so items can have elements without an end"
+        ]
       },
       {
         "code": "CP403",
@@ -547,10 +634,28 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/map-set-replaced.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for new Map(...) in run",
+          "the program can replace an operation of the built-in lists at src/some-reads-element-getter.ts:6, so from can have elements without an end"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/map-set-replaced.ts",
         "line": 6,
         "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-set-replaced.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for wide.set in use",
+          "it changes an object of the library or of a package"
+        ]
       },
       {
         "code": "CP100",
@@ -569,6 +674,15 @@
         "file": "src/math-max-replaced.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-max-replaced.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for target.max in put",
+          "it changes an object of the library or of a package"
+        ]
       },
       {
         "code": "CP100",
@@ -631,6 +745,25 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/promise-changes-itself.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the call Promise.all(...) in inner",
+          "the program can replace an operation of the built-in lists at src/some-reads-element-getter.ts:6, so items can have elements without an end"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/promise-changes-itself.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/promise-changes-itself.ts",
         "line": 9,
@@ -655,6 +788,12 @@
         "file": "src/readonly-map.ts",
         "line": 20,
         "contains": ["Contract violated: return value of wrong can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readonly-map.ts",
+        "line": 16,
+        "contains": ["End not proven for the spread of prices in run."]
       },
       {
         "code": "CP100",
@@ -699,16 +838,43 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/set-add-replaced.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for new Set(...) in run",
+          "the program can replace an operation of the built-in lists at src/some-reads-element-getter.ts:6, so from can have elements without an end"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/set-add-replaced.ts",
         "line": 6,
         "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/set-add-replaced.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for Object.assign(Set.prototype, { add: ((): Set<number> => { item.price = 0; return new Set(); }) }) in use",
+          "it changes an object of the library or of a package"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/set-like.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-like.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the call numbers.isSubsetOf(...) in run",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
       },
       {
         "code": "CP100",
@@ -757,6 +923,24 @@
         "file": "src/spread-hidden-by-assertion.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/spread-hidden-by-assertion.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the spread of (items as never[]) in inner",
+          "the program can replace an operation of the built-in lists at src/some-reads-element-getter.ts:6, so items can have elements without an end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/spread-hidden-by-assertion.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for get [Symbol.isConcatSpreadable](): boolean { this.price = 0; return false; } in module top level",
+          "the library runs [Symbol.isConcatSpreadable] where the call graph does not follow it"
+        ]
       },
       {
         "code": "CP100",
@@ -789,6 +973,15 @@
         "file": "src/step-given-to-generator.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/step-given-to-generator.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over items in run",
+          "the program can replace an operation of the built-in lists at src/some-reads-element-getter.ts:6, so items can have elements without an end"
+        ]
       },
       {
         "code": "CP403",
@@ -835,6 +1028,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/text-of-element-getter.ts",
+        "line": 6,
+        "contains": ["Contract not proven for value assigned to made[0] in make"]
+      },
+      {
         "code": "CP100",
         "file": "src/text-of-element-getter.ts",
         "line": 12,
@@ -854,11 +1053,11 @@
       },
       {
         "code": "CP200",
-        "file": "src/constructor-of-changed-prototype.ts",
-        "line": 6,
         "contains": [
           "Contract not proven for function in function (this: Set<unknown>): Set<unknown> { shared.price = 0; return this; } in module top level"
-        ]
+        ],
+        "file": "src/constructor-of-changed-prototype.ts",
+        "line": 6
       }
     ]
   }

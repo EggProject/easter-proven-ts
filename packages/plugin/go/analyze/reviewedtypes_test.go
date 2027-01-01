@@ -30,3 +30,10 @@ func TestTypesThatLeadBackToThemselves(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "types-that-lead-back-to-themselves.txt")
 }
+
+// A test shows that a value is there, in every form that TypeScript follows, and a comparison
+// with an element of a list does not: the element can be missing itself.
+func TestTestedOptionalValues(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "tested-optional-values.txt")
+}

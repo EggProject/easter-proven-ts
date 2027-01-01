@@ -1,141 +1,33 @@
 // Fixture-based integration test, started in the folder of a fixture by the task check:fixtures of its package.json: the fixture is checked with `ttsc check`, optionally built with `ttsc build --emit`, and the emitted JavaScript is executed with node.
 //
-// The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains, and crashes, a text the output contains when the check crashes, and the build too when there is one), the exact multiset of (code, file, line); build (exit, and notWritten, the emitted files a failed build must not write), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module; hasByteMarkers, optional, true when a marker such as {{ED A0 80}} in a file stands for bytes that are not valid UTF-8, which the test writes into a copy of the fixture; packages, optional, the files of installed packages by the name of the package, which the test writes beside a copy of the fixture. resolves and rejects require a promise: an async function rejects instead of throwing.
-import {
-  FIXTURES_PATH,
-  NODE_MODULES_PATH,
-  NOT_FOUND,
-  NO_LINE,
-  PROJECT_NAME,
-} from "#scripts/settings.mjs";
+// The expect.json of a fixture has check (exit, diagnostics: code, severity, file, line, contains, and crashes, a text the output contains when the check crashes, and the build too when there is one), the exact multiset of (severity, code, file, line), where severity is "warning" for a warning, which leaves the exit code at 0, and is left out for an error; build (exit, and notWritten, the emitted files a failed build must not write), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module; hasByteMarkers, optional, true when a marker such as {{ED A0 80}} in a file stands for bytes that are not valid UTF-8, which the test writes into a copy of the fixture; packages, optional, the files of installed packages by the name of the package, which the test writes beside a copy of the fixture. resolves and rejects require a promise: an async function rejects instead of throwing.
+import { FIXTURES_PATH, NODE_MODULES_PATH, PROJECT_NAME } from "#scripts/settings.mjs";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { hasExpectedCrash, parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import assert from "node:assert/strict";
+import { assertDiagnostics } from "./expected-diagnostics.mjs";
+import { checkRuntimeCall } from "./runtime-calls.mjs";
 import { expectNoBrittleProof } from "./brittleness.mjs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { test } from "node:test";
-import vm from "node:vm";
 
 /**
- * @typedef {import("#scripts/ttsc-diagnostics.mjs").RuntimeCall} RuntimeCall
  * @typedef {import("#scripts/ttsc-diagnostics.mjs").Expectation} Expectation
  */
 
-const SINGLE_ELEMENT = 1;
 // Bytes as two hexadecimal digits each, for example {{E9}} or {{ED A0 80}}. No file of the repository holds bytes that are not valid UTF-8: an editor can replace them, and the CodeQL extractor, a required check, crashed on a file with such bytes.
 const BYTE_MARKER = /\{\{(?<bytes>[\dA-F]{2}(?: [\dA-F]{2})*)\}\}/gu;
 
 /**
- * Orders text by UTF-16 code units, like the default sort of an array.
- * @param {string} first - A text.
- * @param {string} second - Another text.
- * @returns {number} Negative, zero or positive.
- */
-const compareText = (first, second) => Number(first > second) - Number(first < second);
-
-/**
- * The key a diagnostic is matched by: its code, file and line.
- * @param {{ readonly code: string, readonly file?: string, readonly line?: number }} diagnostic - The diagnostic.
- * @returns {string} The key.
- */
-const keyOf = (diagnostic) =>
-  `${diagnostic.code} ${diagnostic.file ?? ""}:${diagnostic.line ?? NO_LINE}`;
-
-/**
- * Compares what a command printed with the expect.json: the same multiset of keys, every expected text in its diagnostic, and a crash only when it names one.
+ * Compares what a command printed with the expect.json: its diagnostics, and a crash only when it names one.
  * @param {string} output - What the command printed.
  * @param {Expectation["check"]} check - The check of the expect.json.
  */
-const assertOutput = (output, { crashes, diagnostics: expected }) => {
-  const actual = parseDiagnostics(output);
-  assert.deepEqual(
-    actual.map((diagnostic) => keyOf(diagnostic)).toSorted(compareText),
-    expected.map((diagnostic) => keyOf(diagnostic)).toSorted(compareText),
-    `diagnostics differ.\n--- output ---\n${output}`,
-  );
+const assertOutput = (output, { crashes, diagnostics }) => {
+  assertDiagnostics(parseDiagnostics(output), diagnostics, output);
   // The diagnostics and the exit code do not show a crash after the right error.
   assert.ok(hasExpectedCrash(output, crashes), `ttsc crashed, or not as expected\n${output}`);
-  // Several diagnostics can share a code, file and line (a return value and a borrowed parameter when the function returns): each expected one is matched with a printed one of its own that contains all its texts.
-  const unmatched = [...actual];
-  for (const diagnostic of expected) {
-    const texts = diagnostic.contains ?? [];
-    const candidates = unmatched.filter((candidate) => keyOf(candidate) === keyOf(diagnostic));
-    const index = unmatched.findIndex((candidate) => {
-      const containsAll = texts.every((text) => candidate.text.includes(text));
-      return keyOf(candidate) === keyOf(diagnostic) && containsAll;
-    });
-    assert.ok(
-      index !== NOT_FOUND,
-      `${keyOf(diagnostic)} should contain ${JSON.stringify(texts)}, printed:\n${candidates.map((candidate) => candidate.text).join("\n")}`,
-    );
-    unmatched.splice(index, SINGLE_ELEMENT);
-  }
-};
-
-/**
- * Checks the promise a call returns: it resolves to the expected value, or it rejects with the expected error.
- * @param {RuntimeCall} call - The call.
- * @param {unknown} result - What the call returned.
- */
-const checkSettled = async (call, result) => {
-  assert.ok(result instanceof Promise, `${call.expression} should return a promise`);
-  if ("rejects" in call) {
-    await assert.rejects(
-      result,
-      (error) => {
-        return (
-          Error.isError(error) &&
-          error.name === call.rejects &&
-          error.message.includes(call.message ?? "")
-        );
-      },
-      `${call.expression} should reject with ${call.rejects ?? ""}`,
-    );
-    return;
-  }
-  assert.deepEqual(await result, call.resolves, call.expression);
-};
-
-/**
- * Runs a call of the emitted JavaScript and checks what it returns, throws, resolves to or rejects with.
- * @param {RuntimeCall} call - The call.
- * @param {string} outputDirectory - Where the JavaScript was emitted.
- */
-const checkRuntimeCall = async (call, outputDirectory) => {
-  const emitted = /** @type {{ default: unknown }} */ (
-    await import(pathToFileURL(path.join(outputDirectory, call.module)).href)
-  );
-  /**
-   * Evaluates the expression of the call with the emitted module as module.
-   * @returns {unknown} Its value.
-   */
-  const evaluate = () => {
-    const value = /** @type {unknown} */ (
-      vm.runInNewContext(call.expression, { module: emitted.default })
-    );
-    return value;
-  };
-  if ("throws" in call) {
-    assert.throws(
-      evaluate,
-      (error) => {
-        return (
-          Error.isError(error) &&
-          error.name === call.throws &&
-          error.message.includes(call.message ?? "")
-        );
-      },
-      `${call.expression} should throw ${call.throws ?? ""}`,
-    );
-    return;
-  }
-  if ("resolves" in call || "rejects" in call) {
-    await checkSettled(call, evaluate());
-    return;
-  }
-  assert.deepEqual(evaluate(), call.returns, call.expression);
 };
 
 /**

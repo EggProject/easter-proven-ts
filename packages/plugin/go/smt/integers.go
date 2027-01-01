@@ -74,7 +74,7 @@ func BitwiseNot(operand Term) Term {
 // integerTerm is the double of a vector of 32 bits, which holds it exactly.
 func integerTerm(conversion string, bits Term) Term {
 	result := composed(settings.OpenParenthesis+conversion+" RNE "+bits.Text+settings.CloseParenthesis, Float, bits)
-	result.origin = &origin{literal: nil, lengthOf: nil, bits: &bits, bigInteger: false}
+	result.origin = &origin{literal: nil, lengthOf: nil, bits: &bits, remainder: nil, bigInteger: false}
 
 	return result
 }
@@ -130,14 +130,14 @@ func IsSafeInteger(operand Term) Term {
 	return And(IsInteger(operand), apply(Boolean, floatLessOrEqual, absolute(operand), Number(LargestSafeInteger)))
 }
 
-func absolute(operand Term) Term { return apply(Float, "fp.abs", operand) }
+func absolute(operand Term) Term { return apply(Float, floatMagnitude, operand) }
 
-func isInfinite(operand Term) Term { return apply(Boolean, "fp.isInfinite", operand) }
+func isInfinite(operand Term) Term { return apply(Boolean, floatIsInfinite, operand) }
 
-func isZero(operand Term) Term { return apply(Boolean, "fp.isZero", operand) }
+func isZero(operand Term) Term { return apply(Boolean, floatIsZero, operand) }
 
 // same is the equality of two doubles as values: NaN is the same as NaN, and
 // -0 is not the same as 0.
-func same(left, right Term) Term { return apply(Boolean, "=", left, right) }
+func same(left, right Term) Term { return apply(Boolean, listSame, left, right) }
 
 func implies(condition, consequence Term) Term { return Or(Not(condition), consequence) }

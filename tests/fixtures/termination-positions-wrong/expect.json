@@ -1,0 +1,274 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/a-class-of-strings-with-the-empty-one.ts",
+        "line": 5,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-function-in-front-of-the-condition-sets-lastindex-back.ts",
+        "line": 4,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-function-in-front-of-the-condition-writes-the-position-later.ts",
+        "line": 4,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-function-moves-the-position-back.ts",
+        "line": 7,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-function-sets-it-back.ts",
+        "line": 8,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-hexadecimal-escape-with-a-question-mark.ts",
+        "line": 5,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-from-outside-whose-indexof-is-searched.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-look-ahead-only.ts",
+        "line": 5,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-property-with-a-star.ts",
+        "line": 5,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-reference-to-an-empty-group.ts",
+        "line": 5,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-replace-sets-lastindex-back.ts",
+        "line": 5,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-round-without-a-search.ts",
+        "line": 6,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-searched-text-from-outside.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-step-backwards.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-step-of-a-half.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-unicode-escape-with-a-star.ts",
+        "line": 5,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-empty-alternative.ts",
+        "line": 5,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-empty-match.ts",
+        "line": 5,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-optional-call.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/another-variable-gets-the-match.ts",
+        "line": 7,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/compile-in-front-of-the-loop.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for pattern.compile(\"\", \"g\") in f",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/compile-in-front-of-the-loop.ts",
+        "line": 6,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/indexof-without-moving-on.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lastindex-is-set-back.ts",
+        "line": 5,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lastindexof-goes-back-and-stays-at-0.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/no-global-flag.ts",
+        "line": 5,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-condition-asks-for-something-else.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-condition-is-false-for-a-position-only.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-empty-text.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-length-of-an-unknown-text.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-literal-stands-in-the-condition.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-pattern-is-a-parameter.ts",
+        "line": 4,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-pattern-is-made-in-the-loop.ts",
+        "line": 5,
+        "contains": ["end of the do...while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-pattern-is-of-the-module.ts",
+        "line": 8,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-position-goes-back.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-position-is-written-in-the-condition-on-one-path-only.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-search-stands-in-an-inner-loop.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-text-changes-with-the-round.ts",
+        "line": 6,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-text-grows-beside-exec.ts",
+        "line": 5,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-text-grows-beside-indexof.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/two-searches-in-a-round.ts",
+        "line": 5,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/two-searches-with-one-condition.ts",
+        "line": 5,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/undefined-is-no-answer-of-exec.ts",
+        "line": 6,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/zero-times.ts",
+        "line": 5,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      }
+    ]
+  }
+}

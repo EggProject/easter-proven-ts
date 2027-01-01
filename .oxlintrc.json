@@ -463,6 +463,16 @@
       }
     },
     {
+      // The file of the library for "require": it has to be a CommonJS module, and index.mjs beside it is the ES module.
+      "files": ["packages/types/index.js"],
+      "env": { "commonjs": true },
+      "rules": {
+        "import/no-commonjs": "off",
+        "import/unambiguous": "off",
+        "unicorn/prefer-module": "off"
+      }
+    },
+    {
       // Code that runs in browsers.
       "files": ["examples/react-vite/src/**", "examples/vanilla-vite/src/**"],
       "env": { "browser": true }

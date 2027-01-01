@@ -9,6 +9,12 @@
         "contains": ["return value of unguarded", "read(...)"]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 12
+      },
+      {
         "code": "CP200",
         "file": "src/main.ts",
         "line": 18,
@@ -19,6 +25,12 @@
         "file": "src/main.ts",
         "line": 23,
         "contains": ["return value of constructed", "new Promise"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 30
       },
       {
         "code": "CP200",

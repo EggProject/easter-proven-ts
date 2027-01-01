@@ -101,7 +101,8 @@ export function kept(prices: Item[], list: number[]): PositiveOrZeroNumber {
 	return read === 0 ? 0 : prices.length - 5;
 }
 `},
-	}), func(message string) bool { return strings.Contains(message, `import of "./outside"`) }))
+	}), func(message string) bool { return strings.Contains(message, `import of "./outside"`) }),
+		"[CP200] End not proven for computed(")
 }
 
 // growingBox starts a type that is another one at every step.
@@ -122,7 +123,7 @@ func TestTypeThatGrowsEndsTheFacts(test *testing.T) {
   Value extends [readonly unknown[]] ? [[...Value[0], number]] : [[number]]> }`,
 		"a union of texts": growingBox +
 			"readonly next: Box<Value extends string ? Value | `a${Value}` : \"a\"> }",
-		"a template": growingBox +
+		aTemplate: growingBox +
 			"readonly next: Box<Value extends string ? `${Value}${number}` : `${number}`> }",
 		"a text": growingBox +
 			"readonly next: Box<Value extends string ? `a longer part of a text ${Value}` : \"a\"> }",

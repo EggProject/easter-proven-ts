@@ -327,6 +327,9 @@ func (analyzer *Analyzer) inferredTypeShape(typeNode *shimast.Node) *shape {
 		return known
 	}
 
+	// The annotation of a part can name the value again, as that of window names globalThis. It gets
+	// the answer that inferredShape gives inside of a type: every further round would double the work.
+	analyzer.inferredUses[use] = newShape(shapeUnsupported, name)
 	analyzer.inferredUses[use] = analyzer.inferredShape(inferred, name, inferredFrom{
 		conditions: true, around: map[*shimchecker.Type]bool{}, known: map[*shimchecker.Type]*shape{},
 	})

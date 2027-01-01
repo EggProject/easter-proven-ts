@@ -3,6 +3,9 @@ package analyze_test
 import "testing"
 
 const (
+	// aTemplate names the programs that convert an object in a template.
+	aTemplate = "a template"
+
 	hidingAndDictionary = "interface Goods { price: number }\n" +
 		"const change = (): void => { current.price = 5; };\n" +
 		"export function log(value: unknown): string { return typeof value; }\nlog(change);\n" +
@@ -31,10 +34,16 @@ func TestDictionaryLeavesTheLibrary(test *testing.T) {
 	)
 
 	expectCases(test, []effectCase{
-		{name: "the elements of a list", want: nil, source: madeWhileRead(hidingAndDictionary+filtered, "")},
-		{name: "the text of an object", want: nil, source: madeWhileRead(hidingAndDictionary+joined, "")},
-		{name: "a prototype elsewhere", want: nil, source: madeWhileRead(hidingAndDictionary+prototype+filtered, "")},
-		{name: "a copy with spread arguments", want: nil, source: madeWhileRead(hidingAndDictionary+pair+filtered, "")},
+		{name: "the elements of a list", want: nil, ends: nil, source: madeWhileRead(hidingAndDictionary+filtered, "")},
+		{name: "the text of an object", want: nil, ends: nil, source: madeWhileRead(hidingAndDictionary+joined, "")},
+		{
+			name: "a prototype elsewhere", want: nil, ends: nil,
+			source: madeWhileRead(hidingAndDictionary+prototype+filtered, ""),
+		},
+		{
+			name: "a copy with spread arguments", want: nil, ends: nil,
+			source: madeWhileRead(hidingAndDictionary+pair+filtered, ""),
+		},
 	})
 }
 
@@ -46,11 +55,13 @@ func TestLibraryRunsAConcealedFunction(test *testing.T) {
 
 	const (
 		kinds = "const kinds: { name?: object } = {};\n"
-		put   = "function put(key: keyof typeof target): void { target[key] = hidden; }\n"
+		// replaced begins the message about a function of the library that the program replaces.
+		replaced = "for target[key] in put."
+		put      = "function put(key: keyof typeof target): void { target[key] = hidden; }\n"
 	)
 
-	wrong := func(written, run string) effectCase {
-		return effectCase{name: run, want: []string{"Contract violated: return value of use"}, source: "" +
+	wrong := func(written, run string, ends ...string) effectCase {
+		return effectCase{name: run, want: []string{useCanBreak}, ends: ends, source: "" +
 			"const state: { price: number } = { price: 1 };\n" +
 			"const hidden: { readonly name: string } = (): void => { state.price = -1; };\n" + written +
 			"export function use(): PositiveOrZeroNumber { state.price = 1; " + run + " return state.price; }\n"}
@@ -63,9 +74,10 @@ func TestLibraryRunsAConcealedFunction(test *testing.T) {
 		wrong("const box: Record<string, { readonly name: string }> = {};\nbox[\"toJSON\".trim()] = hidden;\n",
 			"JSON.stringify({ box });"),
 		wrong("const target: { filter: object } = Array.prototype;\n"+put+"put(\"filter\");\n",
-			"[1].filter((one: number): boolean => one > 0);"),
-		wrong("const target: { abs: object } = Math;\n"+put+"put(\"abs\");\n", "Math.abs(1);"),
-		wrong("const target: { parseInt: object } = globalThis;\n"+put+"put(\"parseInt\");\n", "parseInt(\"1\");"),
+			"[1].filter((one: number): boolean => one > 0);", replaced),
+		wrong("const target: { abs: object } = Math;\n"+put+"put(\"abs\");\n", "Math.abs(1);", replaced),
+		wrong("const target: { parseInt: object } = globalThis;\n"+put+"put(\"parseInt\");\n",
+			"parseInt(\"1\");", replaced),
 		wrong(hiddenInDictionary+kinds+"Object.setPrototypeOf(kinds, box);\n", "String(kinds);"),
 		wrong(hiddenInDictionary+kinds+"Reflect.set(kinds, \"__proto__\", box);\n", "`${kinds}`;"),
 	})
@@ -85,14 +97,17 @@ func TestConversionThatChangesALentObject(test *testing.T) {
 	wrong := []string{currentCanChange}
 
 	expectCases(test, []effectCase{
-		{name: "the function String", want: wrong, source: madeWhileRead(changes, "String(box);")},
-		{name: "a template", want: wrong, source: madeWhileRead(changes, "`${box}`;")},
-		{name: "an element of a list", want: wrong, source: madeWhileRead(changes, "[box].join();")},
-		{name: "the text of JSON", want: wrong, source: madeWhileRead(
+		{name: "the function String", want: wrong, ends: nil, source: madeWhileRead(changes, "String(box);")},
+		{name: aTemplate, want: wrong, ends: nil, source: madeWhileRead(changes, "`${box}`;")},
+		{name: "an element of a list", want: wrong, ends: nil, source: madeWhileRead(changes, "[box].join();")},
+		{name: "the text of JSON", want: wrong, ends: nil, source: madeWhileRead(
 			"const box = { toJSON(): string { current.price = 5; return \"a\"; } };\n", "JSON.stringify(box);")},
-		{name: "a loop over its steps", want: wrong, source: madeWhileRead(
+		{name: "a loop over its steps", want: wrong, ends: nil, source: madeWhileRead(
 			steps, "for (const one of steps) { one.toFixed(); }")},
-		{name: "a spread of its steps", want: wrong, source: madeWhileRead(steps, "[...steps];")},
-		{name: "a conversion that changes nothing", want: nil, source: madeWhileRead(calm, "`${box} ${String(box)}`;")},
+		{name: "a spread of its steps", want: wrong, ends: nil, source: madeWhileRead(steps, "[...steps];")},
+		{
+			name: "a conversion that changes nothing", want: nil, ends: nil,
+			source: madeWhileRead(calm, "`${box} ${String(box)}`;"),
+		},
 	})
 }

@@ -4,6 +4,18 @@
     "diagnostics": [
       {
         "code": "CP100",
+        "file": "src/call-in-a-callee.ts",
+        "line": 11,
+        "contains": ["Contract violated: argument price of need in calledWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/call-in-a-callee.ts",
+        "line": 18,
+        "contains": ["Contract violated: argument price of need in namedWrong"]
+      },
+      {
+        "code": "CP100",
         "contains": ["Contract violated: argument price of baseOf in derived"],
         "file": "src/destructuring-default-call.ts",
         "line": 11

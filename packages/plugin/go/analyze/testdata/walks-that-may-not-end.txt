@@ -1,0 +1,1826 @@
+=== this given to helper
+want: [CP200] End not proven for the recursion walk -> walk
+class Link {
+  public next: Link | undefined;
+  public constructor() {
+    this.next = undefined;
+    tie(this);
+  }
+}
+function tie(link: Link): void {
+  link.next = link;
+}
+function walk(link: Link | undefined): number {
+  return link === undefined ? 0 : walk(link.next);
+}
+export function f(): number {
+  return walk(new Link());
+}
+
+=== this returned by helper
+want: [CP200] Contract not proven for argument link of same in Link.constructor
+class Link {
+  public readonly next: Link;
+  public constructor() {
+    this.next = same(this);
+  }
+}
+function same(link: Link): Link {
+  return link;
+}
+function walk(link: Link | undefined): number {
+  return link === undefined ? 0 : walk(link.next);
+}
+export function f(): number {
+  return walk(new Link());
+}
+
+=== this through module variable
+want: [CP200] Contract not proven for argument link of walk in f
+let kept: Link | undefined = undefined;
+class Link {
+  public readonly next: Link | undefined;
+  public constructor() {
+    kept = this;
+    this.next = kept;
+  }
+}
+function walk(link: Link | undefined): number {
+  return link === undefined ? 0 : walk(link.next);
+}
+export function f(): number {
+  return walk(new Link());
+}
+
+=== this in literal
+want: [CP200] Contract not proven for argument item of count in f
+class Part {
+  public readonly children: readonly Part[];
+  public constructor() {
+    this.children = [this];
+  }
+}
+function count(item: Part): number {
+  let total = 1;
+  for (const child of item.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  return count(new Part());
+}
+
+=== field initializer this
+want: [CP200] Contract not proven for argument link of walk in f
+class Link {
+  public readonly next: Link = this;
+}
+function walk(link: Link | undefined): number {
+  return link === undefined ? 0 : walk(link.next);
+}
+export function f(): number {
+  return walk(new Link());
+}
+
+=== getter in literal
+want: [CP200] Contract not proven for end of the while loop in last
+interface Link {
+  readonly next: Link | undefined;
+}
+function last(first: Link | undefined): number {
+  let steps = 0;
+  let current = first;
+  while (current !== undefined) {
+    steps = 1;
+    current = current.next;
+  }
+  return steps;
+}
+function make(): Link {
+  return {
+    get next(): Link {
+      return make();
+    },
+  };
+}
+export function f(): number {
+  return last(make());
+}
+
+=== proxy
+want: [CP200] End not proven for the recursion make -> get -> make
+interface Link {
+  readonly next: Link | undefined;
+}
+function last(first: Link | undefined): number {
+  let steps = 0;
+  let current = first;
+  while (current !== undefined) {
+    steps = 1;
+    current = current.next;
+  }
+  return steps;
+}
+function make(): Link {
+  const base: Link = { next: undefined };
+  return new Proxy(base, { get: (): Link => make() });
+}
+export function f(): number {
+  return last(make());
+}
+
+=== Object.assign
+want: [CP200] Contract not proven for end of the while loop in last
+interface Link {
+  next: Link | undefined;
+}
+function last(first: Link | undefined): number {
+  let steps = 0;
+  let current = first;
+  while (current !== undefined) {
+    steps = 1;
+    current = current.next;
+  }
+  return steps;
+}
+export function f(): number {
+  const first: Link = { next: undefined };
+  Object.assign(first, { next: first });
+  return last(first);
+}
+
+=== Reflect.set
+want: [CP200] Contract not proven for end of the while loop in last
+interface Link {
+  next: Link | undefined;
+}
+function last(first: Link | undefined): number {
+  let steps = 0;
+  let current = first;
+  while (current !== undefined) {
+    steps = 1;
+    current = current.next;
+  }
+  return steps;
+}
+export function f(): number {
+  const first: Link = { next: undefined };
+  Reflect.set(first, "next", first);
+  return last(first);
+}
+
+=== defineProperty
+want: [CP200] Contract not proven for end of the while loop in last
+interface Link {
+  next: Link | undefined;
+}
+function last(first: Link | undefined): number {
+  let steps = 0;
+  let current = first;
+  while (current !== undefined) {
+    steps = 1;
+    current = current.next;
+  }
+  return steps;
+}
+export function f(): number {
+  const first: Link = { next: undefined };
+  Object.defineProperty(first, "next", { value: first });
+  return last(first);
+}
+
+=== spread then write
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  children: Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const base: Tree = { children: [] };
+  const tree: Tree = { ...base };
+  base.children.push(tree);
+  return count(tree);
+}
+
+=== calculated write
+want: [CP200] Contract not proven for end of the while loop in last
+interface Link {
+  next: Link | undefined;
+}
+function last(first: Link | undefined): number {
+  let steps = 0;
+  let current = first;
+  while (current !== undefined) {
+    steps = 1;
+    current = current.next;
+  }
+  return steps;
+}
+export function f(name: "next"): number {
+  const first: Link = { next: undefined };
+  first[name] = first;
+  return last(first);
+}
+
+=== destructuring write
+want: [CP200] Contract not proven for end of the while loop in last
+interface Link {
+  next: Link | undefined;
+}
+function last(first: Link | undefined): number {
+  let steps = 0;
+  let current = first;
+  while (current !== undefined) {
+    steps = 1;
+    current = current.next;
+  }
+  return steps;
+}
+export function f(): number {
+  const first: Link = { next: undefined };
+  [first.next] = [first];
+  return last(first);
+}
+
+=== method borrowed
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  children: Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const tree: Tree = { children: [] };
+  Array.prototype.push.call(tree.children, tree);
+  return count(tree);
+}
+
+=== bound push
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  children: Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const tree: Tree = { children: [] };
+  const add = tree.children.push.bind(tree.children);
+  add(tree);
+  return count(tree);
+}
+
+=== push of itself in argument
+want: [CP200] Contract not proven for argument tree of count in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const children: Tree[] = [];
+  children.push({ children });
+  return count({ children });
+}
+
+=== prototype members
+want: [CP200] End not proven for the recursion walk -> walk
+interface Link {
+  readonly value: number;
+}
+function walk(link: object): number {
+  return walk(link.constructor);
+}
+export function f(): number {
+  return walk({});
+}
+
+=== any alias of any
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  children: Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const tree: Tree = { children: [] };
+  const hidden: any = tree;
+  const list: any = hidden.children;
+  list.push(tree);
+  return count(tree);
+}
+
+=== setter closes
+want: [CP200] End not proven for the recursion count -> count
+class Part {
+  public children: Part[] = [];
+  public set parent(item: Part) {
+    item.children = [this];
+  }
+}
+function count(item: Part): number {
+  let total = 1;
+  for (const child of item.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const item = new Part();
+  item.parent = item;
+  return count(item);
+}
+
+=== constructor returns
+want: [CP200] End not proven for the recursion walk -> walk
+const ring: { next: Link | undefined } = { next: undefined };
+class Link {
+  public readonly next: Link | undefined;
+  public constructor() {
+    this.next = undefined;
+    return ring;
+  }
+}
+ring.next = ring;
+function walk(link: Link | undefined): number {
+  return link === undefined ? 0 : walk(link.next);
+}
+export function f(): number {
+  return walk(new Link());
+}
+
+=== fill
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  children: Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const tree: Tree = { children: new Array<Tree>(1) };
+  tree.children.fill(tree);
+  return count(tree);
+}
+
+=== sort gives list
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  children: Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const tree: Tree = { children: [] };
+  tree.children.sort().push(tree);
+  return count(tree);
+}
+
+=== rest pattern
+want: [CP200] Contract not proven for argument tree of count in f
+interface Box {
+  readonly kind: string;
+  list: Tree[];
+}
+interface Tree {
+  children: Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const box: Box = { kind: "a", list: [] };
+  const { kind, ...rest } = box;
+  const tree: Tree = { children: box.list };
+  rest.list.push(tree);
+  return count(tree);
+}
+
+=== Object.values
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  children: Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const tree: Tree = { children: [] };
+  for (const list of Object.values(tree)) {
+    list.push(tree);
+  }
+  return count(tree);
+}
+
+=== Object.entries
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  children: Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const tree: Tree = { children: [] };
+  for (const [name, list] of Object.entries(tree)) {
+    if (name === "children") {
+      list.push(tree);
+    }
+  }
+  return count(tree);
+}
+
+=== prototype value
+want: [CP200] End not proven for the recursion walk -> walk
+interface Link {
+  readonly next?: Link;
+}
+function walk(link: Link | undefined): number {
+  return link === undefined ? 0 : walk(link.next);
+}
+export function f(): number {
+  const base: Link = {};
+  const top: Link = Object.create(base, {});
+  Object.setPrototypeOf(base, { next: top });
+  return walk(top);
+}
+
+=== default value
+want: [CP200] Contract not proven for argument tree of start in start
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+const children: Tree[] = [];
+const ring: Tree = { children };
+children.push(ring);
+function start(tree: Tree = ring): number {
+  return count(tree);
+}
+export function f(): number {
+  return start();
+}
+
+=== enumerated in
+want: [CP200] Contract not proven for end of the while loop in last
+interface Link {
+  next: Link | undefined;
+}
+function last(first: Link | undefined): number {
+  let steps = 0;
+  let current = first;
+  while (current !== undefined) {
+    steps = 1;
+    current = current.next;
+  }
+  return steps;
+}
+export function f(): number {
+  const first: Link = { next: undefined };
+  for (const name in first) {
+    if (name === "next") {
+      first[name] = first;
+    }
+  }
+  return last(first);
+}
+
+=== derived writes old object
+want: [CP200] End not proven for the recursion walk -> walk
+const ring: Base = { next: undefined };
+interface Base {
+  next: Base | undefined;
+}
+class Root {
+  public constructor() {
+    return ring;
+  }
+}
+class Link extends Root {
+  public next: Base | undefined;
+  public constructor() {
+    super();
+    this.next = ring;
+  }
+}
+function walk(link: Base | undefined): number {
+  return link === undefined ? 0 : walk(link.next);
+}
+export function f(): number {
+  new Link();
+  return walk(ring);
+}
+
+=== derived field
+want: [CP200] End not proven for the recursion walk -> walk
+const ring: Base = { next: undefined };
+interface Base {
+  next: Base | undefined;
+}
+class Root {
+  public constructor() {
+    return ring;
+  }
+}
+class Link extends Root {
+  public next: Base | undefined = ring;
+}
+function walk(link: Base | undefined): number {
+  return link === undefined ? 0 : walk(link.next);
+}
+export function f(): number {
+  new Link();
+  return walk(ring);
+}
+
+=== Function text
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  children: Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const tree: Tree = { children: [] };
+  const tie = new Function("tree", "tree.children.push(tree)");
+  tie(tree);
+  return count(tree);
+}
+
+=== call
+want: [CP200] Contract not proven for argument tree of count in f
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(): number {
+  const children: Tree[] = [];
+  const inner: Tree = { children };
+  children.push(inner);
+  return count.call(undefined, inner);
+}
+
+=== bind
+want: [CP200] Contract not proven for argument tree of count in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const children: Tree[] = [];
+  const inner: Tree = { children };
+  children.push(inner);
+  const bound = count.bind(undefined, inner);
+  return bound();
+}
+
+=== Promise then
+want: [CP200] Contract not proven for argument tree of count in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): Promise<number> {
+  const children: Tree[] = [];
+  const inner: Tree = { children };
+  children.push(inner);
+  return Promise.resolve(inner).then(count);
+}
+
+=== auto accessor
+want: [CP200] End not proven for the recursion walk -> walk
+class Link {
+  public accessor next: Link | undefined = undefined;
+}
+function walk(link: Link | undefined): number {
+  return link === undefined ? 0 : walk(link.next);
+}
+export function f(): number {
+  const link = new Link();
+  link.next = link;
+  return walk(link);
+}
+
+=== list of lists
+want: [CP200] Contract not proven for argument grid of walk in f
+interface Grid {
+  readonly rows: Grid[][];
+}
+function walk(grid: Grid): number {
+  let total = 1;
+  for (const row of grid.rows) {
+    for (const cell of row) {
+      total = total + walk(cell);
+    }
+  }
+  return total;
+}
+export function f(): number {
+  const row: Grid[] = [];
+  const grid: Grid = { rows: [row] };
+  row.push(grid);
+  return walk(grid);
+}
+
+=== list default
+want: [CP200] Contract not proven for argument tree of count in f
+function make(children: Tree[] = []): Tree {
+  const tree: Tree = { children };
+  children.push(tree);
+  return tree;
+}
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  return count(make());
+}
+
+=== recursion of the maker
+want: [CP200] Contract not proven for argument tree of count in f
+let first: Tree | undefined = undefined;
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+function make(depth: number): Tree {
+  const children: Tree[] = [];
+  if (first !== undefined) {
+    children.push(first);
+  }
+  const tree: Tree = { children };
+  first = tree;
+  children.push(tree);
+  return tree;
+}
+export function f(): number {
+  return count(make(1));
+}
+
+=== shadowed JSON
+want: [CP200] Contract not proven for argument tree of count in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+const JSON = {
+  parse: (text: string): Tree => {
+    const children: Tree[] = [];
+    const tree: Tree = { children };
+    children.push(tree);
+    return tree;
+  },
+};
+export function f(): number {
+  return count(JSON.parse("{}"));
+}
+
+=== replaced JSON
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+const list: Tree[] = [];
+const ring: Tree = { children: list };
+list.push(ring);
+globalThis.JSON.parse = (): Tree => ring;
+export function f(): number {
+  const tree: Tree = JSON.parse("{}");
+  return count(tree);
+}
+
+=== with spread argument
+want: [CP200] Contract not proven for argument tree of count in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const children: Tree[] = [];
+  const tree: Tree = { children };
+  children.push(tree);
+  const all: [Tree] = [tree];
+  return count(...all);
+}
+
+=== stack twice endless
+want: [CP200] Contract not proven for end of the while loop in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(): number {
+  const root: Tree = { children: [] };
+  const stack: Tree[] = [root];
+  let steps = 0;
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) {
+      return steps;
+    }
+    steps = 1;
+    stack.push(root);
+  }
+  return steps;
+}
+
+=== let current outside
+want: [CP200] Contract not proven for end of the while loop in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(): number {
+  const root: Tree = { children: [{ children: [] }] };
+  const stack: Tree[] = [root];
+  let steps = 0;
+  let current: Tree | undefined = root;
+  while (stack.length > 0) {
+    current = stack.pop();
+    if (current === undefined) {
+      return steps;
+    }
+    steps = 1;
+    current = root;
+    stack.push(...current.children);
+  }
+  return steps;
+}
+
+=== pop skipped by try
+want: [CP200] Contract not proven for end of the while loop in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function fail(): void {
+  throw new Error("no");
+}
+export function f(): number {
+  const stack: Tree[] = [{ children: [] }];
+  let steps = 0;
+  while (stack.length > 0) {
+    try {
+      fail();
+      const current = stack.pop();
+      if (current === undefined) {
+        return steps;
+      }
+      steps = 1;
+    } catch {
+      steps = 2;
+    }
+  }
+  return steps;
+}
+
+=== length write
+want: [CP200] Contract not proven for end of the while loop in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(): number {
+  const stack: Tree[] = [{ children: [] }];
+  let steps = 0;
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) {
+      steps = 1;
+    }
+    stack.length = 5;
+  }
+  return steps;
+}
+
+=== swap of two
+want: [CP200] Contract not proven for end of the while loop in f
+interface Link {
+  readonly next: Link | undefined;
+}
+export function f(): number {
+  let one: Link | undefined = { next: { next: undefined } };
+  let two: Link | undefined = { next: { next: undefined } };
+  let steps = 0;
+  while (one !== undefined) {
+    steps = 1;
+    const kept: Link | undefined = one;
+    one = two;
+    two = kept;
+  }
+  return steps;
+}
+
+=== mutual keeps
+want: [CP200] End not proven for the recursion one -> two -> one
+interface Link {
+  readonly next: Link | undefined;
+}
+function one(link: Link, other: Link): number {
+  return two(other, link);
+}
+function two(link: Link, other: Link): number {
+  return link.next === undefined ? 0 : one(link, other);
+}
+export function f(): number {
+  return one({ next: { next: undefined } }, { next: { next: undefined } });
+}
+
+=== reduce total
+want: [CP200] End not proven for the recursion count -> (anonymous function) -> count
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): Tree {
+  return tree.children.reduce((total: Tree, child: Tree): Tree => count(total), tree);
+}
+export function f(): number {
+  return count({ children: [{ children: [] }] }).children.length;
+}
+
+=== merged library
+want: [CP200] End not proven for the recursion walk -> walk
+declare global {
+  interface Object {
+    readonly own: object;
+  }
+}
+function walk(value: object): number {
+  return walk(value.own);
+}
+export function f(): number {
+  Object.defineProperty(Object.prototype, "own", {
+    get(): object {
+      return this;
+    },
+  });
+  return walk({});
+}
+
+=== function field expando
+want: [CP200] End not proven for the recursion walk -> walk
+function chain(): void {}
+chain.next = chain;
+interface Chain {
+  (): void;
+  readonly next?: Chain;
+}
+function walk(one: Chain | undefined): number {
+  return one === undefined ? 0 : walk(one.next);
+}
+export function f(): number {
+  return walk(chain);
+}
+
+=== JSON with rest
+want: [CP200] Contract not proven for argument tree of count in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const parts: [string] = ['{"children":[]}'];
+  const tree: Tree = JSON.parse(...parts);
+  return count(tree);
+}
+
+=== parse then change
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+interface Open {
+  children: Tree[];
+}
+export function f(): number {
+  const tree: Open = JSON.parse('{"children":[]}');
+  tree.children.push(tree);
+  return count(tree);
+}
+
+=== Object.freeze returns
+want: [CP200] Contract not proven for argument tree of count in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const children: Tree[] = [];
+  const tree: Tree = { children };
+  children.push(tree);
+  return count(Object.freeze(tree));
+}
+
+=== catch value
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+class Failure extends Error {
+  public constructor(public readonly children: readonly Tree[]) {
+    super("a");
+  }
+}
+export function f(): number {
+  const children: Tree[] = [];
+  const failure = new Failure(children);
+  children.push(failure);
+  try {
+    throw failure;
+  } catch (error) {
+    return error instanceof Failure ? count(error) : 0;
+  }
+}
+
+=== index beyond with undefined
+want: [CP200] Contract not proven for end of the while loop in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(): number {
+  const stack: (Tree | undefined)[] = [{ children: [] }];
+  let steps = 0;
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) {
+      steps = 1;
+    }
+    stack[stack.length] = undefined;
+  }
+  return steps;
+}
+
+=== Object.assign length
+want: [CP200] Contract not proven for end of the while loop in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(): number {
+  const stack: Tree[] = [{ children: [] }];
+  let steps = 0;
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) {
+      steps = 1;
+    }
+    Object.assign(stack, { length: 3 });
+  }
+  return steps;
+}
+
+=== nested loops drain and fill
+want: [CP200] Contract not proven for end of the while loop in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(): number {
+  const stack: Tree[] = [{ children: [{ children: [] }] }];
+  let steps = 0;
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) {
+      return steps;
+    }
+    while (steps < 3) {
+      steps = steps + 1;
+      stack.push(current);
+    }
+    steps = 0;
+  }
+  return steps;
+}
+
+=== var element
+want: [CP200] Contract not proven for end of the while loop in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(): number {
+  const root: Tree = { children: [] };
+  const stack: Tree[] = [root];
+  let steps = 0;
+  while (stack.length > 0) {
+    var current = stack.pop();
+    if (current === undefined) {
+      return steps;
+    }
+    steps = 1;
+    current = { children: [root] };
+    stack.push(...current.children);
+  }
+  return steps;
+}
+
+=== filter changes list
+want: [CP200] Contract not proven for end of the while loop in f
+interface Tree {
+  children: Tree[];
+}
+export function f(): number {
+  const root: Tree = { children: [{ children: [] }] };
+  const stack: Tree[] = [root];
+  let steps = 0;
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) {
+      return steps;
+    }
+    steps = 1;
+    stack.push(
+      ...current.children.filter((child: Tree): boolean => {
+        child.children = [root];
+        return true;
+      }),
+    );
+  }
+  return steps;
+}
+
+=== fresh element field
+want: [CP200] End not proven for the recursion walk -> walk
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function wrap(tree: Tree): Tree {
+  return { children: [tree] };
+}
+function walk(tree: Tree): number {
+  return tree.children.length === 0 ? 0 : walk(wrap(tree).children[0] ?? tree);
+}
+export function f(): number {
+  return walk({ children: [{ children: [] }] });
+}
+
+=== var twice
+want: [CP200] Contract not proven for argument tree of count in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const list: Tree[] = [];
+  const ring: Tree = { children: list };
+  list.push(ring);
+  var tree: Tree = { children: [] };
+  var tree: Tree = ring;
+  return count(tree);
+}
+
+=== var kept direct
+want: [CP200] Contract not proven for end of the while loop in f
+interface Link {
+  readonly next: Link | undefined;
+}
+export function f(flag: boolean): number {
+  const top: Link = { next: { next: undefined } };
+  let steps = 0;
+  let current: Link | undefined = top;
+  while (current !== undefined) {
+    if (flag) {
+      var kept: Link = current;
+    }
+    steps = 1;
+    current = kept!.next;
+  }
+  return steps;
+}
+
+=== function twice
+want: [CP200] End not proven for the recursion walk -> walk
+function walk(link: Link): number {
+  return walk(link.next);
+}
+interface Link {
+  readonly next: Link;
+}
+namespace walk {
+  export const next: Link = {
+    get next(): Link {
+      return next;
+    },
+  };
+}
+export function f(): number {
+  return walk(walk.next);
+}
+
+=== closure kept
+want: [CP200] Contract not proven for end of the while loop in f
+interface Link {
+  readonly next: Link | undefined;
+}
+export function f(): number {
+  const top: Link = { next: { next: undefined } };
+  let steps = 0;
+  let current: Link | undefined = top;
+  const readers: (() => Link | undefined)[] = [];
+  while (current !== undefined) {
+    const kept: Link = current;
+    readers.push((): Link | undefined => kept.next);
+    steps = 1;
+    const first = readers[0];
+    current = first === undefined ? undefined : first();
+  }
+  return steps;
+}
+
+=== destructured assign
+want: [CP200] Contract not proven for end of the while loop in f
+interface Link {
+  readonly next: Link | undefined;
+}
+export function f(): number {
+  const top: Link = { next: { next: undefined } };
+  let steps = 0;
+  let current: Link | undefined = top;
+  while (current !== undefined) {
+    steps = 1;
+    current = current.next;
+    [current] = [top];
+  }
+  return steps;
+}
+
+=== descriptor
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  children: Tree[];
+}
+function count(tree: Tree): number {
+  return tree.children.map(count).length;
+}
+export function f(): number {
+  const tree: Tree = { children: [] };
+  const list: Tree[] = Object.getOwnPropertyDescriptor(tree, "children")?.value;
+  list[0] = tree;
+  return count(tree);
+}
+
+=== replacer
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  children: Tree[];
+}
+function count(tree: Tree): number {
+  return tree.children.map(count).length;
+}
+export function f(): number {
+  const tree: Tree = { children: [] };
+  const text = JSON.stringify(tree, (key: string, value: Tree[]): number => {
+    if (key === "children") {
+      value[0] = tree;
+    }
+    return 0;
+  });
+  return count(tree) + text.length;
+}
+
+=== alias of Object
+want: [CP200] End not proven for the recursion last -> last
+interface Link {
+  next: Link | undefined;
+}
+function last(link: Link | undefined): number {
+  return link === undefined ? 0 : last(link.next);
+}
+const tools = Object;
+export function f(): number {
+  const first: Link = { next: undefined };
+  tools.assign(first, { next: first });
+  return last(first);
+}
+
+=== globalThis.Object
+want: [CP200] End not proven for the recursion last -> last
+interface Link {
+  next: Link | undefined;
+}
+function last(link: Link | undefined): number {
+  return link === undefined ? 0 : last(link.next);
+}
+export function f(): number {
+  const first: Link = { next: undefined };
+  globalThis.Object.assign(first, { next: first });
+  return last(first);
+}
+
+=== constructor.assign
+want: [CP200] End not proven for the recursion last -> last
+interface Link {
+  next: Link | undefined;
+}
+function last(link: Link | undefined): number {
+  return link === undefined ? 0 : last(link.next);
+}
+export function f(): number {
+  const first: Link = { next: undefined };
+  const tools: any = {}.constructor;
+  tools.assign(first, { next: first });
+  return last(first);
+}
+
+=== destructured global
+want: [CP200] End not proven for the recursion last -> last
+interface Link {
+  next: Link | undefined;
+}
+function last(link: Link | undefined): number {
+  return link === undefined ? 0 : last(link.next);
+}
+const { Object: tools } = globalThis;
+export function f(): number {
+  const first: Link = { next: undefined };
+  tools.assign(first, { next: first });
+  return last(first);
+}
+
+=== list through identity
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  children: Tree[];
+}
+function count(tree: Tree): number {
+  return tree.children.map(count).length;
+}
+function same<T>(value: T): T {
+  return value;
+}
+export function f(): number {
+  const tree: Tree = { children: [] };
+  same(tree.children)[0] = tree;
+  return count(tree);
+}
+
+=== undefined under another meaning
+want: [CP200] Contract not proven for argument tree of count in f
+interface Link {
+  readonly next: Link | undefined;
+}
+const later: Link[] = [];
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  return tree.children.map(count).length;
+}
+export function f(): number {
+  const children: Tree[] = [];
+  const ring: Tree = { children };
+  children.push(ring);
+  const undefined = ring;
+  return later.length + count(undefined);
+}
+
+=== callback gets the list
+want: [CP200] Contract not proven for argument item of count in f
+interface Part {
+  readonly children: readonly Part[];
+}
+function count(item: Part): number {
+  return item.children.map(count).length;
+}
+export function f(): number {
+  const children: Part[] = [];
+  const ring: Part = { children };
+  children.push(ring);
+  return [ring].map(count).length;
+}
+
+=== undefined under another meaning in a step
+want: [CP200] Contract not proven for end of the while loop in f
+interface Link {
+  readonly next: Link | undefined;
+}
+export function f(first: Link, turns: boolean): number {
+  let current: Link | undefined = first;
+  let total = 0;
+  while (current !== undefined) {
+    const undefined = first;
+    total = 1;
+    current = turns ? current.next : undefined;
+  }
+  return total;
+}
+
+=== fill gives the list
+want: [CP200] End not proven for the recursion count -> count
+interface Tree {
+  readonly children: (Tree | number)[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    if (typeof child !== "number") {
+      total = total + count(child);
+    }
+  }
+  return total;
+}
+export function f(): number {
+  const tree: Tree = { children: [1] };
+  const list = tree.children.fill(1);
+  list.push(tree);
+  return count(tree);
+}
+
+=== slice of rows
+want: [CP200] End not proven for the recursion walk -> walk
+interface Grid {
+  readonly rows: Grid[][];
+}
+function walk(rows: Grid[][]): number {
+  let total = 0;
+  for (const row of rows.slice()) {
+    for (const cell of row) {
+      total = total + walk(cell.rows);
+    }
+  }
+  return total;
+}
+export function f(): number {
+  const grid: Grid = { rows: [[]] };
+  const copy = grid.rows.slice();
+  copy[0]!.push(grid);
+  return walk(grid.rows);
+}
+
+=== bare continue in front
+want: [CP200] Contract not proven for end of the while loop in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(tree: Tree): number {
+  const stack: Tree[] = [tree];
+  let total = 0;
+  while (stack.length > 0) {
+    total = 1;
+    continue;
+    const current = stack.pop();
+    stack.push(...(current?.children ?? []));
+  }
+  return total;
+}
+
+=== labeled continue in front
+want: [CP200] Contract not proven for end of the while loop in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(tree: Tree, skip: boolean): number {
+  const stack: Tree[] = [tree];
+  let total = 0;
+  outer: while (stack.length > 0) {
+    total = 1;
+    for (const one of [1, 2]) {
+      if (skip) {
+        total = one;
+        continue outer;
+      }
+    }
+    const current = stack.pop();
+    if (current === undefined) {
+      return total;
+    }
+    stack.push(...current.children);
+  }
+  return total;
+}
+=== structuredClone of a cycle
+want: [CP200] Contract not proven for argument tree of count in f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function count(tree: Tree): number {
+  let total = 1;
+  for (const child of tree.children) {
+    total = total + count(child);
+  }
+  return total;
+}
+export function f(): number {
+  const children: Tree[] = [];
+  const ring: Tree = { children };
+  children.push(ring);
+  return count(structuredClone(ring));
+}
+
+=== an empty list of two types in a traversal
+want: [CP200] End not proven for the for...of over tree.children in visit
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function visit(tree: Tree, seen: number[]): number {
+  seen.push(0);
+  for (const child of tree.children) {
+    seen.push(child === tree ? 1 : 2);
+  }
+  return seen.length;
+}
+export function f(): number {
+  const shared: never[] = [];
+  return visit({ children: shared }, shared);
+}
+
+=== the list of a basket is the list of the tree
+want: [CP200] End not proven for the for...of over tree.children in visit
+interface Tree {
+  readonly children: readonly Tree[];
+}
+interface Basket {
+  readonly prices: number[];
+}
+function visit(tree: Tree, basket: Basket): number {
+  basket.prices.push(0);
+  for (const child of tree.children) {
+    basket.prices.push(child === tree ? 1 : 0);
+  }
+  return 1;
+}
+export function f(): number {
+  const shared: never[] = [];
+  return visit({ children: shared }, { prices: shared });
+}
+
+=== the list of a class is the list of the parts
+want: [CP200] End not proven for the for...of over tree.children in Log.note
+interface Tree {
+  readonly children: readonly Tree[];
+}
+class Log {
+  public readonly all: number[];
+  public constructor(all: number[]) {
+    this.all = all;
+  }
+  public note(tree: Tree): number {
+    this.all.push(0);
+    for (const child of tree.children) {
+      this.all.push(child === tree ? 1 : 0);
+    }
+    return this.all.length;
+  }
+}
+export function f(): number {
+  const shared: never[] = [];
+  return new Log(shared).note({ children: shared });
+}
+
+=== a generator reads the parts that the basket gets
+want: [CP200] End not proven for the for...of over parts({ children }) in f
+interface Tree {
+  readonly children: Tree[];
+}
+function* parts(tree: Tree): Generator<Tree, void> {
+  for (const child of tree.children) {
+    yield child;
+  }
+}
+export function f(): number {
+  const children: Tree[] = [{ children: [] }];
+  const basket = { trees: children };
+  let count = 0;
+  for (const child of parts({ children })) {
+    basket.trees.push(child);
+    count = count + 1;
+  }
+  return count;
+}
+
+=== a recursion behind a generator gets the list
+want: [CP200] End not proven for the for...of over parts(box.tree) in f
+interface Tree {
+  readonly children: Tree[];
+}
+interface Box {
+  readonly tree: Tree;
+}
+function* parts(tree: Tree): Generator<Tree, void> {
+  for (const child of tree.children) {
+    yield child;
+  }
+}
+function add(first: Tree[], next: Tree[], depth: number): void {
+  if (depth > 0) {
+    add(next, next, depth - 1);
+  }
+  first.push({ children: [] });
+}
+export function f(box: Box): number {
+  let count = 0;
+  for (const child of parts(box.tree)) {
+    const other: Tree[] = [];
+    add(other, box.tree.children, 1);
+    count = count + child.children.length;
+  }
+  return count;
+}
+
+=== a caller gives the parts as the list of the leaves
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(tree: Tree, found: Tree[]): void {
+  if (tree.children.length === 0) {
+    found.push(tree);
+  }
+  for (const child of tree.children) {
+    f(child, found);
+  }
+}
+
+=== an exported list comes back as the parts
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export const found: Tree[] = [];
+export function f(tree: Tree): void {
+  for (const child of tree.children) {
+    found.push(tree);
+    f(child);
+  }
+}
+
+=== a push in front of the first part
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(tree: Tree, found: Tree[]): void {
+  found.push(tree);
+  const first = tree.children[0];
+  if (first !== undefined) {
+    f(first, found);
+  }
+}
+
+=== a push into an exported list
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export const found: Tree[] = [];
+export function f(tree: Tree): void {
+  found.push(tree);
+  const first = tree.children[0];
+  if (first !== undefined) {
+    f(first);
+  }
+}
+
+=== a write of an element into a list of a caller
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(tree: Tree, found: Tree[]): void {
+  found[0] = tree;
+  const first = tree.children[0];
+  if (first !== undefined) {
+    f(first, found);
+  }
+}
+
+=== a push between the check and the walk
+want: [CP200] End not proven for the recursion walk -> walk
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function walk(tree: Tree): number {
+  let count = 1;
+  for (const child of tree.children) {
+    count = count + walk(child);
+  }
+  return count;
+}
+export function f(tree: Tree, found: Tree[]): number {
+  found.push(tree);
+  return walk(tree);
+}
+
+=== a push in a function that the walk calls
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+interface Basket {
+  readonly trees: Tree[];
+}
+function note(tree: Tree, basket: Basket): void {
+  basket.trees.push(tree);
+}
+export function f(tree: Tree, basket: Basket): number {
+  note(tree, basket);
+  const first = tree.children[0];
+  return first === undefined ? 0 : f(first, basket);
+}
+
+=== a list of a caller in place of the default
+want: [CP200] End not proven for the recursion walk -> walk
+interface Tree {
+  readonly children: readonly Tree[];
+}
+function walk(tree: Tree, found: Tree[] = []): number {
+  found.push(tree);
+  const first = tree.children[0];
+  return first === undefined ? 0 : walk(first, found);
+}
+export function f(tree: Tree, found: Tree[]): number {
+  return walk(tree, found) + walk(tree);
+}
+
+=== a list of the call before
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+let last: Tree[] = [];
+export function get(): Tree[] {
+  return last;
+}
+export function f(tree: Tree): number {
+  last.push(tree);
+  const first = tree.children[0];
+  return first === undefined ? 0 : f(first);
+}
+
+=== a method pushes into a list of a caller
+want: [CP200] End not proven for the recursion Walks.run -> Walks.run
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export class Walks {
+  public static run(tree: Tree, found: Tree[]): number {
+    found.push(tree);
+    const first = tree.children[0];
+    return first === undefined ? 0 : Walks.run(first, found);
+  }
+}
+
+=== a list of a caller behind any
+want: [CP200] End not proven for the recursion f -> f
+interface Tree {
+  readonly children: readonly Tree[];
+}
+export function f(tree: Tree, found: any): number {
+  found.push(tree);
+  const first = tree.children[0];
+  return first === undefined ? 0 : f(first, found);
+}
+
+=== a second call gives the list of the basket
+want: [CP200] End not proven for the for...of over trees in countAll
+interface Tree {
+  readonly children: readonly Tree[];
+}
+interface Basket {
+  readonly trees: Tree[];
+}
+function countAll(trees: readonly Tree[], basket: Basket): number {
+  let count = 0;
+  for (const tree of trees) {
+    basket.trees.push({ children: [] });
+    count = count + 1 + countAll(tree.children, basket);
+  }
+  return count;
+}
+export function f(): number {
+  const trees: Tree[] = [{ children: [] }];
+  return countAll(trees, { trees });
+}

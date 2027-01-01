@@ -145,7 +145,7 @@ func TestResultsOfPackagesAreProvenFromTheirCode(test *testing.T) {
 				"node_modules/pricing/price.js": "export function priceOf(amount) {\n" +
 					"  return Number.isFinite(amount) && amount > 0 ? amount : 0;\n}\n",
 			})
-			expectMessages(test, analyzeProject(test, project), one.want...)
+			expectMessages(test, analyzePackages(test, project), one.want...)
 		})
 	}
 }
@@ -211,7 +211,7 @@ func TestLyingTypesOfPackagesAreNotProven(test *testing.T) {
 func expectLieNotProven(test *testing.T, script string) {
 	test.Helper()
 
-	messages := analyzeProject(test, packageOfPrices(
+	messages := analyzePackages(test, packageOfPrices(
 		"export declare function lie(text: string): number;\n", script+"\n",
 		"import { lie } from \"pricing\";\nexport function size(text: string): number { return lie(text); }\n"))
 	if len(messages) != singleMessage ||
@@ -377,7 +377,7 @@ func TestEveryBranchOfAPackageIsProven(test *testing.T) {
 			test.Parallel()
 
 			project := withFiles(packageOfPrices(declaredClamp, rightClamp, usedClamp), one.files)
-			expectMessages(test, analyzeProject(test, project), one.want...)
+			expectMessages(test, analyzePackages(test, project), one.want...)
 		})
 	}
 }
@@ -390,7 +390,7 @@ func TestWrongFileBesideAnUndecidedOneIsNoViolation(test *testing.T) {
 	one := packagesWithWrongBranches()["one wrong"]
 	one.files[runningModule] = "export function priceOf(amount) { return JSON.parse(String(amount)); }\n"
 
-	expectMessages(test, analyzeProject(test, withFiles(packageOfPrices(declaredClamp, "", usedClamp), one.files)),
+	expectMessages(test, analyzePackages(test, withFiles(packageOfPrices(declaredClamp, "", usedClamp), one.files)),
 		notProvenResult)
 }
 
@@ -405,7 +405,7 @@ func TestCodeOfAnExcludedPackageIsNotRead(test *testing.T) {
 			"export function price(amount: number): number { return priceOf(amount); }\n")
 	project.exclude = []string{"pricing"}
 
-	expectMessages(test, analyzeProject(test, project))
+	expectMessages(test, analyzePackages(test, project))
 }
 
 // TestCodeOfAPackageBehindALinkIsRead holds that the JavaScript of a package in the
@@ -422,7 +422,7 @@ func TestCodeOfAPackageBehindALinkIsRead(test *testing.T) {
 	}
 	project.links = map[string]string{"node_modules/pricing": stored}
 
-	withAndWithoutLinkNames(test, project, "[CP100]")
+	withAndWithoutLinkNames(test, project, violatedCode, notProvenEnd("priceOf(amount)"))
 }
 
 // TestCodeOfAPackageNeverRuns holds that the plugin reads the JavaScript of a package
@@ -435,7 +435,7 @@ func TestCodeOfAPackageNeverRuns(test *testing.T) {
 		"import { writeFileSync } from \"node:fs\";\nwriteFileSync("+strconv.Quote(written)+", \"\");\n"+
 			"export function priceOf(amount) { return 0; }\n", usedClamp)
 
-	expectMessages(test, analyzeProject(test, project))
+	expectMessages(test, analyzePackages(test, project))
 
 	_, missingError := os.Stat(written)
 	if !errors.Is(missingError, os.ErrNotExist) {
@@ -498,7 +498,7 @@ func TestLengthsOfTextsThatCanBeMissing(test *testing.T) {
 			test.Parallel()
 
 			project := packageOfPrices(one.types, "export function lengthOf(text) { "+one.body+" }\n", usedLength)
-			expectMessages(test, analyzeProject(test, project), one.want...)
+			expectMessages(test, analyzePackages(test, project), one.want...)
 		})
 	}
 }

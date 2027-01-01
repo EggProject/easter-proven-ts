@@ -12,7 +12,8 @@ import (
 // type also to a value that has another one: prices["a"] of a Record<string, number> and
 // the name in const [first] = prices can be undefined, an assertion gives every type, and any
 // goes everywhere. So a condition that only the code of the package shows counts for an
-// argument whose kinds of values are worked out here from the places that give it its value.
+// argument whose kinds of values are worked out here from the places that give it its value. The
+// same search says where a test has ruled out that a variable is undefined.
 
 // typedValues follows an argument to those places.
 type typedValues struct {
@@ -62,6 +63,14 @@ func (analyzer *Analyzer) hasDeclaredType(parameter, argument *shimast.Node) boo
 	values := typedValues{analyzer: analyzer, answers: map[kindsQuestion]valueKinds{}, order: nil}
 
 	return values.kindsOf(argument).within(checkedKinds(declared) | optionalKinds(parameter))
+}
+
+// isPresentAt reports whether an expression, such as a variable where it is named, certainly has
+// a value other than undefined.
+func (analyzer *Analyzer) isPresentAt(expression *shimast.Node) bool {
+	values := typedValues{analyzer: analyzer, answers: map[kindsQuestion]valueKinds{}, order: nil}
+
+	return values.kindsOf(expression)&undefinedValues == noValues
 }
 
 func optionalKinds(parameter *shimast.Node) valueKinds {

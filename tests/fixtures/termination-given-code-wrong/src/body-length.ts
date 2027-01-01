@@ -1,0 +1,1 @@
+export function f(values: number[], visit: (value: number) => void): void { let left = 3; let index = 0; while (index < values.length) { visit(1); index = values.length - left; if (left > 1) { left -= 1; } } }

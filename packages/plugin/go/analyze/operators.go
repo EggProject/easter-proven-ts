@@ -10,6 +10,9 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
+// sameNumber compares two numbers as === does: NaN equals nothing.
+const sameNumber = "==="
+
 func (prover *prover) prefixUnary(node *shimast.Node) value {
 	unary := node.AsPrefixUnaryExpression()
 
@@ -22,10 +25,8 @@ func (prover *prover) prefixUnary(node *shimast.Node) value {
 		return prover.increment(unary.Operand, unary.Operator, operand)
 	}
 
-	if operand.isScalar() {
-		if result, found := unaryOperation(unary.Operator, operandOf(operand)); found {
-			return scalarValue(result)
-		}
+	if result, found := prover.unaryResult(unary, operand); found {
+		return scalarValue(result)
 	}
 
 	if unary.Operator == shimast.KindExclamationToken {
@@ -33,6 +34,44 @@ func (prover *prover) prefixUnary(node *shimast.Node) value {
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
+}
+
+// unaryResult is the result of a unary operator without side effects of its own.
+func (prover *prover) unaryResult(unary *shimast.PrefixUnaryExpression, operand value) (smt.Term, bool) {
+	if operand.isScalar() {
+		if result, found := unaryOperation(unary.Operator, operandOf(operand)); found {
+			return result, true
+		}
+	}
+
+	if unary.Operator != shimast.KindExclamationToken {
+		return smt.BooleanLiteral(false), false
+	}
+
+	return prover.isFalsy(unary.Operand, operand)
+}
+
+// isFalsy says when an operand of ! converts to false.
+func (prover *prover) isFalsy(node *shimast.Node, operand value) (smt.Term, bool) {
+	if operand.isScalar() {
+		return smt.Or(absentTerm(operand), isEmptyValue(operand.term)), true
+	}
+
+	there, isTaken := prover.isThere(node)
+
+	return smt.Not(there), isTaken
+}
+
+// isEmptyValue says that a number or a text converts to false: 0, NaN and the empty text
+// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-toboolean).
+func isEmptyValue(term smt.Term) smt.Term {
+	if term.Sort == smt.String {
+		return smt.Not(smt.IsNotEmpty(term))
+	}
+
+	return smt.Or(
+		smt.Compare(sameNumber, term, smt.Number(settings.Zero)), smt.Not(smt.Compare(sameNumber, term, term)),
+	)
 }
 
 // unaryOperation encodes unary -, unary +, ~ and ! on a known operand.
@@ -360,7 +399,7 @@ func (prover *prover) operation(node *shimast.Node) value {
 	right := prover.value(expression.Right)
 	prover.testedInstance(expression, left)
 
-	if comparison, found := undefinedComparison(operator, left, right); found {
+	if comparison, found := prover.comparedWithUndefined(node, left, right); found {
 		return scalarValue(comparison)
 	}
 
@@ -383,10 +422,109 @@ func (prover *prover) operation(node *shimast.Node) value {
 	}
 
 	if equality, found := equalityOperators()[operator]; found {
-		return scalarValue(equality(left, right))
+		return scalarValue(equality(
+			prover.comparedWith(expression.Left, left, right), prover.comparedWith(expression.Right, right, left),
+		))
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
+}
+
+// comparedWith is a value as === has to see it beside another one. An element of a list and a
+// value under a key can be undefined where their type does not say so. Equal to a value that can
+// be undefined, such a value does not show that either of them is there. A field that a type
+// declares is there: every object is checked for it where it gets the type.
+func (prover *prover) comparedWith(node *shimast.Node, compared, other value) value {
+	if compared.mayBeAbsent() || !other.mayBeAbsent() || prover.analyzer.isDeclaredField(node) ||
+		prover.analyzer.isPresentAt(node) {
+		return compared
+	}
+
+	return compared.withAbsent(prover.opaqueValue(smt.Boolean, nodeText(prover.file, node)+" is undefined").term)
+}
+
+// isDeclaredField reports whether an expression is a field that a type declares without undefined,
+// or a constant that is made of one, in an object that was checked for that type.
+func (analyzer *Analyzer) isDeclaredField(node *shimast.Node) bool {
+	node = skipOuter(node)
+
+	symbol := analyzer.variableOf(node)
+	if symbol == nil {
+		return node.Kind == shimast.KindPropertyAccessExpression && analyzer.isInCheckedObject(node)
+	}
+
+	declaration := symbol.ValueDeclaration()
+
+	switch {
+	case declaration == nil:
+		return false
+	case declaration.Kind == shimast.KindBindingElement:
+		return analyzer.isDeclaredPart(declaration)
+	case !isConstant(symbol) || declaration.Initializer() == nil:
+		return false
+	default:
+		field := skipOuter(declaration.Initializer())
+
+		return field.Kind == shimast.KindPropertyAccessExpression && analyzer.isInCheckedObject(field)
+	}
+}
+
+// isDeclaredPart is isDeclaredField for a name of a pattern, as in const { price } = item.
+func (analyzer *Analyzer) isDeclaredPart(element *shimast.Node) bool {
+	pattern := element.Parent
+	if pattern.Kind != shimast.KindObjectBindingPattern || element.AsBindingElement().DotDotDotToken != nil ||
+		pattern.Parent.Kind != shimast.KindVariableDeclaration || !isConstantDeclaration(pattern.Parent) ||
+		pattern.Parent.Initializer() == nil {
+		return false
+	}
+
+	object := pattern.Parent.Initializer()
+	name, isKnown := analyzer.propertyName(keyOfPart(element))
+
+	return isKnown && analyzer.isInCheckedObject(object) && analyzer.isAlwaysThere(
+		analyzer.checker.GetPropertyOfType(analyzer.checker.GetTypeAtLocation(object), name))
+}
+
+// isInCheckedObject reports whether a name is a variable with a written type, which its value is
+// checked for, or a field that is always there in such an object. An assertion is not checked. A field
+// of this counts only when no method can read it before it has its value.
+func (analyzer *Analyzer) isInCheckedObject(node *shimast.Node) bool {
+	for node.Kind == shimast.KindPropertyAccessExpression {
+		field := analyzer.valueSymbol(node.Name())
+		if !analyzer.isAlwaysThere(field) {
+			return false
+		}
+
+		node = node.Expression()
+		if node.Kind == shimast.KindThisKeyword {
+			return analyzer.isSetForMethods(node, field)
+		}
+	}
+
+	return node.Kind == shimast.KindIdentifier && hasWrittenType(analyzer.variableOf(node))
+}
+
+// isAlwaysThere reports whether the declaration of a field says that it always has a value. A
+// class can declare one with an exclamation mark that never gets a value.
+func (analyzer *Analyzer) isAlwaysThere(field *shimast.Symbol) bool {
+	return field != nil && len(field.Declarations()) != settings.EmptyLength &&
+		analyzer.kindsOfType(analyzer.checker.GetTypeOfSymbol(field))&undefinedValues == noValues &&
+		all(field.Declarations(), func(declaration *shimast.Node) bool {
+			mark := declaration.PostfixToken()
+
+			return mark == nil || mark.Kind != shimast.KindExclamationToken
+		})
+}
+
+func hasWrittenType(symbol *shimast.Symbol) bool {
+	if symbol == nil || len(symbol.Declarations()) != singleDeclaration {
+		return false
+	}
+
+	declaration := symbol.Declarations()[settings.FirstElement]
+
+	return declaration.Type() != nil &&
+		(declaration.Kind == shimast.KindParameter || declaration.Kind == shimast.KindVariableDeclaration)
 }
 
 // undefinedComparison evaluates value === undefined and value !== undefined
@@ -470,7 +608,7 @@ func strictEqual(left, right smt.Term) smt.Term {
 	}
 
 	if left.Sort == smt.Float {
-		return smt.Compare("===", left, right)
+		return smt.Compare(sameNumber, left, right)
 	}
 
 	return smt.Equal(left, right)

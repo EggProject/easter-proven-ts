@@ -1,0 +1,76 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/a-parameter-with-the-type-of-math.ts",
+        "line": 15,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for @adding in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-parameter-with-the-type-of-math.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for the for...of over from in read",
+          "tool.PI at src/a-parameter-with-the-type-of-math.ts:20 can add an element to from during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-is-replaced-by-a-decorated-object.ts",
+        "line": 15,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for @adding in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-is-replaced-by-a-decorated-object.ts",
+        "line": 17,
+        "contains": ["End not proven for ", "it changes an object of the library or of a package"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-is-replaced-by-a-decorated-object.ts",
+        "line": 20,
+        "contains": [
+          "End not proven for the for...of over from in read",
+          "Math.PI at src/math-is-replaced-by-a-decorated-object.ts:21 can add an element to from during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-is-replaced-by-an-object-whose-decorated-accessor-is-called.ts",
+        "line": 15,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for @adding in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-is-replaced-by-an-object-whose-decorated-accessor-is-called.ts",
+        "line": 17,
+        "contains": ["End not proven for ", "it changes an object of the library or of a package"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-is-replaced-by-an-object-whose-decorated-accessor-is-called.ts",
+        "line": 20,
+        "contains": [
+          "End not proven for the for...of over from in read",
+          "Math.random at src/math-is-replaced-by-an-object-whose-decorated-accessor-is-called.ts:21 can add an element to from during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      }
+    ]
+  }
+}

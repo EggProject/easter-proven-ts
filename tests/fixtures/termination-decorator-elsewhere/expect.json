@@ -1,0 +1,52 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/a-decorator-and-math-in-an-iterator-method.ts",
+        "line": 9,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for @lowered in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-decorator-and-math-in-loops.ts",
+        "line": 9,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for @lowered in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-parameter-whose-method-is-decorated.ts",
+        "line": 15,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for @adding in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-parameter-whose-method-is-decorated.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for the for...of over from in read",
+          "tool.random at src/a-parameter-whose-method-is-decorated.ts:20 can add an element to from during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-parameter-whose-method-is-decorated.ts",
+        "line": 25,
+        "contains": [
+          "all is passed to read, which runs code that can change all, and parameter from of read has a readonly field: all is declared outside this function"
+        ]
+      }
+    ]
+  }
+}

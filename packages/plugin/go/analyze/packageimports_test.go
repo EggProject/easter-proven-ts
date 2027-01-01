@@ -112,7 +112,7 @@ func projectOfCall(one callThroughFiles, types, script string) temporaryProject 
 	project := packageOfPrices(types, script,
 		head+"\nexport function used(amount: number): PositiveOrZeroNumber { return "+call+"; }\n")
 	// These settings allow import prices = require("pricing") beside await in a module.
-	project.options = map[string]any{moduleOption: "preserve", resolutionOption: resolutionOfBundlers}
+	project.options = map[string]any{moduleOption: keptAsWritten, resolutionOption: resolutionOfBundlers}
 
 	files := map[string]string{}
 	if one.prices != "" {
@@ -139,13 +139,20 @@ func TestEveryNameOfAFunctionIsFollowed(test *testing.T) {
 	for _, one := range calls {
 		name := one.call + one.prices + one.further
 
+		// The file waits for the package at its top level.
+		var waits []string
+		if strings.Contains(one.call, "await import") {
+			waits = []string{awaitWarning}
+		}
+
 		test.Run("wrong "+name, func(test *testing.T) {
 			test.Parallel()
-			expectMessages(test, analyzeProject(test, projectOfCall(one, declaredClamp, wrongClamp)), "[CP100]")
+			expectMessages(test, analyzePackages(test, projectOfCall(one, declaredClamp, wrongClamp)),
+				append([]string{violatedCode}, waits...)...)
 		})
 		test.Run("right "+name, func(test *testing.T) {
 			test.Parallel()
-			expectMessages(test, analyzeProject(test, projectOfCall(one, declaredNumber, rightClamp)))
+			expectMessages(test, analyzePackages(test, projectOfCall(one, declaredNumber, rightClamp)), waits...)
 		})
 	}
 }
@@ -167,7 +174,7 @@ func TestCallOfAnotherFunctionIsNotOfThePackage(test *testing.T) {
 	} {
 		test.Run(one.call+one.prices, func(test *testing.T) {
 			test.Parallel()
-			expectMessages(test, analyzeProject(test, projectOfCall(one, declaredClamp, wrongClamp)))
+			expectMessages(test, analyzePackages(test, projectOfCall(one, declaredClamp, wrongClamp)))
 		})
 	}
 }
@@ -189,7 +196,7 @@ func TestCallOfAVariableThatCanChangeIsNotProven(test *testing.T) {
 		test.Run(one.call+one.prices, func(test *testing.T) {
 			test.Parallel()
 
-			messages := analyzeProject(test, projectOfCall(one, declaredClamp, wrongClamp))
+			messages := analyzePackages(test, projectOfCall(one, declaredClamp, wrongClamp))
 			expectPart(test, messages, notProvenResult+"pricing")
 		})
 	}
@@ -210,7 +217,7 @@ func TestCallThroughAnotherFunctionIsNotRead(test *testing.T) {
 			test.Parallel()
 
 			project := projectOfCall(callThroughFiles{call: call, prices: "", further: ""}, declaredNumber, rightClamp)
-			expectMessages(test, analyzeProject(test, project), "[CP200]")
+			expectMessages(test, analyzePackages(test, project), "[CP200]")
 		})
 	}
 }

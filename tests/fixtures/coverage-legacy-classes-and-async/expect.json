@@ -1,0 +1,19 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/legacy-decorators.ts",
+        "line": 14,
+        "contains": ["End not proven for @lowered in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/legacy-decorators.ts",
+        "line": 15,
+        "contains": ["End not proven for @limited in Item.price."]
+      }
+    ]
+  }
+}

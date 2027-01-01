@@ -168,7 +168,7 @@ func (edits *fileEdits) probedFailure() string {
 		return ""
 	}
 
-	return "if (path === undefined) { return label; } "
+	return "if (path === " + edits.missing() + ") { return label; } "
 }
 
 // markOnCycle generates the end of the check of an object whose check has begun.
@@ -234,7 +234,9 @@ func (edits *fileEdits) recursiveUnionBody(current *shape) string {
 func (edits *fileEdits) visitHelpersSource() string {
 	prefix := edits.prefix + sharedHelper
 
-	return strings.NewReplacer("function _", functionKeyword+prefix, "$", prefix).Replace(visitHelpers)
+	return strings.NewReplacer(
+		"function _", functionKeyword+prefix, "$", prefix, undefinedText, edits.missing(),
+	).Replace(visitHelpers)
 }
 
 const visitHelpers = `function _start(check: any, value: unknown, path: string, location: string): string { ` +

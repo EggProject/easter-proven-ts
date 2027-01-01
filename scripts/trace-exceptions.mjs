@@ -53,6 +53,12 @@ const READ_WITHOUT_EFFECT = [
       "the plugin looks for files in the folder of the packages, where these two have a link without a scope, and a link is asked where it leads; whoever renames one changes package-lock.json too",
     task: /#check:(?:fixtures|go:analyze|scripts:language-programs)$/u,
   },
+  {
+    file: new RegExp(String.raw`^${FIXTURES}[^/]+/$`, "u"),
+    reason:
+      "a fixture that imports a function of the library makes the plugin look at the folder of our packages in node_modules, where npm has a link to every fixture, and a link is asked where it leads; whoever adds or renames one changes package-lock.json too",
+    task: /#check:fixtures$/u,
+  },
 ];
 
 /**

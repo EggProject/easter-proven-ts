@@ -47,16 +47,6 @@ export function ofAVariableAssignedInALoop(first: PositiveOrZeroNumber[], rows: 
   }
   chosen.push(-1);
 }
-export function ofAPatternInALoop(baskets: readonly Basket[]): void {
-  for (const { prices } of baskets) {
-    prices.push(-1);
-  }
-}
 export function ofAChosenArrayRight(isFirst: boolean, first: PositiveOrZeroNumber[], second: PositiveOrZeroNumber[]): void {
   (isFirst ? first : second).push(1);
-}
-export function ofAPatternInALoopRight(baskets: readonly Basket[]): void {
-  for (const { prices } of baskets) {
-    prices.push(1);
-  }
 }

@@ -3,10 +3,52 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP200",
+        "file": "src/attributes.tsx",
+        "line": 9,
+        "contains": [
+          "End not proven for <span>{properties.item.price}</span> in Price",
+          "a package creates and renders the element"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/attributes.tsx",
+        "line": 14,
+        "contains": ["End not proven for <ul> in List", "a package creates and renders the element"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/attributes.tsx",
+        "line": 17,
+        "contains": [
+          "End not proven for <Price item={item} /> in (anonymous function)",
+          "a package creates and renders the element"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/attributes.tsx",
+        "line": 25,
+        "contains": [
+          "End not proven for <Price item={item} /> in usedAfterElement",
+          "a package creates and renders the element"
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/attributes.tsx",
         "line": 26,
         "contains": ["item is used after it was moved into a JSX element at src/attributes.tsx:25"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/attributes.tsx",
+        "line": 31,
+        "contains": [
+          "End not proven for <Price item={sharedItem} /> in sharedInAnElement",
+          "a package creates and renders the element"
+        ]
       },
       {
         "code": "CP402",
@@ -30,6 +72,16 @@
         "line": 33,
         "contains": [
           "item is used after it was moved into parameter item of addItem at src/calls.ts:32, which stores it at src/calls.ts:15"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/calls.ts",
+        "line": 43,
+        "contains": [
+          "Not proven that copied goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
         ]
       }
     ]

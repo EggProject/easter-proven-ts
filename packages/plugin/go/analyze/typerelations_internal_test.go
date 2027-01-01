@@ -94,7 +94,7 @@ func TestRelationsAgreeWithTheChecker(test *testing.T) {
 	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
 	analyzer := New(program, directory, configuration.Options{Exclude: nil}, solver)
 
-	for _, statement := range mainFile(program, directory).Statements.Nodes {
+	for _, statement := range singleSource(program, directory).Statements.Nodes {
 		if statement.Kind == shimast.KindTypeAliasDeclaration && statement.Type().Kind == shimast.KindConditionalType {
 			expectTheBranchOfTheChecker(test, analyzer, statement)
 		}

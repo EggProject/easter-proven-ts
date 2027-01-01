@@ -1,6 +1,6 @@
-import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
+import type { PositiveOrZeroInteger, PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function countDown(remaining: PositiveOrZeroNumber): PositiveOrZeroNumber {
+export function countDown(remaining: PositiveOrZeroInteger): PositiveOrZeroNumber {
   return remaining < 1 ? 0 : countDown(remaining - 1);
 }
 

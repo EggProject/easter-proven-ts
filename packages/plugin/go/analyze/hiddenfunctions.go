@@ -21,11 +21,9 @@ import (
 
 const (
 	getPrototypeMethod = "getPrototypeOf"
-	// matchMethod is the function of a regular expression that all others of it call.
-	matchMethod = "exec"
-	parseMethod = "parse"
-	bindMethod  = "bind"
-	applyMethod = "apply"
+	parseMethod        = "parse"
+	bindMethod         = "bind"
+	applyMethod        = "apply"
 )
 
 // wholeContext asks for the type a place expects as the compiler sees it.
@@ -165,7 +163,7 @@ func (search *hiddenFunctionSearch) isLibraryFunction(node *shimast.Node) bool {
 // hidesReceiver reports whether a function says of its this that it is an
 // object: a call can give it a function.
 func (search *hiddenFunctionSearch) hidesReceiver(parameter *shimast.Node) bool {
-	return parameter.Name().Kind == shimast.KindIdentifier && parameter.Name().Text() == "this" &&
+	return parameter.Name().Kind == shimast.KindIdentifier && parameter.Name().Text() == thisKeyword &&
 		parameter.Type() != nil && parameter.Type().Kind != shimast.KindVoidKeyword &&
 		search.formsOf(parameter).own&functionForm == noForm
 }
@@ -278,7 +276,7 @@ func (search *hiddenFunctionSearch) writesFunction(call *shimast.Node) bool {
 	}
 
 	return slices.Contains(
-		[]string{assignMethod, setPrototypeMethod, bindMethod, "call", applyMethod}, writerName(callee)) &&
+		[]string{assignMethod, setPrototypeMethod, bindMethod, callMethod, applyMethod}, writerName(callee)) &&
 		search.formsOf(arguments[settings.FirstElement]).own&functionForm != noForm
 }
 
@@ -286,7 +284,7 @@ func (search *hiddenFunctionSearch) writesFunction(call *shimast.Node) bool {
 // text, which is never a function, although its type is any. The names decide
 // here without callable, because callable waits for the answer of this search.
 func (analyzer *Analyzer) parsesText(node *shimast.Node) bool {
-	return analyzer.callsParse(node) && !analyzer.isParseReplaced(analyzer.memberIndex().reachesLibrary)
+	return analyzer.callsParse(node) && !analyzer.memberIndex().parseReplaced()
 }
 
 // callsParse is parsesText as long as nothing of the project stands in the place of JSON.parse.

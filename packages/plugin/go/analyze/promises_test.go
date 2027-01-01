@@ -185,6 +185,8 @@ export async function readTogether(cart: Cart): Promise<void> { await Promise.al
 	expectMessages(
 		test,
 		messages,
+		// The parameter count can be Infinity.
+		"[CP200] Contract not proven for end of the for loop in looped",
 		"[CP401] cart is used after it was moved into parameter cart of borrowed at src/main.ts:31, "+
 			"which uses it after its await at src/main.ts:9",
 		"[CP401] cart is used after it was moved into parameter cart of aliased at src/main.ts:32, "+

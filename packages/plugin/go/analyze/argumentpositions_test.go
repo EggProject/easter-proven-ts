@@ -66,6 +66,7 @@ export function f(): number {
   return put(...[-1], 1);
 }
 === an object that a tag of another file gets
+end not proven: for tag` + backtick + `${reader}` + backtick + ` in f
 declare function tag(texts: TemplateStringsArray, given: unknown): void;
 class Tagged {
   tagged(item: Item): number {

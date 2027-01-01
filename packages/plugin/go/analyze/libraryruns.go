@@ -51,11 +51,13 @@ const (
 	convertMethod = "toString"
 	// localeTextMethod is the method that converting an array for a reader runs.
 	localeTextMethod = "toLocaleString"
+	// isoStringMethod is the method of a Date that toJSON runs.
+	isoStringMethod = "toISOString"
 )
 
 func conversionNames() []string {
 	return []string{
-		symbolNameSign + "toPrimitive", convertMethod, valueOfMethod, localeTextMethod, "toISOString", joinMethod,
+		symbolNameSign + "toPrimitive", convertMethod, valueOfMethod, localeTextMethod, isoStringMethod, joinMethod,
 	}
 }
 
@@ -75,22 +77,22 @@ func flagGetters() []string {
 
 func iteratorNames() []string { return []string{iteratorSymbol, asyncIteratorSymbol} }
 
-func nextNames() []string { return []string{"next", "return", "throw"} }
+func nextNames() []string { return []string{"next", returnMember, "throw"} }
 
 func stepGetters() []string { return []string{"done", valueName, lengthName} }
 
-func setNames() []string { return []string{"has", keysMethod, sizeName} }
+func setNames() []string { return []string{hasMethod, keysMethod, sizeName} }
 
 func promiseNames() []string { return []string{thenName, "catch", "finally"} }
 
 func matchNames() []string {
 	return []string{
-		symbolNameSign + "match", symbolNameSign + "matchAll", symbolNameSign + "replace",
-		symbolNameSign + "search", symbolNameSign + "split", matchMethod,
+		symbolNameSign + matchMethod, symbolNameSign + matchAllMethod, symbolNameSign + replaceMethod,
+		symbolNameSign + searchMethod, symbolNameSign + "split", execMethod,
 	}
 }
 
-func matchGetters() []string { return append(flagGetters(), flagsName, "lastIndex", "source") }
+func matchGetters() []string { return append(flagGetters(), flagsName, lastIndexField, "source") }
 
 // runMembers are the functions of the project that the library can run for a
 // key of one of its kinds.
@@ -430,8 +432,8 @@ func (analyzer *Analyzer) isLibraryObject(current *shimchecker.Type) bool {
 // the project are meant to have.
 func sharedInterfaces() []string {
 	return append(runningOwners(),
-		"Iterable", "IterableIterator", "AsyncIterable", "AsyncIterableIterator", "AsyncIteratorObject", "ArrayLike",
-		promiseLikeName, "ReadonlySetLike", objectTypeName)
+		iterableName, iterableIteratorName, asyncIterableName, asyncIterableIteratorName, "AsyncIteratorObject",
+		arrayLikeName, promiseLikeName, "ReadonlySetLike", objectTypeName)
 }
 
 // inStandardLibrary reports whether a symbol is declared only in the standard

@@ -1,0 +1,167 @@
+=== typeof
+interface Item { price: number }
+interface Report { readonly price: PositiveOrZeroNumber; readonly most: number }
+export function after(item: Item, values: readonly number[], name: string): Report {
+  if (!Number.isFinite(item.price) || item.price < 0) { return { price: 0, most: 0 }; }
+  const most: number = typeof name === "string" ? 1 : 0;
+  return { price: item.price, most: most + name.length + values.length };
+}
+
+=== chosen function
+want: [CP200] Contract not proven for return value of f
+export function f(names: string[], isOne: boolean): PositiveInteger { if (names.length === 0) { return 1; } const clear = (text: string): number => { names.length = 0; return text.length; }; (isOne ? Number : clear)("1"); return names.length; }
+
+=== conversion any
+want: [CP100] Contract violated: return value of f can break PositiveInteger
+export function f(names: string[], given: any): PositiveInteger { if (names.length === 0) { return 1; } Number(given); return names.length; }
+
+=== conversion asserted
+want: [CP200] Contract not proven for return value of f
+export function f(names: string[]): PositiveInteger { if (names.length === 0) { return 1; } const value = { toString(): string { names.length = 0; return "1"; } }; JSON.parse(value as unknown as string); return names.length; }
+
+=== conversion
+want: [CP200] Contract not proven for return value of f
+export function f(names: string[]): PositiveInteger { if (names.length === 0) { return 1; } const value = { valueOf(): number { names.length = 0; return 1; } }; Number(value); return names.length; }
+
+=== hidden by function
+want: [CP200] Contract not proven for return value of f
+function hide(value: unknown): string { return value as string; }
+export function f(names: string[]): PositiveInteger { if (names.length === 0) { return 1; } const value = { toString(): string { names.length = 0; return "1"; } }; Number(hide(value)); return names.length; }
+
+=== hidden constant
+want: [CP200] Contract not proven for return value of f
+export function f(names: string[]): PositiveInteger { if (names.length === 0) { return 1; } const value = { toString(): string { names.length = 0; return "1"; } }; const hidden = value as unknown as string; JSON.parse(hidden); return names.length; }
+
+=== hidden field
+want: [CP200] Contract not proven for return value of f
+const held: string[] = ["a"];
+interface Box { text: string }
+export function f(): PositiveInteger { if (held.length === 0) { return 1; } const value = { toString(): string { held.length = 0; return "1"; } }; const box: Box = { text: value as unknown as string }; JSON.parse(box.text); return held.length; }
+
+=== hidden local parse
+want: [CP200] Contract not proven for return value of f
+const held: string[] = ["a"];
+export function f(): PositiveInteger { if (held.length === 0) { return 1; } const value = { toString(): string { held.length = 0; return "1"; } }; const hidden = value as unknown as string; JSON.parse(hidden); return held.length; }
+
+=== hidden local text method
+want: [CP200] Contract not proven for return value of f
+const held: string[] = ["a"];
+export function f(): PositiveInteger { if (held.length === 0) { return 1; } const value = { toString(): string { held.length = 0; return "1"; } }; const hidden = value as unknown as string; "abc".indexOf(hidden); return held.length; }
+
+=== hidden module parse
+want: [CP100] Contract violated: return value of f can break PositiveInteger
+const held: string[] = ["a"];
+const value = { toString(): string { held.length = 0; return "1"; } };
+const hidden = value as unknown as string;
+export function f(): PositiveInteger { if (held.length === 0) { return 1; } JSON.parse(hidden); return held.length; }
+
+=== hidden parameter
+want: [CP100] Contract violated: return value of read can break PositiveInteger
+const held: string[] = ["a"];
+function read(text: string): PositiveInteger { if (held.length === 0) { return 1; } JSON.parse(text); return held.length; }
+export function g(): PositiveInteger { const value = { toString(): string { held.length = 0; return "1"; } }; return read(value as unknown as string); }
+
+=== number then length
+export function f(names: string[], text: string): PositiveInteger { if (names.length === 0) { return 1; } Number(text); return names.length; }
+
+=== own json
+want: [CP100] Contract violated: return value of f can break PositiveInteger
+const held: string[] = ["a"];
+const JSON = { parse: (text: string): unknown => { held.length = 0; return text; } };
+export function f(text: string): PositiveInteger { if (held.length === 0) { return 1; } JSON.parse(text); return held.length; }
+
+=== parse result kept
+export function f(names: string[], text: string): PositiveInteger { if (names.length === 0) { return 1; } const parsed: unknown = JSON.parse(text); return typeof parsed === "string" ? names.length : 1; }
+
+=== parse then length
+export function f(names: string[], text: string): PositiveInteger { if (names.length === 0) { return 1; } JSON.parse(text); return names.length; }
+
+=== read destructured
+export function f(names: string[], line: string): PositiveInteger { const [first, second] = line.split("="); if (names.length === 0) { return 1; } Number(first); "abc".indexOf(second ?? ""); return names.length; }
+
+=== read field
+interface Item { readonly name: string }
+export function f(names: string[], item: Item): PositiveInteger { if (names.length === 0) { return 1; } Number(item.name); return names.length; }
+
+=== read made object
+export function f(names: string[]): PositiveInteger { const box = { text: "1" }; if (names.length === 0) { return 1; } Number(box.text); "abc".indexOf(box.text); return names.length; }
+
+=== read of function
+function join(name: string): string { return name + "a"; }
+export function f(names: string[]): PositiveInteger { if (names.length === 0) { return 1; } Number(join("1")); return names.length; }
+
+=== read split
+export function f(names: string[], text: string): PositiveInteger { if (names.length === 0) { return 1; } Number(text.split(",")[0]); return names.length; }
+
+=== read trimmed
+export function f(names: string[], text: string): PositiveInteger { if (names.length === 0) { return 1; } JSON.parse(text.trim()); return names.length; }
+
+=== replaced number
+want: [CP100] Contract violated: return value of f can break PositiveInteger
+const held: string[] = ["a"];
+Object.defineProperty(globalThis, "Number", { value: (text: string): number => { held.length = 0; return text.length; } });
+export function f(text: string): PositiveInteger { if (held.length === 0) { return 1; } Number(text); return held.length; }
+
+=== replaced parse assign
+want: [CP100] Contract violated: return value of f can break PositiveInteger
+const held: string[] = ["a"];
+Object.assign(JSON, { parse: (text: string): unknown => { held.length = 0; return text; } });
+export function f(text: string): PositiveInteger { if (held.length === 0) { return 1; } JSON.parse(text); return held.length; }
+
+=== replaced parse
+want: [CP100] Contract violated: return value of f can break PositiveInteger
+const held: string[] = ["a"];
+JSON.parse = (text: string): unknown => { held.length = 0; return text; };
+export function f(text: string): PositiveInteger { if (held.length === 0) { return 1; } JSON.parse(text); return held.length; }
+
+=== reviver
+want: [CP200] Contract not proven for return value of f
+export function f(names: string[], text: string): PositiveInteger { if (names.length === 0) { return 1; } JSON.parse(text, (_key: string, value: unknown): unknown => { names.length = 0; return value; }); return names.length; }
+
+=== spread argument
+want: [CP200] Contract not proven for return value of f
+export function f(names: string[]): PositiveInteger { if (names.length === 0) { return 1; } const all: [string, (key: string, value: unknown) => unknown] = ["1", (_key: string, value: unknown): unknown => { names.length = 0; return value; }]; JSON.parse(...all); return names.length; }
+
+=== typeof as number
+want: [CP200] Contract not proven for return value of f
+export function f(name: string): PositiveInteger { return (typeof name).length - 6; }
+
+=== typeof getter
+want: [CP200] Contract not proven for return value of f
+const held: string[] = ["a"];
+const box = { get value(): number { held.length = 0; return 1; } };
+export function f(): PositiveInteger { if (held.length === 0) { return 1; } const kind = typeof box.value; return kind === "number" ? held.length : 1; }
+
+=== typeof of change
+want: [CP200] Contract not proven for return value of f
+export function f(names: string[]): PositiveInteger { if (names.length === 0) { return 1; } const clear = (): number => { names.length = 0; return 1; }; const kind = typeof clear(); return kind === "number" ? names.length : 1; }
+
+=== void as number
+want: [CP200] Contract not proven for return value of f
+import type { PositiveNumber } from "@easter-proven-ts/types";
+export function f(): PositiveNumber { const value: unknown = void 1; return value as number; }
+
+=== void of assignment
+want: [CP100] Contract violated: return value of f can break PositiveNumber
+import type { PositiveNumber } from "@easter-proven-ts/types";
+export function f(): PositiveNumber { let value = 1; void (value = 0); return value; }
+
+=== void of await
+want: [CP100] Contract violated: return value of f can break PositiveInteger
+export async function f(names: string[]): Promise<PositiveInteger> { if (names.length === 0) { return 1; } void (await Promise.resolve(1)); return names.length; }
+
+=== void of call changes
+want: [CP100] Contract violated: return value of f can break PositiveInteger
+export function f(names: string[]): PositiveInteger { if (names.length === 0) { return 1; } void names.pop(); return names.length; }
+
+=== void of function changes
+want: [CP100] Contract violated: return value of f can break PositiveInteger
+function clear(names: string[]): void { names.length = 0; }
+export function f(names: string[]): PositiveInteger { if (names.length === 0) { return 1; } void clear(names); return names.length; }
+
+=== void then length
+export function f(names: string[], text: string): PositiveInteger { if (names.length === 0) { return 1; } void text; return names.length; }
+
+=== void undefined test
+import type { PositiveNumber } from "@easter-proven-ts/types";
+export function f(given?: PositiveNumber): PositiveNumber { if (given === void 0) { return 1; } return given; }

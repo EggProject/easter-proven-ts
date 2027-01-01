@@ -1,0 +1,43 @@
+=== a getter that changes nothing
+const given: number[] = [1, 2, 3];
+Object.defineProperty(given, 0, { configurable: true, get(): number { return 1; } });
+function look(product: Good, list: number[]): PositiveOrZeroNumber { if (product.price !== 5) { return 0; } list.reverse(); return product.price - 5; }
+const shared: Good = { price: 5 };
+export function use(): PositiveOrZeroNumber { return look(shared, given); }
+
+=== a getter among more members that changes nothing
+const given: number[] = [1, 2, 3];
+Object.defineProperties(given, { 0: { configurable: true, get(): number { return 1; } } });
+function look(product: Good, list: number[]): PositiveOrZeroNumber { if (product.price !== 5) { return 0; } list.reverse(); return product.price - 5; }
+const shared: Good = { price: 5 };
+export function use(): PositiveOrZeroNumber { return look(shared, given); }
+
+=== a getter that changes an object
+want: Contract violated: return value of look
+const given: number[] = [1, 2, 3];
+Object.defineProperty(given, 0, { configurable: true, get(): number { shared.price = 0; return 1; } });
+function look(product: Good, list: number[]): PositiveOrZeroNumber { if (product.price !== 5) { return 0; } list.reverse(); return product.price - 5; }
+const shared: Good = { price: 5 };
+export function use(): PositiveOrZeroNumber { return look(shared, given); }
+
+=== a getter that puts more into the list
+want: Contract violated: return value of look
+const given: number[] = [1, 2, 3];
+Object.defineProperty(given, 0, { configurable: true, get(): number { given.push(1); given.push(1); return 1; } });
+function look(list: number[]): PositiveOrZeroNumber { if (list.length !== 3) { return 0; } list.reverse(); return 3 - list.length; }
+export function use(): PositiveOrZeroNumber { return look(given); }
+
+=== a getter gives another method
+want: Contract violated: return value of look
+const given: number[] = [1, 2, 3];
+Object.defineProperty(given, "pop", { configurable: true, get(): () => number { return (): number => 1; } });
+function look(list: number[]): PositiveOrZeroNumber { if (list.length !== 3) { return 0; } list.pop(); return 2 - list.length; }
+export function use(): PositiveOrZeroNumber { return look(given); }
+
+=== members that nobody knows give another method
+want: Contract violated: return value of look
+const given: number[] = [1, 2, 3];
+const all: {} = { pop: { value: (): number => 1 } };
+Object.defineProperties(given, all);
+function look(list: number[]): PositiveOrZeroNumber { if (list.length !== 3) { return 0; } list.pop(); return 2 - list.length; }
+export function use(): PositiveOrZeroNumber { return look(given); }

@@ -1,3 +1,5 @@
+import type { PositiveOrZeroInteger } from "@easter-proven-ts/types";
+
 interface Item {
   price: number;
 }
@@ -7,8 +9,8 @@ const later: (() => void)[] = [];
 
 export function calledAgain(): void {
   const item: Item = { price: 1 };
-  const count = function own(left: number): void {
-    if (left > item.price) {
+  const count = function own(left: PositiveOrZeroInteger): void {
+    if (left > 0 && left > item.price) {
       own(left - 1);
     }
   };

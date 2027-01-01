@@ -1,0 +1,92 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "falls-from-outer.js",
+      "expression": "module.probe()",
+      "returns": ["b", "b", "b"]
+    },
+    {
+      "module": "group-or-empty.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "group-record.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "invert.js",
+      "expression": "module.probe()",
+      "returns": 2
+    },
+    {
+      "module": "rising-end.js",
+      "expression": "module.probe()",
+      "returns": ["b", "b", "b"]
+    },
+    {
+      "module": "triangle.js",
+      "expression": "module.probe()",
+      "returns": [
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b",
+        "b"
+      ]
+    },
+    {
+      "module": "truthy.js",
+      "expression": "module.probe()",
+      "returns": 0
+    }
+  ]
+}

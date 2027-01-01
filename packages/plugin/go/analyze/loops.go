@@ -81,6 +81,12 @@ type loop struct {
 	entryPath  []smt.Term
 	endPath    []smt.Term
 	unrolled   []unrolledIteration
+	// node is the statement or the call, and inner are the loops that a round of it runs.
+	// Both are set for a loop that is judged.
+	node *shimast.Node
+	// open is what is reported when the end of the loop stays unproven.
+	open  *openLoop
+	inner []*loop
 	// hypothesesBefore is the number of hypotheses when the loop starts.
 	hypothesesBefore int
 	// stateStart is the number of declarations before the state constants.
@@ -93,6 +99,8 @@ type loop struct {
 	bodyHypotheses int
 	observeStart   int
 	obligations    span
+	// reads are the positions of what a round reads.
+	reads span
 	// unrolledHypotheses are the positions of the hypotheses that the unrolled
 	// iterations made.
 	unrolledHypotheses span
@@ -190,7 +198,7 @@ func (prover *prover) runLoop(specification *loopSpecification) {
 	specification.changes = prover.analyzer.canChange(specification.node)
 	specification.entered, specification.run = prover.epoch, prover.runOf(specification.node)
 
-	loopsBefore, readByIndex := len(prover.loops), prover.readByIndex
+	loopsBefore, readByIndex, depth := len(prover.loops), prover.readByIndex, len(prover.running)
 
 	if len(specification.carried) > settings.EmptyLength {
 		prover.assumeAllAwaited()
@@ -207,6 +215,7 @@ func (prover *prover) runLoop(specification *loopSpecification) {
 	prover.runRepeated(specification.node, func() {
 		prover.readByIndex = false
 		current = prover.startLoop(specification)
+		prover.enterLoop(current, specification.node, depth)
 		exit = prover.runMainIteration(current, specification)
 	})
 
@@ -222,6 +231,8 @@ func (prover *prover) runLoop(specification *loopSpecification) {
 
 	prover.loops = append(prover.loops, current)
 	prover.inferInvariant(current)
+	prover.judgeLoop(current, specification)
+	prover.running = prover.running[:depth]
 	prover.unroll(current, specification)
 	prover.leaveLoop(current, specification, exit)
 }
@@ -237,6 +248,8 @@ func (prover *prover) runRepeated(code *shimast.Node, run func()) {
 	before, path := prover.state, prover.path
 	loops, obligations := len(prover.loops), len(prover.obligations)
 	observe, text := len(prover.observe), len(prover.hypothesisText)
+	reads, endings, ends := len(prover.reads), len(prover.endings), prover.roundEnds()
+	dropJudged := prover.judgedInside()
 
 	for exposed := len(prover.exposures); ; exposed = len(prover.exposures) {
 		prover.state = before.copied()
@@ -250,6 +263,9 @@ func (prover *prover) runRepeated(code *shimast.Node, run func()) {
 		prover.path = path
 		prover.loops, prover.obligations = prover.loops[:loops], prover.obligations[:obligations]
 		prover.observe, prover.hypothesisText = prover.observe[:observe], prover.hypothesisText[:text]
+		prover.reads, prover.endings = prover.reads[:reads], prover.endings[:endings]
+		prover.dropRoundEnds(ends)
+		dropJudged()
 		prover.nextEpoch()
 	}
 }
@@ -366,6 +382,9 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		entryPath:        prover.path,
 		endPath:          nil,
 		unrolled:         nil,
+		node:             nil,
+		inner:            nil,
+		open:             nil,
 		hypothesesBefore: len(prover.hypotheses),
 		stateStart:       len(prover.declarations),
 		stateEnd:         settings.EmptyLength,
@@ -373,6 +392,7 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		bodyHypotheses:   settings.EmptyLength,
 		observeStart:     len(prover.observe),
 		obligations:      span{start: settings.EmptyLength, end: settings.EmptyLength},
+		reads:            span{start: len(prover.reads), end: len(prover.reads)},
 
 		unrolledHypotheses: span{start: settings.EmptyLength, end: settings.EmptyLength},
 	}
@@ -431,6 +451,7 @@ func (prover *prover) runMainIteration(current *loop, specification *loopSpecifi
 	current.obligations.end = len(prover.obligations)
 	current.bodyEnd = len(prover.declarations)
 	current.bodyHypotheses = len(prover.hypotheses)
+	current.reads.end = len(prover.reads)
 
 	if specification.guard != nil && !specification.guardAfterBody {
 		current.guard, current.guardText = &guard, nodeText(prover.file, specification.guard)

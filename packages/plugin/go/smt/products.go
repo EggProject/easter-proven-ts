@@ -1,6 +1,7 @@
 package smt
 
 import (
+	"math"
 	"strconv"
 	"strings"
 
@@ -14,14 +15,19 @@ const multiplication = "fp.mul"
 // times is the multiplication of JavaScript.
 const times = "*"
 
-// largestShrinkingFactor is the largest factor that makes no number larger.
-const largestShrinkingFactor = 1
+const (
+	// largestShrinkingFactor is the largest factor that makes no number larger.
+	largestShrinkingFactor = 1
+	// largestHalvingFactor is a factor that makes every number but zero smaller. Near the
+	// smallest double a larger one does not: that number times 0.6 is itself.
+	largestHalvingFactor = 0.5
+)
 
 // The places in the list of an operation on two doubles: (fp.mul RNE left right).
 const (
-	leftOperand     = 2
-	rightOperand    = 3
-	operationLength = 4
+	leftOfOperation  = 2
+	rightOfOperation = 3
+	operationLength  = 4
 )
 
 // products gives every product of a query a constant of its own, with facts about it. To
@@ -75,7 +81,7 @@ func (naming *products) apply(original Term) Term {
 
 	text := settings.OpenParenthesis + strings.Join(parts, settings.Space) + settings.CloseParenthesis
 	if parts[settings.FirstElement] == multiplication && len(parts) == operationLength {
-		left, right := termWith(parts[leftOperand], Float, uses), termWith(parts[rightOperand], Float, uses)
+		left, right := termWith(parts[leftOfOperation], Float, uses), termWith(parts[rightOfOperation], Float, uses)
 
 		return naming.constant(text, left, right)
 	}
@@ -125,11 +131,46 @@ func productFacts(product, left, right Term) []Term {
 		Equal(IsNegative(product), Not(Equal(IsNegative(left), IsNegative(right)))),
 	)
 
-	return []Term{
+	facts := []Term{
 		implies(isNumber, hasSign),
 		noLargerThan(product, left, right),
 		noLargerThan(product, right, left),
 	}
+
+	if halves(left) {
+		facts = append(facts, smallerThan(product, right, left))
+	}
+
+	if halves(right) {
+		facts = append(facts, smallerThan(product, left, right))
+	}
+
+	return facts
+}
+
+// halves reports whether a factor is written as a number that makes every other one smaller, as
+// in total * 0.05. Whether a loop with such a step ends rests on it.
+func halves(factor Term) bool {
+	parts := listParts(factor.Text)
+	if len(parts) != floatingPointParts || parts[settings.FirstElement] != floatingPointLiteral {
+		return false
+	}
+
+	literal := literalRange(parts[settings.SecondArgument:], nil)
+
+	return math.Max(math.Abs(literal.low), math.Abs(literal.high)) <= largestHalvingFactor
+}
+
+// smallerThan says that a product is smaller than one factor when the other one is at most one
+// half: half of a double other than zero is smaller than it, also where it is rounded, and
+// rounding is monotonic.
+func smallerThan(product, factor, other Term) Term {
+	atMostHalf := apply(Boolean, floatLessOrEqual, absolute(other), Number(largestHalvingFactor))
+
+	return implies(
+		And(atMostHalf, Not(isZero(factor)), IsFinite(factor)),
+		apply(Boolean, floatLessThan, absolute(product), absolute(factor)),
+	)
 }
 
 // noLargerThan says that a product is no larger than one factor when the other one is at

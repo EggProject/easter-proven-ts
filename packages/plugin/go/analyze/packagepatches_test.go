@@ -89,7 +89,7 @@ func TestExportsThatOtherCodeCanChangeAreNotProven(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			expectPart(test, analyzeProject(test, withFiles(projectWithPatches(one.patches, one.main), one.files)),
+			expectPart(test, analyzePackages(test, withFiles(projectWithPatches(one.patches, one.main), one.files)),
 				changeable)
 		})
 	}
@@ -104,7 +104,7 @@ func TestExportsThatTheProjectCanChangeAreNotProven(test *testing.T) {
 	fromPaths.options = map[string]any{pathsOption: map[string]any{"@prices": []string{"./node_modules/pricing"}}}
 
 	for name, project := range map[string]temporaryProject{
-		"a write": projectWithPatches(
+		"a write to a field": projectWithPatches(
 			"", wholePackage+"(prices as { priceOf: unknown }).priceOf = 1;\n"+usedCommon),
 		"a function of the project": projectWithPatches(
 			"", wholePackage+"function change(all: object): void { Object.assign(all, { priceOf: 1 }); }\n"+
@@ -118,7 +118,7 @@ func TestExportsThatTheProjectCanChangeAreNotProven(test *testing.T) {
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
-			expectPart(test, analyzeProject(test, project), changeable)
+			expectPart(test, analyzePackages(test, project), changeable)
 		})
 	}
 }
@@ -147,7 +147,7 @@ func TestExportsThatNoOtherCodeReachesAreProven(test *testing.T) {
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
-			expectMessages(test, analyzeProject(test, projectWithPatches(one.patches, one.main)))
+			expectMessages(test, analyzePackages(test, projectWithPatches(one.patches, one.main)))
 		})
 	}
 }
@@ -164,7 +164,7 @@ func TestRuntimeOfJSXCanChangeExports(test *testing.T) {
 			"export declare function jsx(...given: unknown[]): unknown;\n",
 	})
 	project.options = map[string]any{"jsx": "react-jsx", "jsxImportSource": "patches"}
-	expectPart(test, analyzeProject(test, project), changeable)
+	expectPart(test, analyzePackages(test, project), changeable)
 }
 
 // TestProofsRestOnThePackagesThatAreLoaded holds that a changed choice of the files of a loaded
@@ -221,7 +221,7 @@ func TestPackagesInTheStoreOfPnpm(test *testing.T) {
 			test.Parallel()
 
 			project := commonPackage(clamp+exportOfName, "")
-			messages := analyzeProject(test, temporaryProject{
+			messages := analyzePackages(test, temporaryProject{
 				files: map[string]string{
 					further + manifestFile:  manifestOfFurther,
 					further + indexFile:     "require(\"late\");\n",
@@ -268,8 +268,8 @@ func TestMembersOfAFunctionThatIsTheExports(test *testing.T) {
 			"module.exports = priceOf;\nmodule.exports.double = double;\n",
 	}
 
-	expectPart(test, analyzeProject(test, withFiles(projectWithPatches(
+	expectPart(test, analyzePackages(test, withFiles(projectWithPatches(
 		"", start+"Object.assign(priceOf, { double: 1 });\n"+end), files)), changeable)
-	expectMessages(test, analyzeProject(test, withFiles(projectWithPatches(
+	expectMessages(test, analyzePackages(test, withFiles(projectWithPatches(
 		"", start+"export const first: number = priceOf(1);\n"+end), files)))
 }

@@ -212,6 +212,9 @@ func (term *Term) IsOperation() bool {
 	return strings.HasPrefix(opened(*term).Text, settings.OpenParenthesis)
 }
 
+// ReadsText reports whether a term asks for something of a text, also for its length.
+func ReadsText(current Term) bool { return HasPart(current, []string{"str."}) }
+
 // Holds says that a text contains another one.
 func Holds(text, part Term) Term { return apply(Boolean, "str.contains", text, part) }
 

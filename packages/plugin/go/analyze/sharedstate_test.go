@@ -150,9 +150,9 @@ func TestACircleOfFunctionsKeepsTheFactsOfItsCaller(test *testing.T) {
 === an object of the caller
 let other = 1;
 const plain: Plain = { price: 1 };
-function first(depth: number): void { if (depth > 0) { second(depth - 1); } }
-function second(depth: number): void { other = depth; plain.price = other; first(depth); }
-export function run(depth: number, price: PositiveOrZeroNumber): PositiveOrZeroNumber {
+function first(depth: PositiveOrZeroInteger): void { if (depth > 0) { second(depth - 1); } }
+function second(depth: PositiveOrZeroInteger): void { other = depth; plain.price = other; first(depth); }
+export function run(depth: PositiveOrZeroInteger, price: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const item: Item = { price };
   first(depth);
   return item.price;

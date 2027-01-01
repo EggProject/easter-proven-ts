@@ -18,7 +18,9 @@ import (
 )
 
 // analyzeSource analyses one TypeScript module held in memory, in a virtual
-// project inside the repository so that @easter-proven-ts/types resolves.
+// project inside the repository so that @easter-proven-ts/types resolves. It
+// returns the messages of the errors: the warning of an await has tests of its
+// own (settling_internal_test.go).
 func analyzeSource(test *testing.T, source string) []string {
 	test.Helper()
 
@@ -26,7 +28,9 @@ func analyzeSource(test *testing.T, source string) []string {
 
 	messages := make([]string, settings.EmptyLength, len(result.Diagnostics))
 	for _, reported := range result.Diagnostics {
-		messages = append(messages, reported.Message)
+		if reported.IsError() {
+			messages = append(messages, reported.Message)
+		}
 	}
 
 	return messages
@@ -44,8 +48,8 @@ func analyzeResult(test *testing.T, source string) *analyze.Result {
 
 // libraryImport imports every contract of the library; the test sources use
 // them without importing them.
-const libraryImport = "import type { NonEmptyString, Percent, PositiveInteger, PositiveOrZeroNumber } " +
-	"from \"@easter-proven-ts/types\";\n"
+const libraryImport = "import type { NonEmptyString, Percent, PositiveInteger, PositiveOrZeroInteger, " +
+	"PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n"
 
 // analyzeWithSolver is analyzeResult with the given solver.
 func analyzeWithSolver(test *testing.T, source string, solver *smt.Solver) *analyze.Result {
@@ -213,8 +217,8 @@ func TestExhaustedResourceLimitIsUnproven(test *testing.T) {
 
 	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ExhaustedResourceLimit}
 	result := analyzeWithSolver(test, `
-export function applyDiscount(total: PositiveOrZeroNumber, discount: PositiveOrZeroNumber): PositiveOrZeroNumber {
-  return discount >= total ? 0 : total - discount;
+export function twiceTheRest(total: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  return (total % 3) * 2;
 }
 `, solver)
 
@@ -368,6 +372,8 @@ export function loop(amount: PositiveOrZeroNumber, limit: number): PositiveOrZer
 		test,
 		messages,
 		"[CP100] Contract violated: return value of minus",
+		// Twice zero is zero, so the loop never reaches a limit above it.
+		"[CP100] Contract violated: end of the while loop in loop",
 		"[CP100] Contract violated: return value of loop",
 	)
 }

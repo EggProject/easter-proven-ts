@@ -40,12 +40,12 @@ func TestStatementsThatThrowProveNothing(test *testing.T) {
 	}
 
 	// This assignment succeeds.
-	expectMessages(test, analyzeProject(test, packageOfPrices(declaredClamp,
+	expectMessages(test, analyzePackages(test, packageOfPrices(declaredClamp,
 		"let limit; export function priceOf(amount) { limit = 5; return -1; }\n", usedClamp)),
 		wrongResultOf(runningModule))
 
 	// The second assignment throws, so the function gives no value.
-	expectMessages(test, analyzeProject(test, packageOfPrices(declaredClamp,
+	expectMessages(test, analyzePackages(test, packageOfPrices(declaredClamp,
 		"export function priceOf(amount) { const price = 0; price = -1; return price; }\n", usedClamp)))
 }
 
@@ -55,21 +55,28 @@ func TestStatementsThatThrowProveNothing(test *testing.T) {
 func TestCallsThroughEveryFormOfAnImportAreRead(test *testing.T) {
 	test.Parallel()
 
-	const promised = "export async function price(amount: number): Promise<PositiveOrZeroNumber> { "
+	const (
+		inPrice  = " in price"
+		promised = "export async function price(amount: number): Promise<PositiveOrZeroNumber> { "
+	)
 
-	for name, main := range map[string]string{
-		"parentheses": promised + "return (await import((\"pricing\"))).priceOf(amount); }\n",
-		"as const":    promised + "return (await import(\"pricing\" as const)).priceOf(amount); }\n",
+	for name, imported := range map[string]string{
+		"parentheses": `import(("pricing"))`,
+		"as const":    `import("pricing" as const)`,
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			expectMessages(test, analyzeProject(test, packageOfPrices(declaredClamp, wrongClamp, main)),
-				"[CP200]")
+			call := "(await " + imported + ").priceOf(amount)"
+			project := packageOfPrices(declaredClamp, wrongClamp, promised+"return "+call+"; }\n")
+			expectValuesAndEnds(test, analyzeProject(test, project), []string{unprovenCode, awaitWarning}, []string{
+				notProvenEnd("return " + call + "; in price"), notProvenEnd(call + inPrice),
+				notProvenEnd("await " + imported + inPrice), notProvenEnd(imported + inPrice),
+			})
 		})
 	}
 
-	expectMessages(test, analyzeProject(test, withFiles(packageOfPrices(
+	expectMessages(test, analyzePackages(test, withFiles(packageOfPrices(
 		"declare function priceOf(amount: number): PositiveOrZeroNumber;\nexport = priceOf;\n",
 		wrong+"module.exports = priceOf;\n",
 		"import priceOf = require(\"pricing\");\n"+

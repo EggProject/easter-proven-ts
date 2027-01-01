@@ -1,0 +1,1 @@
+const kept = new Map([["a", new Set([1])]]); export function f(): number { const all = kept.get("a") ?? new Set<number>(); let sum = 0; for (const one of all) { kept.get("a")?.add(one + 1); sum += one; } return sum; }

@@ -25,13 +25,80 @@ const (
 	PluginVersion = "0.0.0-development"
 )
 
+// PackagesIssueAddress is the issue that brings the analysis of packages: the
+// messages about a call that waits for it name it.
+const PackagesIssueAddress = "https://github.com/EggProject/" + ProjectName + "/issues/47"
+
+// The specifications outside of ECMA-262 whose clauses show that a function of the
+// language or of the platform ends.
+const (
+	// InternationalizationAddress is ECMA-402.
+	InternationalizationAddress = "https://tc39.es/ecma402/"
+	// TemporalAddress and AwaitDictionaryAddress are proposals of ECMAScript that
+	// the library of TypeScript declares already.
+	TemporalAddress        = "https://tc39.es/proposal-temporal/"
+	AwaitDictionaryAddress = "https://tc39.es/proposal-await-dictionary/"
+	// WebPagesAddress is the standard of HTML, with the timers.
+	WebPagesAddress = "https://html.spec.whatwg.org/multipage/"
+	// DocumentAddress is the standard of the document and of its events.
+	DocumentAddress = "https://dom.spec.whatwg.org/"
+	// InterfacesAddress is the specification of the iterators and of forEach of all of them.
+	InterfacesAddress = "https://webidl.spec.whatwg.org/"
+	// UniformResourceLocatorAddress is the standard of URL and URLSearchParams.
+	UniformResourceLocatorAddress = "https://url.spec.whatwg.org/"
+	FetchAddress                  = "https://fetch.spec.whatwg.org/"
+	ConsoleAddress                = "https://console.spec.whatwg.org/"
+	// HighResolutionTimeAddress is the standard of the object performance.
+	HighResolutionTimeAddress = "https://w3c.github.io/hr-time/"
+	// UserTimingAddress and PerformanceTimelineAddress are the standards of its marks and entries.
+	UserTimingAddress          = "https://w3c.github.io/user-timing/"
+	PerformanceTimelineAddress = "https://w3c.github.io/performance-timeline/"
+	// FormDataAddress is the standard of XMLHttpRequest, with FormData.
+	FormDataAddress     = "https://xhr.spec.whatwg.org/"
+	EncodingAddress     = "https://encoding.spec.whatwg.org/"
+	FileAddress         = "https://w3c.github.io/FileAPI/"
+	ClipboardAddress    = "https://w3c.github.io/clipboard-apis/"
+	CryptographyAddress = "https://w3c.github.io/webcrypto/"
+	// StreamsAddress is the standard of ReadableStream.
+	StreamsAddress   = "https://streams.spec.whatwg.org/"
+	WebSocketAddress = "https://websockets.spec.whatwg.org/"
+	// LayoutViewAddress is the standard of the boxes and of the scrolling of elements.
+	LayoutViewAddress = "https://drafts.csswg.org/cssom-view/"
+	StyleAddress      = "https://drafts.csswg.org/cssom/"
+	UserEventsAddress = "https://w3c.github.io/uievents/"
+	// SelectionAddress is the specification of what a person selected.
+	SelectionAddress  = "https://www.w3.org/TR/selection-api/"
+	AnimationsAddress = "https://drafts.csswg.org/web-animations-1/"
+	// AccessibilityAddress and the next ones are the specifications of single fields of elements.
+	AccessibilityAddress = "https://www.w3.org/TR/wai-aria-1.2/"
+	DrawingAddress       = "https://www.w3.org/TR/SVG2/types.html"
+	FileEntriesAddress   = "https://wicg.github.io/entries-api/"
+	GeometryAddress      = "https://www.w3.org/TR/geometry-1/"
+	MediaCaptureAddress  = "https://w3c.github.io/html-media-capture/"
+	ShadowAddress        = "https://drafts.csswg.org/css-shadow-1/"
+	// IdleCallbackAddress is the standard of requestIdleCallback.
+	IdleCallbackAddress   = "https://w3c.github.io/requestidlecallback/"
+	IntersectionAddress   = "https://w3c.github.io/IntersectionObserver/"
+	ResizeObserverAddress = "https://drafts.csswg.org/resize-observer/"
+	// NodeDocumentationAddress is the documentation of Node.js, which has no
+	// specification.
+	NodeDocumentationAddress = "https://nodejs.org/api/"
+)
+
 // The SHA-256 digests of the files of the library. The plugin knows the library
 // by its content, because a project can write a file with any name and any
 // package.json beside it. A change of packages/types changes them too;
-// TestLibraryDigests in package analyze prints the new ones.
+// TestLibraryDigests in package analyze prints the new ones. LibraryIndexDigest is
+// that of index.d.ts and of index.d.mts, LibraryScriptDigest that of index.js,
+// LibraryModuleDigest that of index.mjs, and LibraryManifestDigest that of what
+// package.json says without the version, because it names the file that an import
+// loads.
 const (
-	LibraryIndexDigest    = "a101b9220cf046b5e1cf4ca2bbd03b4eaa3435e400923b79fcc626181d2e3286"
+	LibraryIndexDigest    = "3004b4ad5326207a38ff10ca315fcbacaaec3d0674b718452b4435079d9aef61"
 	LibraryInternalDigest = "0cd8e7fdb1c1412bc27647410d046fcdd824abc1397d216bdc8a4cd47c537e21"
+	LibraryScriptDigest   = "9cbf95a4956813d24a934c59d7ec630a3d0f0193b52aa677f865341496a948bf"
+	LibraryModuleDigest   = "05c297f487f6a3c865a7427a0ea3e1349c0134cf6ef2f226589fcce0b6968d11"
+	LibraryManifestDigest = "38c44b72743481e7df914e86c7b787c481ca703ae6f40367b54c7af8d190324d"
 )
 
 // IndexCondition is the condition of an index that the standard library passes to a callback: the
@@ -64,6 +131,11 @@ const (
 	UnrolledLimit = 30_000_000
 	// ResourceLimit is the most steps that any question gets: the largest of these limits.
 	ResourceLimit = max(DirectProofLimit, InvariantLimit, SpacerLimit, UnrolledLimit)
+	// DividedResourceLimit is the limit for the question whether a measure of a loop moves, and for a
+	// candidate of an invariant that rests on a division or on the length of a joined text. z3 writes
+	// a division as a circuit of single bits, and turns the integer of such a length into a double
+	// with one, too; a question it does not decide soon stays open with InvariantLimit too.
+	DividedResourceLimit = 5_000_000
 	// UnstatedConditionLimit is the same limit for a query about a condition that the types
 	// of a package do not state. Without an answer the caller knows only the type, so it is
 	// smaller. Of 50 made-up functions, 18 gave conditions with it and 13 with 3,000,000
@@ -90,6 +162,32 @@ const (
 	// the queries of tests/fixtures z3 5.5.0 decides, the largest needs 278
 	// (docs/performance.md).
 	MemoryLimit = 512
+	// EvidentSteps is how many parts of its terms a question is searched for an answer that
+	// follows from the ranges of its numbers, before z3 is asked. A question about a loop
+	// needs some hundreds.
+	EvidentSteps = 20000
+	// EvidentRounds is how often the hypotheses are read for it: a hypothesis can say more
+	// after a later one was read.
+	EvidentRounds = 3
+	// EvidentCases is how many conditions one after the other it looks at in both cases.
+	EvidentCases = 6
+	// RefutingTries is how many steps a search takes for values that refute a candidate of
+	// an invariant or a measure, before z3 is asked, and RefutingTriesOfAHypothesis how many
+	// more for each hypothesis, which has to hold. With them the search finds the values for
+	// all 214 such questions that z3 refuted in a tokenizer and four other slow programs.
+	RefutingTries              = 400
+	RefutingTriesOfAHypothesis = 10
+	// WorseStepsForOneKept is how many steps of this search that make more hypotheses fail there are
+	// for each one that stays, and ChangesForOneOfTheOther how many changes of the constant that fewer
+	// hypotheses mention for each one of the other constant of a comparison.
+	WorseStepsForOneKept    = 6
+	ChangesForOneOfTheOther = 6
+	// SizeChangeLimit is how many compositions of size changes the proof that a
+	// recursion ends keeps: a part of the call graph that needs more is undecided.
+	SizeChangeLimit = 2000
+	// RepeatedChainLimit is how many functions a chain of calls can have in which
+	// the plugin searches for arguments that repeat for ever.
+	RepeatedChainLimit = 4
 	// MaximumUnrolledIterations is how many iterations bounded unrolling
 	// follows a loop for a counterexample. The fixtures with loops and folds
 	// need two: with one, three of their disproofs are lost, and three to six
@@ -123,6 +221,13 @@ const (
 	// LongestPackageText is how many characters a text can have that a file of a package
 	// puts together from others, before it counts as unknown. No name is as long.
 	LongestPackageText = 100_000
+	// ReadingsWithoutGroup is how many places get the values of a variable one by one in the graph of
+	// the calls. The places behind them share a group. A parameter has few places that read it. Any
+	// number from 4 to 64 takes about the same, and both ways give the same answer.
+	ReadingsWithoutGroup = 16
+	// EntitiesWithoutGroup is how many entities of a cell the graph of the calls looks at one by one. A
+	// cell with more gets them as a group that all cells with the same entities share.
+	EntitiesWithoutGroup = 16
 	// SharedMapBits is how many bits of the number of a key choose the branch at one
 	// level of a map whose copies share their parts, and SharedMapBranches the
 	// number of branches. A change copies one part of this size at every level.
@@ -131,6 +236,26 @@ const (
 	// MaximumPathSteps is how deep inside a new object the ownership rules
 	// follow where a value is. A value deeper inside can be anywhere in it.
 	MaximumPathSteps = 8
+	// VisitedQuestionLimit is how many questions the search for new values in a walk over a graph
+	// asks. A walk that needs more is one that can make new values.
+	VisitedQuestionLimit = 20_000
+	// StateQuestionLimit is how many expressions the search for the values of a parameter at one call
+	// looks at. Behind them a value can be each one.
+	StateQuestionLimit = 1000
+	// SearchedCallsLimit is the number of calls with different values for which the search for what a
+	// traversal adds reads the code of one function. Behind it the parameters can stand for every value.
+	SearchedCallsLimit = 8
+	// GivenStepLimit is how many members deep the search for two holders of one list
+	// tells the values apart that code outside of the program gives. Behind them every
+	// value can be each other one.
+	GivenStepLimit = 4
+	// GivenNameLimit is how many of these steps may take a member by its name and not an
+	// element of a list: each further one multiplies the values by the names of the program.
+	GivenNameLimit = 2
+	// GivenWorkLimit is how many inclusions between the values of a program this search
+	// follows before it tells no two values apart any more. A project of 116 files with loops
+	// needs 80 thousand.
+	GivenWorkLimit = 2_000_000
 	// MaximumWrittenPlaces is how many objects inside an argument the ownership rules tell
 	// apart when a function writes them. A function that writes more can write every one.
 	MaximumWrittenPlaces = 16
@@ -402,6 +527,11 @@ const (
 	RoundsOfRandomTerms = 100
 	OperationsOfARound  = 60
 	LeastTermsWithNames = 500
+	// RoundsOfQuestions are the random questions of a test, made from SeedOfQuestions, of
+	// which at least EvidentQuestions follow from the ranges of the numbers.
+	RoundsOfQuestions = 40_000
+	SeedOfQuestions   = 1
+	EvidentQuestions  = 4_000
 )
 
 // Shared constants: no settings, but constants that more than one package of the
@@ -463,6 +593,30 @@ const (
 	FalseText  = "false"
 	NumberName = "number"
 	StringName = "string"
+	// RunForever is the function of the library for work that is endless on
+	// purpose: every message about a loop that is not proven to end names it.
+	RunForever = "runForever"
+	// StructureNameLimit is the largest number of fields over which one proof follows the
+	// parts of a value. Every further field makes the proof look at more of the program,
+	// and a walk over more fields stays undecided.
+	StructureNameLimit = 32
+	// StructureSizeLimit is the largest number of objects that the emitted check for a
+	// cycle visits, one less than what a Map of V8 can hold. Only a Proxy that makes new
+	// objects without an end comes near to it.
+	StructureSizeLimit = 1<<24 - 1
+	// AddedRoundsLimit is the number of rounds that a loop over a list from outside may make
+	// beyond the elements that the list has at the start, while code runs that the program does not
+	// show. A callback that adds some elements passes, and one that adds an element in each round is
+	// stopped before the memory is full: so many numbers, texts or small objects take 43 to 100 MB
+	// in V8, and StructureSizeLimit of them 0.2 to 1.7 GB.
+	AddedRoundsLimit = 1_000_000
+	// PageTurnLimit is the largest number of calls that a page may make for its own changes before its
+	// next task. A callback that takes one node out in each call needs as many as there are nodes, so the
+	// limit lies far above every page. A page reaches it in a few seconds, before its memory is full.
+	PageTurnLimit = 1<<20 - 1
+	// StructurePathLimit is the number of steps that the message of this check shows of the
+	// way to the cycle.
+	StructurePathLimit = 16
 	// NodeModules is the directory npm installs packages in, and PackageFile the
 	// file that describes a package.
 	NodeModules = "node_modules"

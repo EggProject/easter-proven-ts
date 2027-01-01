@@ -46,12 +46,32 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/any-awaited.ts",
+        "line": 10,
+        "contains": [
+          "Not proven that f goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/any-awaited.ts",
         "line": 11,
         "contains": [
           "Contract not proven for asserted value n as unknown as Item in f",
           "no object by its type, which the assertion gives the type of one"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/any-awaited.ts",
+        "line": 15,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
         ]
       },
       {
@@ -144,6 +164,15 @@
         "file": "src/any-iterated.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-iterated.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over list in f",
+          "the program can replace an operation of the built-in lists at src/writer-alias.ts:15, so list can have elements without an end"
+        ]
       },
       {
         "code": "CP200",
@@ -379,6 +408,12 @@
         "contains": ["Contract not proven for return value of (anonymous function)"]
       },
       {
+        "code": "CP200",
+        "file": "src/array-from-callback.ts",
+        "line": 9,
+        "contains": ["End not proven for the call Array.from(...) in f."]
+      },
+      {
         "code": "CP403",
         "file": "src/array-from-callback.ts",
         "line": 9,
@@ -403,6 +438,12 @@
         "file": "src/array-from.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-from.ts",
+        "line": 9,
+        "contains": ["End not proven for the call Array.from(...) in f."]
       },
       {
         "code": "CP401",
@@ -449,6 +490,12 @@
         "file": "src/array-subclass.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-subclass.ts",
+        "line": 11,
+        "contains": ["End not proven for the spread of items in Loud.push."]
       },
       {
         "code": "CP200",
@@ -533,10 +580,10 @@
         ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/asserted-object-literal.ts",
         "line": 20,
-        "contains": ["Contract not proven for return value of use"]
+        "contains": ["Contract violated: return value of use"]
       },
       {
         "code": "CP100",
@@ -611,18 +658,6 @@
         "file": "src/binding-default.ts",
         "line": 18,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/bivariant.ts",
-        "line": 21,
-        "contains": ["Contract not proven for member take in class DogTaker"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/bivariant.ts",
-        "line": 26,
-        "contains": ["Contract not proven for initial value of variable taker in use"]
       },
       {
         "code": "CP100",
@@ -933,18 +968,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "contains": ["Contract not proven for argument item.price of run in use"],
-        "file": "src/closure-then-assigned.ts",
-        "line": 20
-      },
-      {
         "code": "CP403",
         "file": "src/closure-then-assigned.ts",
         "line": 20,
         "contains": [
           "item is used after it was captured by the function at src/closure-then-assigned.ts:16, which can run after use returns"
         ]
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument item.price of run in use"],
+        "file": "src/closure-then-assigned.ts",
+        "line": 20
       },
       {
         "code": "CP403",
@@ -1227,6 +1262,12 @@
         "contains": ["Contract not proven for return value of use"]
       },
       {
+        "code": "CP200",
+        "file": "src/constant-push-callback.ts",
+        "line": 9,
+        "contains": ["Contract not proven for end of the forEach loop in change."]
+      },
+      {
         "code": "CP100",
         "file": "src/constant-push-callee-in-loop.ts",
         "line": 4,
@@ -1237,6 +1278,12 @@
         "file": "src/constant-push-callee-in-loop.ts",
         "line": 8,
         "contains": ["shared is stored in own: shared is declared outside this function"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-push-callee-in-loop.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over [1, 2] in change."]
       },
       {
         "code": "CP200",
@@ -1257,16 +1304,34 @@
         "contains": ["Contract not proven for return value of use"]
       },
       {
+        "code": "CP200",
+        "file": "src/constant-push-closure.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over list in run."]
+      },
+      {
         "code": "CP100",
         "file": "src/constant-push-in-loop.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/constant-push-in-loop.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over list in lowerAll."]
+      },
+      {
         "code": "CP403",
         "file": "src/constant-push-in-loop.ts",
         "line": 9,
         "contains": ["shared is stored in own: shared is declared outside this function"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-push-in-loop.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over [1, 2] in change."]
       },
       {
         "code": "CP200",
@@ -1297,6 +1362,12 @@
         "file": "src/constant-push-weaker.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-push-weaker.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over list in change."]
       },
       {
         "code": "CP100",
@@ -1477,6 +1548,15 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/declared-class-extended.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for Declared in module top level",
+          "no analysis of the package shows that Declared ends"
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/declared-class-extended.ts",
         "line": 15,
@@ -1495,6 +1575,15 @@
         "file": "src/declared-class.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/declared-class.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for new Declared(item) in use",
+          "no analysis of the package shows that Declared.new ends; no analysis of the package shows that Declared ends"
+        ]
       },
       {
         "code": "CP401",
@@ -1541,6 +1630,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/define-member.ts",
+        "line": 15,
+        "contains": ["Contract not proven for value assigned to t[\"step\"] in module top level"]
+      },
+      {
         "code": "CP401",
         "file": "src/define-member.ts",
         "line": 19,
@@ -1553,6 +1648,18 @@
         "file": "src/define-member.ts",
         "line": 19,
         "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/defined-under-a-number.ts",
+        "line": 6,
+        "contains": ["Contract not proven for value assigned to target[\"0\"] in asPlain."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/defined-under-a-number.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
@@ -1573,6 +1680,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/descriptors-object.ts",
+        "line": 16,
+        "contains": ["Contract not proven for value assigned to t.step in module top level"]
+      },
+      {
         "code": "CP401",
         "file": "src/descriptors-object.ts",
         "line": 20,
@@ -1591,6 +1704,12 @@
         "file": "src/descriptors.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/descriptors.ts",
+        "line": 15,
+        "contains": ["Contract not proven for value assigned to t.step in module top level"]
       },
       {
         "code": "CP401",
@@ -1625,6 +1744,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/entries-of-array.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over items.entries() in f."]
+      },
+      {
         "code": "CP100",
         "file": "src/entries-of-array.ts",
         "line": 16,
@@ -1649,6 +1774,15 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/evaluated-text.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for eval(\"t.step = lower\") in module top level",
+          "eval is not in the list of the functions that end"
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/evaluated-text.ts",
         "line": 19,
@@ -1670,15 +1804,15 @@
       },
       {
         "code": "CP200",
-        "contains": ["Contract not proven for parameter item.price of f when it calls Local"],
         "file": "src/extends-clause.ts",
-        "line": 14
+        "line": 14,
+        "contains": ["Contract not proven for parameter item.price of f when it calls Local."]
       },
       {
         "code": "CP200",
-        "contains": ["Contract not proven for parameter item.price of f when it returns"],
         "file": "src/extends-clause.ts",
-        "line": 14
+        "line": 14,
+        "contains": ["Contract not proven for parameter item.price of f when it returns."]
       },
       {
         "code": "CP401",
@@ -1739,6 +1873,12 @@
         "contains": ["Contract not proven for value assigned to list[0] in f"]
       },
       {
+        "code": "CP200",
+        "file": "src/for-of-target.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over [item] in f."]
+      },
+      {
         "code": "CP401",
         "file": "src/for-of-target.ts",
         "line": 10,
@@ -1773,6 +1913,12 @@
         "file": "src/from-entries.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/from-entries.ts",
+        "line": 17,
+        "contains": ["End not proven for the call Object.fromEntries(...) in module top level."]
       },
       {
         "code": "CP401",
@@ -2187,6 +2333,15 @@
       {
         "code": "CP200",
         "file": "src/iterated-in-callee.ts",
+        "line": 17,
+        "contains": [
+          "End not proven for the for...of over trap in f",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/iterated-in-callee.ts",
         "line": 27,
         "contains": ["Contract not proven for return value of use"]
       },
@@ -2347,6 +2502,12 @@
       {
         "code": "CP200",
         "file": "src/lie-field.ts",
+        "line": 9,
+        "contains": ["Contract not proven for asserted value item as unknown as number in f"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lie-field.ts",
         "line": 11,
         "contains": ["Contract not proven for parameter item.price of f when it returns"]
       },
@@ -2378,6 +2539,12 @@
         "file": "src/lie-variable.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lie-variable.ts",
+        "line": 9,
+        "contains": ["Contract not proven for asserted value item as unknown as number in f"]
       },
       {
         "code": "CP200",
@@ -2415,6 +2582,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/loop-continued-by-label.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over [1, 2] in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop-continued-by-label.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over [1, 2] in f."]
+      },
+      {
         "code": "CP100",
         "file": "src/loop-continued-by-label.ts",
         "line": 24,
@@ -2427,6 +2606,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/loop-left-by-break.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over [1, 2, 3] in f."]
+      },
+      {
         "code": "CP100",
         "file": "src/loop-left-by-break.ts",
         "line": 22,
@@ -2437,6 +2622,12 @@
         "file": "src/loop-of-five-rounds.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop-of-five-rounds.ts",
+        "line": 13,
+        "contains": ["End not proven for the for...of over [1, 2, 3, 4, 5, 6] in f."]
       },
       {
         "code": "CP100",
@@ -2519,6 +2710,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/map-constructor.ts",
+        "line": 9,
+        "contains": ["End not proven for new Map(...) in f."]
+      },
+      {
         "code": "CP401",
         "file": "src/map-constructor.ts",
         "line": 15,
@@ -2539,6 +2736,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/map-get.ts",
+        "line": 11,
+        "contains": ["End not proven for new Map(...) in module top level."]
+      },
+      {
         "code": "CP401",
         "file": "src/map-get.ts",
         "line": 16,
@@ -2557,6 +2760,12 @@
         "file": "src/map-values.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-values.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over map.values() in f."]
       },
       {
         "code": "CP401",
@@ -2711,6 +2920,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/never-type.ts",
+        "line": 9,
+        "contains": ["Contract not proven for asserted value item as never in f"]
+      },
+      {
         "code": "CP401",
         "file": "src/never-type.ts",
         "line": 15,
@@ -2821,6 +3036,12 @@
         "file": "src/object-entries.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-entries.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over Object.entries({ item }) in f."]
       },
       {
         "code": "CP401",
@@ -2959,6 +3180,15 @@
       {
         "code": "CP200",
         "file": "src/outside-foreign.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for patch(item as unknown as Date) in use",
+          "no analysis of the package shows that patch ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/outside-foreign.ts",
         "line": 15,
         "contains": ["Contract not proven for return value of use"]
       },
@@ -2967,6 +3197,15 @@
         "file": "src/outside-given-any.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/outside-given-any.ts",
+        "line": 16,
+        "contains": [
+          "End not proven for patch(t as unknown) in module top level",
+          "no analysis of the package shows that patch ends"
+        ]
       },
       {
         "code": "CP401",
@@ -2997,6 +3236,15 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/outside-given-class.ts",
+        "line": 16,
+        "contains": [
+          "End not proven for patch(T) in module top level",
+          "no analysis of the package shows that patch ends"
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/outside-given-class.ts",
         "line": 20,
@@ -3017,6 +3265,15 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/outside-given-nested.ts",
+        "line": 16,
+        "contains": [
+          "End not proven for patch({ inner: [t] }) in module top level",
+          "no analysis of the package shows that patch ends"
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/outside-given-nested.ts",
         "line": 20,
@@ -3035,6 +3292,15 @@
         "file": "src/outside-given.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/outside-given.ts",
+        "line": 16,
+        "contains": [
+          "End not proven for patch(t) in module top level",
+          "no analysis of the package shows that patch ends"
+        ]
       },
       {
         "code": "CP401",
@@ -3335,6 +3601,32 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/promise-all.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that f goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/promise-all.ts",
+        "line": 9,
+        "contains": ["End not proven for the call Promise.all(...) in f."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/promise-all.ts",
+        "line": 14,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/promise-all.ts",
         "line": 15,
@@ -3353,6 +3645,26 @@
         "file": "src/promise-callback.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/promise-callback.ts",
+        "line": 19,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/promise-callback.ts",
+        "line": 20,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP100",
@@ -3387,6 +3699,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/prototype-set.ts",
+        "line": 17,
+        "contains": ["Contract not proven for value assigned to t[] in module top level"]
+      },
+      {
         "code": "CP401",
         "file": "src/prototype-set.ts",
         "line": 21,
@@ -3405,6 +3723,15 @@
         "file": "src/proxy-handler.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy-handler.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for new Proxy(...) in module top level",
+          "ProxyConstructor.new is not in the list of the functions that end"
+        ]
       },
       {
         "code": "CP401",
@@ -3445,6 +3772,12 @@
         "file": "src/pushed-closure.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pushed-closure.ts",
+        "line": 18,
+        "contains": ["End not proven for the for...of over kept in run."]
       },
       {
         "code": "CP401",
@@ -3591,6 +3924,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/reflect-member.ts",
+        "line": 15,
+        "contains": ["Contract not proven for value assigned to t[\"step\"] in module top level"]
+      },
+      {
         "code": "CP401",
         "file": "src/reflect-member.ts",
         "line": 19,
@@ -3645,6 +3984,12 @@
         "file": "src/report-break.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/report-break.ts",
+        "line": 19,
+        "contains": ["End not proven for the for...of over [1, 2] in use."]
       },
       {
         "code": "CP200",
@@ -3847,6 +4192,18 @@
         "contains": ["Contract not proven for argument value of the forEach callback in f"]
       },
       {
+        "code": "CP200",
+        "file": "src/set-foreach.ts",
+        "line": 9,
+        "contains": ["End not proven for the call new Set<Item>([item]).forEach(...) in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-foreach.ts",
+        "line": 9,
+        "contains": ["End not proven for new Set(...) in f."]
+      },
+      {
         "code": "CP401",
         "file": "src/set-foreach.ts",
         "line": 16,
@@ -3865,6 +4222,12 @@
         "file": "src/shared-elements.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shared-elements.ts",
+        "line": 14,
+        "contains": ["End not proven for the spread of own in use."]
       },
       {
         "code": "CP403",
@@ -4031,18 +4394,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
-        "contains": ["Contract not proven for argument item.price of run in use"],
-        "file": "src/shorthand-stored.ts",
-        "line": 21
-      },
-      {
         "code": "CP403",
         "file": "src/shorthand-stored.ts",
         "line": 21,
         "contains": [
           "item is used after it was captured by the function at src/shorthand-stored.ts:17, which can run after use returns"
         ]
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument item.price of run in use"],
+        "file": "src/shorthand-stored.ts",
+        "line": 21
       },
       {
         "code": "CP403",
@@ -4211,6 +4574,14 @@
         "contains": ["Contract not proven for parameter item.price of Lower.run when it returns"]
       },
       {
+        "code": "CP200",
+        "file": "src/super-call.ts",
+        "line": 20,
+        "contains": [
+          "Contract not proven for value assigned to Middle.prototype.step in module top level"
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/super-call.ts",
         "line": 24,
@@ -4295,6 +4666,26 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/thenable.ts",
+        "line": 9,
+        "contains": [
+          "Not proven that f goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/thenable.ts",
+        "line": 13,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP403",
         "file": "src/thenable.ts",
         "line": 19,
@@ -4347,6 +4738,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/throw-in-finally.ts",
+        "line": 12,
+        "contains": ["Contract not proven for thrown value in f"]
+      },
+      {
         "code": "CP100",
         "file": "src/throw-in-finally.ts",
         "line": 23,
@@ -4359,6 +4756,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/thrown-by-call.ts",
+        "line": 9,
+        "contains": ["Contract not proven for thrown value in t"]
+      },
+      {
         "code": "CP100",
         "file": "src/thrown-by-call.ts",
         "line": 21,
@@ -4369,6 +4772,12 @@
         "file": "src/thrown-value.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/thrown-value.ts",
+        "line": 10,
+        "contains": ["Contract not proven for thrown value in f"]
       },
       {
         "code": "CP100",
@@ -4601,6 +5010,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/weaker-override-rest.ts",
+        "line": 18,
+        "contains": ["End not proven for the for...of over items in L.step."]
+      },
+      {
         "code": "CP401",
         "file": "src/weaker-override-rest.ts",
         "line": 27,
@@ -4829,6 +5244,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/writer-alias.ts",
+        "line": 16,
+        "contains": ["Contract not proven for value assigned to t[\"step\"] in module top level"]
+      },
+      {
         "code": "CP401",
         "file": "src/writer-alias.ts",
         "line": 20,
@@ -4847,6 +5268,15 @@
         "file": "src/writer-any-set.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/writer-any-set.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for (globalThis as any).Reflect.set(t, \"step\", lower) in module top level",
+          "the function that it calls is not known"
+        ]
       },
       {
         "code": "CP401",
@@ -4875,6 +5305,15 @@
         "file": "src/writer-any.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/writer-any.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for (globalThis as any).Object.defineProperty(t, \"step\", { value: lower }) in module top level",
+          "the function that it calls is not known"
+        ]
       },
       {
         "code": "CP401",
@@ -4925,6 +5364,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/writer-brackets.ts",
+        "line": 15,
+        "contains": ["Contract not proven for value assigned to t[\"step\"] in module top level"]
+      },
+      {
         "code": "CP401",
         "file": "src/writer-brackets.ts",
         "line": 19,
@@ -4945,6 +5390,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/writer-pattern.ts",
+        "line": 16,
+        "contains": ["Contract not proven for value assigned to t[\"step\"] in module top level"]
+      },
+      {
         "code": "CP401",
         "file": "src/writer-pattern.ts",
         "line": 20,
@@ -4960,159 +5411,135 @@
       },
       {
         "code": "CP200",
-        "file": "src/lie-field.ts",
-        "line": 9,
-        "contains": ["Contract not proven for asserted value item as unknown as number in f"]
+        "contains": ["Contract not proven for member take in class DogTaker"],
+        "file": "src/bivariant.ts",
+        "line": 21
       },
       {
         "code": "CP200",
-        "file": "src/lie-variable.ts",
-        "line": 9,
-        "contains": ["Contract not proven for asserted value item as unknown as number in f"]
+        "contains": ["Contract not proven for initial value of variable taker in use"],
+        "file": "src/bivariant.ts",
+        "line": 26
       },
       {
         "code": "CP200",
-        "file": "src/never-type.ts",
-        "line": 9,
-        "contains": ["Contract not proven for asserted value item as never in f"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/throw-in-finally.ts",
-        "line": 12,
-        "contains": ["Contract not proven for thrown value in f"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/thrown-by-call.ts",
-        "line": 9,
-        "contains": ["Contract not proven for thrown value in t"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/thrown-value.ts",
-        "line": 10,
-        "contains": ["Contract not proven for thrown value in f"]
-      },
-      {
-        "code": "CP200",
+        "contains": ["Contract not proven for asserted value l as T in module top level"],
         "file": "src/cast-class.ts",
-        "line": 18,
-        "contains": ["Contract not proven for asserted value l as T in module top level"]
+        "line": 18
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable t in module top level"],
         "file": "src/cast-class.ts",
-        "line": 18,
-        "contains": ["Contract not proven for initial value of variable t in module top level"]
+        "line": 18
       },
       {
         "code": "CP200",
-        "file": "src/descriptors-object.ts",
-        "line": 16,
         "contains": [
           "Contract not proven for function in Object.defineProperties(t, all) in module top level"
-        ]
+        ],
+        "file": "src/descriptors-object.ts",
+        "line": 16
       },
       {
         "code": "CP200",
-        "file": "src/descriptors.ts",
-        "line": 15,
         "contains": [
           "Contract not proven for function in Object.defineProperties(t, { step: { value: lower } }) in module top level"
-        ]
+        ],
+        "file": "src/descriptors.ts",
+        "line": 15
       },
       {
         "code": "CP200",
-        "file": "src/from-entries.ts",
-        "line": 17,
         "contains": [
           "Contract not proven for asserted value Object.fromEntries([[\"step\", lower]]) as unknown as T in module top level"
-        ]
+        ],
+        "file": "src/from-entries.ts",
+        "line": 17
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for argument target of Reflect.apply in f"],
         "file": "src/reflect-apply.ts",
-        "line": 12,
-        "contains": ["Contract not proven for argument target of Reflect.apply in f"]
+        "line": 12
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for member step in class L"],
         "file": "src/weaker-override-any.ts",
-        "line": 17,
-        "contains": ["Contract not proven for member step in class L"]
+        "line": 17
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable t in module top level"],
         "file": "src/weaker-override-any.ts",
-        "line": 21,
-        "contains": ["Contract not proven for initial value of variable t in module top level"]
+        "line": 21
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for member step in class L"],
         "file": "src/weaker-override-array.ts",
-        "line": 17,
-        "contains": ["Contract not proven for member step in class L"]
+        "line": 17
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable t in module top level"],
         "file": "src/weaker-override-array.ts",
-        "line": 21,
-        "contains": ["Contract not proven for initial value of variable t in module top level"]
+        "line": 21
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for member step in class L"],
         "file": "src/weaker-override-part.ts",
-        "line": 20,
-        "contains": ["Contract not proven for member step in class L"]
+        "line": 20
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable t in module top level"],
         "file": "src/weaker-override-part.ts",
-        "line": 24,
-        "contains": ["Contract not proven for initial value of variable t in module top level"]
+        "line": 24
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for member step in class L"],
         "file": "src/weaker-override-rest.ts",
-        "line": 17,
-        "contains": ["Contract not proven for member step in class L"]
+        "line": 17
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable t in module top level"],
         "file": "src/weaker-override-rest.ts",
-        "line": 23,
-        "contains": ["Contract not proven for initial value of variable t in module top level"]
+        "line": 23
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for member step in class L"],
         "file": "src/weaker-override-through-this.ts",
-        "line": 22,
-        "contains": ["Contract not proven for member step in class L"]
+        "line": 22
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for member step in class L"],
         "file": "src/weaker-override.ts",
-        "line": 17,
-        "contains": ["Contract not proven for member step in class L"]
+        "line": 17
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable t in module top level"],
         "file": "src/weaker-override.ts",
-        "line": 21,
-        "contains": ["Contract not proven for initial value of variable t in module top level"]
+        "line": 21
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable t in module top level"],
         "file": "src/weaker-structural-class.ts",
-        "line": 21,
-        "contains": ["Contract not proven for initial value of variable t in module top level"]
+        "line": 21
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable t in module top level"],
         "file": "src/weaker-structural-literal.ts",
-        "line": 16,
-        "contains": ["Contract not proven for initial value of variable t in module top level"]
+        "line": 16
       }
     ]
   }

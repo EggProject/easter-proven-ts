@@ -1,0 +1,14 @@
+{
+  "name": "@easter-proven-ts/fixture-loophole-library-javascript",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#forever": {
+      "types": "@easter-proven-ts/types",
+      "default": "./vendor/fake.js"
+    }
+  },
+  "scripts": {
+    "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"
+  }
+}

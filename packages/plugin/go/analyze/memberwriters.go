@@ -41,7 +41,7 @@ const (
 func memberWriters() []string {
 	return append(sharedWriters(),
 		definePropertyMethod, definePropertiesMethod, setPrototypeMethod, proxyClass, revocableMethod,
-		"__defineGetter__", "__defineSetter__")
+		getterOfLegacy, setterOfLegacy)
 }
 
 // sharedWriters are the functions of memberWriters whose names functions of
@@ -51,7 +51,7 @@ func sharedWriters() []string { return []string{fromEntriesMethod, setMethod, cr
 // writerOwners are the objects of the standard library that have the functions
 // of memberWriters.
 func writerOwners() []string {
-	return []string{"Object", "Reflect", proxyClass}
+	return []string{objectTypeName, reflectObject, proxyClass}
 }
 
 // codeMakers run a text as code, which can do everything.
@@ -165,12 +165,16 @@ func (analyzer *Analyzer) collectRebased() {
 	index := analyzer.effects.members
 
 	for _, current := range index.rebasings {
-		analyzer.unmakesError(current)
-
 		if (current.value == nil || analyzer.canBeConstructor(current.value)) &&
 			analyzer.canBeConstructor(current.object) && !analyzer.isOtherFunction(current.object) {
 			index.rebased[analyzer.projectClass(current.object)] = true
 		}
+	}
+
+	// Whether the library still has its own classes of errors rests on all of the rebased classes,
+	// and the answer is kept (fillsGlobal).
+	for _, current := range index.rebasings {
+		analyzer.unmakesError(current)
 	}
 }
 
@@ -232,7 +236,7 @@ func (analyzer *Analyzer) givesAnother(made *shimast.Node) bool {
 			return !analyzer.givesOnlyNew(analyzer.standsFor(made))
 		case seen[class]:
 			return false
-		case returnsValue(class):
+		case constructorReturns(class):
 			return true
 		}
 
@@ -242,8 +246,8 @@ func (analyzer *Analyzer) givesAnother(made *shimast.Node) bool {
 	return false
 }
 
-// returnsValue reports whether the constructor of a class returns a value.
-func returnsValue(class *shimast.Node) bool {
+// constructorReturns reports whether the constructor of a class returns a value.
+func constructorReturns(class *shimast.Node) bool {
 	constructor := constructorOf(class)
 
 	return constructor != nil && len(returnedExpressions(constructor)) > settings.EmptyLength
@@ -425,9 +429,12 @@ func (analyzer *Analyzer) collectWriterUse(use *shimast.Node) {
 }
 
 // usedAsWriter is the expression that a use of a name gives (usedByName), or the member that
-// is read in brackets, or nil where that is no function: labels["Object"] can be a text.
+// is read in brackets, or nil where that is no function: labels["Object"] can be a text, and a
+// constant with the name of an object of the library can be a number.
 func (analyzer *Analyzer) usedAsWriter(use *shimast.Node) *shimast.Node {
 	switch {
+	case use.Kind == shimast.KindIdentifier && isNumberOrText(analyzer.valueSymbol(use)):
+		return nil
 	case use.Kind == shimast.KindIdentifier:
 		return usedByName(use)
 	case analyzer.holdsFunction(use):
@@ -435,6 +442,20 @@ func (analyzer *Analyzer) usedAsWriter(use *shimast.Node) *shimast.Node {
 	default:
 		return nil
 	}
+}
+
+// isNumberOrText reports whether a name stands for a constant that is written as a number or as
+// a text, such as const Object = 5. It hides the object of the library with the same name.
+func isNumberOrText(symbol *shimast.Symbol) bool {
+	if symbol == nil || len(symbol.Declarations()) != singleMember || !isConstant(symbol) {
+		return false
+	}
+
+	initializer := symbol.ValueDeclaration().Initializer()
+
+	return initializer != nil && slices.Contains([]shimast.Kind{
+		shimast.KindNumericLiteral, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral,
+	}, initializer.Kind)
 }
 
 // usedByName is the expression that a name gives: the name itself, the member
@@ -476,6 +497,16 @@ func isCalled(node *shimast.Node) bool {
 	call := callOf(node)
 
 	return call != nil && call.Kind != shimast.KindTaggedTemplateExpression
+}
+
+// listedCallOf is the call whose callee an expression is, or nil. It is nil for a tagged
+// template too, which has no list of arguments.
+func listedCallOf(node *shimast.Node) *shimast.Node {
+	if !isCalled(node) {
+		return nil
+	}
+
+	return callOf(node)
 }
 
 // callOf is the call whose callee (calleeOf) an expression is, or nil.
@@ -581,7 +612,7 @@ func (analyzer *Analyzer) collectDescriptorField(target writtenMember, property 
 // descriptorKinds are the fields of a property descriptor that hold a
 // function, and what runs it.
 func descriptorKinds() map[string]memberKind {
-	return map[string]memberKind{getMethod: getterMember, "set": setterMember, valueName: calledMember}
+	return map[string]memberKind{getMethod: getterMember, setMethod: setterMember, valueName: calledMember}
 }
 
 // collectDescribed adds what one field of a property descriptor holds.

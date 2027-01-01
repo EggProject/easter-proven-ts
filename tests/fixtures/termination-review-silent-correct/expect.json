@@ -1,0 +1,151 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "file": "src/promise-of-each-round.ts",
+        "line": 13,
+        "severity": "warning",
+        "contains": ["goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/promise-of-each-round.ts",
+        "line": 18,
+        "severity": "warning",
+        "contains": ["goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/promise-of-each-round.ts",
+        "line": 19,
+        "severity": "warning",
+        "contains": ["goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/promise-of-each-round.ts",
+        "line": 25,
+        "severity": "warning",
+        "contains": ["goes on after this await"]
+      },
+      {
+        "code": "CP201",
+        "file": "src/promise-of-each-round.ts",
+        "line": 31,
+        "severity": "warning",
+        "contains": ["goes on after this await"]
+      }
+    ]
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "recursive-types.js",
+      "expression": "(() => { const value = { tag: \"first\" }; value.next = { back: value }; return module.tagOf(value); })()",
+      "returns": "first"
+    },
+    {
+      "module": "recursive-types.js",
+      "expression": "(() => { const value = { tag: \"second\" }; value.next = { back: value }; return module.tagOf(value); })()",
+      "throws": "ContractViolation",
+      "message": "violated at tagOf parameter value"
+    },
+    {
+      "module": "recursive-types.js",
+      "expression": "(() => { let tree = { price: 1, children: [], named: new Map() }; for (let level = 0; level < 60; level++) { tree = { price: 1, children: [tree, tree], named: new Map() }; } return module.priceOf(tree); })()",
+      "returns": 1
+    },
+    {
+      "module": "recursive-types.js",
+      "expression": "(() => { let tree = { price: \"1\", children: [], named: new Map() }; for (let level = 0; level < 60; level++) { tree = { price: 1, children: [tree, tree], named: new Map() }; } return module.priceOf(tree); })()",
+      "throws": "ContractViolation",
+      "message": "contract number violated at priceOf parameter tree.children[0]"
+    },
+    {
+      "module": "recursive-types.js",
+      "expression": "(() => { const tree = { price: 2, children: [], named: new Map() }; tree.named.set(\"own\", tree); return module.priceOf(tree); })()",
+      "returns": 2
+    },
+    {
+      "module": "recursive-types.js",
+      "expression": "(() => { const tree = { price: 2, children: [], named: new Map() }; tree.named.set(\"own\", tree); tree.named.set(\"other\", {}); return module.priceOf(tree); })()",
+      "throws": "ContractViolation",
+      "message": "contract number violated at priceOf parameter tree"
+    },
+    {
+      "module": "recursive-types.js",
+      "expression": "(() => { const list = [\"a\"]; list.push(list); return module.kindOf(list); })()",
+      "returns": "object"
+    },
+    {
+      "module": "recursive-types.js",
+      "expression": "(() => { const list = []; list.push(list); list.push(1); return module.kindOf(list); })()",
+      "throws": "ContractViolation",
+      "message": "violated at kindOf parameter value"
+    },
+    {
+      "module": "variable-along-a-field.js",
+      "expression": "module.both({ next: undefined }, (given) => { given.next = given; })",
+      "throws": "ContractViolation",
+      "message": "the walk goes on for longer than the value was large"
+    },
+    {
+      "module": "variable-along-a-field.js",
+      "expression": "module.both({ next: { next: undefined } }, () => {})",
+      "returns": 2
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.nodes()",
+      "returns": 4
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.mapped({ items: [1, 2] })",
+      "returns": 3
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.ofList([\"a\"])",
+      "returns": 1
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.pair({ both: [\"a\", \"bc\"] })",
+      "returns": 3
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.own()",
+      "returns": 0
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.ofOwn([1, 2])",
+      "throws": "ContractViolation",
+      "message": "parameter list"
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.ofList({ length: Infinity })",
+      "throws": "ContractViolation",
+      "message": "contract readonly unknown[] violated at ofList parameter list"
+    },
+    {
+      "module": "lengths-behind-a-type-argument.js",
+      "expression": "module.mapped({ items: { length: Infinity } })",
+      "throws": "ContractViolation",
+      "message": "contract readonly number[] violated at mapped parameter from.items"
+    },
+    {
+      "module": "object-with-the-type-of-a-list.js",
+      "expression": "module.probe()",
+      "throws": "ContractViolation",
+      "message": "contract readonly number[] violated at walk parameter from.items"
+    }
+  ]
+}

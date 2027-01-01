@@ -9,6 +9,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/method-taken-from-object.ts",
+        "line": 30,
+        "contains": [
+          "Contract not proven for value assigned to Parcel.prototype[\"depth\"] in module top level"
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/method-taken-from-object.ts",
         "line": 34,
@@ -18,11 +26,11 @@
       },
       {
         "code": "CP200",
-        "file": "src/method-taken-from-object.ts",
-        "line": 30,
         "contains": [
           "Contract not proven for function in Object.defineProperty(Parcel.prototype, \"depth\", described()) in module top level"
-        ]
+        ],
+        "file": "src/method-taken-from-object.ts",
+        "line": 30
       }
     ]
   }

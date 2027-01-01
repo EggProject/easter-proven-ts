@@ -71,7 +71,7 @@ export function wrong(boxes: Map<string, Box<PositiveNumber>>): void {
 		"an argument of a method of what a Map returns": {want: isViolated(), source: box + `
 export function wrong(boxes: Map<string, Box<PositiveNumber>>): void { boxes.get("tea")!.set(-1); }
 `},
-		"an argument of a method of an awaited object": {want: isViolated(), source: box + `
+		"an argument of a method of an awaited object": {want: []string{violatedCode, awaitWarning}, source: box + `
 declare function load(): Promise<Box<PositiveNumber>>;
 export async function wrong(): Promise<void> { const box = await load(); box.set(-1); }
 `},

@@ -1,0 +1,2 @@
+export function reach(graph: ReadonlyMap<string, readonly string[]>, start: string): number { const seen = new Set<string>(); const visitAll = (ids: readonly string[]): void => { for (const id of ids) { visit(id); } }; const visit = (id: string): void => { if (seen.has(id)) { return; } seen.add(id); visitAll(graph.get(id) ?? []); }; visit(start); return seen.size; }
+export function run(): number { return reach(new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]]), "a"); }

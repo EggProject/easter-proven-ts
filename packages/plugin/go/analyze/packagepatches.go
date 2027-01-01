@@ -329,7 +329,7 @@ func isMemberOfLoader(member *shimast.Node) bool {
 		return !isWritten(member)
 	case "createRequire", "getBuiltinModule", "mainModule":
 		return true
-	case "children", "parent", "constructor":
+	case childrenList, "parent", "constructor":
 		return isModuleObject(skipOuter(member.Expression()))
 	default:
 		return false

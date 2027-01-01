@@ -1,0 +1,221 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/changed-parts.ts",
+        "line": 19,
+        "contains": ["Contract not proven for argument inGrid of walkGrid in listInAList."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/changed-parts.ts",
+        "line": 32,
+        "contains": ["End not proven for the recursion walkTag -> walkTag."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/changed-parts.ts",
+        "line": 45,
+        "contains": ["End not proven for the recursion followHidden -> followHidden."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/changed-parts.ts",
+        "line": 49,
+        "contains": ["Contract not proven for asserted value first as unknown as null in falseNull"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/changed-parts.ts",
+        "line": 59,
+        "contains": ["End not proven for the recursion followNumbered -> followNumbered."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/changed-parts.ts",
+        "line": 72,
+        "contains": ["End not proven for the recursion followDefaulted -> followDefaulted."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/changed-parts.ts",
+        "line": 85,
+        "contains": ["Contract not proven for end of the while loop in filledByAFilter."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/changed-parts.ts",
+        "line": 100,
+        "contains": ["Contract not proven for end of the while loop in twoNamesOfAList."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/endless.ts",
+        "line": 5,
+        "contains": [
+          "Endless recursion: withoutParameters -> withoutParameters calls itself again with the same arguments."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/endless.ts",
+        "line": 9,
+        "contains": [
+          "Endless recursion: withThis -> withThis calls itself again with the same arguments."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/endless.ts",
+        "line": 18,
+        "contains": ["End not proven for the recursion neverReached -> neverReached."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-away.ts",
+        "line": 16,
+        "contains": ["Contract not proven for argument local of walkLocal in givenLocal."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-away.ts",
+        "line": 25,
+        "contains": ["Contract not proven for argument inner of walkInner in walkInner."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-away.ts",
+        "line": 33,
+        "contains": ["Contract not proven for argument inner of walkInner in givenPart."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-away.ts",
+        "line": 49,
+        "contains": ["Contract not proven for argument tagged of walkTagged in givenToATag."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-away.ts",
+        "line": 64,
+        "contains": ["Contract not proven for argument held of walkHeld in exportedInABox."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-away.ts",
+        "line": 79,
+        "contains": [
+          "Contract not proven for argument chosen of walkChosen in exportedOrUndefined."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-away.ts",
+        "line": 93,
+        "contains": ["Contract not proven for argument later of walkLater in (anonymous function)."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-away.ts",
+        "line": 103,
+        "contains": ["End not proven for the recursion gather -> gather."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-away.ts",
+        "line": 127,
+        "contains": ["Contract not proven for argument short of walkShort in shorthandGivenAway."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-to-callback-then-walked.ts",
+        "line": 8,
+        "contains": ["Contract not proven for argument tree of walk in both."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nothing-left.ts",
+        "line": 7,
+        "contains": ["Contract not proven for end of the while loop in nullStaysNull."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nothing-left.ts",
+        "line": 12,
+        "contains": ["End not proven for the recursion nullIsGivenOn -> nullIsGivenOn."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nothing-left.ts",
+        "line": 16,
+        "contains": ["Contract not proven for end of the while loop in nullOnTheStack."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nothing-left.ts",
+        "line": 31,
+        "contains": ["Contract not proven for end of the while loop in emptyStaysEmpty."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sizes.ts",
+        "line": 5,
+        "contains": ["End not proven for the recursion assignedByADefault -> assignedByADefault."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sizes.ts",
+        "line": 5,
+        "contains": [
+          "Contract not proven for argument left of assignedByADefault in assignedByADefault."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sizes.ts",
+        "line": 13,
+        "contains": ["End not proven for the recursion filledByADefault -> filledByADefault."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sizes.ts",
+        "line": 21,
+        "contains": ["End not proven for the recursion filledInAPattern -> filledInAPattern."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sizes.ts",
+        "line": 32,
+        "contains": ["End not proven for the recursion new Filled -> new Filled."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sizes.ts",
+        "line": 46,
+        "contains": [
+          "End not proven for the recursion filledBeforeTheStart -> filledBeforeTheStart."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sizes.ts",
+        "line": 55,
+        "contains": ["End not proven for the recursion listWithoutElements -> listWithoutElements."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stack-gives-holes-again.ts",
+        "line": 5,
+        "contains": ["Contract not proven for end of the while loop in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/visitor-changes-tree.ts",
+        "line": 5,
+        "contains": ["Contract not proven for argument tree of visit in visit."]
+      }
+    ]
+  }
+}

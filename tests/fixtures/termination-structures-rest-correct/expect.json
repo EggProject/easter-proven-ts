@@ -1,0 +1,532 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "13-correct-flag.js",
+      "expression": "module.f(1, true)",
+      "returns": 1
+    },
+    {
+      "module": "13-correct-flag.js",
+      "expression": "module.g(1)",
+      "returns": "1"
+    },
+    {
+      "module": "back-recursive.js",
+      "expression": "module.run()",
+      "returns": 4
+    },
+    {
+      "module": "built-grown-behind-walk.js",
+      "expression": "module.run()",
+      "returns": 7
+    },
+    {
+      "module": "built-grown-deep.js",
+      "expression": "module.run()",
+      "returns": 6
+    },
+    {
+      "module": "built-grown-stack.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "built-list-first.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "built-map-get-literal.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "built-map-only-asked.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "built-next-written.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "built-parent-pointer.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "built-push-literal-loop.js",
+      "expression": "module.run()",
+      "returns": 7
+    },
+    {
+      "module": "built-push-literal.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "class-graph.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "count-nothing-beside-list.js",
+      "expression": "module.f([{ value: 1, children: [{ value: 2, children: [] }] }, { value: 1, children: [] }], () => {})",
+      "returns": 11
+    },
+    {
+      "module": "count-nothing-beside-stack.js",
+      "expression": "module.f([{ value: 1, children: [{ value: 2, children: [] }] }, { value: 1, children: [] }])",
+      "returns": 9
+    },
+    {
+      "module": "count-outside-taken-kept-T16-stopped.js",
+      "expression": "module.f(globalThis.a = [undefined], () => { globalThis.a.push(undefined); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "count-outside-taken-kept-n6-stopped.js",
+      "expression": "module.f(globalThis.a = [1], () => { globalThis.a.push(1); })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "distance-map.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "g3-graph-queue.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "g3-graph-recursion-foreach.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "g3-graph-stack.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "held-behind-local.js",
+      "expression": "module.run()",
+      "returns": 0
+    },
+    {
+      "module": "held-behind.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "held-null-beside.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "held-props-depth.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "held-props-handed-on.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "held-props-renamed.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "held-props-two.js",
+      "expression": "module.run()",
+      "returns": 5
+    },
+    {
+      "module": "held-props.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "held-undefined-beside.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "held-variable-alias.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "held-variable-filled.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "held-variable-in-helper.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "held-variable-twice.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "held-variable-two-functions.js",
+      "expression": "module.run()",
+      "returns": 6
+    },
+    {
+      "module": "held-variable.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "identifiers-record.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "levels.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "linked-list-cycle.js",
+      "expression": "module.run()",
+      "returns": true
+    },
+    {
+      "module": "list-and-or.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-chosen-variable.js",
+      "expression": "module.run()",
+      "returns": 11
+    },
+    {
+      "module": "list-concat-two.js",
+      "expression": "module.run()",
+      "returns": 15
+    },
+    {
+      "module": "list-concat-variable.js",
+      "expression": "module.run()",
+      "returns": 15
+    },
+    {
+      "module": "list-element-chosen.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "list-element-copied.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-element-defaulted.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-element-frozen.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-object-entries.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-object-values.js",
+      "expression": "module.run()",
+      "returns": 6
+    },
+    {
+      "module": "list-own-children.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "list-push-foreach.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-push-index-walk.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-push-loop.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-push-map-walk.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-push-optional.js",
+      "expression": "module.run()",
+      "returns": 12
+    },
+    {
+      "module": "list-reduce-grandchildren.js",
+      "expression": "module.run()",
+      "returns": 5
+    },
+    {
+      "module": "list-reduce-spread.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-stack-collected.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-stack-concat.js",
+      "expression": "module.run()",
+      "returns": 15
+    },
+    {
+      "module": "list-stack-object-values.js",
+      "expression": "module.run()",
+      "returns": 6
+    },
+    {
+      "module": "list-stack-reduce.js",
+      "expression": "module.run()",
+      "returns": 11
+    },
+    {
+      "module": "list-stack-twice.js",
+      "expression": "module.run()",
+      "returns": 11
+    },
+    {
+      "module": "list-two-lists.js",
+      "expression": "module.run()",
+      "returns": 6
+    },
+    {
+      "module": "list-unshift-loop.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "list-written-index.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "memo-placeholder.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "outside-callback-changed-set-stopped.js",
+      "expression": "module.reach(\"a\", (seen) => { seen.clear(); return [\"a\"]; })",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "outside-callback.js",
+      "expression": "module.reach(\"a\", (name) => name.length < 5 ? [name + \"x\", \"a\"] : [])",
+      "returns": 5
+    },
+    {
+      "module": "parents.js",
+      "expression": "module.run()",
+      "returns": ["a", "b"]
+    },
+    {
+      "module": "place-for-of.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "place-index.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "place-pop-too.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "place-while-post.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "recursion-default.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "recursion-inner.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "recursion-two-functions.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "state-flag-and-count-back.js",
+      "expression": "module.f(3, true)",
+      "returns": 0
+    },
+    {
+      "module": "state-flag-and-count.js",
+      "expression": "module.f(3, true)",
+      "returns": 0
+    },
+    {
+      "module": "state-flag-callback.js",
+      "expression": "module.f([1, 2], true)",
+      "returns": 2
+    },
+    {
+      "module": "state-flag-early-return.js",
+      "expression": "module.f(1, false)",
+      "returns": 2
+    },
+    {
+      "module": "state-flag-two-functions.js",
+      "expression": "module.f(1, true)",
+      "returns": 2
+    },
+    {
+      "module": "state-flag.js",
+      "expression": "module.f(1, true)",
+      "returns": 1
+    },
+    {
+      "module": "state-phase-switch.js",
+      "expression": "module.p('start')",
+      "returns": 1
+    },
+    {
+      "module": "state-phase.js",
+      "expression": "module.p('start')",
+      "returns": 1
+    },
+    {
+      "module": "state-type-date.js",
+      "expression": "module.g('2020-01-01')",
+      "returns": 1577836800000
+    },
+    {
+      "module": "state-type-lied-list-foreach-stopped.js",
+      "expression": "module.h(1)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "state-type-lied-list-map-stopped.js",
+      "expression": "module.h(1)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "state-type-list-map.js",
+      "expression": "module.h(1)",
+      "returns": 1
+    },
+    {
+      "module": "state-type-list.js",
+      "expression": "module.g('a')",
+      "returns": 1
+    },
+    {
+      "module": "state-type-nullish.js",
+      "expression": "module.g(null)",
+      "returns": 4
+    },
+    {
+      "module": "state-type-string.js",
+      "expression": "module.g(1)",
+      "returns": "1"
+    },
+    {
+      "module": "topological.js",
+      "expression": "module.run()",
+      "returns": ["b", "a"]
+    },
+    {
+      "module": "weak-set.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "stack-in-generator.js",
+      "expression": "module.f({ value: 1, children: [{ value: 2, children: [] }] })",
+      "returns": 3
+    },
+    {
+      "module": "state-in-generator.js",
+      "expression": "module.f()",
+      "returns": 1
+    },
+    {
+      "module": "numbers-in-generator.js",
+      "expression": "module.f()",
+      "returns": 3
+    },
+    {
+      "module": "visited-with-using.js",
+      "expression": "module.f()",
+      "returns": 3
+    },
+    {
+      "module": "visited-union.js",
+      "expression": "module.f()",
+      "returns": 2
+    },
+    {
+      "module": "visited-json.js",
+      "expression": "module.f()",
+      "returns": 4
+    },
+    {
+      "module": "state-parameter-kinds.js",
+      "expression": "module.f()",
+      "returns": 0
+    },
+    {
+      "module": "pattern-behind-checks.js",
+      "expression": "[module.walk([{kids:[{kids:[]}]},{kids:[]}]), module.arrowWalk([{kids:[{kids:[]}]},{kids:[]}])].join()",
+      "returns": "1,1"
+    },
+    {
+      "module": "optional-fields.js",
+      "expression": "module.count({ left: { right: {} } })",
+      "returns": 3
+    },
+    {
+      "module": "optional-fields.js",
+      "expression": "(() => { const first = {}; first.left = { right: first }; return module.count(first); })()",
+      "throws": "ContractViolation",
+      "message": "value without a cycle"
+    }
+  ]
+}

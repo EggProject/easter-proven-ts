@@ -22,7 +22,7 @@ func functionName(functionNode *shimast.Node) string {
 	parent := functionNode.Parent
 
 	if functionNode.Kind == shimast.KindConstructor {
-		return memberName(parent, "constructor")
+		return memberName(parent, constructorMember)
 	}
 
 	if name := functionNode.Name(); name != nil && name.Kind == shimast.KindIdentifier {
@@ -140,7 +140,7 @@ func (analyzer *Analyzer) checkReturnType(file *shimast.SourceFile, functionNode
 func isThisParameter(parameter *shimast.Node) bool {
 	name := parameter.Name()
 
-	return name != nil && name.Kind == shimast.KindIdentifier && name.Text() == "this"
+	return name != nil && name.Kind == shimast.KindIdentifier && name.Text() == thisKeyword
 }
 
 // libraryContractNames are the condition types an application can choose from,

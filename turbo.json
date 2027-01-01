@@ -75,11 +75,13 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/ttsc-diagnostics.mjs",
-        "$TURBO_ROOT$/tests/{brittleness,fixtures.test}.mjs",
+        "$TURBO_ROOT$/tests/{brittleness,expected-diagnostics,fixtures.test,runtime-calls}.mjs",
+        "$TURBO_ROOT$/packages/package.json",
         "$TURBO_ROOT$/{jsconfig,tsconfig}.json",
         "$TURBO_ROOT$/tests/{jsconfig,tsconfig}.json",
         "$TURBO_ROOT$/tests/fixtures/{jsconfig,tsconfig}.json",
-        "$TURBO_ROOT$/packages/types/*.{ts,tsx}",
+        "$TURBO_ROOT$/packages/types/*.{js,jsx,mjs,mts,ts,tsx}",
+        "$TURBO_ROOT$/packages/types/index.{cjs,cts,node,wasm}",
         "$TURBO_ROOT$/packages/types/package.json"
       ],
       "outputLogs": "new-only"
@@ -89,6 +91,7 @@
       "inputs": [
         "src/main.ts",
         "tsconfig.json",
+        "$TURBO_ROOT$/tests/renamed-diagnostics.mjs",
         "$TURBO_ROOT$/tests/renaming-cases.mjs",
         "$TURBO_ROOT$/tests/renaming.test.mjs",
         "$TURBO_ROOT$/packages/types/*.{ts,tsx}",
@@ -175,7 +178,9 @@
         "!go/smt/*_test.go",
         "!go/solvers/*_test.go",
         "go/solvers/binaries.json",
-        "$TURBO_ROOT$/packages/types/*.{ts,tsx}",
+        "$TURBO_ROOT$/packages/package.json",
+        "$TURBO_ROOT$/packages/types/*.{js,jsx,mjs,mts,ts,tsx}",
+        "$TURBO_ROOT$/packages/types/index.{cjs,cts,node,wasm}",
         "$TURBO_ROOT$/packages/types/package.json",
         "go/analyze/testdata/**",
         "$TURBO_ROOT$/tests/fixtures/{argument-changes,library-members-replaced-harmlessly,library-runs-by-name,library-runs-hidden-function,library-runs-nothing-harmful,library-runs-project-code,ownership-hidden-calls-wrong,ownership-holders-wrong,ownership-left-early,ownership-library-callbacks,ownership-method-taken,ownership-proxy-traps,ownership-stored-parts,shared-results}/src/**",
@@ -253,7 +258,8 @@
         "!go/smt/*_test.go",
         "!go/solvers/*_test.go",
         "go/solvers/binaries.json",
-        "$TURBO_ROOT$/packages/types/*.{ts,tsx}",
+        "$TURBO_ROOT$/packages/types/index.d.mts",
+        "$TURBO_ROOT$/packages/types/internal.{d.ts,ts,tsx}",
         "$TURBO_ROOT$/packages/types/package.json"
       ],
       "outputLogs": "new-only"
@@ -367,6 +373,14 @@
         "tests/elements.test.mjs",
         "tests/fixtures/{coverage,known-hole}-*/expect.json",
         "tests/fixtures/{coverage,known-hole}-*/src/**"
+      ],
+      "outputLogs": "new-only"
+    },
+    "//#check:scripts:diagnostics": {
+      "inputs": [
+        "scripts/ttsc-diagnostics.mjs",
+        "tests/expected-diagnostics*.mjs",
+        "tests/renamed-diagnostics*.mjs"
       ],
       "outputLogs": "new-only"
     },
@@ -500,6 +514,7 @@
         "!packages/plugin/go/solvers/*_test.go",
         "packages/plugin/go/solvers/binaries.json",
         "packages/types/*.{ts,tsx}",
+        "packages/types/index.d.mts",
         "packages/types/package.json",
         "tests/go-virtual-project/**",
         "{jsconfig,tsconfig}.json",
@@ -574,7 +589,8 @@
       "inputs": [
         "scripts/ttsc-diagnostics.mjs",
         "tests/declaration-errors.test.mjs",
-        "packages/types/*.{ts,tsx}",
+        "packages/types/index.d.mts",
+        "packages/types/internal.{d.ts,ts,tsx}",
         "packages/types/package.json"
       ],
       "outputLogs": "new-only"
@@ -620,8 +636,7 @@
         "!examples/**/{next-env.d.ts,*.tsbuildinfo}",
         "examples/{package.json,pnpm-workspace.yaml}",
         "examples/*/example.json",
-        "packages/types/**",
-        "!packages/types/LICENSE",
+        "packages/types/{binding.gyp,index.d.mts,internal.d.ts,internal.ts,internal.tsx,package.json}",
         "tests/{brittleness,example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"
@@ -676,8 +691,9 @@
         "{.postcssrc,postcss.config}.*",
         "examples/{.postcssrc,postcss.config}",
         "examples/{.postcssrc,postcss.config}.*",
-        "packages/types/**",
-        "!packages/types/LICENSE",
+        "packages/types/*.{mts,ts}",
+        "!packages/types/index.d.ts",
+        "packages/types/{binding.gyp,internal.tsx,package.json}",
         "tests/{brittleness,example-runs,examples.test,importing-example}.mjs"
       ],
       "outputLogs": "new-only"

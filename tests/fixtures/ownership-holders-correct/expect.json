@@ -21,6 +21,33 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/error-after-outside-call.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for save(item) in saved",
+          "no analysis of the package shows that save ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/error-after-outside-call.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for report(error) in saved",
+          "no analysis of the package shows that report ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/error-after-outside-call.ts",
+        "line": 23,
+        "contains": [
+          "End not proven for report(body) in parsed",
+          "no analysis of the package shows that report ends"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/fields-read-object.ts",
         "line": 3,
@@ -63,6 +90,43 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/shared-object-and-log.ts",
+        "line": 35,
+        "contains": [
+          "End not proven for await response.json() in times",
+          "it runs code that is not known"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/shared-object-and-log.ts",
+        "line": 35,
+        "contains": [
+          "Not proven that times goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shared-object-and-log.ts",
+        "line": 36,
+        "contains": [
+          "End not proven for report(body) in times",
+          "no analysis of the package shows that report ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shared-object-and-log.ts",
+        "line": 38,
+        "contains": [
+          "End not proven for report(error) in times",
+          "no analysis of the package shows that report ends"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/shared-service.ts",
         "line": 3,
@@ -79,6 +143,26 @@
         "file": "src/started-together.ts",
         "line": 3,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/started-together.ts",
+        "line": 10,
+        "contains": [
+          "Not proven that record goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/started-together.ts",
+        "line": 16,
+        "contains": [
+          "Not proven that both goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP100",

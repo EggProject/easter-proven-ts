@@ -35,7 +35,7 @@ func (analyzer *Analyzer) resolveAssertedParameters() {
 // givenByCalls are the types that a type parameter stands for, or false when the calls do not show
 // them all.
 func (analyzer *Analyzer) givenByCalls(parameter *shimchecker.Type) ([]*shimchecker.Type, bool) {
-	calls, known := analyzer.everyCall(analyzer.returningParameter(parameter))
+	calls, known := analyzer.everyCallOf(analyzer.returningParameter(parameter))
 	if !known {
 		return nil, false
 	}
@@ -54,9 +54,9 @@ func (analyzer *Analyzer) givenByCalls(parameter *shimchecker.Type) ([]*shimchec
 	return given, true
 }
 
-// everyCall are the calls of a function, or false when something else than a call names it. The
+// everyCallOf are the calls of a function, or false when something else than a call names it. The
 // signatures of overloads give other types than the function behind them, so there it is false, too.
-func (analyzer *Analyzer) everyCall(function *shimast.Node) ([]*shimast.Node, bool) {
+func (analyzer *Analyzer) everyCallOf(function *shimast.Node) ([]*shimast.Node, bool) {
 	name := nameOfFunction(function)
 	if name == nil || name.Kind != shimast.KindIdentifier {
 		return nil, false

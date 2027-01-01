@@ -1,0 +1,49 @@
+=== each
+export function mark(node: Node): void { if (node instanceof Element) { node.classList.add("seen"); } node.childNodes.forEach((child: Node): void => { mark(child); }); }
+
+=== list
+export function titles(node: Element): string[] { return [node.tagName, ...[...node.children].flatMap((child: Element): string[] => titles(child))]; }
+
+=== from
+export function size(node: Element): number { return Array.from(node.children).reduce((sum: number, child: Element): number => sum + size(child), 1); }
+
+=== next
+export function walk(node: Node | null, found: string[]): void { if (node === null) { return; } found.push(node.nodeName); walk(node.firstChild, found); walk(node.nextSibling, found); }
+
+=== back
+export function walk(node: Node | null, found: string[]): void { if (!node) { return; } found.push(node.nodeName); walk(node.lastChild, found); walk(node.previousSibling, found); }
+
+=== while
+export function names(node: Node, found: string[]): void { found.push(node.nodeName); let child = node.firstChild; while (child) { names(child, found); child = child.nextSibling; } }
+
+=== up
+export function path(node: Element): string { const parent = node.parentElement; return parent === null ? node.tagName : path(parent) + " > " + node.tagName; }
+
+=== find
+export function find(node: Element, name: string): Element | null { if (node.id === name) { return node; } for (const child of node.children) { const found = find(child, name); if (found !== null) { return found; } } return null; }
+
+=== pair
+function parts(node: Element): string { let all = ""; for (const child of node.children) { all += show(child); } return all; }
+export function show(node: Element): string { return "<" + node.tagName + ">" + parts(node); }
+
+=== method
+export class Outline { private readonly lines: string[] = []; add(node: Element, level: number): void { this.lines.push(" ".repeat(Math.max(0, Math.min(level, 20))) + node.tagName); for (let index = 0; index < node.children.length; index++) { const child = node.children[index]; if (child !== undefined) { this.add(child, level + 1); } } } }
+
+=== shadow
+export function count(node: Element): number { let sum = 1; for (const child of node.children) { sum += count(child); } const root = node.shadowRoot; if (root !== null) { for (const child of root.children) { sum += count(child); } } return sum; }
+
+=== clear
+export function clear(node: Element): void { for (const child of [...node.children]) { clear(child); if (child.tagName === "SCRIPT") { child.remove(); } } }
+
+=== arrow
+const hide = (node: HTMLElement): void => { node.hidden = true; for (const child of node.querySelectorAll<HTMLElement>(":scope > *")) { hide(child); } };
+export function hideAll(): void { hide(document.body); }
+
+=== tree count
+export function depth(node: Element): number { let largest = 0; for (const child of node.children) { largest = Math.max(largest, depth(child)); } return largest + 1; }
+
+=== tree mark
+export function mark(node: Element): void { node.classList.add("seen"); for (const child of node.children) { mark(child); } }
+
+=== tree text
+export function text(node: Node): string { let all = node.nodeType === 3 ? node.textContent ?? "" : ""; for (const child of node.childNodes) { all += text(child); } return all; }

@@ -250,6 +250,13 @@ func (manifests *packageManifests) fields(folder string) map[string]any {
 	return known
 }
 
+// text returns what is written in the package.json of a folder, or "".
+func (manifests *packageManifests) text(folder string) string {
+	manifests.fields(folder)
+
+	return manifests.texts[folder]
+}
+
 // readManifest reads the package.json in a folder, for fields.
 func (manifests *packageManifests) readManifest(folder string) map[string]any {
 	name := shimtspath.RootedFilePathFromNormalized(path.Join(folder, settings.PackageFile))

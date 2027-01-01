@@ -559,7 +559,7 @@ func expectUnavailable(test *testing.T, path string) {
 	result, checkError := solver.Check(&smt.Query{
 		Declarations: nil,
 		Hypotheses:   nil,
-		Goal:         smt.BooleanLiteral(true),
+		Goal:         smt.BooleanLiteral(false),
 		Observe:      nil,
 	})
 

@@ -225,7 +225,7 @@ func expectNoCondition(test *testing.T, name, function string) {
 	test.Run(name, func(test *testing.T) {
 		test.Parallel()
 
-		messages := analyzeProject(test, packageOfPrices(declaredMagnitude, magnitudeCode, usedMagnitude+function))
+		messages := analyzePackages(test, packageOfPrices(declaredMagnitude, magnitudeCode, usedMagnitude+function))
 
 		// Some of these arguments are reported themselves, in front of this message.
 		if !strings.Contains(strings.Join(messages, "\n"), notProvenReturn) {
@@ -324,7 +324,7 @@ func expectCondition(test *testing.T, name, function string) {
 		test.Parallel()
 
 		project := packageOfPrices(declaredMagnitude, magnitudeCode, usedMagnitude+function)
-		expectMessages(test, analyzeProject(test, project))
+		expectMessages(test, analyzePackages(test, project))
 	})
 }
 
@@ -344,7 +344,7 @@ func TestExportedConstantGivesTheCondition(test *testing.T) {
 
 			project := withFiles(packageOfPrices(declaredMagnitude, magnitudeCode, usedMagnitude+function),
 				map[string]string{"src/rate.ts": "export const rate = Math.round(2);\n"})
-			expectMessages(test, analyzeProject(test, project))
+			expectMessages(test, analyzePackages(test, project))
 		})
 	}
 }
@@ -365,7 +365,7 @@ func TestVariablesAreFollowedOnce(test *testing.T) {
 
 	project := packageOfPrices(declaredMagnitude, magnitudeCode, usedMagnitude+
 		"export function total(factor: any): PositiveNumber {\n"+chain.String()+"return magnitude("+last+");\n}\n")
-	expectMessages(test, analyzeProject(test, project), notProvenReturn)
+	expectMessages(test, analyzePackages(test, project), notProvenReturn)
 }
 
 // TestTextThatIsNoneGivesNoCondition has the functions of the library that are declared to give a
@@ -373,25 +373,36 @@ func TestVariablesAreFollowedOnce(test *testing.T) {
 func TestTextThatIsNoneGivesNoCondition(test *testing.T) {
 	test.Parallel()
 
+	const (
+		typesOfSize  = "export declare function size(text: string): number;\n"
+		scriptOfSize = "export function size(text) { return typeof text === \"string\" ? 1 : -1; }\n"
+		startOfSizes = "import { size } from \"pricing\";\n" +
+			"export function total(value: unknown, sizes: Record<string, number>, names: string[], " +
+			"text?: string): PositiveNumber { "
+	)
+
+	// Both sides are undefined for a key that the object does not have and for an empty list, and
+	// size gets no undefined.
 	for _, body := range []string{
 		"return text?.length === sizes[\"a\"] ? size(text) : 1;",
 		"return text?.at(0) === names[0] ? size(text) : 1;",
 		"return names[0] === (names[1], text) ? size(text) : 1;",
 		"switch (text?.length) { case sizes[\"a\"]: return size(text); default: return 1; }",
 		"switch (text) { case names[0]: return size(text); default: return 1; }",
+	} {
+		project := packageOfPrices(typesOfSize, scriptOfSize, startOfSizes+body+" }")
+		expectMessages(test, analyzePackages(test, project),
+			"argument text of size", notProvenReturn)
+	}
+
+	for _, body := range []string{
 		"return size(JSON.stringify(value));",
 		"return size(new Date(String(value)).toJSON());",
 		`let first = "a"; let second = "b"; first = second; first = JSON.stringify(value); second = first;
 			return size(first + second);`,
 	} {
-		project := packageOfPrices(
-			"export declare function size(text: string): number;\n",
-			"export function size(text) { return typeof text === \"string\" ? 1 : -1; }\n",
-			"import { size } from \"pricing\";\n"+
-				"export function total(value: unknown, sizes: Record<string, number>, names: string[], "+
-				"text?: string): PositiveNumber { "+body+" }",
-		)
-		expectMessages(test, analyzeProject(test, project), notProvenReturn)
+		project := packageOfPrices(typesOfSize, scriptOfSize, startOfSizes+body+" }")
+		expectMessages(test, analyzePackages(test, project), notProvenReturn)
 	}
 }
 
@@ -408,7 +419,7 @@ func TestComparisonGivesTheCondition(test *testing.T) {
 			"export function magnitude(isLarge) { return isLarge === undefined ? -1 : 1; }\n",
 			usedMagnitude+"export function total(price: any): PositiveNumber { return magnitude("+comparison+"); }",
 		)
-		expectMessages(test, analyzeProject(test, project))
+		expectMessages(test, analyzePackages(test, project))
 	}
 }
 
@@ -416,7 +427,7 @@ func TestComparisonGivesTheCondition(test *testing.T) {
 func TestLengthOfATextIsANumber(test *testing.T) {
 	test.Parallel()
 
-	expectMessages(test, analyzeProject(test, packageOfPrices(
+	expectMessages(test, analyzePackages(test, packageOfPrices(
 		"export declare function mark(text: string): number;\n",
 		"export function mark(text) { return typeof text === \"string\" ? 1 : -1; }\n",
 		`import { mark } from "pricing";
@@ -436,5 +447,5 @@ func TestImportedConstantBehindATypeThatEndsTheCode(test *testing.T) {
 			if (price === undefined) { fail(); } return magnitude(price); }`)
 	project.files["src/rate.ts"] = "const isSet = Date.now() > 1;\n" +
 		"export const price: number | undefined = isSet ? Math.round(2) : undefined;\n"
-	expectMessages(test, analyzeProject(test, project), notProvenReturn)
+	expectMessages(test, analyzePackages(test, project), notProvenReturn)
 }

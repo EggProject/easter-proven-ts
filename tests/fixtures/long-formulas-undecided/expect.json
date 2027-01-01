@@ -4,6 +4,12 @@
     "diagnostics": [
       {
         "file": "src/numbers-in-branches.ts",
+        "line": 7,
+        "code": "CP200",
+        "contains": ["End not proven for odd() in largest"]
+      },
+      {
+        "file": "src/numbers-in-branches.ts",
         "line": 19,
         "code": "CP200",
         "contains": ["rlimit"]

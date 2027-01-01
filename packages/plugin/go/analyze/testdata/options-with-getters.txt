@@ -157,6 +157,7 @@ function look(values: readonly number[], given: Box): PositiveOrZeroNumber { con
 export function f(): PositiveOrZeroNumber { return look(list, box); }
 
 === union of a set, whose size has to be there
+end not proven: the call new Set<number>([1]).union(...)
 interface Box { readonly size: number; has(value: number): boolean; keys(): IterableIterator<number> }
 const list: number[] = [1];
 const box: Box = { get size(): number { return 1; }, has(value: number): boolean { return value > 1; }, keys(): IterableIterator<number> { return [1].values(); } };
@@ -214,6 +215,7 @@ function first(left: Point, right: Point): number { return Object.values(left).l
 export function f(): number { const point: Point = { count: 1 }; return first(point, point); }
 
 === set beside a class with a size that is no set
+end not proven: the call new Set<number>([1]).isSubsetOf(...)
 const list: number[] = [1];
 class Bag { get size(): number { list.push(-1); return 1; } }
 export function read(bag: Bag): number { return bag.size; }

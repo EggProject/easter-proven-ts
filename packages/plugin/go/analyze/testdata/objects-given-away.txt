@@ -1,14 +1,17 @@
 === before a method of it gets the variable
+end not proven: for logger.info(reader) in use
 declare const logger: { info(given: unknown): void } ;
 class Logged { logged(item: Good): number { return item.price; } }
 export function use(): PositiveOrZeroNumber { const reader = new Logged(); const item: Good = { price: 5 }; logger.info(reader); const price = reader.logged(item); return item.price; }
 
 === before the variable is declared
+end not proven: for register(shop) in f
 declare function register(given: unknown): void;
 class Shop { total(item: Good): number { return item.price; } }
 export function f(): PositiveOrZeroNumber { const shop = new Shop(); register(shop); const item: Good = { price: 5 }; const total = shop.total(item); return item.price; }
 
 === after a method of it got the variable
+end not proven: for register(shop) in f
 declare function register(given: unknown): void;
 class Shop { total(item: Good): number { return item.price; } }
 export function f(): PositiveOrZeroNumber { const shop = new Shop(); const item: Good = { price: 5 }; const total = shop.total(item); register(shop); return item.price; }
@@ -18,16 +21,19 @@ class Shop { total(item: Good): number { return item.price; } }
 export function f(): PositiveOrZeroNumber { const shop = new Shop(); const item: Good = { price: 5 }; (globalThis as unknown as { shop: unknown }).shop = shop; const total = shop.total(item); return item.price; }
 
 === inside a literal
+end not proven: for register({ shop, name: "a" }) in f
 declare function register(given: unknown): void;
 class Shop { total(item: Good): number { return item.price; } }
 export function f(): PositiveOrZeroNumber { const shop = new Shop(); const item: Good = { price: 5 }; register({ shop, name: "a" }); const total = shop.total(item); return item.price; }
 
 === a variable that is never assigned
+end not proven: for register(shop) in f
 declare function register(given: unknown): void;
 class Shop { total(item: Good): number { return item.price; } }
 export function f(): PositiveOrZeroNumber { const shop: Shop = new Shop(); let item: Good = { price: 5 }; register(shop); const total = shop.total(item); return item.price; }
 
 === given to a constructor
+end not proven: for new Outside(shop) in f
 declare class Outside { constructor(given: unknown); }
 class Shop { total(item: Good): number { return item.price; } }
 export function f(): PositiveOrZeroNumber { const shop = new Shop(); const item: Good = { price: 5 }; const outside = new Outside(shop); const total = shop.total(item); return item.price; }

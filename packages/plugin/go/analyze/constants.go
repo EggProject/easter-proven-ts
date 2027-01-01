@@ -1,8 +1,12 @@
 package analyze
 
 import (
+	"math"
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -39,38 +43,13 @@ func (analyzer *Analyzer) builtInObject(node *shimast.Node) *shimast.Node {
 // no module shares its constants with other files.
 func (analyzer *Analyzer) isUnchanged(symbol *shimast.Symbol) bool {
 	file := sourceFileOf(symbol.ValueDeclaration())
-	if file == nil || analyzer.checker.GetSymbolAtLocation(file.AsNode()) == nil {
+	if file == nil || !analyzer.isProjectFile(file) || analyzer.checker.GetSymbolAtLocation(file.AsNode()) == nil {
 		return false
 	}
 
-	unchanged := true
+	places, isKnown := analyzer.placesNaming(symbol)
 
-	var visit func(node *shimast.Node) bool
-
-	visit = func(node *shimast.Node) bool {
-		if node.Kind == shimast.KindIdentifier && node.Text() == symbol.Name() &&
-			analyzer.canName(node, symbol) && !analyzer.keepsObject(node) {
-			unchanged = false
-		}
-
-		node.ForEachChild(visit)
-
-		return !unchanged
-	}
-	file.AsNode().ForEachChild(visit)
-
-	return unchanged
-}
-
-// canName reports whether an identifier can name a constant. The checker gives
-// another symbol for a shorthand property and for an export.
-func (analyzer *Analyzer) canName(identifier *shimast.Node, symbol *shimast.Symbol) bool {
-	switch identifier.Parent.Kind {
-	case shimast.KindShorthandPropertyAssignment, shimast.KindExportSpecifier, shimast.KindExportAssignment:
-		return true
-	default:
-		return analyzer.checker.GetSymbolAtLocation(identifier) == symbol
-	}
+	return isKnown && all(places, analyzer.keepsObject)
 }
 
 // keepsObject reports whether a mention of a constant cannot change its object:
@@ -81,7 +60,7 @@ func (analyzer *Analyzer) keepsObject(identifier *shimast.Node) bool {
 
 	switch parent.Kind {
 	case shimast.KindVariableDeclaration:
-		return parent.Name() == identifier && !isExportedVariable(parent)
+		return parent.Name() == identifier && !analyzer.isVisibleOutside(parent)
 	case shimast.KindPropertyAccessExpression:
 		return parent.Expression() == identifier && isCallee(parent) && analyzer.isPureMethod(parent)
 	case shimast.KindCallExpression:
@@ -91,14 +70,6 @@ func (analyzer *Analyzer) keepsObject(identifier *shimast.Node) bool {
 	}
 }
 
-// isExportedVariable reports whether the statement of a variable declaration
-// has the modifier export.
-func isExportedVariable(declaration *shimast.Node) bool {
-	statement := declaration.Parent.Parent
-
-	return statement == nil || statement.ModifierFlags()&shimast.ModifierFlagsExport != noFlags
-}
-
 // isPureMethod reports whether a property access names a method of a regular
 // expression or of an Intl.NumberFormat of the standard library that leaves the
 // methods and the pattern of its object as they are.
@@ -106,7 +77,7 @@ func (analyzer *Analyzer) isPureMethod(access *shimast.Node) bool {
 	name := access.AsPropertyAccessExpression().Name()
 
 	switch name.Text() {
-	case matchMethod, "test", formatMethod:
+	case execMethod, "test", formatMethod:
 		return analyzer.isGlobalLibrary(name)
 	default:
 		return false
@@ -124,6 +95,172 @@ func (analyzer *Analyzer) isTextMethod(callee *shimast.Node) bool {
 	sort, found := analyzer.sortOfType(callee.Expression())
 
 	return found && sort == smt.String
+}
+
+// firstRuns are, for each code, the places of the calls with which another code runs it first.
+type firstRuns map[*shimast.Node]int
+
+// readsEarly reports whether the function that reads a constant can run before the constant has its
+// value, as in const read = () => later; read(); const later = 1. Such a read throws
+// (https://tc39.es/ecma262/#sec-declarative-environment-records-getbindingvalue-n-s).
+func (analyzer *Analyzer) readsEarly(identifier, constant *shimast.Node) bool {
+	if analyzer.recursion == nil || sourceFileOf(identifier) != sourceFileOf(constant) {
+		return false
+	}
+
+	graph := analyzer.recursion.graph
+	around := graph.runner(constant)
+
+	first, found := analyzer.earlyRuns[around]
+	if !found {
+		first = graph.firstRunsIn(around)
+		analyzer.earlyRuns[around] = first
+	}
+
+	place, runs := first[graph.runner(identifier)]
+
+	return runs && place < constant.Pos()
+}
+
+// firstRunsIn finds the places in a code where it first runs each code inside of it. Calls through
+// code that stands somewhere else are not followed, so that the search stays as small as the code.
+func (graph *callGraph) firstRunsIn(around *shimast.Node) firstRuns {
+	first, seen := firstRuns{}, map[*shimast.Node]bool{}
+
+	for _, begin := range graph.stepsOf(around) {
+		for waiting := []*shimast.Node{begin.code}; len(waiting) != settings.EmptyLength; {
+			code := waiting[len(waiting)-singleMember]
+			waiting = waiting[:len(waiting)-singleMember]
+
+			if _, isKnown := first[code]; isKnown || !isInside(code, around) {
+				continue
+			}
+
+			first[code] = begin.place
+			waiting = append(waiting, graph.newRuns(code, seen)...)
+		}
+	}
+
+	return first
+}
+
+// runStep is a place where a code runs another one.
+type runStep struct {
+	code  *shimast.Node
+	place int
+}
+
+// stepsOf are the runs that a code starts itself, in the order of their places.
+func (graph *callGraph) stepsOf(around *shimast.Node) []runStep {
+	steps := make([]runStep, settings.EmptyLength, len(graph.runs[around]))
+
+	for _, run := range graph.runs[around] {
+		site := run.site
+		steps = append(steps, runStep{code: run.code, place: site.Pos()})
+	}
+
+	for group, place := range graph.firstPlaces(around) {
+		for _, code := range group.codes {
+			steps = append(steps, runStep{code: code, place: place})
+		}
+	}
+
+	slices.SortStableFunc(steps, func(left, right runStep) int { return left.place - right.place })
+
+	return steps
+}
+
+// firstPlaces are the first places at which a code runs each group of codes that share their callers.
+func (graph *callGraph) firstPlaces(around *shimast.Node) map[*sharedRuns]int {
+	groups := map[*sharedRuns]int{}
+
+	for _, shared := range graph.shared[around] {
+		site := shared.site
+		if place, isKnown := groups[shared.runs]; !isKnown || site.Pos() < place {
+			groups[shared.runs] = site.Pos()
+		}
+	}
+
+	return groups
+}
+
+// finiteNumber is the number that an expression of constants has, in the arithmetic of the
+// language: a literal, a constant with such a value under every name, a sign, or +, -, *, / and %
+// of two of them. False means that the value is not known, or that it is no finite number: 1e999 is
+// a literal and Infinity.
+func (analyzer *Analyzer) finiteNumber(expression *shimast.Node) (float64, bool) {
+	number := analyzer.constantNumber(expression, map[*shimast.Symbol]float64{})
+
+	return number, !math.IsNaN(number) && !math.IsInf(number, settings.EmptyLength)
+}
+
+// constantNumber is finiteNumber with NaN for a value that is not known. Each constant is read
+// once, and one that needs its own value has none.
+func (analyzer *Analyzer) constantNumber(expression *shimast.Node, known map[*shimast.Symbol]float64) float64 {
+	expression = skipOuter(expression)
+
+	switch expression.Kind {
+	case shimast.KindNumericLiteral:
+		if number, isNumber := literalNumber(expression); isNumber {
+			return number
+		}
+	case shimast.KindIdentifier:
+		return analyzer.numberOfConstant(expression, known)
+	case shimast.KindPrefixUnaryExpression:
+		operand := analyzer.constantNumber(expression.AsPrefixUnaryExpression().Operand, known)
+
+		switch expression.AsPrefixUnaryExpression().Operator {
+		case shimast.KindMinusToken:
+			return -operand
+		case shimast.KindPlusToken:
+			return operand
+		default:
+		}
+	case shimast.KindBinaryExpression:
+		operation := expression.AsBinaryExpression()
+
+		return calculated(
+			operation.OperatorToken.Kind,
+			analyzer.constantNumber(operation.Left, known), analyzer.constantNumber(operation.Right, known),
+		)
+	default:
+	}
+
+	return math.NaN()
+}
+
+func (analyzer *Analyzer) numberOfConstant(name *shimast.Node, known map[*shimast.Symbol]float64) float64 {
+	symbol := analyzer.valueSymbol(name)
+	if !analyzer.holdsWritten(symbol) {
+		return math.NaN()
+	}
+
+	if number, found := known[symbol]; found {
+		return number
+	}
+
+	known[symbol] = math.NaN()
+	known[symbol] = analyzer.constantNumber(symbol.ValueDeclaration().Initializer(), known)
+
+	return known[symbol]
+}
+
+// calculated is what an operator gives for two numbers, or NaN for one that is not read.
+func calculated(operator shimast.Kind, left, right float64) float64 {
+	switch operator {
+	case shimast.KindPlusToken:
+		return left + right
+	case shimast.KindMinusToken:
+		return left - right
+	case shimast.KindAsteriskToken:
+		return left * right
+	case shimast.KindSlashToken:
+		return left / right
+	case shimast.KindPercentToken:
+		return math.Mod(left, right)
+	default:
+		return math.NaN()
+	}
 }
 
 // assignedAnywhere are the names that a function assigns, also in a nested one.

@@ -105,6 +105,24 @@
         "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/constructed-with-another-class.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for Reflect.construct(Loud, [], Other) in use",
+          "Reflect.construct is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constructed-with-another-class.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for the call Reflect.construct(...) in use",
+          "the program can replace an operation of the built-in lists at src/written-prototype.ts:14, so [] can have elements without an end"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/declared-this.ts",
         "line": 2,
@@ -199,6 +217,15 @@
         "file": "src/method-of-any.ts",
         "line": 10,
         "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-of-any.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for wide.push(change) in use",
+          "the function that it calls is not known"
+        ]
       },
       {
         "code": "CP100",
@@ -285,6 +312,15 @@
         "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/parameter-of-a-callback.ts",
+        "line": 11,
+        "contains": [
+          "Contract not proven for end of the forEach loop in use",
+          "the program can replace an operation of the built-in lists at src/written-prototype.ts:14, so [change] can have elements without an end"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/predicate-as-a-callback.ts",
         "line": 2,
@@ -345,6 +381,15 @@
         "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/spread-argument.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the spread of all in use",
+          "the program can replace an operation of the built-in lists at src/written-prototype.ts:14, so all can have elements without an end"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/spread-members.ts",
         "line": 2,
@@ -367,6 +412,15 @@
         "file": "src/target-of-a-loop.ts",
         "line": 10,
         "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/target-of-a-loop.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over [change] in use",
+          "the program can replace an operation of the built-in lists at src/written-prototype.ts:14, so [change] can have elements without an end"
+        ]
       },
       {
         "code": "CP100",
@@ -463,6 +517,15 @@
         "file": "src/values-of-a-map.ts",
         "line": 10,
         "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/values-of-a-map.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for new Map(...) in use",
+          "the program can replace an operation of the built-in lists at src/written-prototype.ts:14, so [['a', change]] can have elements without an end"
+        ]
       },
       {
         "code": "CP100",

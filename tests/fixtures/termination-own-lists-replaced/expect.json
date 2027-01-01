@@ -1,0 +1,109 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP403",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 4,
+        "contains": [
+          "prices is used after it was captured by the function at src/getter-of-element-fills-list.ts:4, which can run after run returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 5,
+        "contains": ["Contract not proven for end of the for loop in run."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 5,
+        "contains": [
+          "prices is used after it was captured by the function at src/getter-of-element-fills-list.ts:4, which can run after run returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 5,
+        "contains": [
+          "prices is used after it was captured by the function at src/getter-of-element-fills-list.ts:4, which can run after run returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 10,
+        "contains": [
+          "prices is used after it was captured by the function at src/getter-of-element-fills-list.ts:10, which can run after inList returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over prices in inList."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 11,
+        "contains": [
+          "prices is used after it was captured by the function at src/getter-of-element-fills-list.ts:10, which can run after inList returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/getter-of-element-fills-list.ts",
+        "line": 11,
+        "contains": [
+          "prices is used after it was captured by the function at src/getter-of-element-fills-list.ts:10, which can run after inList returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-program-replaces-get-of-map.ts",
+        "line": 3,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for Map.prototype.get in module top level."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-program-replaces-get-of-map.ts",
+        "line": 4,
+        "contains": ["kept is returned: kept is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-program-replaces-get-of-map.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-program-replaces-push.ts",
+        "line": 3,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for Array.prototype.push in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-program-replaces-push.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over kept in f",
+          "runForever of @easter-proven-ts/types"
+        ]
+      }
+    ]
+  }
+}

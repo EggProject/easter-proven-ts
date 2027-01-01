@@ -29,10 +29,12 @@ export function run(wide: Wide, item: { price: number }, counter: Counter): Posi
   return item.price - 5;
 }
 `)
-	if len(messages) != settings.EmptyLength {
-		test.Errorf("a correct program has mistakes: %q", messages)
-	}
+	expectMessages(test, messages, unknownEndOfSend)
 }
+
+// unknownEndOfSend begins the only message about a function without a body to which
+// a test program gives its object: nothing shows that the function ends.
+const unknownEndOfSend = "End not proven for send("
 
 // TestATypeThatGrowsEndsEverySearch verifies that the searches of the ownership
 // rules end in a type that makes a longer text at every step.
@@ -46,7 +48,7 @@ export function pass(list: Grow<"ab">[]): Grow<"ab"> | undefined {
   if (list.length > 5) { return send(list[0]!); }
   return list.find((one: Grow<"ab">): boolean => one.text === "ab");
 }
-`)
+`, unknownEndOfSend)
 	if used > settings.MostMemoryOfAGrowingType {
 		test.Errorf(allocatesTooMuch, used)
 	}
@@ -99,9 +101,9 @@ func TestBothSidesOfAComparisonHaveALimit(test *testing.T) {
 	used := allocated(test, hiddenFunction+`
 interface Same { (): Same }
 interface Grow<Value extends unknown[]> { (): Grow<[...Value, 1]> }
-declare function pass(value: Grow<[]>): void;
-export function take(value: Same): void { pass(value); }
-`)
+declare function send(value: Grow<[]>): void;
+export function pass(value: Same): void { send(value); }
+`, unknownEndOfSend)
 	if used > settings.MostMemoryOfOneComparison {
 		test.Errorf(allocatesTooMuch, used)
 	}
@@ -148,7 +150,7 @@ interface Grow<Value extends { text: string }> {
 		"sets of types": sets.text(settings.InterfacesOfSmallTypes),
 	} {
 		test.Run(name, func(test *testing.T) {
-			if used := allocated(test, source); used > settings.MostMemoryOfSmallTypes {
+			if used := allocated(test, source, unknownEndOfSend); used > settings.MostMemoryOfSmallTypes {
 				test.Errorf(allocatesTooMuch, used)
 			}
 		})
@@ -161,12 +163,15 @@ interface Grow<Value extends { text: string }> {
 func TestATypeInsideOfItselfIsRead(test *testing.T) {
 	test.Parallel()
 
-	for name, source := range map[string]string{
-		"an assertion": `
+	for name, program := range map[string]struct {
+		source string
+		want   []string
+	}{
+		"an assertion": {source: `
 type Json = string | number | Json[];
 export function read(items: string[]): Json { return items as Json; }
-`,
-		"many aliases": chained(settings.AliasesInsideOfOneAnother) + strings.ReplaceAll(`
+`, want: nil},
+		"many aliases": {source: chained(settings.AliasesInsideOfOneAnother) + strings.ReplaceAll(`
 declare function send(tree: Text#): void;
 class Counter { count: number = 0; next(): number { return 1; } }
 export function run(tree: Text#, item: { price: number }, counter: Counter): PositiveOrZeroNumber {
@@ -175,14 +180,12 @@ export function run(tree: Text#, item: { price: number }, counter: Counter): Pos
   counter.next();
   return item.price - 5;
 }
-`, "#", strconv.Itoa(settings.AliasesInsideOfOneAnother)),
+`, "#", strconv.Itoa(settings.AliasesInsideOfOneAnother)), want: []string{unknownEndOfSend}},
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			if messages := analyzeSource(test, source); len(messages) != settings.EmptyLength {
-				test.Errorf("a correct program has mistakes: %q", messages)
-			}
+			expectMessages(test, analyzeSource(test, program.source), program.want...)
 		})
 	}
 }

@@ -208,11 +208,11 @@ func (evaluator *packageEvaluator) tested(
 func textMethods() map[string]smt.Sort {
 	return map[string]smt.Sort{
 		"charAt": smt.String, "concat": smt.String, "normalize": smt.String, "padEnd": smt.String,
-		"padStart": smt.String, "repeat": smt.String, "slice": smt.String, "substring": smt.String,
+		"padStart": smt.String, "repeat": smt.String, sliceMethod: smt.String, "substring": smt.String,
 		"toLocaleLowerCase": smt.String, "toLocaleUpperCase": smt.String, "toLowerCase": smt.String,
-		"toString": smt.String, "toUpperCase": smt.String, "toWellFormed": smt.String, "trim": smt.String,
+		toStringMember: smt.String, "toUpperCase": smt.String, "toWellFormed": smt.String, "trim": smt.String,
 		"trimEnd": smt.String, "trimStart": smt.String, "valueOf": smt.String,
-		"charCodeAt": smt.Float, "indexOf": smt.Float, "lastIndexOf": smt.Float, "localeCompare": smt.Float,
+		"charCodeAt": smt.Float, "indexOf": smt.Float, lastIndexOfMethod: smt.Float, "localeCompare": smt.Float,
 		"endsWith": smt.Boolean, "includes": smt.Boolean, "isWellFormed": smt.Boolean, "startsWith": smt.Boolean,
 	}
 }

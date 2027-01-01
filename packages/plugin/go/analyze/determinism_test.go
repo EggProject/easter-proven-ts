@@ -233,14 +233,15 @@ func TestQueriesAreTheSameOnEveryRun(test *testing.T) {
 
 // TestALengthIsComparedOnEitherSide verifies that a comparison of the length of
 // a text with a number adds the fact about that number on either side of the
-// operator: the fact saves z3 most of the steps.
+// operator: the fact saves z3 most of the steps. The programs are wrong, because the
+// ranges of the numbers prove a correct one without z3.
 func TestALengthIsComparedOnEitherSide(test *testing.T) {
 	test.Parallel()
 
 	for _, condition := range []string{"name.length < 10", "10 > name.length"} {
 		queries := queriesOf(test, `
 export function missing(name: string): PositiveOrZeroNumber {
-  return `+condition+` ? 10 - name.length : 0;
+  return `+condition+` ? 5 - name.length : 0;
 }
 `)
 		if fact := "(= (< (str.len variable0) 10) (fp.lt variable"; !strings.Contains(queries, fact) {

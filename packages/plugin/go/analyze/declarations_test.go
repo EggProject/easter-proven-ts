@@ -28,6 +28,7 @@ const (
 	pathsOption    = "paths"
 	endOfImport    = "\";\n"
 	unprovenPrice  = "Contract not proven for return value of price"
+	callOfLowest   = "lowest()"
 	hiddenErrors   = "// @ts-nocheck\n"
 	anyModule      = "export const one: number = 1;\n"
 	emptyModule    = "export {};\n"
@@ -75,20 +76,23 @@ func TestDeclaredJavaScriptUnderNodeModules(test *testing.T) {
 		"a real folder by its path": {
 			folder: realFolder, links: nil, options: nil,
 			specifier: pathOfShop, exclude: nil,
-			want: []string{notProvenResult + shopPackage, notProvenImport(pathOfShop)},
+			want: []string{notProvenResult + shopPackage, notProvenImport(pathOfShop), notProvenEnd(callOfLowest)},
 		},
 		// Nothing tells such a folder from an installed package, whose JavaScript is read.
 		"a real folder by its name": {
 			folder: realFolder, links: nil, options: nil,
-			specifier: shopPackage, exclude: nil, want: []string{wrongResultOf(realFolder + indexScript)},
+			specifier: shopPackage, exclude: nil,
+			want: []string{wrongResultOf(realFolder + indexScript), notProvenEnd(callOfLowest)},
 		},
 		"a linked folder": {
 			folder: shopPackage, links: linked, options: nil,
-			specifier: shopPackage, exclude: nil, want: []string{notProvenImport(shopPackage)},
+			specifier: shopPackage, exclude: nil,
+			want: []string{notProvenImport(shopPackage), notProvenEnd(callOfLowest)},
 		},
 		"a linked folder with preserveSymlinks": {
 			folder: shopPackage, links: linked, options: map[string]any{preserveLinksOption: true},
-			specifier: shopPackage, exclude: nil, want: []string{notProvenImport(shopPackage)},
+			specifier: shopPackage, exclude: nil,
+			want: []string{notProvenImport(shopPackage), notProvenEnd(callOfLowest)},
 		},
 		"a linked folder that is excluded": {
 			folder: shopPackage, links: map[string]string{"node_modules/@market/shop": shopPackage}, options: nil,
@@ -814,11 +818,23 @@ func TestImportsThatStayAtRunTime(test *testing.T) {
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
+
 			expectMessages(
-				test, analyzeTypesImport(test, one.file, one.text, one.options), notProvenImport("./types"),
+				test, analyzeTypesImport(test, one.file, one.text, one.options), notProvenOf(one.text)...,
 			)
 		})
 	}
+}
+
+// notProvenOf are the messages about a file that imports ./types: also the end of a
+// function of this module is not proven.
+func notProvenOf(text string) []string {
+	want := []string{notProvenImport("./types")}
+	if strings.Contains(text, callOfLowest) {
+		want = append(want, notProvenEnd(callOfLowest))
+	}
+
+	return want
 }
 
 // withOutput adds the output folder that a project with JavaScript needs.
@@ -874,7 +890,8 @@ func TestInstalledPackageWithItsOwnLibrary(test *testing.T) {
 	}
 
 	expectMessages(test, analyzeProject(test, project),
-		"or name the installed package that brings its own copy in \"exclude\"", notProvenResult+shopPackage)
+		"or name the installed package that brings its own copy in \"exclude\"", notProvenResult+shopPackage,
+		notProvenEnd(callOfLowest))
 
 	project.exclude = []string{shopPackage}
 	expectMessages(test, analyzeProject(test, project))

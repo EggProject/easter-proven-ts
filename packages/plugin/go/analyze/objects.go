@@ -224,7 +224,7 @@ func (reading *mergedReading) fieldOfChoice(object *objectValue) value {
 
 // staleField is a field of an object that may have been changed through a
 // reference without its contract: an unknown number, string or boolean, or
-// an unknown object that is just as stale.
+// an unknown object that is just as stale. A field that can be absent is undefined, too.
 func (prover *prover) staleField(object *objectValue, name string, node *shimast.Node, label string) value {
 	unknown := prover.unknownField(object, name, node, label)
 	if !prover.canBeMissing(object, name, node) {
@@ -237,8 +237,9 @@ func (prover *prover) staleField(object *objectValue, name string, node *shimast
 
 // unknownField is a value that nobody knows of the type of a field.
 func (prover *prover) unknownField(object *objectValue, name string, node *shimast.Node, label string) value {
-	if sort, scalar := staleFieldSort(prover.analyzer, object, name, node); scalar {
-		return prover.opaqueValue(sort, label+exposedReason)
+	common := staleFieldSort(prover.analyzer, object, name, node)
+	if common.isScalar {
+		return prover.opaqueValue(common.sort, label+exposedReason)
 	}
 
 	inner := unknownObject(label)
@@ -275,29 +276,32 @@ func (prover *prover) canBeMissing(object *objectValue, name string, node *shima
 	})
 }
 
-// staleFieldSort is the sort of a field that is a number, string or boolean,
-// and false otherwise: the type of the node read, or without a node (an
-// obligation reads it) the declared type of the field.
-func staleFieldSort(analyzer *Analyzer, object *objectValue, name string, node *shimast.Node) (smt.Sort, bool) {
+// staleFieldSort is the sort of a field that is a number, string or boolean, whether the field
+// can be undefined, and false for one that is something else: the type of the node read, or
+// without a node (an obligation reads it) the declared type of the field.
+func staleFieldSort(analyzer *Analyzer, object *objectValue, name string, node *shimast.Node) partSort {
 	if node != nil {
-		return analyzer.sortOfType(node)
+		return analyzer.sortOfParts(analyzer.checker.GetTypeAtLocation(node))
 	}
 
+	common := partSort{sort: smt.Float, acceptsUndefined: false, isScalar: false}
 	if object.shape == nil {
-		return smt.Float, false
+		return common
 	}
 
 	declared, found := object.shape.field(name)
 	if !found {
-		return smt.Float, false
+		return common
 	}
 
-	inner, _ := optionalInner(declared.shape)
-	if inner.kind != shapeScalar {
-		return smt.Float, false
+	inner, union := optionalInner(declared.shape)
+
+	common.acceptsUndefined = union || declared.optional
+	if inner.kind == shapeScalar {
+		common.sort, common.isScalar = sortOfPrimitive(inner.contract.Primitive), true
 	}
 
-	return sortOfPrimitive(inner.contract.Primitive), true
+	return common
 }
 
 // shapedField reads a field of a checked object, of the declared type
@@ -396,11 +400,11 @@ func partsOfLiteral(object *objectValue) []objectField {
 }
 
 // literalField reads a field of an object literal: the value written in it,
-// or undefined for a field it does not have, unless it can hide it.
+// or undefined for a field it does not have, unless it can hide it or gets it from its prototype.
 func literalField(object *objectValue, name string) value {
 	index := slices.IndexFunc(object.literal, func(candidate objectField) bool { return candidate.name == name })
 	if index == notFound {
-		if object.hides {
+		if object.hides || isInherited(name) {
 			return unknownValue()
 		}
 
@@ -408,6 +412,14 @@ func literalField(object *objectValue, name string) value {
 	}
 
 	return object.literal[index].value
+}
+
+// isInherited reports whether every object literal gets a member with this name from its prototype
+// (https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-properties-of-the-object-prototype-object).
+func isInherited(name string) bool {
+	return slices.Contains(objectMethods(), name) || slices.Contains([]string{
+		constructorMember, prototypeName, getterDefiner, setterOfLegacy, getterFinder, setterFinder,
+	}, name)
 }
 
 // objectLiteral evaluates { name: value, shorthand, ...spread }. A computed

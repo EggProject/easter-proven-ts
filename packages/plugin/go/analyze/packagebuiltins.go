@@ -227,7 +227,7 @@ func takesOnlyFunctions(pattern *shimast.Node) bool {
 	}
 
 	others := slices.Concat(namesOfWays(), writersByCall(), globalObjects(), provenBuiltIns(),
-		[]string{"", prototypeMember, "__lookupGetter__", "__lookupSetter__"})
+		[]string{"", prototypeMember, getterFinder, setterFinder})
 
 	return !slices.ContainsFunc(pattern.Elements(), func(element *shimast.Node) bool {
 		return element.AsBindingElement().DotDotDotToken != nil || element.Name().Kind != shimast.KindIdentifier ||

@@ -20,18 +20,28 @@ func chainedPrograms() []growingProgram {
 		{
 			name: "functions in a circle that write a variable each", steps: settings.GrowthStepsOfCostlyPrograms,
 			start: "interface Cell { value: number }\nconst cell0: Cell = { value: 0 };\n" +
-				"export function call0(depth: number): number { return depth > 0 ? last(depth - 1) : depth; }\n",
-			step: "const cell#: Cell = { value: 0 };\nexport function call#(depth: number): number {\n" +
+				"export function call0(depth: PositiveOrZeroInteger): number {\n" +
+				"  return depth > 0 ? last(depth - 1) : depth;\n}\n",
+			step: "const cell#: Cell = { value: 0 };\nexport function call#(depth: PositiveOrZeroInteger): number {\n" +
 				"  cell#.value = depth;\n  if (depth > 0) { return call#-(depth - 1); }\n  return depth;\n}\n",
-			end: "function last(depth: number): number { return call#(depth); }\n",
+			end: "function last(depth: PositiveOrZeroInteger): number { return call#(depth); }\n",
 		},
 		{
 			name: "functions in a circle that store their argument", steps: settings.GrowthStepsOfCostlyPrograms,
 			start: "interface Box { value: number }\nconst store: Box[] = [];\n" +
-				"export function call0(box: Box, depth: number): void { if (depth > 0) { last(box, depth - 1); } }\n",
-			step: "export function call#(box: Box, depth: number): void {\n" +
+				"export function call0(box: Box, depth: PositiveOrZeroInteger): void {\n" +
+				"  if (depth > 0) { last(box, depth - 1); }\n}\n",
+			step: "export function call#(box: Box, depth: PositiveOrZeroInteger): void {\n" +
 				"  if (depth > 0) { call#-(box, depth - 1); return; }\n  store.push(box);\n}\n",
-			end: "function last(box: Box, depth: number): void { call#(box, depth); }\n",
+			end: "function last(box: Box, depth: PositiveOrZeroInteger): void { call#(box, depth); }\n",
+		},
+		{
+			name: "walks through a tree that hand on a list", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "interface Tree { readonly children: readonly Tree[] }\n",
+			step: "function call#(tree: Tree, seen: Tree[]): void {\n  seen.push({ children: [] });\n" +
+				"  for (const child of tree.children) { call#(child, seen); }\n}\n" +
+				"export function run#(tree: Tree): void { const seen: Tree[] = []; call#(tree, seen); }\n",
+			end: "",
 		},
 		{
 			name: "functions that lend an object to the one before", steps: settings.GrowthStepsOfUsualPrograms,
@@ -54,6 +64,28 @@ func chainedPrograms() []growingProgram {
 			start: "interface Cell { value: number }\nexport function call0(depth: number): number { return depth; }\n",
 			step: "const cell#: Cell = { value: 0 };\nexport function call#(depth: number): number {\n" +
 				"  cell#.value = depth;\n  return call#-(depth);\n}\n",
+			end: "",
+		},
+	}
+}
+
+// pagePrograms have many functions that change a page and many listeners.
+func pagePrograms() []growingProgram {
+	return []growingProgram{
+		{
+			name: "listeners that raise the next event", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "const target = new EventTarget();\nexport function call0(): void { console.log(0); }\n",
+			step: "target.addEventListener(\"event#\", (): void => { call#-(); });\nexport function call#(): void {\n" +
+				"  const item = document.createElement(\"li\");\n  item.textContent = \"text\";\n" +
+				"  document.body.append(item);\n" +
+				"  target.dispatchEvent(new Event(\"event#\"));\n}\n",
+			end: "",
+		},
+		{
+			name: "clicks on elements with listeners", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "export function call0(): void { console.log(0); }\n",
+			step: "const link# = document.createElement(\"a\");\nlink#.onclick = (): void => { call#-(); };\n" +
+				"export function call#(): void { document.body.append(link#); link#.click(); }\n",
 			end: "",
 		},
 	}
@@ -194,6 +226,104 @@ func repeatingPrograms() []growingProgram {
 	}
 }
 
+// endingPrograms have many loops and recursions, whose end is proven.
+func endingPrograms() []growingProgram {
+	return []growingProgram{
+		{
+			name:  "walks of an object of a class behind the namespace of its module",
+			steps: settings.GrowthStepsOfCheapestPrograms,
+			start: "import * as shop from \"./main\";\n" +
+				"export class Item { readonly next: Item | undefined; " +
+				"constructor(next: Item | undefined) { this.next = next; } }\n" +
+				"export function depth(item: Item): number { " +
+				"return item.next === undefined ? 1 : depth(item.next); }\n",
+			step: "export function run#(): number { return shop.depth(new shop.Item(undefined)); }\n",
+			end:  "",
+		},
+		{
+			name: "functions with a loop with a counter", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "",
+			step: "export function run#(limit: PositiveInteger, act: (value: number) => void): void {\n" +
+				"  for (let index# = 0; index# < limit; index# += 1) { act(index#); }\n}\n",
+			end: "",
+		},
+		{
+			name: "functions with a loop over a list", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "",
+			step: "export function sum#(values: readonly number[]): number {\n" +
+				"  let sum: number = 0;\n  for (const value of values) { sum += value; }\n  return sum;\n}\n",
+			end: "",
+		},
+		{
+			name: "functions that grow a list and walk along it", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "",
+			step: "export function copy#(values: readonly number[]): number[] {\n" +
+				"  const copied: number[] = [];\n  for (const value of values) { copied.push(value); }\n" +
+				"  for (const value of copied) { values.indexOf(value); }\n  return copied;\n}\n",
+			end: "",
+		},
+		{
+			name: "recursions along a tree", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "",
+			step: "interface Tree# { readonly parts: readonly Tree#[] }\n" +
+				"export function count#(tree: Tree#): number {\n  let sum: number = 1;\n" +
+				"  for (const part of tree.parts) { sum += count#(part); }\n  return sum;\n}\n",
+			end: "",
+		},
+		{
+			name: "recursions that count down", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "",
+			step: "export function fall#(depth: PositiveOrZeroInteger): number {\n" +
+				"  return depth > 0 ? fall#(depth - 1) : 0;\n}\n",
+			end: "",
+		},
+		{
+			name: "callbacks that run each other", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "const run0 = (): number => 1;\n",
+			step:  "const run# = (): number => run#-();\nexport const held# = { run: run# };\n", end: "",
+		},
+	}
+}
+
+// loopPrograms have many loops whose end the call graph or the loops around them prove.
+func loopPrograms() []growingProgram {
+	return []growingProgram{
+		{
+			name: "functions with a loop in a loop", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "",
+			step: "export function read#(text: string): number {\n  let position = 0;\n  let count = 0;\n" +
+				"  while (position < text.length) {\n" +
+				"    while (position < text.length && text.charAt(position) === \" \") { position += 1; }\n" +
+				"    position += 1;\n    count += 1;\n  }\n  return count;\n}\n",
+			end: "",
+		},
+		{
+			name: "loops that call a method of a class", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "",
+			step: "class Store# {\n  private readonly kept: number[] = [];\n" +
+				"  add(value: number): void { this.kept.push(value); }\n}\n" +
+				"export function fill#(values: readonly number[]): Store# {\n  const store = new Store#();\n" +
+				"  for (const value of values) { store.add(value); }\n  return store;\n}\n",
+			end: "",
+		},
+		{
+			name: "loops that take from a list", steps: settings.GrowthStepsOfUsualPrograms,
+			start: "",
+			step: "export function drain#(count: number): number {\n  const waiting: number[] = [count, 2, 3];\n" +
+				"  let sum = 0;\n  while (waiting.length > 0) { sum += waiting.pop() ?? 0; }\n  return sum;\n}\n",
+			end: "",
+		},
+		{
+			name: "functions that put an element of a list into a set", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: "interface Tree { readonly children: readonly Tree[] }\n",
+			step: "export function put#(root: Tree): number {\n  const open: Tree[] = [root];\n" +
+				"  const seen = new Set<Tree>();\n  const tree = open.pop();\n" +
+				"  if (tree !== undefined) { seen.add(tree); }\n  return seen.size;\n}\n",
+			end: "",
+		},
+	}
+}
+
 // writingPrograms have a step that writes an object or a variable, and one that reads it later.
 func writingPrograms() []growingProgram {
 	const (
@@ -285,8 +415,8 @@ func steppingPrograms() []growingProgram {
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestAProgramTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
 	programs := slices.Concat(
-		repeatingPrograms(), writingPrograms(), chainedPrograms(), namesakePrograms(), lendingPrograms(),
-		steppingPrograms(),
+		repeatingPrograms(), writingPrograms(), chainedPrograms(), pagePrograms(), namesakePrograms(),
+		lendingPrograms(), endingPrograms(), loopPrograms(), graphPrograms(), coupledPrograms(), steppingPrograms(),
 	)
 	allocated(test, programs[settings.FirstElement].text(firstStep))
 

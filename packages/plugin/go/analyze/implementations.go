@@ -166,6 +166,12 @@ type memberIndex struct {
 	concealedFor map[concealedRun]bool
 	// concealedIn remembers which types can have a concealed function by a copy (canGetConcealed).
 	concealedIn map[*shimchecker.Type]bool
+	// replacedGlobals remembers which names of the global object can hold a function of the project
+	// (replacesGlobal), fillsGlobal says whether a copy can bring a concealed one there, and
+	// copiesIntoGlobal whether one can bring any other there.
+	replacedGlobals  map[string]bool
+	fillsGlobal      func() bool
+	copiesIntoGlobal func() bool
 	// kinds are the same functions by what runs them.
 	kinds map[memberKind][]memberFunction
 	// reached are the transfers that can bring a concealed function into another object, and
@@ -253,6 +259,8 @@ type memberIndex struct {
 	// untyped those that values of the type any get where they stand.
 	promised []*shimchecker.Type
 	untyped  func() []*shimchecker.Type
+	// parseReplaced says that JSON.parse can be a function of the project.
+	parseReplaced func() bool
 	// retyped are the assertions that TypeScript would not accept as they are. fitted
 	// remembers what the comparisons of a type need (acceptedtypes.go), and underType and
 	// untypedAs the answers of isSeenAs and isUntyped.
@@ -471,9 +479,18 @@ func (analyzer *Analyzer) effectsOfMember(
 		analyzer.includeOthers(result, behind.inHolder, receiver)
 		analyzer.includeForeign(result, foreign)
 		analyzer.includeLibraryStore(result, key.name, receiver)
+		analyzer.namePlacesOf(result, declaration)
 
 		return result
 	})
+}
+
+// namePlacesOf lets the effects of a call name the places of the member that TypeScript resolves,
+// where another one does the same.
+func (analyzer *Analyzer) namePlacesOf(result *functionEffects, declaration *shimast.Node) {
+	if declaration != nil {
+		result.namesPlacesOf(analyzer.effectsOf(declaration))
+	}
 }
 
 func (analyzer *Analyzer) includeOthers(
@@ -786,15 +803,20 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		transfers: nil, reached: sync.OnceValue(analyzer.collectReached),
 		fillsLibrary: sync.OnceValue(analyzer.fillsLibrary),
 		concealed:    nil, taking: map[*shimast.Node]bool{}, concealedFor: map[concealedRun]bool{},
-		concealedIn: map[*shimchecker.Type]bool{},
-		owners:      map[string][]*shimast.Node{},
-		complete:    false, copies: false, retargets: false, rebasings: nil, rebased: map[*shimast.Node]bool{},
+		concealedIn: map[*shimchecker.Type]bool{}, replacedGlobals: map[string]bool{},
+		fillsGlobal:      sync.OnceValue(analyzer.fillsGlobal),
+		copiesIntoGlobal: sync.OnceValue(analyzer.copiesIntoGlobal),
+		owners:           map[string][]*shimast.Node{},
+		complete:         false, copies: false, retargets: false, rebasings: nil, rebased: map[*shimast.Node]bool{},
 		writtenInto: map[string][]memberFunction{},
 		callsHidden: sync.OnceValue(analyzer.hidesFunctions),
 		foreign:     sync.OnceValue(analyzer.collectForeign), behindClass: map[foreignKey][]memberFunction{},
 		claimed: map[*shimast.Symbol][]*shimast.Node{},
 		unseen:  map[string][]*shimchecker.Type{}, fromAny: sync.OnceValue(analyzer.collectFromAny),
 		promised: nil, untyped: sync.OnceValue(analyzer.collectUntyped),
+		parseReplaced: sync.OnceValue(func() bool {
+			return analyzer.isParseReplaced(analyzer.memberIndex().reachesLibrary)
+		}),
 		retyped: nil, fitted: map[*shimchecker.Type]*fittedType{},
 		underType: map[typePair]bool{}, untypedAs: map[*shimchecker.Type]bool{},
 		fromLibrary: analyzer.fromLibrary,
@@ -1360,7 +1382,7 @@ func (analyzer *Analyzer) standardSymbol(key *shimast.Node) string {
 	if symbol == nil || symbol.ValueDeclaration() == nil || symbol.ValueDeclaration().Parent == nil ||
 		analyzer.isProjectFile(sourceFileOf(symbol.ValueDeclaration())) ||
 		symbol.ValueDeclaration().Parent.Name() == nil ||
-		symbol.ValueDeclaration().Parent.Name().Text() != "SymbolConstructor" {
+		symbol.ValueDeclaration().Parent.Name().Text() != symbolConstructorName {
 		return ""
 	}
 
@@ -1434,7 +1456,7 @@ func (analyzer *Analyzer) functionValue(node *shimast.Node) *shimast.Node {
 // declaration, or a constant that a function is written into.
 func (analyzer *Analyzer) functionOfSymbol(symbol *shimast.Symbol) *shimast.Node {
 	symbol = analyzer.withoutAlias(symbol)
-	if symbol == nil || symbol.ValueDeclaration() == nil {
+	if symbol == nil || symbol.ValueDeclaration() == nil || analyzer.isRewritten(symbol) {
 		return nil
 	}
 
@@ -1444,7 +1466,8 @@ func (analyzer *Analyzer) functionOfSymbol(symbol *shimast.Symbol) *shimast.Node
 	case shimast.KindVariableDeclaration:
 		return analyzer.functionInConstant(symbol.ValueDeclaration())
 	case shimast.KindFunctionExpression:
-		// Its own name, which nothing can assign.
+		// Inside of a function expression its own name cannot be assigned
+		// (https://tc39.es/ecma262/#sec-runtime-semantics-instantiateordinaryfunctionexpression).
 		return symbol.ValueDeclaration()
 	default:
 		return nil

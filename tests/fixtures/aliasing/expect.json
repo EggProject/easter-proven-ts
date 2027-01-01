@@ -3,53 +3,10 @@
     "exit": 2,
     "diagnostics": [
       {
-        "code": "CP100",
-        "contains": [
-          "Contract violated: parameter item.price of readonlyFieldThroughAlias when it returns"
-        ],
-        "file": "src/main.ts",
-        "line": 15
-      },
-      {
-        "code": "CP100",
-        "contains": ["Contract violated: return value of readonlyFieldThroughAlias"],
-        "file": "src/main.ts",
-        "line": 15
-      },
-      {
-        "code": "CP100",
-        "contains": [
-          "Contract violated: parameter item.price of mutableFieldThroughAlias when it returns"
-        ],
-        "file": "src/main.ts",
-        "line": 21
-      },
-      {
-        "code": "CP100",
-        "contains": ["Contract violated: return value of mutableFieldThroughAlias"],
-        "file": "src/main.ts",
-        "line": 21
-      },
-      {
         "code": "CP200",
         "file": "src/main.ts",
         "line": 27,
         "contains": ["parameter prices[] of elementsThroughAlias when it returns"]
-      },
-      {
-        "code": "CP100",
-        "contains": ["Contract violated: return value of elementsThroughAlias"],
-        "file": "src/main.ts",
-        "line": 27
-      },
-      {
-        "code": "CP100",
-        "file": "src/main.ts",
-        "line": 36,
-        "contains": [
-          "return value of passedWhereItCanChange",
-          "item.price after breakPrice(...) = "
-        ]
       },
       {
         "code": "CP100",
@@ -59,37 +16,12 @@
       },
       {
         "code": "CP100",
+        "file": "src/main.ts",
+        "line": 36,
         "contains": [
-          "Contract violated: parameter item.price of writtenThroughCast when it returns"
-        ],
-        "file": "src/main.ts",
-        "line": 41
-      },
-      {
-        "code": "CP100",
-        "contains": ["Contract violated: return value of writtenThroughCast"],
-        "file": "src/main.ts",
-        "line": 41
-      },
-      {
-        "code": "CP100",
-        "contains": [
-          "Contract violated: parameter cart.first.price of innerObjectThroughAlias when it returns"
-        ],
-        "file": "src/main.ts",
-        "line": 47
-      },
-      {
-        "code": "CP100",
-        "contains": ["Contract violated: return value of innerObjectThroughAlias"],
-        "file": "src/main.ts",
-        "line": 47
-      },
-      {
-        "code": "CP100",
-        "contains": ["Contract violated: return value of literalThroughAlias"],
-        "file": "src/main.ts",
-        "line": 54
+          "return value of passedWhereItCanChange",
+          "item.price after breakPrice(...) = "
+        ]
       },
       {
         "code": "CP100",
@@ -130,6 +62,74 @@
         "file": "src/main.ts",
         "line": 53,
         "contains": ["Contract violated: value assigned to plain.price in literalThroughAlias"]
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: parameter item.price of readonlyFieldThroughAlias when it returns"
+        ],
+        "file": "src/main.ts",
+        "line": 15
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of readonlyFieldThroughAlias"],
+        "file": "src/main.ts",
+        "line": 15
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: parameter item.price of mutableFieldThroughAlias when it returns"
+        ],
+        "file": "src/main.ts",
+        "line": 21
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of mutableFieldThroughAlias"],
+        "file": "src/main.ts",
+        "line": 21
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of elementsThroughAlias"],
+        "file": "src/main.ts",
+        "line": 27
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: parameter item.price of writtenThroughCast when it returns"
+        ],
+        "file": "src/main.ts",
+        "line": 41
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of writtenThroughCast"],
+        "file": "src/main.ts",
+        "line": 41
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: parameter cart.first.price of innerObjectThroughAlias when it returns"
+        ],
+        "file": "src/main.ts",
+        "line": 47
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of innerObjectThroughAlias"],
+        "file": "src/main.ts",
+        "line": 47
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of literalThroughAlias"],
+        "file": "src/main.ts",
+        "line": 54
       }
     ]
   }

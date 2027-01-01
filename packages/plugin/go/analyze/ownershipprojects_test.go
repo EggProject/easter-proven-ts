@@ -10,7 +10,7 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
-// projectMessages are the diagnostics of a virtual project.
+// projectMessages are the messages of the errors of a virtual project.
 func projectMessages(test *testing.T, modules []moduleFile) []string {
 	test.Helper()
 
@@ -20,7 +20,9 @@ func projectMessages(test *testing.T, modules []moduleFile) []string {
 	messages := make([]string, settings.EmptyLength, len(diagnostics))
 
 	for _, reported := range diagnostics {
-		messages = append(messages, reported.Message)
+		if reported.IsError() {
+			messages = append(messages, reported.Message)
+		}
 	}
 
 	return messages
@@ -73,6 +75,7 @@ func TestEffectsDoNotDependOnTheOrderOfFiles(test *testing.T) {
 		test,
 		baseline,
 		"[CP200] Contract not proven for return value of give",
+		"[CP200] End not proven for the recursion",
 		"[CP401] own is used after it was moved into parameter item of first at src/main.ts:6, "+
 			"which stores it at src/shared.ts:5",
 		"[CP403] item is returned: item is declared outside this function",
@@ -110,8 +113,14 @@ func TestEffectsDoNotDependOnTheOrderOfDeclarations(test *testing.T) {
 		ordered := append(slices.Clone(declarations[offset:]), declarations[:offset]...)
 
 		for _, source := range [][]string{ordered, reversedLines(ordered)} {
-			expectMessages(test, analyzeSource(test, ownershipTypes+strings.Join(source, "\n")),
-				"[CP401] own is used after it was moved into parameter item of first at src/main.ts:")
+			// The numbers can be Infinity, and the message names the function that stands first.
+			messages := analyzeSource(test, ownershipTypes+strings.Join(source, "\n"))
+			slices.Sort(messages)
+			expectMessages(
+				test, messages,
+				"[CP200] End not proven for the recursion ",
+				"[CP401] own is used after it was moved into parameter item of first at src/main.ts:",
+			)
 		}
 	}
 }

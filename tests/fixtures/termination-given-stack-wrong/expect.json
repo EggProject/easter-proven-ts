@@ -1,0 +1,121 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/given-twice-parent.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion count -> count."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/left-then-count.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion count -> count."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-changed.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/of-tree-parent.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/other-field-recursion.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion count -> count."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/other-field-recursion.ts",
+        "line": 4,
+        "contains": ["Contract not proven for argument all of f in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pop-self.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/alone-behind-block.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/alone-behind-finally.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/alone-behind-inner.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/alone-behind-inner.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the do...while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/alone-behind-try.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/alone-callback.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/alone-loop.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/alone-loop.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/alone-no-test.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/alone-not-asked.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/alone-null.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/alone-other-branch.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      }
+    ]
+  }
+}

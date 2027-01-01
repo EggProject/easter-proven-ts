@@ -78,8 +78,8 @@ func (found *wholeSums) read(current Term, where place) {
 
 	parts := listParts(current.Text)
 	if where == insideOfARounding && isSum(parts) {
-		found.add(current, termWith(parts[leftOperand], Float, current.uses),
-			termWith(parts[rightOperand], Float, current.uses))
+		found.add(current, termWith(parts[leftOfOperation], Float, current.uses),
+			termWith(parts[rightOfOperation], Float, current.uses))
 	}
 
 	if slices.Contains(parts, roundingHead) {

@@ -29,7 +29,7 @@ export class Item { price: PositiveOrZeroNumber = 1; raise(): void { this.price 
 // a class belong to it, and that this in the class still has the type of the class.
 func TestClassWithAnInterfaceOfAnotherFile(test *testing.T) {
 	test.Parallel()
-	expectMessages(test, analyzeProject(test, temporaryProject{
+	expectMessages(test, analyzePackages(test, temporaryProject{
 		files: map[string]string{pricedModule: pricedClasses, mainFile: `
 import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 import type { Item, Plain } from "./item";
@@ -65,7 +65,7 @@ export function count(): number { const list = [list]; const other = [list]; ret
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			messages := analyzeProject(test, temporaryProject{
+			messages := analyzePackages(test, temporaryProject{
 				files: map[string]string{mainModule: source}, links: nil, options: nil, roots: nil, exclude: nil,
 			})
 			if len(messages) == settings.EmptyLength {

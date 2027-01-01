@@ -1,0 +1,22 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/the-program-replaces-indexof-with-assign.ts",
+        "line": 2,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for Object.assign(...) in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-program-replaces-indexof-with-assign.ts",
+        "line": 10,
+        "contains": ["end of the while loop in f.", "runForever of @easter-proven-ts/types"]
+      }
+    ]
+  }
+}

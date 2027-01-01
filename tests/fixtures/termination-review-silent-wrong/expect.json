@@ -1,0 +1,183 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/class-that-gives-another-object.ts",
+        "line": 12,
+        "contains": [
+          "Contract not proven for end of the for loop in walk.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/code-without-a-call.ts",
+        "line": 67,
+        "contains": [
+          "names is passed to byPattern, which runs code that can change names, and parameter from of byPattern has a readonly field: names is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/code-without-a-call.ts",
+        "line": 68,
+        "contains": [
+          "names is passed to byParameter, which runs code that can change names, and parameter from of byParameter has a readonly field: names is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/code-without-a-call.ts",
+        "line": 69,
+        "contains": [
+          "names is passed to byAssignment, which runs code that can change names, and parameter from of byAssignment has a readonly field: names is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/code-without-a-call.ts",
+        "line": 70,
+        "contains": [
+          "names is passed to bySpread, which runs code that can change names, and parameter from of bySpread has a readonly field: names is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/code-without-a-call.ts",
+        "line": 71,
+        "contains": [
+          "names is passed to byRest, which runs code that can change names, and parameter from of byRest has a readonly field: names is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/code-without-a-call.ts",
+        "line": 72,
+        "contains": [
+          "names is passed to byText, which runs code that can change names, and parameter from of byText has a readonly field: names is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/code-without-a-call.ts",
+        "line": 73,
+        "contains": [
+          "names is passed to byIterator, which runs code that can change names, and parameter from of byIterator has a readonly field: names is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/code-without-a-call.ts",
+        "line": 74,
+        "contains": [
+          "names is passed to byDisposal, which runs code that can change names, and parameter from of byDisposal has a readonly field: names is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/place-of-the-resolved-member.ts",
+        "line": 14,
+        "contains": [
+          "list is used after it was moved into parameter value of keeper.store at src/place-of-the-resolved-member.ts:13, which stores it at src/place-of-the-resolved-member.ts:5."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/place-of-the-resolved-member.ts",
+        "line": 19,
+        "contains": [
+          "list is used after it was moved into the setter keeper.last at src/place-of-the-resolved-member.ts:18, which stores it at src/place-of-the-resolved-member.ts:8."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/promise-in-front-of-the-rounds.ts",
+        "line": 12,
+        "contains": [
+          "Wait not proven: a round of runForever in resolvedBefore may let no other code run.",
+          "once waits only for the microtasks that are left, so between two rounds no timer and no request gets its turn"
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/promise-in-front-of-the-rounds.ts",
+        "line": 12,
+        "contains": ["Not proven that (anonymous function) goes on after this round."],
+        "severity": "warning"
+      },
+      {
+        "code": "CP200",
+        "file": "src/promise-in-front-of-the-rounds.ts",
+        "line": 15,
+        "contains": [
+          "Wait not proven: a round of runForever in timerBefore may let no other code run.",
+          "await ofModule waits only for the microtasks that are left, so between two rounds no timer and no request gets its turn"
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/promise-in-front-of-the-rounds.ts",
+        "line": 16,
+        "contains": ["Not proven that (anonymous function) goes on after this await."],
+        "severity": "warning"
+      },
+      {
+        "code": "CP200",
+        "file": "src/promise-in-front-of-the-rounds.ts",
+        "line": 20,
+        "contains": [
+          "Wait not proven: a round of runForever in ofTheCaller may let no other code run.",
+          "await ready waits only for the microtasks that are left, so between two rounds no timer and no request gets its turn"
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/promise-in-front-of-the-rounds.ts",
+        "line": 21,
+        "contains": ["Not proven that (anonymous function) goes on after this await."],
+        "severity": "warning"
+      },
+      {
+        "code": "CP201",
+        "file": "src/promise-in-front-of-the-rounds.ts",
+        "line": 25,
+        "contains": ["Not proven that waitForModule goes on after this await."],
+        "severity": "warning"
+      },
+      {
+        "code": "CP200",
+        "file": "src/promise-in-front-of-the-rounds.ts",
+        "line": 28,
+        "contains": [
+          "Wait not proven: a round of runForever in behindAFunction may let no other code run.",
+          "await Promise.all([waitForModule(), 1]) waits only for the microtasks that are left, so between two rounds no timer and no request gets its turn"
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/promise-in-front-of-the-rounds.ts",
+        "line": 29,
+        "contains": ["Not proven that (anonymous function) goes on after this await."],
+        "severity": "warning"
+      },
+      {
+        "code": "CP200",
+        "file": "src/promise-in-front-of-the-rounds.ts",
+        "line": 33,
+        "contains": [
+          "Wait not proven: a round of runForever in resolvedInTheRound may let no other code run.",
+          "await once waits only for the microtasks that are left, so between two rounds no timer and no request gets its turn"
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/promise-in-front-of-the-rounds.ts",
+        "line": 35,
+        "contains": ["Not proven that (anonymous function) goes on after this await."],
+        "severity": "warning"
+      }
+    ]
+  }
+}

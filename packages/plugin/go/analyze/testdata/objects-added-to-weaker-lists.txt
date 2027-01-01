@@ -180,6 +180,8 @@ export function t(): void { new Function("Math.max = () => -1")(); }
 export function f(item: Good): void { const all: Item[] = []; all.push(item); all[0]!.price = -1; }
 
 === ok with text string
+end not proven: for new Function("Math.max
+end not proven: for new Function("Math.max
 export function t(): void { new Function("Math.max = () => -1")(); }
 export function f(item: Good): string { return String(item.price) + JSON.stringify(item); }
 

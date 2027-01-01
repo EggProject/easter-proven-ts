@@ -23,7 +23,7 @@ const (
 func TestUndecidedResultOfAPackageIsReportedAtTheCall(test *testing.T) {
 	test.Parallel()
 
-	messages := analyzeProject(test, packageOfPrices(declaredClamp, storedPrice, comparedPrice))
+	messages := analyzePackages(test, packageOfPrices(declaredClamp, storedPrice, comparedPrice))
 	expectMessages(test, messages, notProvenResult+"pricing gives what its types declare")
 
 	for _, part := range []string{
@@ -186,7 +186,7 @@ func TestResultsThatNothingProvesAreReported(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			expectPart(test, analyzeProject(test, packageOfPrices(one.types, one.script, one.main)),
+			expectPart(test, analyzePackages(test, packageOfPrices(one.types, one.script, one.main)),
 				notProvenResult+"pricing")
 		})
 	}
@@ -284,7 +284,7 @@ func TestResultsWithSeveralSignaturesAndLiteralsAreProven(test *testing.T) {
 			test.Parallel()
 
 			project := packageOfPrices(one.used.types, one.used.script, one.used.main)
-			expectMessages(test, analyzeProject(test, project), one.want...)
+			expectMessages(test, analyzePackages(test, project), one.want...)
 		})
 	}
 }
@@ -326,7 +326,7 @@ func TestResultsThatNobodyBelievesPass(test *testing.T) {
 
 			project := packageOfPrices(
 				declaredClamp, "export function priceOf(amount) { "+undecided+" }\n", importOfPrice+one.main)
-			expectMessages(test, analyzeProject(test, project), one.want...)
+			expectMessages(test, analyzePackages(test, project), one.want...)
 		})
 	}
 }
@@ -336,7 +336,7 @@ func TestResultsThatNobodyBelievesPass(test *testing.T) {
 func TestPromiseAboutAnArgumentHasItsOwnSuggestion(test *testing.T) {
 	test.Parallel()
 
-	expectPart(test, analyzeProject(test, packageOfPrices(
+	expectPart(test, analyzePackages(test, packageOfPrices(
 		"export declare function priceOf(amount: unknown): amount is number;\n",
 		"export function priceOf(amount) { return true; }\n",
 		importOfPrice+"export function used(amount: unknown): number {\n  return priceOf(amount) ? amount : 0;\n}\n",
@@ -375,7 +375,7 @@ func TestOwnFunctionUnderATypeOfAPackage(test *testing.T) {
 			test.Parallel()
 
 			project := packageOfPrices(types, "export {};\n", start+one.main)
-			expectMessages(test, analyzeProject(test, project), one.want...)
+			expectMessages(test, analyzePackages(test, project), one.want...)
 		})
 	}
 }
@@ -430,9 +430,9 @@ func TestFunctionsOfNodeAreThePlatform(test *testing.T) {
 		"import { basename } from \"node:path\";\n"+
 			"export function used(name: string): string { return basename(name); }\n")
 	project.options = map[string]any{typesOption: []string{"node"}}
-	expectMessages(test, analyzeProject(test, withFiles(project, map[string]string{
+	expectValuesAndEnds(test, analyzePackages(test, withFiles(project, map[string]string{
 		"node_modules/@types/node/package.json": `{ "name": "@types/node", "types": "./index.d.ts" }`,
 		"node_modules/@types/node/index.d.ts": "declare module \"node:path\" {\n" +
 			"  export function basename(name: string): string;\n}\n",
-	})))
+	})), nil, []string{"End not proven for basename(name) in used"})
 }

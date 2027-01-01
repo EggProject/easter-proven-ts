@@ -1,0 +1,49 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": [
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/an-async-arrow-function.ts",
+        "line": 3,
+        "contains": ["Not proven that load goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/an-async-arrow-function.ts",
+        "line": 11,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/promises-over-an-index.ts",
+        "line": 3,
+        "contains": ["Not proven that load goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/promises-over-an-index.ts",
+        "line": 11,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/promises.ts",
+        "line": 3,
+        "contains": ["Not proven that load goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/promises.ts",
+        "line": 11,
+        "contains": ["Not proven that f goes on after this await."]
+      }
+    ]
+  }
+}

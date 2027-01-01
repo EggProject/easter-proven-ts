@@ -164,7 +164,7 @@ func (kept *keptPrototype) staysInDeclaration(declaration *shimast.Node) bool {
 		return kept.mayLeave || takesOnlyFunctions(pattern)
 	}
 
-	return (kept.mayLeave || !isExportedVariable(declaration)) && kept.staysInVariable(declaration.Name())
+	return (kept.mayLeave || !hasExportModifier(declaration)) && kept.staysInVariable(declaration.Name())
 }
 
 // staysInCall reports whether a call is not one of the value, and gets it only when it may

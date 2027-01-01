@@ -1,0 +1,1 @@
+export class Basket { readonly #items: number[] = [1]; public size(): number { return this.#items.length; } public async addFrom(other: Basket): Promise<void> { for (const value of other.#items) { this.#items.push(value); await Promise.resolve(); } } }

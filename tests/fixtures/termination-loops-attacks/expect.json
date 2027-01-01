@@ -1,0 +1,525 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/conversions.ts",
+        "line": 11,
+        "contains": [
+          "end of the for loop in conversionPushes",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/conversions.ts",
+        "line": 11,
+        "contains": [
+          "values is used after it was captured by the function at src/conversions.ts:6, which can run after conversionPushes returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conversions.ts",
+        "line": 19,
+        "contains": [
+          "end of the for loop in comparisonPushes",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conversions.ts",
+        "line": 30,
+        "contains": ["end of the for loop in assignWrites", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conversions.ts",
+        "line": 38,
+        "contains": [
+          "end of the for loop in patternWrites",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conversions.ts",
+        "line": 46,
+        "contains": ["end of the for loop in forOfWrites", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conversions.ts",
+        "line": 55,
+        "contains": [
+          "end of the for loop in lengthIsWritten",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conversions.ts",
+        "line": 63,
+        "contains": ["End not proven for the for...of over values.entries() in entriesOfGrowing"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conversions.ts",
+        "line": 79,
+        "contains": ["end of the for loop in ownLength", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counters.ts",
+        "line": 9,
+        "contains": [
+          "end of the while loop in counterIsReset",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counters.ts",
+        "line": 18,
+        "contains": [
+          "end of the while loop in innerSetsBack",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/counters.ts",
+        "line": 28,
+        "contains": [
+          "end of the for loop in stepIsZero",
+          "runForever of @easter-proven-ts/types",
+          "step = 0, index = 0 => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counters.ts",
+        "line": 34,
+        "contains": ["end of the for loop in runningLimit", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counters.ts",
+        "line": 42,
+        "contains": [
+          "end of the while loop in finallySetsBack",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counters.ts",
+        "line": 57,
+        "contains": ["end of the while loop in labelSkips", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counters.ts",
+        "line": 71,
+        "contains": [
+          "end of the while loop in threeInCircle",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counters.ts",
+        "line": 79,
+        "contains": ["end of the while loop in roundsDown", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counters.ts",
+        "line": 87,
+        "contains": ["end of the while loop in collatz", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counters.ts",
+        "line": 95,
+        "contains": [
+          "end of the while loop in negativeLength",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-growth.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over from in readBound",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/hidden-growth.ts",
+        "line": 15,
+        "contains": [
+          "list is used after it was moved into parameter argument 1 of list.push.bind at src/hidden-growth.ts:15, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-growth.ts",
+        "line": 22,
+        "contains": [
+          "End not proven for the for...of over from in boundConstant",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-growth.ts",
+        "line": 30,
+        "contains": ["end of the for loop in boundLocal", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/hidden-growth.ts",
+        "line": 30,
+        "contains": [
+          "list is used after it was moved into parameter argument 1 of list.push.bind at src/hidden-growth.ts:29, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/hidden-growth.ts",
+        "line": 36,
+        "contains": [
+          "boundList is used after it was moved into parameter argument 1 of boundList.push.bind at src/hidden-growth.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/hidden-growth.ts",
+        "line": 36,
+        "contains": [
+          "boundList is used after it was moved into parameter argument 1 of boundList.push.bind at src/hidden-growth.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/hidden-growth.ts",
+        "line": 36,
+        "contains": [
+          "boundList cannot be moved into parameter argument 1 of boundList.push.bind, which can store it, because its body is not visible: boundList is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-growth.ts",
+        "line": 37,
+        "contains": [
+          "End not proven for the for...of over from in boundElement.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-growth.ts",
+        "line": 43,
+        "contains": ["end of the for loop in platformType", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-growth.ts",
+        "line": 55,
+        "contains": [
+          "End not proven for the for...of over from in pickedPush",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-growth.ts",
+        "line": 71,
+        "contains": [
+          "End not proven for the for...of over from in ownMember",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/hidden-growth.ts",
+        "line": 85,
+        "contains": [
+          "boundList is used after it was moved into parameter argument 1 of boundList.push.bind at src/hidden-growth.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-growth.ts",
+        "line": 92,
+        "contains": ["end of the for loop in livePage", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-growth.ts",
+        "line": 98,
+        "contains": ["End not proven for [Symbol.split](): string[] { in module top level"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/hidden-growth.ts",
+        "line": 99,
+        "contains": [
+          "boundList is used after it was moved into parameter argument 1 of boundList.push.bind at src/hidden-growth.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-growth.ts",
+        "line": 105,
+        "contains": ["end of the for loop in splits", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/hidden-growth.ts",
+        "line": 105,
+        "contains": [
+          "boundList is used after it was moved into parameter argument 1 of boundList.push.bind at src/hidden-growth.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/parameters.ts",
+        "line": 14
+      },
+      {
+        "code": "CP200",
+        "file": "src/parameters.ts",
+        "line": 27,
+        "contains": ["End not proven for the for...of over shared in calledFunctionPushes"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parameters.ts",
+        "line": 53,
+        "contains": ["End not proven for the for...of over values in namesListAgain"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parameters.ts",
+        "line": 62,
+        "contains": ["End not proven for the for...of over values in pushesIntoGivenList"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parameters.ts",
+        "line": 88,
+        "contains": [
+          "End not proven for the for...of over this.#values in Counter.walk",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list-in-calls.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over from in copySpreads",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list-in-calls.ts",
+        "line": 18,
+        "contains": [
+          "End not proven for the for...of over from in copyElements",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/same-list-in-calls.ts",
+        "line": 26,
+        "contains": [
+          "both[0] and both[1] are passed to copyElements together, and parameter to of copyElements can change them"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list-in-calls.ts",
+        "line": 30,
+        "contains": [
+          "End not proven for the for...of over from in copySameElement",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list-in-calls.ts",
+        "line": 45,
+        "contains": [
+          "End not proven for the for...of over from in copyCallback",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list-in-calls.ts",
+        "line": 58,
+        "contains": [
+          "End not proven for the for...of over from in copyClosure",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list-in-calls.ts",
+        "line": 72,
+        "contains": [
+          "End not proven for the for...of over from in copyOptional",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/same-list-in-calls.ts",
+        "line": 79,
+        "contains": [
+          "list and list are passed to copyOptional together, and parameter to of copyOptional can change them"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list-in-calls.ts",
+        "line": 89,
+        "contains": [
+          "End not proven for the for...of over from in copyYielded",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/same-list-in-calls.ts",
+        "line": 97,
+        "contains": [
+          "first and second are passed to copyYielded together, and parameter to of copyYielded can change them"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list-in-calls.ts",
+        "line": 104,
+        "contains": [
+          "End not proven for the for...of over from in copyShared",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/same-list-in-calls.ts",
+        "line": 114,
+        "contains": [
+          "shared is passed to passesOn, which runs code that can change shared, and parameter values of passesOn has a readonly field: shared is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list-in-calls.ts",
+        "line": 124,
+        "contains": [
+          "End not proven for the for...of over from in Copier.copy",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/same-list-in-calls.ts",
+        "line": 133,
+        "contains": [
+          "list and list are passed to copier.copy together, and parameter to of copier.copy can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list.ts",
+        "line": 11,
+        "contains": ["End not proven for the for...of over baskets in neverList"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list.ts",
+        "line": 19,
+        "contains": ["End not proven for the for...of over baskets in unionAbove"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list.ts",
+        "line": 26,
+        "contains": [
+          "End not proven for the for...of over baskets in fills",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/same-list.ts",
+        "line": 33,
+        "contains": [
+          "list and list are passed to fills together, and parameter both of fills can change them"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list.ts",
+        "line": 38,
+        "contains": [
+          "End not proven for the for...of over values in calledByCall",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/same-list.ts",
+        "line": 45,
+        "contains": [
+          "list goes into parameter argument 3 of calledByCall.call, and parameter argument 2 of calledByCall.call at src/same-list.ts:45 holds it, too: the type of one of them allows a write that breaks a condition of the other"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list.ts",
+        "line": 57,
+        "contains": [
+          "End not proven for the for...of over values in byDefault",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list.ts",
+        "line": 82,
+        "contains": ["End not proven for the for...of over this.#parts in Replaced.addSame"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-list.ts",
+        "line": 97,
+        "contains": [
+          "End not proven for the for...of over names in shows",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/same-list.ts",
+        "line": 97,
+        "contains": [
+          "names is used after it was captured by the function at src/same-list.ts:92, which can run after shows returns"
+        ]
+      }
+    ]
+  }
+}

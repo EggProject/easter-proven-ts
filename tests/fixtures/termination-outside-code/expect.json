@@ -1,0 +1,520 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const all = new Set([1, 2]); module.countIn(all, { get count() { return 0; }, set count(value) { all.add(all.size + 1); } }); })()",
+      "throws": "ContractViolation",
+      "message": "[easter-proven-ts] the loop that reads from (src/rounds.ts:10) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const seen = []; const counter = { get count() { return 0; }, set count(value) { seen.push(value); } }; module.countIn(new Set([1, 2]), counter); return seen.join(); })()",
+      "returns": "1,2"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const all = new Set([1]); module.countIn(all, { get count() { return 0; }, set count(value) { all.delete(value); all.add(value); } }); })()",
+      "throws": "ContractViolation",
+      "message": "[easter-proven-ts] the loop that reads from (src/rounds.ts:10) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const all = [1, 2]; module.countInList(all, { get count() { return 0; }, set count(value) { all.push(1); } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/rounds.ts:16) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const seen = []; const counter = { get count() { return 0; }, set count(value) { seen.push(value); } }; module.countInList([1, 2], counter); return seen.join(); })()",
+      "returns": "1,2"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const all = [1, 2]; module.countEntries(all, { get count() { return 0; }, set count(value) { all.push(1); } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/rounds.ts:20) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const seen = []; const counter = { get count() { return 0; }, set count(value) { seen.push(value); } }; module.countEntries([1, 2], counter); return seen.join(); })()",
+      "returns": "0,1"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const all = [1, 2]; module.countPairs(all, { get count() { return 0; }, set count(value) { all.push(1); } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/rounds.ts:26) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const seen = []; const counter = { get count() { return 0; }, set count(value) { seen.push(value); } }; module.countPairs([1, 2], counter); return seen.join(); })()",
+      "returns": "1,1,2"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const all = [1, 2]; module.countItems({ items: all }, { get count() { return 0; }, set count(value) { all.push(1); } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads order.items (src/rounds.ts:40) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const seen = []; const counter = { get count() { return 0; }, set count(value) { seen.push(value); } }; module.countItems({ items: [1, 2] }, counter); return seen.join(); })()",
+      "returns": "1,2"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const all = [1, 2]; module.countOrNone(all, { get count() { return 0; }, set count(value) { all.push(1); } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from ?? [] (src/rounds.ts:49) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const seen = []; const counter = { get count() { return 0; }, set count(value) { seen.push(value); } }; module.countOrNone([1, 2], counter); return seen.join(); })()",
+      "returns": "1,2"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "module.countOrNone(undefined, { count: 0 }) === undefined",
+      "returns": true
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const items = []; const item = () => { let reads = 0; return { get price() { reads += 1; if (reads > 1) { items.push(item()); } return 1; } }; }; items.push(item()); return module.lastPrice(items); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads items (src/rounds.ts:58) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "module.lastPrice([{ price: 1 }, { price: 2 }])",
+      "returns": 2
+    },
+    {
+      "module": "rounds.js",
+      "expression": "module.countShared({ get count() { return 0; }, set count(value) { module.shared.push(value); } })",
+      "throws": "ContractViolation",
+      "message": "the loop that reads shared (src/rounds.ts:67) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { module.shared.length = 0; module.shared.push(3, 4); const seen = []; const counter = { get count() { return 0; }, set count(value) { seen.push(value); } }; module.countShared(counter); return seen.join(); })()",
+      "returns": "3,4"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const all = [1]; return module.sumWith(all, { valueOf() { all.push(1); return 1; } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/rounds.ts:76) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "module.sumWith([1, 2], 3)",
+      "returns": 5
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const all = [1]; all.filter = () => all; module.countPositive(all, { get count() { return 0; }, set count(value) { all.push(1); } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from.filter((item: number): boolean => item > 0) (src/rounds.ts:84) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "rounds.js",
+      "expression": "(() => { const seen = []; const counter = { get count() { return 0; }, set count(value) { seen.push(value); } }; module.countPositive([-1, 2], counter); return seen.join(); })()",
+      "returns": "2"
+    },
+    {
+      "module": "library.js",
+      "expression": "(() => { const all = new Map([[1, 1], [2, 2]]); module.lastCount(all, (() => { let reads = 0; return { get count() { reads += 1; if (reads > 1) { all.set(all.size + 1, 1); } return 0; } }; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/library.ts:13) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "library.js",
+      "expression": "module.lastCount(new Map([[1, 1], [2, 2]]), { count: 0 })",
+      "returns": 2
+    },
+    {
+      "module": "library.js",
+      "expression": "(() => { const items = []; const item = () => { let reads = 0; return { get price() { reads += 1; if (reads > 1) { items.push(item()); } return 1; } }; }; items.push(item()); return module.prices(items); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/library.ts:21) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "library.js",
+      "expression": "module.prices([{ price: 1 }, { price: 2 }]).join()",
+      "returns": "1,2"
+    },
+    {
+      "module": "library.js",
+      "expression": "(() => { const all = new Set([1, 2]); module.counts(all, (() => { let reads = 0; return { get count() { reads += 1; if (reads > 1) { all.add(all.size + 1); } return 0; } }; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/library.ts:27) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "library.js",
+      "expression": "module.counts(new Set([1, 2]), { count: 0 }).join()",
+      "returns": "1,2"
+    },
+    {
+      "module": "library.js",
+      "expression": "(() => { const all = new Set([1, 2]); module.lastPassed(all, (() => { let reads = 0; return { get count() { reads += 1; if (reads > 1) { all.add(all.size + 1); } return 0; } }; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/library.ts:34) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "library.js",
+      "expression": "module.lastPassed(new Set([1, 2]), { count: 0 })",
+      "returns": 2
+    },
+    {
+      "module": "library.js",
+      "expression": "(() => { const all = new Set([1, 2]); module.lastEach(all, (() => { let reads = 0; return { get count() { reads += 1; if (reads > 1) { all.add(all.size + 1); } return 0; } }; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/library.ts:38) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "library.js",
+      "expression": "module.lastEach(new Set([1, 2]), { count: 0 })",
+      "returns": 2
+    },
+    {
+      "module": "limits.js",
+      "expression": "(() => { const all = [1, 2]; module.countByIndex(all, { get count() { return 0; }, set count(value) { all.push(1); } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from.length (src/limits.ts:10) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "limits.js",
+      "expression": "(() => { const seen = []; const counter = { get count() { return 0; }, set count(value) { seen.push(value); } }; module.countByIndex([1, 2], counter); return seen.join(); })()",
+      "returns": "0,1"
+    },
+    {
+      "module": "limits.js",
+      "expression": "(() => { const all = [1]; return module.readByIndex(all, (() => { let reads = 0; return { get count() { reads += 1; if (reads > 1) { all.push(1); } return 0; } }; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from.length (src/limits.ts:17) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "limits.js",
+      "expression": "module.readByIndex([1, 2], { count: 7 })",
+      "returns": 7
+    },
+    {
+      "module": "limits.js",
+      "expression": "(() => { const all = [1, 2]; module.countAtLeastOnce(all, { get count() { return 0; }, set count(value) { all.push(1); } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from.length (src/limits.ts:31) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "limits.js",
+      "expression": "(() => { const seen = []; const counter = { get count() { return 0; }, set count(value) { seen.push(value); } }; module.countAtLeastOnce([1, 2], counter); return seen.join(); })()",
+      "returns": "0,1"
+    },
+    {
+      "module": "limits.js",
+      "expression": "(() => { let maximum = 2; module.countToMaximum({ get maximum() { return maximum; } }, { get count() { return 0; }, set count(value) { maximum += 1; } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads limits.maximum (src/limits.ts:38) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "limits.js",
+      "expression": "(() => { const seen = []; const counter = { get count() { return 0; }, set count(value) { seen.push(value); } }; module.countToMaximum({ maximum: 2 }, counter); return seen.join(); })()",
+      "returns": "0,1"
+    },
+    {
+      "module": "limits.js",
+      "expression": "(() => { let maximum = 5; const seen = []; module.countToMaximum({ get maximum() { return maximum; } }, { get count() { return 0; }, set count(value) { seen.push(value); maximum = 2; } }); return seen.join(); })()",
+      "returns": "0,1"
+    },
+    {
+      "module": "limits.js",
+      "expression": "(() => { const all = [1, 2]; module.countToEnd(all, { get count() { return 0; }, set count(value) { all.push(1); } }); return all.length; })()",
+      "returns": 4
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const all = [1, 2]; module.copy(all, all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/copies.ts:5) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const target = []; module.copy([1, 2], target); return [...target].join(); })()",
+      "returns": "1,2"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const all = [1, 2]; module.copyByIndex(all, all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values.length (src/copies.ts:11) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const target = []; module.copyByIndex([1, 2], target); return [...target].join(); })()",
+      "returns": "1,2"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const all = new Set([1, 2]); module.addNext(all, all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/copies.ts:17) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const target = new Set(); module.addNext(new Set([1, 2]), target); return [...target].join(); })()",
+      "returns": "2,3"
+    },
+    {
+      "module": "copies.js",
+      "expression": "module.copied([1, 2])",
+      "returns": 4
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const all = new Set([1, 2]); module.addNextFromGenerator(all, all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads all (src/copies.ts:30) was stopped"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const target = new Set(); module.addNextFromGenerator(new Set([1, 2]), target); return [...target].join(); })()",
+      "returns": "2,3"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const all = [1, 2]; module.copyByName(all, all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/copies.ts:45) was stopped"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const target = []; module.copyByName([1, 2], target); return target.join(); })()",
+      "returns": "1,2"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "module.countSpaces(\"a b c\")",
+      "returns": 2
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "module.countSpaces({ indexOf: () => 5 })",
+      "throws": "ContractViolation",
+      "message": "[easter-proven-ts] the loop that reads text (src/untrue-texts.ts:9) was stopped: the value is not what its type says, so the loop may never end"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "module.countSpacesInAFor(\"a b c\")",
+      "returns": 2
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "module.countSpacesInAFor({ indexOf: () => 5 })",
+      "throws": "ContractViolation",
+      "message": "[easter-proven-ts] the loop that reads text (src/untrue-texts.ts:18) was stopped: the value is not what its type says, so the loop may never end"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "module.countWords(\"one two\")",
+      "returns": 2
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { let size = 1; module.countWords({ toString() { size += 1; return \"a \".repeat(size); } }); })()",
+      "throws": "ContractViolation",
+      "message": "[easter-proven-ts] the loop that reads text (src/untrue-texts.ts:28) was stopped: the value is not what its type says, so the loop may never end"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.countLetters(\"ab\", { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "1,1"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const all = [\"a\"]; module.countLetters(all, { get count() { return 0; }, set count(value) { all.push(\"a\"); } }); })()",
+      "throws": "ContractViolation",
+      "message": "[easter-proven-ts] the loop that reads text (src/untrue-texts.ts:36) was stopped: the value is not what its type says, so the loop may never end"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.countMatches(\"ab cd\", { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "1,1"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const all = [\"a\"]; module.countMatches({ matchAll: () => all }, { get count() { return 0; }, set count(value) { all.push(\"a\"); } }); })()",
+      "throws": "ContractViolation",
+      "message": "[easter-proven-ts] the loop that reads text (src/untrue-texts.ts:43) was stopped: the value is not what its type says, so the loop may never end"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.countBytes(new Uint8Array([1, 2]), { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "1,2"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const all = [1]; module.countBytes(all, { get count() { return 0; }, set count(value) { all.push(1); } }); })()",
+      "throws": "ContractViolation",
+      "message": "[easter-proven-ts] the loop that reads bytes (src/untrue-texts.ts:50) was stopped: the value is not what its type says, so the loop may never end"
+    },
+    {
+      "module": "names-of-helpers.js",
+      "expression": "(() => { const seen = []; module.countTo({ maximum: 2 }, { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "0,1"
+    },
+    {
+      "module": "names-of-helpers.js",
+      "expression": "(() => { const limits = { maximum: 2 }; module.countTo(limits, { get count() { return 0; }, set count(value) { limits.maximum += 1; } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads limits.maximum (src/names-of-helpers.ts:9) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "names-of-helpers.js",
+      "expression": "module.countTo({ maximum: \"2\" }, { count: 0 })",
+      "throws": "ContractViolation",
+      "message": "violated at countTo parameter limits.maximum"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.countParts(\"ab\", { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "1,1"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.countParts([\"a\", \"b\"], { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "1,1"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const all = [\"a\"]; module.countParts(all, { get count() { return 0; }, set count(value) { all.push(\"a\"); } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads value (src/untrue-texts.ts:59) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.countLettersOrNothing(undefined, { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": ""
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.countLettersOrNothing(\"ab\", { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "1,1"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.placesOf(\"aba\", { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "0,2"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const all = new Set([{ index: 1 }]); module.placesOf({ matchAll: () => all }, { get count() { return 0; }, set count(value) { all.add({ index: all.size + 1 }); } }); })()",
+      "throws": "ContractViolation",
+      "message": "contract string violated at read parameter text (src/untrue-texts.ts:74)"
+    },
+    {
+      "module": "module-lists.js",
+      "expression": "module.storeAll(module.lists.held.stored)",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/module-lists.ts:10) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "module-lists.js",
+      "expression": "module.storeByIndex(module.lists.held.stored)",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values.length (src/module-lists.ts:16) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "module-lists.js",
+      "expression": "module.storeNext(module.lists.held.seen)",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/module-lists.ts:22) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "module-lists.js",
+      "expression": "module.storeEach(module.lists.held.seen)",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/module-lists.ts:28) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "module-lists.js",
+      "expression": "module.storeKeys(module.lists.held.priced)",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/module-lists.ts:34) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "module-lists.js",
+      "expression": "module.fill(module.lists.held.stored)",
+      "throws": "ContractViolation",
+      "message": "the loop that reads stored (src/module-lists.ts:40) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.readByAny()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads listByAny (src/hidden-conversions.ts:21) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.describeByParameter()",
+      "throws": "ContractViolation",
+      "message": "contract string violated at describe parameter name (src/hidden-conversions.ts:34): got object"
+    },
+    {
+      "module": "hidden-conversions.js",
+      "expression": "module.describeIndexByParameter()",
+      "throws": "ContractViolation",
+      "message": "contract string violated at describeByIndex parameter name (src/hidden-conversions.ts:41): got object"
+    },
+    {
+      "module": "private-methods.js",
+      "expression": "(() => { const all = [1]; const basket = new module.Basket(); basket['add'] = (value) => { all.push(value); }; basket.addAll(all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/private-methods.ts:11) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "private-methods.js",
+      "expression": "(() => { const all = [1]; class Own extends module.Basket { add(value) { all.push(value); } } new Own().addAll(all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/private-methods.ts:11) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "private-methods.js",
+      "expression": "(() => { const basket = new module.Basket(); basket.addAll([1, 2]); return basket.list(); })()",
+      "returns": "1,2"
+    },
+    {
+      "module": "private-methods.js",
+      "expression": "(() => { const all = [1]; const basket = new module.Basket(); basket['add'] = (value) => { all.push(value); }; basket.addByIndex(all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values.length (src/private-methods.ts:17) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "private-methods.js",
+      "expression": "(() => { const all = [1]; class Own extends module.Basket { add(value) { all.push(value); } } new Own().addByIndex(all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values.length (src/private-methods.ts:17) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "private-methods.js",
+      "expression": "(() => { const basket = new module.Basket(); basket.addByIndex([1, 2]); return basket.list(); })()",
+      "returns": "1,2"
+    },
+    {
+      "module": "accessor-signatures.js",
+      "expression": "(() => { const rows = []; rows.push({ get price() { return 1; }, set price(value) { rows.push(this); } }); module.reset(rows); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads rows (src/accessor-signatures.ts:9) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "accessor-signatures.js",
+      "expression": "module.reset([{ get price() { return 3; }, set price(value) {} }, { price: 5 }])",
+      "returns": 4
+    }
+  ]
+}

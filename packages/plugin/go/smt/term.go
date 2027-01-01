@@ -42,6 +42,31 @@ const (
 	floatIsNegative     = "fp.isNegative"
 )
 
+// The SMT-LIB2 spelling of the operations that more than one file writes or reads.
+const (
+	listNot          = "not"
+	listAnd          = "and"
+	listOr           = "or"
+	listChoice       = "ite"
+	listSame         = "="
+	floatAdd         = "fp.add"
+	floatSubtract    = "fp.sub"
+	floatMultiply    = "fp.mul"
+	floatDivide      = "fp.div"
+	floatNegate      = "fp.neg"
+	floatMagnitude   = "fp.abs"
+	floatSquareRoot  = "fp.sqrt"
+	floatIsNaN       = "fp.isNaN"
+	floatIsInfinite  = "fp.isInfinite"
+	floatIsZero      = "fp.isZero"
+	roundToIntegral  = "fp.roundToIntegral"
+	roundToNearest   = "RNE"
+	roundToZero      = "RTZ"
+	roundDown        = "RTN"
+	roundUp          = "RTP"
+	convertedInteger = "(_ to_fp 11 53)"
+)
+
 // The numbers that spelling a number as an SMT-LIB2 term needs.
 const (
 	// printableStart and printableEnd bound the printable ASCII characters,
@@ -105,9 +130,14 @@ type origin struct {
 	// bits is the bit vector whose double the number is, the result of a bitwise
 	// operator, or nil.
 	bits *Term
+	// remainder is the remainder that a condition describes, or nil.
+	remainder *remainderOf
 	// bigInteger marks a number that a counterexample shows as a bigint.
 	bigInteger bool
 }
+
+// remainderOf are the two sides of the operator % and the constant that is its result.
+type remainderOf struct{ dividend, divisor, result Term }
 
 func term(text string, sort Sort) Term { return termWith(text, sort, nil) }
 
@@ -143,7 +173,7 @@ func Number(number float64) Term {
 		Text:   fmt.Sprintf("(fp #b%01b #b%011b #b%052b)", sign, exponent, mantissa),
 		Sort:   Float,
 		uses:   nil,
-		origin: &origin{literal: &literal, lengthOf: nil, bits: nil, bigInteger: false},
+		origin: &origin{literal: &literal, lengthOf: nil, bits: nil, remainder: nil, bigInteger: false},
 	}
 }
 
@@ -161,7 +191,7 @@ func (term *Term) NumberLiteral() (float64, bool) {
 // madeFrom is what the term was made from, empty when that is not known.
 func (term *Term) madeFrom() origin {
 	if term.origin == nil {
-		return origin{literal: nil, lengthOf: nil, bits: nil, bigInteger: false}
+		return origin{literal: nil, lengthOf: nil, bits: nil, remainder: nil, bigInteger: false}
 	}
 
 	return *term.origin
@@ -230,7 +260,7 @@ func Arithmetic(operator string, left, right Term) Term {
 }
 
 // Negate is JavaScript unary minus.
-func Negate(operand Term) Term { return apply(Float, "fp.neg", operand) }
+func Negate(operand Term) Term { return apply(Float, floatNegate, operand) }
 
 // Compare applies a JavaScript relational operator to two doubles. NaN
 // compares false, and +0 === -0, exactly as in JavaScript.
@@ -260,7 +290,7 @@ func Compare(operator string, left, right Term) Term {
 }
 
 // Equal is SMT equality, used for strings and booleans (JavaScript === on equal sorts).
-func Equal(left, right Term) Term { return apply(Boolean, "=", left, right) }
+func Equal(left, right Term) Term { return apply(Boolean, listSame, left, right) }
 
 // And is the boolean conjunction of terms.
 func And(terms ...Term) Term {
@@ -272,7 +302,7 @@ func And(terms ...Term) Term {
 		return terms[settings.FirstElement]
 	}
 
-	return apply(Boolean, "and", terms...)
+	return apply(Boolean, listAnd, terms...)
 }
 
 // Or is the boolean disjunction of terms.
@@ -285,11 +315,11 @@ func Or(terms ...Term) Term {
 		return terms[settings.FirstElement]
 	}
 
-	return apply(Boolean, "or", terms...)
+	return apply(Boolean, listOr, terms...)
 }
 
 // Not is the boolean negation.
-func Not(operand Term) Term { return apply(Boolean, "not", operand) }
+func Not(operand Term) Term { return apply(Boolean, listNot, operand) }
 
 // IfThenElse is the conditional operator. Two equal results need no condition.
 func IfThenElse(condition, whenTrue, whenFalse Term) Term {
@@ -297,7 +327,7 @@ func IfThenElse(condition, whenTrue, whenFalse Term) Term {
 		return whenTrue
 	}
 
-	return apply(whenTrue.Sort, "ite", condition, whenTrue, whenFalse)
+	return apply(whenTrue.Sort, listChoice, condition, whenTrue, whenFalse)
 }
 
 // Concatenate is string concatenation.
@@ -307,7 +337,7 @@ func Concatenate(left, right Term) Term { return apply(String, "str.++", left, r
 // of z3, which are the UTF-16 code units JavaScript counts (StringLiteral).
 func Length(operand Term) Term {
 	length := composed("((_ to_fp 11 53) RNE (to_real (str.len "+operand.Text+")))", Float, operand)
-	length.origin = &origin{literal: nil, lengthOf: &operand, bits: nil, bigInteger: false}
+	length.origin = &origin{literal: nil, lengthOf: &operand, bits: nil, remainder: nil, bigInteger: false}
 
 	return length
 }
@@ -377,7 +407,7 @@ func integerLiteral(number float64) (string, bool) {
 
 // IsFinite is Number.isFinite for a double.
 func IsFinite(operand Term) Term {
-	return Not(Or(isInfinite(operand), apply(Boolean, "fp.isNaN", operand)))
+	return Not(Or(isInfinite(operand), apply(Boolean, floatIsNaN, operand)))
 }
 
 // IsInteger is Number.isInteger for a double.
@@ -390,7 +420,7 @@ func IsInteger(operand Term) Term {
 func IsNegative(operand Term) Term { return apply(Boolean, floatIsNegative, operand) }
 
 // IsNaN is Number.isNaN for a double.
-func IsNaN(operand Term) Term { return apply(Boolean, "fp.isNaN", operand) }
+func IsNaN(operand Term) Term { return apply(Boolean, floatIsNaN, operand) }
 
 // mathFunctions encodes each supported Math builtin for its own number of
 // arguments.

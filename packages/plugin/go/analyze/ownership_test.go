@@ -54,6 +54,8 @@ export function reassigned(): number {
 			storedAtLineNine,
 		"[CP401] item is used after it was moved into parameter item of consume at src/main.ts:19 "+
 			"in an earlier iteration of the loop, which stores it at src/main.ts:9",
+		// The parameter count can be Infinity.
+		"[CP200] Contract not proven for end of the for loop in inLoop",
 	)
 }
 
@@ -390,6 +392,8 @@ func TestLaterFunctionHoldsWhatItCaptures(test *testing.T) {
 			"which can run after capturedTwice returns",
 		"[CP403] cart is used after it was captured by the function at src/main.ts:38, "+
 			"which can run after inALoop returns, in an earlier iteration of the loop",
+		// The parameter count can be Infinity.
+		"[CP200] Contract not proven for end of the for loop in inALoop",
 		"[CP403] cart is used after it was captured by the function at src/main.ts:57, "+
 			"which can run after returnedFunction returns",
 		"[CP403] this is used after it was captured by the function at src/main.ts:65, "+
@@ -508,13 +512,13 @@ export function closed(counter: Counter): number { counter.close(); return count
 // TestDisproofThroughAHypothesisAboutAnUnanalysedValueIsUnproven verifies
 // that a counterexample connected to an unanalysed value only through a
 // hypothesis is CP200 listing that value, not CP100: lowestPrice is 10, so
-// the first price is at least 10, but the prover does not analyse constants
-// declared outside the function.
+// the first price is at least 10, but the prover does not calculate Math.ceil
+// for a constant declared outside the function.
 func TestDisproofThroughAHypothesisAboutAnUnanalysedValueIsUnproven(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-const lowestPrice = 10;
+const lowestPrice = Math.ceil(9.5);
 export function firstPrice(prices: readonly number[]): PositiveOrZeroNumber {
   if (prices.length > 0 && prices.every((price: number): boolean => Number.isFinite(price) && price >= lowestPrice)) {
     return prices[0];

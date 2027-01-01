@@ -1,6 +1,8 @@
 package smt_test
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -16,6 +18,8 @@ const (
 	invariantName = "Invariant"
 	seenNextName  = "seenNext"
 	lastNextName  = "lastNext"
+	indexName     = "index"
+	lengthName    = "length"
 	knownName     = "lastIsPositiveOrZero"
 	knownNextName = "lastNextIsPositiveOrZero"
 	negativeOne   = -1
@@ -225,9 +229,10 @@ func TestSubstituteReplacesWholeSymbolsOutsideStrings(test *testing.T) {
 func TestConjunctsAndRelax(test *testing.T) {
 	test.Parallel()
 
-	index, length := floatVariable("index"), floatVariable("length")
+	index, length := floatVariable(indexName), floatVariable(lengthName)
 	condition := smt.And(smt.Not(smt.BooleanLiteral(false)), smt.And(
-		smt.Compare("<", index, length), smt.Equal(smt.StringLiteral("a (b"), smt.Variable("text", smt.String)),
+		smt.Compare(settings.LessThan, index, length),
+		smt.Equal(smt.StringLiteral("a (b"), smt.Variable("text", smt.String)),
 	))
 
 	conjuncts := smt.Conjuncts(condition)
@@ -248,5 +253,94 @@ func TestConjunctsAndRelax(test *testing.T) {
 
 	if _, found := smt.Relax(conjuncts[equalityConjunct]); found {
 		test.Errorf("an equality of strings is not relaxed")
+	}
+}
+
+// longSum is a number whose text is so long that every formula has a name in place of it.
+func longSum(first string) smt.Term {
+	added := floatVariable("added")
+
+	sum := smt.Arithmetic("+", floatVariable(first), added)
+	for strings.HasPrefix(sum.Text, settings.OpenParenthesis) {
+		sum = smt.Arithmetic("+", sum, added)
+	}
+
+	return sum
+}
+
+// TestLongFormulasShowTheirParts checks that what a formula requires, negates and calculates
+// is found, with its constants, where its parts have names in place of their texts.
+func TestLongFormulasShowTheirParts(test *testing.T) {
+	test.Parallel()
+
+	below := smt.Compare(settings.LessThan, longSum(indexName), longSum(lengthName))
+	first, second := smt.Variable("first", smt.Boolean), smt.Variable("second", smt.Boolean)
+	isLong := func(index string) smt.Term { return smt.Compare(settings.LessThan, longSum(index), longSum("limit")) }
+	merged := smt.IfThenElse(
+		smt.And(first, isLong("one")), smt.And(below, isLong("two")), smt.And(isLong("three"), below))
+
+	required := smt.Required(merged)
+	found := slices.IndexFunc(required, func(term smt.Term) bool { return term.Text == below.Text })
+
+	if found < settings.FirstElement {
+		test.Fatal("what both paths require is not found")
+	}
+
+	if !slices.Contains(smt.Symbols(required[found]), lengthName) {
+		test.Error("the constants of what both paths require are lost")
+	}
+
+	if !smt.HasPart(smt.And(second, merged), []string{"fp.lt"}) {
+		test.Error("a comparison inside of a named part is not found")
+	}
+
+	if smt.HasPart(merged, []string{"str."}) {
+		test.Error("a part is found that the formula does not have")
+	}
+
+	if affirmed := smt.Affirmed(smt.Not(smt.Not(below))); affirmed.Text != below.Text {
+		test.Errorf("affirmed: got %v, want %v", affirmed.Text, below.Text)
+	}
+}
+
+// TestRequiredFollowsTheProgram checks that the work for what many branches behind each other
+// require does not double with each of them.
+func TestRequiredFollowsTheProgram(test *testing.T) {
+	test.Parallel()
+
+	const branches = 60
+
+	path := smt.Compare(settings.LessThan, floatVariable(indexName), floatVariable(lengthName))
+	start := path
+
+	for branch := range branches {
+		name := strconv.Itoa(branch)
+		condition := smt.Variable("condition"+name, smt.Boolean)
+		path = smt.IfThenElse(condition, smt.And(path, condition), smt.And(path, smt.Not(condition)))
+	}
+
+	if !slices.ContainsFunc(smt.Required(path), func(term smt.Term) bool { return term.Text == start.Text }) {
+		test.Error("the condition in front of the branches is not found")
+	}
+}
+
+// TestRequired checks that what both paths of an if-then-else require is found, and that
+// nothing is that only one of them says.
+func TestRequired(test *testing.T) {
+	test.Parallel()
+
+	below := smt.Compare(settings.LessThan, floatVariable(indexName), floatVariable(lengthName))
+	first, second := smt.Variable("first", smt.Boolean), smt.Variable("second", smt.Boolean)
+	merged := smt.IfThenElse(first, smt.And(below, second), smt.And(smt.Not(second), below))
+
+	required := smt.Required(smt.And(first, merged))
+
+	texts := make([]string, settings.EmptyLength, len(required))
+	for _, term := range required {
+		texts = append(texts, term.Text)
+	}
+
+	if expected := []string{first.Text, merged.Text, below.Text}; !slices.Equal(texts, expected) {
+		test.Errorf("required: got %v, want %v", texts, expected)
 	}
 }

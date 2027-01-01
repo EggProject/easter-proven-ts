@@ -1,0 +1,390 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "recursion.js",
+      "expression": "module.countNodes({ name: 'a', children: [{ name: 'b', children: [] }, { name: 'c', children: [{ name: 'd', children: [] }] }] })",
+      "returns": 4
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.countNodes((() => { const children = []; const tree = { name: 'a', children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "[easter-proven-ts] contract value without a cycle violated at countNodes parameter tree.children[0] (src/recursion.ts:8): got an object that contains itself"
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.countByName({ name: 'a', children: [{ name: 'b', children: [] }, { name: 'c', children: [{ name: 'd', children: [] }] }] })",
+      "returns": 2
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.countByName((() => { const children = []; const tree = { name: 'a', children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at countByName parameter tree.children[0] "
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.countByArrow({ name: 'a', children: [{ name: 'b', children: [] }, { name: 'c', children: [{ name: 'd', children: [] }] }] })",
+      "returns": 4
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.countByArrow((() => { const children = []; const tree = { name: 'a', children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at countByArrow parameter tree.children[0] "
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.countWithAll({ name: 'a', children: [{ name: 'b', children: [] }, { name: 'c', children: [{ name: 'd', children: [] }] }] })",
+      "returns": 4
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.countWithAll((() => { const children = []; const tree = { name: 'a', children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at countWithAll parameter tree.children[0] "
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.namesOf({ name: 'a', children: [{ name: 'b', children: [] }, { name: 'c', children: [{ name: 'd', children: [] }] }] }).join('')",
+      "returns": "abcd"
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.namesOf((() => { const children = []; const tree = { name: 'a', children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at namesOf parameter tree.children[0] "
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.labelsOf({ label: 'a', items: [{ label: 'b' }] }).join('')",
+      "returns": "ab"
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.labelsOf((() => { const menu = { label: 'a' }; menu.items = [{ label: 'b', items: [menu] }]; return menu; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at labelsOf parameter menu.items[0].items[0] "
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.evaluate({ kind: 'sum', left: { kind: 'number', value: 1 }, right: { kind: 'number', value: 2 } })",
+      "returns": 3
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.evaluate((() => { const sum = { kind: 'sum', left: { kind: 'number', value: 1 } }; sum.right = sum; return sum; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at evaluate parameter expression.right "
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.countNodes({ name: 'a', get children() { throw new Error('the getter ran'); } })",
+      "throws": "ContractViolation",
+      "message": "got an accessor, which can give a new value at every read"
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.countNodes((() => { const base = {}; const tree = Object.create(base); base.name = 'a'; base.children = [tree]; return tree; })())",
+      "throws": "ContractViolation",
+      "message": "got an object that contains itself"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.sumOf({ value: 1, next: { value: 2, next: { value: 4, next: undefined } } })",
+      "returns": 7
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.sumOf((() => { const link = { value: 1 }; link.next = link; return link; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at sumOf parameter first.next "
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.lastOf({ value: 1, next: { value: 2, next: { value: 4, next: undefined } } })",
+      "returns": 4
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.lastOf((() => { const link = { value: 1 }; link.next = link; return link; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at lastOf parameter first.next "
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.countWithStack({ folders: [{ folders: [] }, { folders: [{ folders: [] }] }] })",
+      "returns": 4
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.countWithStack((() => { const folders = []; const folder = { folders }; folders.push(folder); return folder; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at countWithStack parameter folder.folders[0] "
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.countWithQueue({ folders: [{ folders: [] }, { folders: [{ folders: [] }] }] })",
+      "returns": 4
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.countWithQueue((() => { const folders = []; const folder = { folders }; folders.push(folder); return folder; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at countWithQueue parameter folder.folders[0] "
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.countTwice({ folders: [{ folders: [] }, { folders: [{ folders: [] }] }] })",
+      "returns": 9
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.countTwice((() => { const folders = []; const folder = { folders }; folders.push(folder); return folder; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at countTwice parameter folder.folders[0] "
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.sumOf((() => { const last = { value: 3 }; const first = { value: 1, next: { value: 2, next: last } }; last.next = first; return first; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at sumOf parameter first.next.next.next "
+    },
+    {
+      "module": "callers.js",
+      "expression": "module.countLiteral()",
+      "returns": 4
+    },
+    {
+      "module": "callers.js",
+      "expression": "module.countBuilt()",
+      "returns": 4
+    },
+    {
+      "module": "callers.js",
+      "expression": "module.countParsed()",
+      "returns": 2
+    },
+    {
+      "module": "callers.js",
+      "expression": "module.countShared()",
+      "returns": 5
+    },
+    {
+      "module": "callers.js",
+      "expression": "module.countItems()",
+      "returns": 3
+    },
+    {
+      "module": "callers.js",
+      "expression": "module.countChain()",
+      "returns": 3
+    },
+    {
+      "module": "parameters.js",
+      "expression": "module.walkNode({ next: { next: undefined } })",
+      "returns": 1
+    },
+    {
+      "module": "parameters.js",
+      "expression": "module.walkNode((() => { const node = {}; node.next = { next: node }; return node; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at walkNode parameter first.next.next "
+    },
+    {
+      "module": "parameters.js",
+      "expression": "module.walkTree({ children: [{ children: [] }] })",
+      "returns": 1
+    },
+    {
+      "module": "parameters.js",
+      "expression": "module.walkTree((() => { const children = []; const tree = { children }; children.push({ children: [tree] }); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at walkTree parameter tree.children[0].children[0] "
+    },
+    {
+      "module": "recursion.js",
+      "expression": "module.partsOf({ name: 'a', children: [{ name: 'b', children: [] }, { name: 'c', children: [{ name: 'd', children: [] }] }] }).length",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.noteWithStack({ folders: [{ folders: [] }, { folders: [{ folders: [] }] }] }, { noted: [] })",
+      "returns": 4
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const noted = []; return module.noteWithStack({ folders: noted }, { noted }); })()",
+      "throws": "ContractViolation",
+      "message": "the walk goes on for longer than the value was large"
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.byName((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at byName parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.other((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at renamed parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.constant((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at constant parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.tools.inAnObject((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at inAnObject parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.named.walk((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at underAKey parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.all[0]((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at inAList parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.default((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at asDefault parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.ofAnotherFile((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at ofAnotherFile parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.throughAnotherFile((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at ofAnotherFile parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.given.inner.ofAnotherFile((() => { const children = []; const tree = { children }; children.push(tree); return tree; })())",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at ofAnotherFile parameter tree.children[0] "
+    },
+    {
+      "module": "walks-given-away.js",
+      "expression": "module.byName({ children: [{ children: [] }] })",
+      "returns": 1
+    },
+    {
+      "module": "namespace-of-a-module.js",
+      "expression": "module.probe().join()",
+      "returns": "2,1,2,2,2"
+    },
+    {
+      "module": "namespace-behind-a-namespace.js",
+      "expression": "module.probe().join()",
+      "returns": "2,2,2"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "module.total({ value: 1, next: { value: 2 } })",
+      "returns": 6
+    },
+    {
+      "module": "default-values.js",
+      "expression": "module.total({ value: 1, next: { value: 2 } }, 1)",
+      "returns": 4
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return module.total(step); })()",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at total parameter step.next (src/default-values.ts:11): got an object that contains itself"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return module.total(step, 1); })()",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at total parameter step.next (src/default-values.ts:11): got an object that contains itself"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "module.onlyInTheDefault({ value: 1, next: { value: 2 } })",
+      "returns": 3
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return module.onlyInTheDefault(step); })()",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at onlyInTheDefault parameter step.next (src/default-values.ts:15): got an object that contains itself"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "module.inAPattern({ step: { value: 1, next: { value: 2 } } })",
+      "returns": 3
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return module.inAPattern({ step }); })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "module.arrow({ value: 1, next: { value: 2 } })",
+      "returns": 6
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return module.arrow(step); })()",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at arrow parameter step.next (src/default-values.ts:29): got an object that contains itself"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "module.twoSteps({ value: 1, next: { value: 2 } })",
+      "returns": 6
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return module.twoSteps(step); })()",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at twoSteps parameter first.next (src/default-values.ts:32): got an object that contains itself"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return module.twoSteps({ value: 1 }, step); })()",
+      "throws": "ContractViolation",
+      "message": "contract value without a cycle violated at twoSteps parameter second.next (src/default-values.ts:33): got an object that contains itself"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "new module.Sums({ value: 1, next: { value: 2 } }).sum",
+      "returns": 3
+    },
+    {
+      "module": "default-values.js",
+      "expression": "(() => { const step = { value: 1 }; step.next = step; return new module.Sums(step).sum; })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "default-values.js",
+      "expression": "`${module.total.length} ${module.arrow.length} ${module.twoSteps.length}`",
+      "returns": "1 1 1"
+    }
+  ]
+}

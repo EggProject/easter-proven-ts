@@ -1,0 +1,106 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "direct.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "helper.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "helper-exported.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "helper-handed-twice.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "returned.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "returned-variable.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "returned-plain.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "returned-first.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "push.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "in-place.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "two-levels.js",
+      "expression": "module.run()",
+      "returns": 5
+    },
+    {
+      "module": "spread.js",
+      "expression": "module.run()",
+      "returns": 10
+    },
+    {
+      "module": "exported-closed-before-stopped.js",
+      "expression": "(() => { const kids = []; const tree = { value: 1, children: kids }; module.fill(kids, { value: 0, children: [tree] }); return module.walk(tree); })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "inner-behind.js",
+      "expression": "module.f({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [] }] })",
+      "returns": 6
+    },
+    {
+      "module": "inner-direct.js",
+      "expression": "module.f({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [] }] })",
+      "returns": 6
+    },
+    {
+      "module": "rest-beside.js",
+      "expression": "module.f([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "rest-numbers.js",
+      "expression": "module.f([1, 2, 3])",
+      "returns": 9
+    },
+    {
+      "module": "rest-stack-writable.js",
+      "expression": "module.f({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [] }] })",
+      "returns": 6
+    },
+    {
+      "module": "rest-stack.js",
+      "expression": "module.f({ value: 1, children: [{ value: 2, children: [] }, { value: 3, children: [] }] })",
+      "returns": 6
+    }
+  ]
+}

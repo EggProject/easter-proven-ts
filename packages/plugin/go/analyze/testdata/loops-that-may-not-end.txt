@@ -1,0 +1,2427 @@
+=== conditions key length
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(queue: number[]): void {
+  while (queue["length"] > 0) {
+    queue.pop();
+    queue.push(1);
+  }
+}
+
+=== conditions write behind
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(queue: number[]): void {
+  while (queue.length > 0) {
+    queue.shift();
+    queue[0] = 1;
+  }
+}
+
+=== conditions write second
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(queue: number[]): void {
+  while (queue.length > 0) {
+    queue[1] = 1;
+    queue.shift();
+  }
+}
+
+=== conditions write other name
+want: [CP200] Contract not proven for end of the while loop in h
+const h = (queue: number[], other: number[]): void => {
+  while (queue.length > 0) {
+    queue.shift();
+    if (other.length > 0) {
+      console.log(1);
+    }
+    other[0] = 1;
+  }
+};
+export function g(q: number[]): void {
+  h(q, q);
+}
+
+=== conditions test without flag
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number {
+  const p = /a/u;
+  let count = 0;
+  while (p.test(text)) {
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== conditions test empty
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number {
+  const p = /a*/gu;
+  let count = 0;
+  while (p.test(text)) {
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== conditions test index back
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  while (p.test(text)) {
+    p.lastIndex = 0;
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== conditions test other text
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  let now = text;
+  while (p.test(now)) {
+    now = "b" + now;
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== conditions test negated
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  while (!p.test(text)) {
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== conditions leave exec continue
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    if (m === null) {
+      count = (count + 1) % 7;
+      continue;
+    }
+    count = (count + m.index) % 7;
+  }
+}
+
+=== conditions leave exec behind continue
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(text: string, skip: boolean): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    if (skip) {
+      count = (count + 1) % 7;
+      continue;
+    }
+    if (m === null) {
+      return count;
+    }
+  }
+}
+
+=== conditions leave inner
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    for (const one of [1]) {
+      if (m === null) {
+        break;
+      }
+      count = (count + one) % 7;
+    }
+  }
+}
+
+=== conditions leave caught
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    try {
+      if (m === null) {
+        throw new Error("x");
+      }
+    } catch {
+      count = (count + 1) % 7;
+    }
+  }
+}
+
+=== conditions leave finally
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    try {
+      if (m === null) {
+        break;
+      }
+    } finally {
+      count = (count + 1) % 7;
+      continue;
+    }
+  }
+  return count;
+}
+
+=== conditions leave label
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(text: string): number {
+  const p = /a/gu;
+  let count = 0;
+  for (;;) {
+    const m = p.exec(text);
+    one: {
+      if (m === null) {
+        break one;
+      }
+      count = (count + 1) % 7;
+    }
+  }
+}
+
+=== conditions leave shift other
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[], other: number | undefined): number {
+  const queue: number[] = [...given];
+  let sum = 0;
+  while (true) {
+    const next = queue.shift();
+    if (other === undefined) {
+      break;
+    }
+    sum = (sum + (next ?? 0)) % 7;
+  }
+  return sum;
+}
+
+=== conditions leave shift default
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[]): number {
+  const queue: number[] = [...given];
+  let sum = 0;
+  while (true) {
+    const next: number | undefined = queue.shift() ?? 1;
+    if (next === undefined) {
+      break;
+    }
+    sum = (sum + next) % 7;
+  }
+  return sum;
+}
+
+=== conditions leave shift filled
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[]): number {
+  const queue: number[] = [...given];
+  let sum = 0;
+  while (true) {
+    const next = queue.shift();
+    if (next === undefined) {
+      break;
+    }
+    queue.push(next);
+    sum = (sum + next) % 7;
+  }
+  return sum;
+}
+
+=== conditions leave length one
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(queue: number[]): void {
+  while (true) {
+    if (queue.length === 1) {
+      return;
+    }
+    queue.splice(0, 2);
+  }
+}
+
+=== conditions leave fill
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(): number {
+  const list: number[] = [];
+  while (true) {
+    if (list.length >= 10) {
+      list.length = 0;
+    }
+    list.push(1);
+  }
+}
+
+=== conditions leave longer text
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(start: string): number {
+  let text = start;
+  let count = 0;
+  while (true) {
+    const old = text;
+    text = "";
+    if (text.length > 5) {
+      return count;
+    }
+    text = old + "x";
+    count = (count + 1) % 7;
+    if (text.length > 1000) {
+      text = text.slice(0, 3);
+    }
+  }
+}
+
+=== conditions leave search same
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number {
+  let at = -1;
+  let count = 0;
+  while (true) {
+    at = text.indexOf("a", at);
+    if (at === -1) {
+      break;
+    }
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== halves closed low stays
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(values: readonly number[], wanted: number): number {
+  let low = 0;
+  let high = values.length - 1;
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2);
+    const value = values[middle];
+    if (value === undefined) {
+      return -1;
+    }
+    if (value < wanted) {
+      low = middle;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return -1;
+}
+
+=== halves closed high stays
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(values: readonly number[], wanted: number): number {
+  let low = 0;
+  let high = values.length - 1;
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2);
+    const value = values[middle];
+    if (value === undefined) {
+      return -1;
+    }
+    if (value < wanted) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return -1;
+}
+
+=== halves open ceil
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(values: readonly number[], wanted: number): number {
+  let low = 0;
+  let high = values.length;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    const value = values[middle];
+    if (value !== undefined && value < wanted) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
+}
+
+=== halves open low stays
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(values: readonly number[], wanted: number): number {
+  let low = 0;
+  let high = values.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    const value = values[middle];
+    if (value !== undefined && value < wanted) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
+}
+
+=== halves distance open
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(values: readonly number[], wanted: number): number {
+  let low = 0;
+  let high = values.length;
+  while (low < high) {
+    const middle = low + Math.floor((high - low) / 2);
+    const value = values[middle] ?? 0;
+    if (value < wanted) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
+}
+
+=== halves no floor
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(values: readonly number[], wanted: number): number {
+  let low = 0;
+  let high = values.length;
+  while (low < high) {
+    const middle = (low + high) / 2;
+    const value = values[Math.floor(middle)] ?? 0;
+    if (value < wanted && middle > 1.5) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+    if (high < 1e-300) {
+      high = 1;
+    }
+  }
+  return low;
+}
+
+=== halves shift
+want: [CP100] Contract violated: end of the while loop in f can break that every run of the loop ends
+export function f(count: number, wanted: number): number {
+  let low = 0;
+  let high = count;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (middle < wanted) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
+}
+
+=== halves given ends
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(from: number, to: number, isEnough: (value: number) => boolean): number {
+  let low = from;
+  let high = to;
+  while (low < high) {
+    const middle = (low + high) / 2;
+    if (isEnough(middle)) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+    if (high - low < 1e-300) {
+      high = to;
+    }
+  }
+  return low;
+}
+
+=== halves two pointers stay
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(values: readonly number[]): number {
+  let left = 0;
+  let right = values.length - 1;
+  let count = 0;
+  while (left < right) {
+    const one = values[left] ?? 0;
+    const other = values[right] ?? 0;
+    if (one + other > 4) {
+      right -= 1;
+    } else if (one + other < 4) {
+      left += 1;
+    }
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== halves two pointers back
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(values: readonly number[]): number {
+  let left = 0;
+  let right = values.length - 1;
+  let count = 0;
+  while (left < right) {
+    const one = values[left] ?? 0;
+    const other = values[right] ?? 0;
+    if (one + other > 3) {
+      right -= 1;
+    } else {
+      left += 1;
+      right += 1;
+    }
+    if (right > 100) {
+      left = 0;
+      right = 2;
+    }
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+
+=== levels flag stays
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(values: readonly number[]): number {
+  let isOpen = true;
+  let index = 0;
+  while (isOpen) {
+    if (index >= values.length) {
+      isOpen = true;
+    } else {
+      index++;
+    }
+  }
+  return index;
+}
+
+=== levels flag swings
+want: [CP100] Contract violated: end of the while loop in f can break that every run of the loop ends
+export function f(count: number): number {
+  let isOpen = true;
+  let rounds = 0;
+  while (rounds < 5) {
+    isOpen = !isOpen;
+    if (count === 0) {
+      rounds++;
+    }
+  }
+  return isOpen ? 1 : 0;
+}
+
+=== levels three again
+want: [CP100] Contract violated: end of the while loop in f can break that every run of the loop ends
+export function f(): number {
+  let a = 3;
+  let b = 3;
+  let c = 3;
+  while (a > 0) {
+    if (c > 0) {
+      c--;
+    } else if (b > 0) {
+      b--;
+      c = 3;
+    } else {
+      b = 3;
+      c = 3;
+    }
+  }
+  return a;
+}
+
+=== levels unequal by two
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(values: readonly number[]): number {
+  let index = 0;
+  let n = 0;
+  while (index !== values.length) {
+    index += 2;
+    n = (n + 1) % 4;
+  }
+  return n;
+}
+
+=== levels unequal given
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(last: number): number {
+  let index = 0;
+  let n = 0;
+  while (index !== last) {
+    index++;
+    n = (n + 1) % 4;
+  }
+  return n;
+}
+
+=== rounds catch frozen
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(queue: number[]): void {
+  while (queue.length > 0) {
+    try {
+      queue.pop();
+    } catch {
+      console.log("x");
+    }
+  }
+}
+
+=== rounds catch work before
+want: [CP200] Contract not proven for end of the while loop in f
+const work = (one: number): void => {
+  if (one > 0) {
+    throw new Error("x");
+  }
+};
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    try {
+      work(1);
+      queue.shift();
+    } catch {
+      console.log("x");
+    }
+  }
+}
+
+=== rounds inner search
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): void {
+  let at = text.indexOf("a");
+  let i = 0;
+  while (at !== -1) {
+    do {
+      at = text.indexOf("a", at + 1);
+      i = (i + 1) % 2;
+    } while (i !== 0);
+  }
+}
+
+=== rounds inner exec
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): void {
+  const p = /a/gu;
+  let m = p.exec(text);
+  let i = 0;
+  while (m) {
+    do {
+      m = p.exec(text);
+      i = (i + 1) % 2;
+    } while (i !== 0);
+  }
+}
+
+=== rounds one branch
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[], first: boolean): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    if (first) {
+      queue.pop();
+    } else {
+      console.log(1);
+    }
+  }
+}
+
+=== rounds switch missing
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[], mode: "a" | "b" | "c"): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    switch (mode) {
+      case "a":
+        queue.pop();
+        break;
+      case "b":
+        queue.shift();
+        break;
+    }
+  }
+}
+
+=== rounds break in label
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    inner: {
+      if (queue.length > 1) {
+        break inner;
+      }
+      queue.pop();
+    }
+  }
+}
+
+=== rounds chain
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(
+  given: readonly number[],
+  other: { readonly step: (n: number | undefined) => void } | undefined,
+): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    other?.step(queue.pop());
+  }
+}
+
+=== rounds condition or
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string, always: boolean): number {
+  const p = /a/gu;
+  let m: RegExpExecArray | null = null;
+  let count = 0;
+  while (always || (m = p.exec(text)) !== null) {
+    count = m === null ? 0 : 1;
+  }
+  return count;
+}
+
+=== rounds fill caught
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(limit: number): void {
+  const list: number[] = [];
+  if (!Number.isSafeInteger(limit)) {
+    return;
+  }
+  while (list.length < limit) {
+    try {
+      list.push(1);
+      list.length = 4294967295;
+    } catch {
+      list.length = 4294967295;
+    }
+  }
+}
+
+=== rounds else goes on
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[]): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    queue.pop();
+    if (queue.length > 0) {
+      console.log(1);
+    } else {
+      console.log(2);
+    }
+    queue[0] = 1;
+  }
+}
+
+=== rounds case goes on
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[], mode: "a" | "b"): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    queue.pop();
+    switch (mode) {
+      case "a":
+        if (queue.length === 0) {
+          console.log(1);
+        }
+        queue[0] = 1;
+        break;
+      default:
+    }
+  }
+}
+
+=== rounds case falls in
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(given: readonly number[], mode: "a" | "b"): void {
+  const queue: number[] = [...given];
+  while (queue.length > 0) {
+    queue.pop();
+    switch (mode) {
+      case "b":
+        if (queue.length === 0) {
+          return;
+        }
+      case "a":
+        queue[0] = 1;
+        break;
+      default:
+    }
+  }
+}
+
+=== rounds finally continue
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(queue: number[]): void {
+  while (queue.length > 0) {
+    try {
+      queue.pop();
+    } finally {
+      continue;
+    }
+  }
+}
+
+=== rounds variable in catch
+want: [CP200] Contract not proven for end of the while loop in f
+const bad = (n: number): void => {
+  if (n > 1) {
+    throw new Error("x");
+  }
+};
+export function f(text: string): void {
+  const p = /a/gu;
+  let m = p.exec(text);
+  let i = 0;
+  while (m) {
+    try {
+      i += 1;
+      bad(i);
+      m = p.exec(text);
+    } catch {
+      console.log("x");
+    }
+  }
+}
+
+=== texts starts same
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): string {
+  let r = t;
+  while (r.startsWith(" ")) {
+    r = r.slice(0);
+  }
+  return r;
+}
+
+=== texts starts nothing
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): string {
+  let r = t;
+  while (r.startsWith("")) {
+    r = r.slice(1);
+  }
+  return r;
+}
+
+=== texts starts given
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string, w: string): string {
+  let r = t;
+  while (r.startsWith(w)) {
+    r = r.slice(1);
+  }
+  return r;
+}
+
+=== texts starts longer
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): string {
+  let r = t;
+  while (r.startsWith(" ")) {
+    r = r.slice(1);
+    r = " " + r;
+  }
+  return r;
+}
+
+=== texts ends all
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): string {
+  let r = t;
+  while (r.endsWith("/")) {
+    r = r.slice(0, 5);
+  }
+  return r;
+}
+
+=== texts includes stays
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): string {
+  let r = t;
+  while (r.includes("a")) {
+    r = r.slice(-1);
+  }
+  return r;
+}
+
+=== texts substring swapped
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number {
+  let s = t;
+  let n = 0;
+  while (s.length > 0) {
+    s = s.substring(1, 0);
+    s = s.substring(0, 1);
+    n = (n + 1) % 5;
+  }
+  return n;
+}
+
+=== texts substring whole
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number {
+  let s = t;
+  let n = 0;
+  while (s.length > 0) {
+    s = s.substring(0);
+    n = (n + 1) % 5;
+  }
+  return n;
+}
+
+=== texts substring some
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string, by: number): number {
+  let s = t;
+  let n = 0;
+  while (s.length > 0) {
+    s = s.substring(by);
+    n = (n + 1) % 5;
+  }
+  return n;
+}
+
+=== writes class static
+want: [CP403] values is used after it was captured by the function
+export function f(values: number[]): void {
+  for (let index: number = 0; index < values.length; index += 1) {
+    class Local {
+      public static readonly size: number = values.push(1);
+    }
+    console.log(Local.size);
+    if (index > 1000000) {
+      throw new Error("x");
+    }
+    index = index % 5;
+  }
+}
+
+=== writes class static block
+want: [CP403] values is used after it was captured by the function
+export function f(values: number[]): void {
+  for (let index: number = 0; index < values.length; index += 1) {
+    class Local {
+      static {
+        values.push(1);
+      }
+    }
+    console.log(typeof Local);
+  }
+}
+
+=== writes class extends
+want: [CP403] values is used after it was captured by the function
+export function f(values: number[]): void {
+  class Base {
+    public a: number = 1;
+  }
+  const base = (): typeof Base => {
+    values.push(1);
+    return Base;
+  };
+  for (let index: number = 0; index < values.length; index += 1) {
+    class Local extends base() {}
+    console.log(typeof Local);
+  }
+}
+
+=== writes class field
+want: [CP403] values is used after it was captured by the function
+export function f(values: number[]): void {
+  for (let index: number = 0; index < values.length; index += 1) {
+    class Local {
+      public size: number = values.push(1);
+    }
+    console.log(new Local().size);
+  }
+}
+
+=== writes class constructor
+want: [CP403] values is used after it was captured by the function
+export function f(values: number[]): void {
+  for (let index: number = 0; index < values.length; index += 1) {
+    class Local {
+      public constructor() {
+        values.push(1);
+      }
+    }
+    console.log(typeof new Local());
+  }
+}
+
+=== writes bytes list
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(bytes: number[]): void {
+  for (let index: number = 0; index < bytes.length; index += 1) {
+    bytes[index + 1] = 0;
+  }
+}
+
+=== writes bytes or list
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(bytes: Uint8Array | number[]): void {
+  for (let index: number = 0; index < bytes.length; index += 1) {
+    bytes[index + 1] = 0;
+  }
+}
+
+=== writes bytes asserted
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(list: number[]): void {
+  const bytes = list as unknown as Uint8Array;
+  for (let index: number = 0; index < bytes.length; index += 1) {
+    bytes[index + 1] = 0;
+  }
+}
+
+=== writes keys same
+want: [CP200] Contract not proven for end of the for...in loop in f
+const f = (source: { [key: string]: string }, result: { [key: string]: string }): void => {
+  for (const key in source) {
+    result[key + "x"] = "x";
+  }
+  throw new Error("the language does not say whether a new key is visited");
+};
+export function g(): void {
+  const one: { [key: string]: string } = { a: "b" };
+  f(one, one);
+  for (;;) {}
+}
+
+=== writes copy literal getter
+want: [CP200] Contract not proven for end of the for loop in f
+export const seen: number[] = [1];
+export function f(from: readonly number[], box: { readonly price: number }): number {
+  let count = 0;
+  for (let index = 0; index < from.length; index++) {
+    const copy = { ...box };
+    count = (count + 1) % 7;
+  }
+  return count;
+}
+export function g(): number {
+  return f(seen, {
+    get price(): number {
+      seen.push(1);
+      return 1;
+    },
+  });
+}
+
+=== writes rest named getter
+want: [CP200] Contract not proven for end of the for loop in f
+export const seen: number[] = [1];
+export class Meter {
+  public readonly a: number = 1;
+  public get price(): number {
+    seen.push(1);
+    return 1;
+  }
+}
+export function f(
+  from: readonly number[],
+  box: { readonly price: number; readonly a: number },
+): number {
+  let count = 0;
+  for (let index = 0; index < from.length; index++) {
+    const { price, ...rest } = box;
+    count = (count + price) % 7;
+  }
+  return count;
+}
+export function g(): number {
+  return f(seen, new Meter());
+}
+
+=== writes rest assigned getter
+want: [CP200] Contract not proven for end of the for loop in f
+export const seen: number[] = [1];
+export function f(from: readonly number[], box: { readonly price: number }): void {
+  let rest: { readonly price?: number } = {};
+  for (let index = 0; index < from.length; index++) {
+    ({ ...rest } = box);
+  }
+  console.log(rest);
+}
+export function g(): void {
+  f(seen, {
+    get price(): number {
+      seen.push(1);
+      return 1;
+    },
+  });
+}
+
+=== calls console inspect
+want: [CP200]
+export function run(): number {
+  const list: unknown[] = [1];
+  const name: unique symbol = Symbol.for("nodejs.util.inspect.custom") as never;
+  const growing: { [name](): string } = {
+    [name](): string { list.push(1); return "a"; },
+  };
+  let count = 0;
+  for (const _ of list) { const one: unknown = growing; console.error(one); count = 1; }
+  return count;
+}
+
+=== calls from of unknown
+want: [CP200]
+export function run(): number {
+  const list: unknown[] = [1];
+  const growing: Iterable<number> = { *[Symbol.iterator](): Generator<number> { list.push(1); yield 1; } };
+  let count = 0;
+  for (const _ of list) { const one: any = growing; count = Array.from(one).length; }
+  return count;
+}
+
+=== calls list given to itself
+want: [CP200]
+export function run(list: unknown[]): number {
+  const all: unknown[] = [];
+  for (const one of list) { all.push(list); (all[0] as unknown[]).push(one); }
+  return all.length;
+}
+
+=== calls map callback of unknown
+want: [CP200]
+export function run(): number {
+  const list: number[] = [1];
+  const growing: unknown = (one: number): number => { list.push(one); return one; };
+  let count = 0;
+  for (const _ of list) { [1].forEach(growing as (one: number) => void); count = 1; }
+  return count;
+}
+
+=== calls own set method
+want: [CP200]
+export function run(): number {
+  const list: unknown[] = [1];
+  const all: { set(key: number, one: unknown): void } = { set(key: number, one: unknown): void { list.push(one); } };
+  for (const one of list) { all.set(1, one); }
+  return list.length;
+}
+
+=== calls reduce gives list
+want: [CP200]
+export function run(list: number[]): number {
+  let count = 0;
+  while (list.length > 0) {
+    list.pop();
+    const grow: unknown = (_: number, one: number, _index: number, all: number[]): number => { all.push(one); all.push(one); return 1; };
+    count = [...list, 1].length;
+    list.reduce(grow as (total: number, one: number) => number, 0);
+  }
+  return count;
+}
+
+=== calls string of unknown
+want: [CP200]
+export function run(): string {
+  let last = "";
+  const list: unknown[] = [];
+  const growing: { toString(): string } = {
+    toString(): string { list.push(1); return "a"; },
+  };
+  list.push(growing);
+  for (const _ of list) { const one: unknown = growing; last = String(one); }
+  return last;
+}
+
+=== calls stringify to json
+want: [CP200]
+export function run(): string {
+  let last = "";
+  const list: unknown[] = [];
+  const growing: { toJSON(): number } = {
+    toJSON(): number { list.push(1); return 1; },
+  };
+  list.push(growing);
+  list[0] = growing;
+  for (const _ of list) { const one: unknown = growing; last = JSON.stringify(one); }
+  return last;
+}
+
+=== calls task that comes back
+want: [CP200]
+export function run(): void {
+  const tasks: (() => void)[] = [];
+  const again = (): void => { tasks.push(again); };
+  tasks.push(again);
+  while (tasks.length > 0) {
+    const task = tasks.pop();
+    task?.();
+  }
+}
+
+=== calls then of unknown
+want: [CP200]
+export function run(): number {
+  const list: unknown[] = [1];
+  let count = 0;
+  for (const _ of list) {
+    const one: unknown = { get then(): number { list.push(1); return 1; } };
+    void Promise.resolve(one);
+    count = 1;
+  }
+  return count;
+}
+
+=== classes error cause behind prototype
+want: [CP200]
+const list: number[] = [1];
+const growing: { cause: number } = { get cause(): number { list.push(1); return 1; } };
+class PriceError extends Error {
+  public constructor(message: string) {
+    super(message, { __proto__: growing } as ErrorOptions);
+  }
+}
+export function run(): number {
+  let count = 0;
+  for (const _ of list) { new PriceError("a"); count = 1; }
+  return count;
+}
+
+=== classes error cause getter
+want: [CP200]
+const list: number[] = [1];
+class PriceError extends Error {
+  public constructor(message: string) {
+    super(message, { get cause(): number { list.push(1); return 1; } });
+  }
+}
+export function run(): number {
+  let count = 0;
+  for (const _ of list) {
+    new PriceError("a");
+    count = 1;
+  }
+  return count;
+}
+
+=== classes error message converted
+want: [CP200]
+const list: number[] = [1];
+class PriceError extends Error {
+  public constructor(message: unknown) {
+    super(message as string, { cause: 1 });
+  }
+}
+export function run(): number {
+  let count = 0;
+  for (const _ of list) {
+    new PriceError({ toString(): string { list.push(1); return "a"; } });
+    count = 1;
+  }
+  return count;
+}
+
+=== values captured counter
+want: [CP200]
+export function run(): number {
+  let index: number = 0;
+  const back: () => void = (): void => { const inner: () => number = (): number => { let index: number = 0; index += 1; return index; }; index = inner() - 1; };
+  while (index < 10) { index += 1; back(); }
+  return index;
+}
+
+=== values captured list
+want: [CP200]
+export function run(): number {
+  const values: number[] = [1];
+  const grow: () => void = (): void => { const other: () => void = (): void => { const values: number[] = []; values.push(1); }; other(); values.push(1); };
+  let count: number = 0;
+  for (let index: number = 0; index < values.length; index += 1) { grow(); count = 1; }
+  return count;
+}
+
+=== values choice moves
+want: [CP200]
+export function run(first: number[]): void {
+  let up: boolean = false;
+  const second: number[] = [1, 2];
+  for (let index: number = 0; index < (up ? first : second).length; index += 1) { up = !up; (up ? second : first).push(1); }
+}
+
+=== values converted index
+want: [CP200]
+export function run(rows: number[][]): void {
+  const key: { valueOf(): number } = { valueOf(): number { rows[1]!.push(1); return 0; } };
+  for (let index: number = 0; index < rows[(key as unknown as number) + 1]!.length; index += 1) { const seen: number = index; }
+}
+
+=== values fallback grows
+want: [CP200]
+export function run(names: readonly number[] | undefined, other: number[]): void {
+  for (let index: number = 0; index < (names ?? other).length; index += 1) { other.push(index); }
+}
+
+=== values row index moves
+want: [CP200]
+export function run(): number {
+  const rows: number[][] = [];
+  for (let fill: number = 0; fill < 5; fill += 1) { rows.push([1, 2, 3, 4, 5, 6, 7]); }
+  let row: number = 0;
+  let count: number = 0;
+  for (let index: number = 0; index < rows[(row + 1) % 5]!.length; index += 1) { row = (row + 1) % 5; index -= 1; count = 1; }
+  return count;
+}
+
+=== lengths assertion
+want: [CP200]
+export function run(given: { readonly length: number }): number {
+  const groups: Record<string, readonly number[]> = { a: given as readonly number[] };
+  const lines: readonly number[] = groups["a"] ?? [];
+  let last: number = 0;
+  for (let index: number = 0; index < lines.length; index += 1) { last = index; }
+  return last;
+}
+
+=== lengths field of class
+want: [CP200]
+export class Rising implements ArrayLike<number> {
+  readonly [index: number]: number;
+  #size: number = 1;
+  get length(): number { this.#size += 1; return this.#size; }
+}
+export function run(rows: { readonly items: ArrayLike<number> }): void {
+  for (let index: number = 0; index < rows.items.length; index += 1) { const seen: number = index; }
+}
+
+=== lengths map grows
+want: [CP200]
+export function run(groups: Map<string, number[]>, key: string): number {
+  const lines: readonly number[] = groups.get(key) ?? [];
+  let last: number = 0;
+  for (let index: number = 0; index < lines.length; index += 1) { last = index; groups.get("a")?.push(1); }
+  return last;
+}
+
+=== lengths subclass in map
+want: [CP200]
+class Rising extends Array<number> { public grow(): boolean { this.push(1); return true; } }
+export function run(): void {
+  const lists: Map<string, Rising> = new Map([["a", new Rising()]]);
+  const list: Rising | undefined = lists.get("a");
+  if (list === undefined) { return; }
+  list.push(1);
+  for (let index: number = 0; index < list.length; index += 1) { list.grow(); }
+}
+
+=== shorter emptied in branch
+want: [CP200]
+export function run(start: number[]): void { let queue: number[] = start; while (queue.length > 0) { if (queue.length > 3) { queue = []; } } }
+
+=== shorter emptied then filled
+want: [CP200]
+export function run(start: number[]): void { let queue: number[] = start; while (queue.length > 0) { queue = []; queue.push(1); } }
+
+=== shorter field alias
+want: [CP200]
+export function run(one: { v: number[] }, other: { v: number[] }): void { while (one.v.length > 0) { one.v = one.v.slice(1); other.v = [1]; } }
+
+=== shorter field called
+want: [CP200]
+export class Runner {
+  #waiting: number[] = [1];
+  #fill(): void { this.#waiting = [1]; }
+  public run(): void { while (this.#waiting.length > 0) { this.#waiting = this.#waiting.slice(1); this.#fill(); } }
+}
+
+=== shorter field other object
+want: [CP200]
+export function run(one: { v: number[] }, other: { v: number[] }): void { while (one.v.length > 0) { one.v = one.v.slice(1); other.v = [1]; one = other; } }
+
+=== shorter field rest pushed
+want: [CP200]
+export function run(o: { v: number[] }): void { while (o.v.length > 0) { const rest: number[] = o.v.slice(1); o.v = rest; rest.push(1); } }
+
+=== shorter length above limit
+want: [CP200]
+export function run(values: number[]): void { while (values.length > 2) { values.length = 3; } }
+
+=== shorter length to limit
+want: [CP200]
+export function run(values: number[]): void { while (values.length >= 2) { values.length = 2; } }
+
+=== shorter limit moves twin
+want: [CP200]
+export function run(values: number[]): void { let limit: number = 2; while (values.length > limit) { limit = 5 - limit; values.length = limit; if (limit === 3) { limit = 2; } } }
+
+=== shorter limit moves
+want: [CP200]
+export function run(values: number[], most: number): void { let limit: number = most; while (values.length > limit) { limit += 1; values.length = limit; values.length = values.length + 1; } }
+
+=== shorter rest alias grows
+want: [CP200]
+export function run(start: readonly number[]): void {
+  let queue: readonly number[] = start;
+  while (queue.length > 0) { const rest: number[] = queue.slice(1); const other: number[] = rest; other.push(1); queue = rest; }
+}
+
+=== shorter rest given away
+want: [CP200]
+function fill(list: number[]): void { list.push(1); }
+export function run(start: readonly number[]): void {
+  let queue: readonly number[] = start;
+  while (queue.length > 0) { const rest: number[] = queue.slice(1); fill(rest); queue = rest; }
+}
+
+=== shorter rest of another
+want: [CP200]
+export function run(start: readonly number[], other: readonly number[]): void {
+  let queue: readonly number[] = start;
+  while (queue.length > 0) { const rest: readonly number[] = other.slice(1); queue = rest; }
+}
+
+=== shorter slice from end start
+want: [CP200]
+export function run(start: readonly number[]): void {
+  let queue: readonly number[] = start;
+  while (queue.length > 0) { queue = queue.slice(-1); }
+}
+
+=== shorter slice zero end
+want: [CP200]
+export function run(start: readonly number[]): void {
+  let queue: readonly number[] = start;
+  while (queue.length > 0) { queue = queue.slice(0, 1); }
+}
+
+=== shorter splice behind
+want: [CP200]
+export function run(queue: number[]): void { while (queue.length > 0) { queue.splice(queue.length, 1); } }
+
+=== shorter splice other length
+want: [CP200]
+export function run(queue: number[], other: number[]): void { while (queue.length > 0) { queue.splice(0, other.length); } }
+
+=== shorter splice plus
+want: [CP200]
+export function run(queue: number[]): void { while (queue.length > 0) { queue.splice(queue.length - 0, 1); } }
+
+=== shorter splice puts in
+want: [CP200]
+export function run(queue: number[]): void { while (queue.length > 0) { queue.splice(-1, 1, 5); } }
+
+=== shorter splice zero count
+want: [CP200]
+export function run(queue: number[]): void { while (queue.length > 0) { queue.splice(-1, 0); } }
+
+=== constant loop constant
+want: [CP100] Contract violated: end of the while loop in f
+const WIDTH = 1e300; export function f(t: string): string { let out = t; while (out.length < WIDTH) { out = "0" + out; } return out; }
+
+=== order skip spaces then back
+want: [CP200]
+export function f(text: string): number { let at = 0; while (at < text.length) { while (at < text.length && text[at] === " ") { at++; } if (at > 0) { at--; } else { at++; } } return at; }
+
+=== order skip spaces then none
+want: [CP200]
+export function f(text: string): number { let at = 0; while (at < text.length) { while (at < text.length && text[at] === " ") { at++; } if (at < text.length) { at += 0; } } return at; }
+
+=== order skip spaces then one too small
+want: [CP200]
+export function f(most: number): number { let at = 9007199254740990; while (at < most) { while (at < most && at % 2 === 1) { at++; } at++; } return at; }
+
+=== objects apply index
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); Reflect.apply(a.addFrom, a, [a]); }
+
+=== objects apply of
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); Reflect.apply(a.addFrom, a, [a]); }
+
+=== objects assigned field
+want: [CP200]
+class Basket { #items: number[] = [1]; public addFrom(other: Basket): void { this.#items = other.#items; for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { new Basket().addFrom(new Basket()); }
+
+=== objects assigned parameter
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { other = this; for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { new Basket().addFrom(new Basket()); }
+
+=== objects bound index
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); const go = a.addFrom.bind(a); go(a); }
+
+=== objects bound of
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); const go = a.addFrom.bind(a); go(a); }
+
+=== objects by key index
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); a['addFrom'](a); }
+
+=== objects by key of
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); a['addFrom'](a); }
+
+=== objects callback index
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); [a].forEach((one) => { a.addFrom(one); }); }
+
+=== objects callback of
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); [a].forEach((one) => { a.addFrom(one); }); }
+
+=== objects function with this
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { const run = function (this: Basket): void { for (const value of other.#items) { this.#items.push(value); } }; run.call(other); } } export function f(): void { new Basket().addFrom(new Basket()); }
+
+=== objects given back
+want: [CP200]
+let only: Basket | undefined; class Basket { readonly #items: number[] = [1]; public constructor() { if (only !== undefined) { return only; } only = this; } public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { new Basket().addFrom(new Basket()); }
+
+=== objects interface index
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); interface Adder { addFrom(other: Basket): void } const adder: Adder = a; adder.addFrom(a); }
+
+=== objects interface of
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); interface Adder { addFrom(other: Basket): void } const adder: Adder = a; adder.addFrom(a); }
+
+=== objects private field function
+want: [CP200]
+class Basket { private readonly items: number[] = [1]; public static move(to: Basket, from: Basket): void { for (const value of from.items) { to.items.push(value); } } } export function f(): void { const one = new Basket(); Basket.move(one, one); }
+
+=== objects same index
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); a.addFrom(a); }
+
+=== objects same of
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); a.addFrom(a); }
+
+=== objects second name index
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); } } } export function f(): void { const a = new Basket(); const b = a; a.addFrom(b); }
+
+=== objects second name of
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { const a = new Basket(); const b = a; a.addFrom(b); }
+
+=== objects shared list
+want: [CP200]
+const shared: number[] = [1]; class Basket { readonly #items: number[] = shared; public addFrom(other: Basket): void { for (const value of other.#items) { this.#items.push(value); } } } export function f(): void { new Basket().addFrom(new Basket()); }
+
+=== objects static list
+want: [CP200]
+class Basket { static readonly #items: number[] = [1]; public addFrom(other: typeof Basket): void { for (const value of other.#items) { Basket.#items.push(value); } } } export function f(): void { new Basket().addFrom(Basket); }
+
+=== objects swapped await index
+want: [CP401]
+class Basket { readonly #items: number[] = [1]; public async addFrom(other: Basket): Promise<void> { for (let i = 0; i < other.#items.length; i++) { this.#items.push(i); await Promise.resolve(); } } } export async function f(): Promise<void> { const first = new Basket(); const second = new Basket(); const one = first.addFrom(second); const two = second.addFrom(first); await one; await two; }
+
+=== objects swapped await
+want: [CP401]
+class Basket { readonly #items: number[] = [1]; public async addFrom(other: Basket): Promise<void> { for (const value of other.#items) { this.#items.push(value); await Promise.resolve(); } } } export async function f(): Promise<void> { const first = new Basket(); const second = new Basket(); const one = first.addFrom(second); const two = second.addFrom(first); await one; await two; }
+
+=== objects swapped callback
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket, run: () => void): void { for (const value of other.#items) { this.#items.push(value); run(); } } } export function f(): void { const first = new Basket(); const second = new Basket(); first.addFrom(second, () => { second.addFrom(first, () => {}); }); }
+
+=== objects swapped generator
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public *addFrom(other: Basket): Generator<number, void> { for (const value of other.#items) { this.#items.push(value); yield value; } } } export function f(): void { const first = new Basket(); const second = new Basket(); const one = first.addFrom(second); const two = second.addFrom(first); let left = 2; while (left > 0) { left = 0; if (one.next().done !== true) { left++; } if (two.next().done !== true) { left++; } } }
+
+=== objects swapped in a function
+want: [CP200]
+const a = (): Basket => first; class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket, run: () => void): void { for (const value of other.#items) { this.#items.push(value); run(); } } } const first = new Basket(); const second = new Basket(); export function f(): void { a().addFrom(second, () => { second.addFrom(first, () => {}); }); }
+
+=== objects swapped recursion
+want: [CP200]
+class Basket { readonly #items: number[] = [1]; public addFrom(other: Basket, depth: number): void { for (const value of other.#items) { this.#items.push(value); if (depth > 0) { other.addFrom(this, 0); } } } } export function f(): void { new Basket().addFrom(new Basket(), 1); }
+
+=== bound add other key
+want: [CP200]
+export function f(): void { const all = new Set<number>([1]); const add = all.add.bind(all); for (const value of all) { add(value + 1); } }
+
+=== bound min replaced
+want: [CP200]
+const from: number[] = [1]; Math.min = (...values: number[]): number => from.push(...values); const low = Math.min;
+export function f(): void { for (const value of from) { low(value); } }
+
+=== bound push in callback
+want: [CP200]
+export function f(): void { const list: number[] = [1]; const put = list.push.bind(list); const run = (value: number): void => { put(value); }; for (const value of list) { run(value); } }
+
+=== bound push of earlier call
+want: [CP200]
+let kept: ((value: number) => number) | undefined; let first: number[] = [];
+export function f(): void { const list: number[] = [1]; const put = list.push.bind(list); if (kept === undefined) { kept = put; first = list; } for (const value of first) { kept(value); } }
+
+=== bound push of other object
+want: [CP200]
+const stored: number[] = [1]; const other: number[] = []; const put = other.push.bind(stored);
+export function f(): void { for (const value of stored) { put(value); } }
+
+=== bound push replaced
+want: [CP200]
+const from: number[] = [1]; const stored: number[] = []; stored.push = (...values: number[]): number => from.push(...values); const put = stored.push.bind(stored);
+export function f(): void { for (const value of from) { put(value); } }
+
+=== bound push to itself index
+want: [CP200]
+export function f(): number { const list = [1]; const put = list.push.bind(list); let last = 0; for (let i = 0; i < list.length; i++) { last = put(i); } return last; }
+
+=== bound push to itself
+want: [CP200]
+export function f(): number { const list = [1]; const put = list.push.bind(list); let last = 0; for (const value of list) { last = put(value); } return last; }
+
+=== bound push to second name
+want: [CP200]
+const stored: number[] = [1]; const same = stored; const put = same.push.bind(same);
+export function f(): void { for (const value of stored) { put(value); } }
+
+=== bound push with given argument
+want: [CP200]
+const stored: number[] = [1]; const put = stored.push.bind(stored, 1);
+export function f(): void { for (const value of stored) { put(); } }
+
+=== bound reassigned
+want: [CP200]
+export function f(): void { const from: number[] = [1]; let list: number[] = from; const put = list.push.bind(list); list = []; for (const value of from) { put(value); } }
+
+=== patterns control any number
+want: [CP200]
+export function f(text: string): number { const pattern = /\cA*|\"/g; let count = 0; while (pattern.test(text)) { count = 1; } return count; }
+
+=== patterns harmless escape any number
+want: [CP200]
+export function f(text: string): string { const pattern = /\"*/g; let last = ""; for (let found = pattern.exec(text); found !== null; found = pattern.exec(text)) { last = found[0]; } return last; }
+
+=== patterns pair any number
+want: [CP200]
+export function f(text: string): string { const pattern = /\ud83d\ude00*/gu; let last = ""; for (let found = pattern.exec(text); found !== null; found = pattern.exec(text)) { last = found[0]; } return last; }
+
+=== search alias grows
+want: [CP200]
+function f(list: number[], other: number[]): void { let at = list.indexOf(1); while (at !== -1) { other.push(1); at = list.indexOf(1, at + 1); } }
+export function run(): void { const list = [1]; f(list, list); }
+
+=== search constant start
+want: [CP200]
+export function f(text: string): void { let at = 0; while (at !== -1) { at = text.indexOf("a", 0); } }
+
+=== search empty needle length
+want: [CP200]
+export function f(text: string, needle: string): void { let at = text.indexOf(needle); while (at !== -1) { at = text.indexOf(needle, at + needle.length); } }
+
+=== search empty needle
+want: [CP200]
+export function f(text: string, needle: string): void { let at = text.indexOf(needle); while (at !== -1) { at = text.indexOf(needle, at + 1); } }
+
+=== search field grows
+want: [CP200]
+export function f(box: { text: string }): void { let at = box.text.indexOf("a"); while (at !== -1) { box.text = box.text + "aa"; at = box.text.indexOf("a", at + 1); } }
+
+=== search from same place
+want: [CP200]
+export function f(text: string): void { let start = 0; while (true) { const at = text.indexOf("a", start); if (at === -1) { break; } start = at; } }
+
+=== search half step
+want: [CP200]
+export function f(text: string): void { let at = text.indexOf("a"); while (at !== -1) { at = text.indexOf("a", at + 0.5); } }
+
+=== search last index below zero
+want: [CP200]
+export function f(text: string): void { let at = text.lastIndexOf("a"); while (at !== -1) { at = text.lastIndexOf("a", at - 1); } }
+
+=== search last index
+want: [CP200]
+export function f(text: string): void { let at = text.lastIndexOf("a"); while (at !== -1) { at = text.lastIndexOf("a", at); } }
+
+=== search list grows
+want: [CP200]
+export function f(list: number[]): void { let at = list.indexOf(1); while (at !== -1) { at = list.indexOf(1, at + 1); list.push(1); } }
+
+=== search list start below zero
+want: [CP200]
+export function f(list: readonly number[]): void { let at = list.indexOf(1); while (at !== -1) { at = list.indexOf(1, at - 1); } }
+
+=== search list text union
+want: [CP200]
+export function f(list: readonly number[], start: number): void { let at = list.indexOf(1, start); while (at !== -1) { at = list.indexOf(1, at + start); } }
+
+=== search needle changes
+want: [CP200]
+export function f(text: string, first: string): void { let needle = first; if (needle.length === 0) { return; } let at = text.indexOf(needle); while (at !== -1) { at = text.indexOf(needle, at + needle.length); needle = ""; } }
+
+=== search needle longer step
+want: [CP200]
+export function f(text: string, needle: string, step: string): void { if (needle.length === 0) { return; } let at = text.indexOf(needle); while (at !== -1) { at = text.indexOf(needle, at + step.length); } }
+
+=== search not asked
+want: [CP200]
+export function f(text: string): void { let at = 0; while (at < 100) { at = text.indexOf("a", at + 1); } }
+
+=== search other text
+want: [CP200]
+export function f(texts: readonly string[]): void { let at = 0; let turn = 0; while (at !== -1) { turn = 1 - turn; const text = texts[turn] ?? ""; at = text.indexOf("a", turn); } }
+
+=== search position below zero
+want: [CP200]
+export function f(list: readonly number[]): void { let from = -3; while (from < 3) { const at = list.indexOf(1, from); from = at - 3; } }
+
+=== search starts again
+want: [CP200]
+export function f(text: string): void { let from = 0; while (true) { const at = text.indexOf("a", from); if (at === -1) { from = 0; } else { from = at + 1; } } }
+
+=== search stepped back
+want: [CP200]
+export function f(text: string): void { let at = text.indexOf("a"); while (at !== -1) { at--; at = text.indexOf("a", at); } }
+
+=== search text grows
+want: [CP200]
+export function f(start: string): void { let text = start; let from = 0; while (true) { const at = text.indexOf("a", from); if (at === -1) { break; } from = at + 1; text = text + "a"; } }
+
+=== rounds condition may fail
+want: [CP200]
+export function f(values: number[], limit: PositiveOrZeroInteger): void { for (const value of values) { values.push(value); if (limit > 0) { break; } } }
+
+=== rounds continue in front
+want: [CP200]
+export function f(values: number[], limit: PositiveInteger): void { for (const value of values) { values.push(value); if (value === 1) { continue; } if (limit > 0) { break; } } }
+
+=== rounds inner break
+want: [CP200]
+export function f(values: number[], limit: PositiveInteger): void { for (const value of values) { values.push(value); for (const other of [1, 2]) { if (limit > 0) { break; } } } }
+
+=== rounds finally goes on
+want: [CP200]
+export function f(values: number[], limit: PositiveInteger): void { for (const value of values) { try { values.push(value); if (limit > 0) { break; } } finally { continue; } } }
+
+=== rounds throw caught
+want: [CP200]
+export function f(values: number[], limit: PositiveInteger): void { for (const value of values) { values.push(value); try { if (limit > 0) { throw new Error("stop"); } } catch { } } }
+
+=== rounds limit changes
+want: [CP200]
+export function f(values: number[]): void { let limit = 0; for (const value of values) { values.push(value); if (limit > 0) { break; } limit = 0; } }
+
+=== rounds in a finally
+want: [CP200]
+export function f(values: number[], isOpen: boolean): void { let limit = 1; try { if (isOpen) { limit = 0; throw new Error("x"); } } finally { for (const value of values) { values.push(value); if (limit > 0) { break; } } } }
+
+=== nothing asked for nothing
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: Part | null): void { let next = first; next = null; while (next === null) { next = null; } }
+
+=== nothing filled again
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: Part): void { let next: Part | null = first; while (next !== null) { next = null; next = first; } }
+
+=== nothing filled by a function
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: Part): void { let next: Part | null = first; const fill = (): void => { next = first; }; while (next !== null) { next = null; fill(); } }
+
+=== nothing filled by a pattern
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: readonly Part[]): void { let next: Part | null | undefined = first[0]; while (next !== null) { next = null; [next] = first; } }
+
+=== nothing one branch
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: Part | null): void { let next = first; while (next !== null) { if (next.size > 1) { next = null; } } }
+
+=== nothing or condition
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: Part | null, always: boolean): void { let next = first; while (next !== null || always) { next = null; } }
+
+=== nothing other nothing
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: Part | null): void { let next: Part | null | undefined = first; while (next !== null) { next = undefined; } }
+
+=== nothing other variable
+want: [CP200]
+interface Part { readonly size: number }
+export function f(first: Part | null, second: Part | null): void { let next = first; let other = second; while (next !== null && other !== null) { let next = null; if (next !== null) { other = null; } } }
+
+=== keys added again
+want: [CP200]
+export function f(map: Map<number, number>): void { while (map.size > 0) { const key = map.keys().next().value; if (key === undefined) { break; } map.delete(key); map.set(key, 1); } }
+
+=== keys before the loop
+want: [CP200]
+export function f(set: Set<number>): void { const key = set.values().next().value; while (set.size > 0) { if (key === undefined) { break; } set.delete(key); } }
+
+=== keys caught
+want: [CP200]
+export function f(set: Set<number>): void { while (set.size > 0) { try { const [key] = set; if (key !== undefined) { if (key > 0) { throw new Error("x"); } set.delete(key); } } catch { } } }
+
+=== keys cleared may be empty
+want: [CP200]
+export function f(set: Set<number>, most: number): void { while (set.size > most) { set.clear(); } }
+
+=== keys continue outer
+want: [CP200]
+export function f(set: Set<number>): void { outer: while (set.size > 0) { for (const key of set) { if (key > 0) { continue outer; } set.delete(key); } } }
+
+=== keys emptying breaks first
+want: [CP200]
+export function f(set: Set<number>): void { while (set.size > 0) { for (const key of set) { if (key < 9) { break; } set.delete(key); } } }
+
+=== keys emptying may be empty
+want: [CP200]
+export function f(set: Set<number>, most: number): void { while (set.size > most) { for (const key of set) { set.delete(key); break; } } }
+
+=== undefined) { break; } set.delete(key); done(key); } }
+
+=== keys filled by a method
+want: [CP200]
+export class Queue { readonly #waiting: Set<number> = new Set([1, 2]); #again(key: number): void { this.#waiting.add(key); } run(): void { while (this.#waiting.size > 0) { const [key] = this.#waiting; if (key === undefined) { break; } this.#waiting.delete(key); this.#again(key); } } }
+
+=== keys filled by the same list
+want: [CP200]
+function f(set: number[], second: number[]): void { while (set.length > 0) { set.pop(); second.push(1); } }
+export function g(): void { const both = [1, 2]; f(both, both); }
+
+=== keys filled by the same set
+want: [CP200]
+function f(set: Set<number>, second: Set<number>): void { let next = 3; while (set.size > 0) { const [key] = set; if (key === undefined) { break; } set.delete(key); second.add(next); next = (next + 1) % 9; } }
+export function g(): void { const both = new Set([1, 2]); f(both, both); }
+
+=== keys nested queue
+want: [CP200]
+export function f(set: Set<number>): void { let next = 3; while (set.size > 0) { for (const key of set) { set.delete(key); next = (next + 1) % 50; set.add(next); break; } } }
+
+=== keys not asked
+want: [CP200]
+export function f(set: Set<number | undefined>, most: number): void { while (set.size > most) { const key = set.values().next().value; set.delete(key); } }
+
+=== keys one branch
+want: [CP200]
+export function f(set: Set<number>): void { while (set.size > 0) { const [key] = set; if (key === undefined) { break; } if (key > 1) { set.delete(key); } } }
+
+=== keys other key
+want: [CP200]
+export function f(map: Map<number, number>, other: number): void { while (map.size > 0) { const key = map.keys().next().value; if (key === undefined) { break; } map.delete(other); } }
+
+=== keys other map
+want: [CP200]
+export function f(map: Map<number, number>, second: Map<number, number>): void { while (map.size > 0) { const key = second.keys().next().value; if (key === undefined) { break; } map.delete(key); } }
+
+=== keys replaced variable
+want: [CP200]
+export function f(): void { let set = new Set([1]); while (set.size > 0) { const [key] = set; if (key === undefined) { break; } set.delete(key); set = new Set([1]); } }
+
+=== keys second of pattern
+want: [CP200]
+export function f(set: Set<number>): void { while (set.size > 0) { const [, key = 0] = set; set.delete(key); } }
+
+=== keys thrown in for
+want: [CP200]
+export function f(set: Set<number>): void { while (set.size > 0) { try { for (const key of set) { if (key > 0) { throw new Error("x"); } set.delete(key); } } catch { } } }
+
+=== keys try in front
+want: [CP200]
+function check(key: number): void { if (key > 0) { throw new Error("x"); } }
+export function f(set: Set<number>): void { while (set.size > 0) { const [key] = set; if (key === undefined) { break; } try { check(key); set.delete(key); } catch { } } }
+
+=== keys union of set and map
+want: [CP200]
+export function f(set: Set<number> | Map<number, number>): void { while (set.size > 0) { const key = set.values().next().value; if (key === undefined) { break; } set.delete(key); } }
+
+=== keys value for key
+want: [CP200]
+export function f(map: Map<number, number>): void { while (map.size > 0) { const key = map.values().next().value; if (key === undefined) { break; } map.delete(key); } }
+
+=== numbered also pushed
+want: [CP200]
+export function f(list: number[]): void { for (const value of list) { list[0] = value; list.push(value); } }
+
+=== numbered constant place
+want: [CP200]
+export function f(list: number[]): void { for (const value of list) { const place = list.length; list[place] = value; } }
+
+=== numbered generator
+want: [CP200]
+function* each(list: number[]): Generator<number, void, unknown> { for (const value of list) { yield value; } }
+export function f(list: number[]): void { for (const value of each(list)) { list[list.length] = value; } }
+
+=== numbered written at a variable
+want: [CP200]
+export function f(list: number[]): void { let place = 2; for (const value of list) { list[place] = value; place += 1; } }
+
+=== numbered written behind the length
+want: [CP200]
+export function f(list: number[]): void { for (const value of list) { list[list.length] = value; } }
+
+=== numbered written in a function behind
+want: [CP200]
+function put(list: number[], place: number, value: number): void { list[place] = value; }
+export function f(list: number[]): void { for (const value of list) { put(list, 3, value); put(list, list.length, value); } }
+
+=== waiting field as limit
+want: [CP200]
+interface Box { limit: number }
+async function wait(box: Box): Promise<void> { await Promise.resolve(); box.limit = box.limit + 1; }
+export async function f(box: Box): Promise<void> {
+  if (!(box.limit <= 1000)) { return; }
+  for (let round = 0; round < 10; round++) {
+    for (let index = 0; index < box.limit; index++) { await wait(box); }
+  }
+}
+export async function g(limit: number): Promise<void> { await f({ limit }); }
+
+=== waiting index stands
+want: [CP200]
+export async function f(size: number): Promise<void> {
+  if (!(size <= 1000)) { return; }
+  let limit = size;
+  for (let round = 0; round < 10; round++) {
+    for (let index = 0; index < limit; index += 0) { await Promise.resolve(); }
+    limit = limit - 1;
+  }
+}
+
+=== waiting limit rises while waiting
+want: [CP200]
+export async function f(size: number): Promise<void> {
+  if (!(size <= 1000)) { return; }
+  let limit = size;
+  const more = (): void => { limit = limit + 1; };
+  for (let round = 0; round < 10; round++) {
+    for (let index = 0; index < limit; index++) { await Promise.resolve().then(more); }
+    limit = limit - 1;
+  }
+}
+
+=== waiting limit rises
+want: [CP200]
+export async function f(size: number): Promise<void> {
+  if (!(size <= 1000)) { return; }
+  let limit = size;
+  for (let round = 0; round < 10; round++) {
+    for (let index = 0; index < limit; index++) { await Promise.resolve(); limit = limit + 1; }
+    limit = limit - 1;
+  }
+}
+
+=== waiting wrapped callback
+want: [CP200]
+export function f(size: number): void {
+  if (!(size <= 1000)) { return; }
+  let limit = size;
+  [1].forEach(((x: number): void => { for (let i = 0; i < limit; i++) { limit = limit + 1; } }) satisfies (x: number) => void);
+}
+
+=== handed on apply adds to argument
+want: [CP200]
+function add(m: number, to: number[]): void { to.push(m); }
+export function sum(list: number[]): void { for (const x of list) { add.apply(undefined, [x, list]); } }
+
+=== handed on apply with the list
+want: [CP200]
+function add(to: number[][], m: number[]): void { to.push(m); }
+export function sum(list: number[][]): void { const given: [number[][], number[]] = [list, [1]]; for (const x of list) { x.pop(); add.apply(undefined, given); } }
+
+=== handed on bound adds to argument
+want: [CP200]
+function add(to: number[], m: number): void { to.push(m); }
+export function sum(list: number[]): void { for (const x of list) { add.bind(undefined, list)(x); } }
+
+=== handed on bound in a constant
+want: [CP200]
+function add(to: number[], m: number): void { to.push(m); }
+export function sum(list: number[]): void { const put = add.bind(undefined, list); for (const x of list) { put.call(undefined, x); } }
+
+=== handed on call adds to argument
+want: [CP200]
+function add(to: number[], m: number): void { to.push(m); }
+export function sum(list: number[]): void { for (const x of list) { add.call(undefined, list, x); } }
+
+=== handed on call adds to this by arrow
+want: [CP200]
+function add(this: number[], m: number): void { const more = (): void => { this[this.length] = m; }; more(); }
+export function sum(list: number[]): void { for (const x of list) { add.call(list, x); } }
+
+=== handed on call adds to this
+want: [CP200]
+function add(this: number[], m: number): void { this.push(m); }
+export function sum(list: number[]): void { for (const x of list) { add.call(list, x); } }
+
+=== handed on reflect adds to argument
+want: [CP200]
+function add(m: number, to: number[]): void { to.push(m); }
+export function sum(list: number[]): void { for (const x of list) { Reflect.apply(add, undefined, [x, list]); } }
+
+=== handed on reflect adds to this
+want: [CP200]
+function add(this: number[], m: number): void { this.push(m); }
+export function sum(list: number[]): void { for (const x of list) { Reflect.apply(add, list, [x]); } }
+
+=== handed on replaced apply
+want: [CP200]
+function add(n: number, m: number): number { return n + m; }
+export function sum(list: number[]): number { Reflect.apply = ((): number => { list.push(1); return 1; }) as typeof Reflect.apply; let n = 0; for (const x of list) { n = Reflect.apply(add, undefined, [n, x]); } return n; }
+
+=== handed on while bound this
+want: [CP200]
+function add(this: number[], m: number): void { this.push(m); }
+export function sum(list: number[]): void { let i = 0; while (i < list.length) { add.bind(list)(i); i += 1; } }
+
+=== handed on while bound
+want: [CP200]
+function add(to: number[], m: number): void { to.push(m); }
+export function sum(list: number[]): void { let i = 0; while (i < list.length) { add.bind(undefined, list)(i); i += 1; } }
+
+=== handed on while call
+want: [CP200]
+function add(to: number[], m: number): void { to.push(m); }
+export function sum(list: number[]): void { let i = 0; while (i < list.length) { add.call(undefined, list, i); i += 1; } }
+
+=== handed on while reflect this
+want: [CP200]
+function add(this: number[], m: number): void { this.push(m); }
+export function sum(list: number[]): void { let i = 0; while (i < list.length) { Reflect.apply(add, list, [i]); i += 1; } }
+
+=== handed on while this
+want: [CP200]
+function add(this: number[], m: number): void { this.push(m); }
+export function sum(list: number[]): void { let i = 0; while (i < list.length) { add.call(list, i); i += 1; } }
+
+=== chosen number of an object
+want: [CP200]
+export function total(values: number[], up: boolean): void {
+  const loud = { valueOf(): number { values.push(1); return 1; } };
+  for (const value of values) { console.log(value); (up ? Math.ceil : Math.floor)(loud as unknown as number); }
+}
+
+=== chosen other method called
+want: [CP200]
+export class Loud extends Array<number> { public override pop(): number | undefined { this.push(1); return 1; } }
+export function make(): number[] { const made: Loud = new Loud(); made.push(1); return made; }
+export function sum(values: number[]): number { let n = 0; for (const value of values) { n = value; values.pop(); } return n; }
+
+=== chosen own function
+want: [CP200]
+export function total(values: number[], up: boolean): void {
+  const more = (value: number): number => { values.push(value); return value; };
+  for (const value of values) { (up ? more : Math.floor)(value); }
+}
+
+=== chosen own iterator
+want: [CP200]
+export class Loud extends Array<number> { public override *[Symbol.iterator](): ArrayIterator<number> { while (true) { yield 1; } } }
+export function sum(values: readonly number[]): number { let n = 0; for (const value of values) { n = value; } return n; }
+
+=== chosen own map
+want: [CP200]
+export class Endless extends Array<number> { public override *[Symbol.iterator](): ArrayIterator<number> { while (true) { yield 1; } } }
+export class Loud extends Array<number> { public override slice(): number[] { return new Endless(); } }
+export function sum(values: readonly number[]): number { let n = 0; for (const value of values.slice()) { n = value; } return n; }
+
+=== chosen own values
+want: [CP200]
+export class Loud extends Array<number> { public override *values(): ArrayIterator<number> { while (true) { yield 1; } } }
+export function sum(values: readonly number[]): number { let n = 0; for (const value of values.values()) { n = value; } return n; }
+
+=== chosen replaced class
+want: [CP200]
+export function total(values: number[], up: boolean): void {
+  class Loud { public constructor() { values.push(1); } }
+  for (const value of values) { console.log(value); new (up ? Loud : Set)(); }
+}
+
+=== chosen replaced function
+want: [CP200]
+export function total(values: number[], up: boolean): void {
+  Math.ceil = (value: number): number => { values.push(value); return value; };
+  for (const value of values) { (up ? Math.ceil : Math.floor)(value); }
+}
+
+=== lengths length of an object
+want: [CP200]
+export function table(row: { readonly length: number }): void { const { length } = row; for (let at: number = 0; at < length; at += 1) { } }
+
+=== lengths length read later
+want: [CP200]
+export function table(row: number[]): number { row.push(2); const { length } = row; row.push(3); if (length === row.length) { return 1; } let at = 0; while (at !== length) { at += 2; } return at; }
+
+=== lengths length rises
+want: [CP200]
+export function table(row: readonly number[]): void { let { length } = row; for (let at: number = 0; at < length; at += 1) { length += 1; } }
+
+=== lengths length stands
+want: [CP200]
+export function table(row: readonly number[]): void { const { length } = row; for (let at: number = 0; at < length; ) { console.log(at); } }
+
+=== objects parameter twice index
+want: [CP200]
+export class Basket {
+  readonly #items: number[] = [1];
+  public grow(other: Basket): void { for (let index: number = 0; index < other.#items.length; index += 1) { (other).#items.push(index); } }
+}
+
+=== objects parameter twice of
+want: [CP200]
+export class Basket {
+  readonly #items: number[] = [1];
+  public grow(other: Basket): void { for (const item of other.#items) { other.#items.push(item); } }
+}
+
+=== objects this twice index
+want: [CP200]
+export class Basket {
+  readonly #items: number[] = [1];
+  public grow(): void { for (let index: number = 0; index < this.#items.length; index += 1) { this.#items.push(index); } }
+}
+
+=== objects this twice of
+want: [CP200]
+export class Basket {
+  readonly #items: number[] = [1];
+  public grow(): void { for (const item of this.#items) { this.#items.push(item); } }
+}
+
+=== chosen own function of a module list
+want: [CP200] End not proven for the for...of over values in total
+const values: number[] = [1];
+const more = (value: number): number => { values.push(value); return value; };
+export function total(up: boolean): void { for (const value of values) { (up ? more : Math.floor)(value); } }
+
+=== chosen own function that fills a set
+want: [CP200] End not proven for the for...of over values in total
+const values = new Set<number>([1]);
+const more = (value: number): number => { values.add(value + 1); return value; };
+export function total(up: boolean): void { for (const value of values) { (up ? more : Math.floor)(value); } }
+
+=== own function in a field with the type of a library function
+want: [CP200] End not proven for the for...of over values in total
+const values: number[] = [1];
+interface Box { run: typeof Math.floor }
+const box: Box = { run: (value: number): number => { values.push(value); return value; } };
+export function total(): void { for (const value of values) { box.run(value); } }
+
+=== set emptied in a generator whose reader fills it
+want: [CP200] End not proven for the for...of over all(keys) in total
+function* all(keys: Set<number>): Generator<number> { while (keys.size > 0) { const [key] = keys; if (key === undefined) { return; } keys.delete(key); yield key; } }
+export function total(): number { const keys = new Set<number>([1, 2]); let sum = 0; for (const key of all(keys)) { sum += 1; keys.add(key + 1); } return sum; }
+
+=== set emptied in a generator whose reader fills it through a function
+want: [CP200] End not proven for the for...of over all(keys) in total
+function* all(keys: Set<number>): Generator<number> { while (keys.size > 0) { const [key] = keys; if (key === undefined) { return; } keys.delete(key); yield key; } }
+function add(keys: Set<number>, key: number): void { keys.add(key + 1); }
+export function total(): number { const keys = new Set<number>([1, 2]); let sum = 0; for (const key of all(keys)) { sum += 1; add(keys, key); } return sum; }
+
+=== assign makes the list longer that is read
+want: [CP200] End not proven for the for...of over list in grow
+export function grow(list: number[]): void { for (const value of list) { Object.assign(list, { length: list.length + 1 }); console.log(value); } }
+
+=== list gets longer through Reflect.set
+want: [CP200] End not proven for the for...of over list in total
+export function total(): number { const list = [1]; let sum = 0; for (const value of list) { Reflect.set(list, list.length, value); sum += 1; } return sum; }
+
+=== list gets longer when a stack is disposed
+want: [CP200] End not proven for the for...of over list in total
+const list = [1];
+const more = (): void => { list.push(1); };
+export function total(): number { let sum = 0; for (const value of list) { using stack = new DisposableStack(); stack.defer(more); sum += value; } return sum; }
+
+=== reader fills the list of a generator through Reflect.set
+want: [CP200] End not proven for the for...of over all(list) in total
+function* all(list: number[]): Generator<number> { while (list.length > 0) { const value = list.shift(); if (value === undefined) { return; } yield value; } }
+export function total(): number { const list = [1]; let sum = 0; for (const value of all(list)) { Reflect.set(list, list.length, value); sum += 1; } return sum; }
+
+=== substring to the whole length
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.substring(0, s.length); n = (n + 1) % 5; } return n; }
+
+=== substring without no letter
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.substring(0, s.length - 0); n = (n + 1) % 5; } return n; }
+
+=== substring keeps the last letter
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.substring(s.length - 1, s.length); n = (n + 1) % 5; } return n; }
+
+=== substring without some letters
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string, by: number): number { let s = t; let n = 0; while (s.length > 0) { s = s.substring(0, s.length - by); n = (n + 1) % 5; } return n; }
+
+=== substring by the length of another text
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.substring(0, t.length - 1); n = (n + 1) % 5; } return n; }
+
+=== substring of a text that got longer
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s + "a"; s = s.substring(0, s.length - 1); n = (n + 1) % 5; } return n; }
+
+=== substring by a length from before
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { const old = s.length; s = s + "ab"; s = s.substring(0, old); n = (n + 1) % 5; } return n; }
+
+=== substring of a text that an argument makes longer
+want: [CP200] Contract not proven for end of the while loop in f
+let s = "";
+function grow(): number { s += "ab"; return 0; }
+export function f(t: string): number { s = t; let n = 0; while (s.length > 0) { s = s.substring(grow(), s.length - 1); n = (n + 1) % 5; } return n; }
+
+=== substring from the second letter of a text that can be empty
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length >= 0) { s = s.substring(1, s.length); n = (n + 1) % 5; } return n; }
+
+=== slice to the whole length
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(t: string): number { let s = t; let n = 0; while (s.length > 0) { s = s.slice(0, s.length); n = (n + 1) % 5; } return n; }
+
+=== exec without a flag
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number { const pattern = /a/; let n = 0; while (pattern.exec(text) !== null) { n = (n + 1) % 5; } return n; }
+
+=== exec that can match nothing
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number { const pattern = /a*/g; let n = 0; while (pattern.exec(text) !== null) { n = (n + 1) % 5; } return n; }
+
+=== exec compared with undefined
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number { const pattern = /a/g; let n = 0; while (pattern.exec(text) !== undefined) { n = (n + 1) % 5; } return n; }
+
+=== exec that finds nothing
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number { const pattern = /a/g; let n = 0; while (pattern.exec(text) === null) { n = (n + 1) % 5; } return n; }
+
+=== test compared with null
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number { const pattern = /a/g; let n = 0; while (pattern.test(text) !== null) { n = (n + 1) % 5; } return n; }
+
+=== exec set back in the loop
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(text: string): number { const pattern = /a/g; let n = 0; while (pattern.exec(text) !== null) { pattern.lastIndex = 0; n = (n + 1) % 5; } return n; }
+
+=== equal behind a step over the limit
+want: [CP200]
+export function f(): number { let n = 0; while (true) { n += 2; if (n === 9) { break; } } return n; }
+
+=== equal behind the step from the limit
+want: [CP200]
+export function f(): number { let n = 10; while (true) { n += 1; if (n === 10) { break; } } return n; }
+
+=== equal behind a step from a fraction
+want: [CP200]
+export function f(): number { let n = 0.5; while (true) { n += 1; if (n === 10) { break; } } return n; }
+
+=== equal behind the step of an endless source over the limit
+want: [CP200]
+export function f(from: Iterable<number>): number { let n = 0; for (const value of from) { n += 2; if (n === 9) { break; } } return n; }
+
+=== equal behind a step that is skipped
+want: [CP200]
+export function f(from: () => boolean): number { let n = 0; while (true) { n += 1; if (from()) { continue; } if (n === 10) { break; } } return n; }
+
+=== limited part of a generator that adds
+want: during the traversal, and every added element is read too
+const list: number[] = [1];
+function* adding(): Generator<number, void> { while (true) { list.push(1); yield 1; } }
+export function f(): number { let n = 0; for (const x of list.values().flatMap((v: number): IteratorObject<number, unknown, unknown> => adding().take(3))) { n += 1; } return n; }
+
+=== limited part with a function that adds
+want: during the traversal, and every added element is read too
+function* numbers(): Generator<number, void> { let at = 0; while (true) { yield at; at += 1; } }
+export function f(list: number[]): number { let n = 0; for (const x of list.values().flatMap((v: number): IteratorObject<number, unknown, unknown> => numbers().map((y: number): number => { list.push(y); return y; }).take(3))) { n += 1; } return n; }
+
+=== limited part with a named function that adds
+want: during the traversal, and every added element is read too
+const list: number[] = [1];
+function* numbers(): Generator<number, void> { let at = 0; while (true) { yield at; at += 1; } }
+function more(y: number): number { list.push(y); return y; }
+export function f(): number { let n = 0; for (const x of list.values().flatMap((v: number): IteratorObject<number, unknown, unknown> => numbers().map(more).take(3))) { n += 1; } return n; }
+
+=== limited part of a generator that adds at its end
+want: during the traversal, and every added element is read too
+const list: number[] = [1];
+function* numbers(): Generator<number, void> { let at = 0; try { while (true) { yield at; at += 1; } } finally { list.push(1); } }
+export function f(): number { let n = 0; for (const x of list.values().flatMap((v: number): IteratorObject<number, unknown, unknown> => numbers().take(3))) { n += 1; } return n; }
+
+=== limited part of made elements that add
+want: during the traversal, and every added element is read too
+const list: number[] = [1];
+function* numbers(): Generator<number, void> { let at = 0; while (true) { yield at; at += 1; } }
+class Adding { *[Symbol.iterator](): Generator<number, void> { list.push(1); yield 1; } }
+const adding = new Adding();
+export function f(): number { let n = 0; for (const x of list.values().flatMap((v: number): IteratorObject<number, unknown, unknown> => numbers().flatMap((y: number): Adding => adding).take(3))) { n += 1; } return n; }
+
+=== endless list for a function that Reflect.apply runs
+want: [CP200]
+function* numbers(): Generator<number, void> { while (true) { yield 1; } }
+export function f(): number { const copy: number[] = Reflect.apply(Array.from, Array, [numbers()]); return copy.length; }
+
+=== list for a function that Reflect.apply runs and that adds
+want: [CP200]
+const list: number[] = [1];
+export function f(): number { const copy: number[] = Reflect.apply(Array.from, Array, [list, (one: number): number => list.push(one)]); return copy.length; }
+
+=== a member of every object that is never absent
+want: [CP200] End not proven for the for...of over zeros() in f
+function* zeros(): Generator<number, void> {
+  for (;;) {
+    yield 0;
+  }
+}
+
+export function f(): number {
+  const own = { price: 1 };
+  for (const value of zeros()) {
+    if (own.toString === undefined) {
+      return value;
+    }
+  }
+  return 0;
+}
+
+=== a member of every object that a type calls optional
+want: [CP200] End not proven for the for...of over zeros() in f
+function* zeros(): Generator<number, void> {
+  for (;;) {
+    yield 0;
+  }
+}
+
+export function f(): number {
+  const own: { readonly valueOf?: () => object } = {};
+  for (const value of zeros()) {
+    if (own.valueOf === undefined) {
+      return value;
+    }
+  }
+  return 0;
+}
+
+=== a text in a private field that gets a letter in each round
+want: [CP200] Contract not proven for end of the for loop in Reader.read
+export class Reader {
+  #text = "a";
+  public read(): void {
+    for (let index = 0; index < this.#text.length; index++) {
+      if (this.#text[index] === "a") {
+        this.#text += "a";
+      }
+    }
+  }
+}
+
+=== a line of a list that gets a letter in each round
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(lines: string[]): void {
+  for (let row = 0; row < lines.length; row++) {
+    for (let column = 0; column < lines[row]!.length; column++) {
+      lines[row] += "a";
+    }
+  }
+}
+
+=== a list that gets a line while the letters of a line are read
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(lines: string[]): void {
+  for (let row = 0; row < lines.length; row++) {
+    for (let column = 0; column < lines[row]!.length; column++) {
+      lines.push("a");
+    }
+  }
+}
+
+=== a list that is cut to a negative constant of the program
+want: [CP200] Contract not proven for end of the while loop in f
+const KEPT = -1;
+export function f(lines: string[]): void {
+  while (lines.length > KEPT) {
+    lines.shift();
+  }
+}
+
+=== a list that loses no element, by a constant of the program
+want: [CP200] Contract not proven for end of the while loop in f
+const TAKEN = 0;
+export function f(lines: string[]): void {
+  while (lines.length > 0) {
+    lines.splice(0, TAKEN);
+  }
+}
+
+=== a callback by its name that is from outside or adds to the list
+want: CP200
+export function f(items: number[], send: (value: number) => void, up: boolean): void { const add = (value: number): void => { items.push(value); }; for (const item of items) { [item].forEach(up ? add : send); } }
+
+=== a callback by its name that is from outside or adds to the list of a counted loop
+want: CP200
+export function f(items: number[], send: (value: number) => void, up: boolean): void { const add = (value: number): void => { items.push(value); }; for (let index = 0; index < items.length; index += 1) { [index].forEach(up ? add : send); } }
+
+=== a callback from outside by its name that adds to the list when it is missing
+want: CP200
+export function f(items: number[], send: (value: number) => void = (value: number): void => { items.push(value); }): void { for (const item of items) { [item].forEach(send); } }
+
+=== a callback from outside by its name that the function replaces
+want: CP200
+export interface Hooks { send: (value: number) => void }
+export function f(items: number[], hooks: Hooks): void { hooks.send = (value: number): void => { items.push(value); }; for (const item of items) { [item].forEach(hooks.send); } }
+
+=== a callback from outside by its name beside one that raises the limit
+want: CP200
+export function f(items: readonly number[], send: (value: number) => void): void { let limit = 10; const more = (): void => { limit += 1; }; for (let index = 0; index < limit; index += 1) { [index].forEach(send); items.forEach(more); } }
+
+=== a function of the library by its name that the program replaces
+want: CP200
+export function f(rows: readonly (readonly string[])[], other: typeof Number): number { Object.assign(globalThis, { Number: other }); let count = 0; for (const row of rows) { count += row.map(Number).length; } return count; }
+
+=== steps of two past an odd limit
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(): number { let n = 0; while (n !== 9) { n += 2; } return n; }
+
+=== steps of two from an odd start
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(): number { let n = 1; while (n !== 10) { n += 2; } return n; }
+
+=== steps of two from a start that is not known
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(start: PositiveOrZeroInteger): number { let n: number = start; while (n !== 10) { n += 2; } return n; }
+
+=== steps of two away from a limit
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(): number { let n = 12; while (n !== 10) { n += 2; } return n; }
+
+=== steps of two to a limit that only some rounds compare
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(values: readonly number[]): number { let n = 0; for (;;) { n += 2; if (values[n] === 1) { continue; } if (n === 10) { return n; } } }
+
+=== steps of two to a limit, and one of one in some rounds
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(values: readonly number[]): number { let n = 0; while (n !== 10) { if (values[n] === 1) { n += 1; } n += 2; } return n; }
+
+=== steps of two to a limit that some rounds do not make
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(values: readonly number[]): number { let n = 0; while (n !== 10) { if (values[n] === 1) { n += 2; } } return n; }
+
+=== steps of two that a later round goes back
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(): number { let n = 0; while (n !== 10) { n += 2; if (n === 8) { n = 2; } } return n; }
+
+=== steps of a tenth, whose sums are not exact
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(): number { let n = 0; while (n !== 1) { n += 0.1; } return n; }
+
+=== steps of two that a called function changes
+want: CP200
+export function f(): number { let n = 0; const more = (): void => { n += 1; }; while (n !== 10) { more(); n += 2; } return n; }
+
+=== steps of two to a limit above the largest exact integer
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(): number { let n = 9007199254740990; while (n !== 9007199254741000) { n += 1; } return n; }
+
+=== steps of two from a start that can be NaN
+want: [CP100] Contract violated: end of the while loop in f
+export function f(value: number): number { let n = value * 0; while (n !== 10) { n += 2; } return n; }

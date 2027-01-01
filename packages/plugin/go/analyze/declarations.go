@@ -3,6 +3,7 @@ package analyze
 import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -91,6 +92,10 @@ func (prover *prover) bindVariable(declaration *shimast.Node, symbol *shimast.Sy
 	prover.escape(name.Text(), initial)
 	prover.state.set(symbol, initial)
 	prover.keepError(declaration, symbol, initial)
+
+	if variable.Initializer != nil {
+		prover.notePartLength(symbol, variable.Initializer, initial)
+	}
 }
 
 // caughtUnder is the variable of the catch clause around a var declaration that has the same
@@ -142,7 +147,44 @@ func (prover *prover) declarePattern(variable *shimast.VariableDeclaration, init
 
 	prover.patternRun(variable.Name())
 	prover.bindPattern(variable.Name(), initial)
+	prover.bindLengths(variable, initial)
+	prover.declaredPattern(variable, initial)
 	prover.patternRun(variable.Name())
+}
+
+// bindLengths gives the names in const { length } = values the length of the list or of the text
+// (https://tc39.es/ecma262/#sec-runtime-semantics-keyedbindinginitialization). The first
+// name counts, because each further one can read the length after a default value has run code.
+func (prover *prover) bindLengths(variable *shimast.VariableDeclaration, initial value) {
+	pattern := variable.Name()
+	if variable.Initializer == nil || initial.object != nil || initial.mayBeAbsent() ||
+		pattern.Kind != shimast.KindObjectBindingPattern || len(pattern.Elements()) == settings.EmptyLength {
+		return
+	}
+
+	element := pattern.Elements()[settings.FirstElement]
+	if !readsLength(element) {
+		return
+	}
+
+	name := element.Name()
+	if symbol := prover.symbolOf(name); symbol != nil {
+		prover.state.set(symbol, prover.lengthOf(name, variable.Initializer, initial))
+	}
+}
+
+// readsLength reports whether an element of a pattern gives a variable the length of the object, and
+// nothing else.
+func readsLength(element *shimast.Node) bool {
+	property := element.Name()
+	if element.PropertyName() != nil {
+		property = element.PropertyName()
+	}
+
+	name, _ := literalPropertyName(property)
+
+	return name == lengthProperty && element.Name().Kind == shimast.KindIdentifier &&
+		element.AsBindingElement().DotDotDotToken == nil && element.Initializer() == nil
 }
 
 // bound is a value stored in a binding that can be reassigned, or that is

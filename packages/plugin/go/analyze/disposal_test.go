@@ -46,13 +46,13 @@ func TestDisposalKeepsWhatItCannotChange(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "a value that no object holds", want: nil, source: leaseTypes + `
+		{name: "a value that no object holds", ends: nil, want: nil, source: leaseTypes + `
 export function use(price: PositiveOrZeroNumber): PositiveOrZeroNumber {
   { using lease = new Lease(); }
   return price;
 }
 `},
-		{name: "await using", source: leaseTypes + `
+		{name: "await using", ends: nil, source: leaseTypes + `
 async function later(plain: Plain): Promise<void> { { await using lease = new LateLease(); } plain.price = -1; }
 export function use(): number { const plain: Plain = { price: 1 }; void later(plain); return plain.price; }
 `, want: []string{"[CP401] plain is used after it was moved into parameter plain of later"}},

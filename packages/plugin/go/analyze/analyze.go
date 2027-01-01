@@ -80,9 +80,7 @@ type Result struct {
 	// rests on it, because the program only reads files.
 	PackagesError error
 	// Files are the analysed files.
-	Files []*shimast.SourceFile
-	// CheckedKeys are the files with a check in a computed key, which a declaration file repeats.
-	CheckedKeys []*shimast.SourceFile
+	Files       []*shimast.SourceFile
 	Diagnostics []driver.Diagnostic
 	Proved      int
 }
@@ -116,11 +114,15 @@ type strangerAnswers struct {
 // objectAnswers is what is known about the objects of the project, and about each two of
 // their types.
 type objectAnswers struct {
+	// entities gives the entities of the call graph their numbers.
+	entities *entityNumbers
 	// madeObjects has the fields of every object that the project shows, nil until they are
 	// asked for, and madeWritten the lists of names in it. waitingObjects has the fields that
 	// the types can have which are not read yet, and waitingTypes these types, nil after that.
-	madeObjects    *namedObjects
-	madeWritten    map[string]bool
+	madeObjects *namedObjects
+	madeWritten map[string]bool
+	// objectsTyped are the types of these objects, nil until they are asked for (typesOfObjects).
+	objectsTyped   []*shimchecker.Type
 	waitingObjects *namedObjects
 	// typeObjects remembers objectsIn, and objectPairs what two object types have to do with
 	// each other.
@@ -221,6 +223,8 @@ type resolvedTypes struct {
 
 // Analyzer holds per-run state.
 type Analyzer struct {
+	// endAnswers is what the proof that everything ends remembers.
+	endAnswers
 	strangerAnswers
 	objectAnswers
 	concealedAnswers
@@ -234,6 +238,9 @@ type Analyzer struct {
 	// libraryFiles remembers for each file with the name of a library file
 	// whether it is one (isLibraryFile).
 	libraryFiles map[*shimast.SourceFile]bool
+	// libraryScripts remembers for each path of a script whether its text is the
+	// JavaScript of the library (changedScript).
+	libraryScripts map[string]bool
 	// projectFiles are the files that belong to the project itself.
 	projectFiles   *projectFiles
 	contracts      map[*shimast.Node]*Contract
@@ -307,13 +314,13 @@ type Analyzer struct {
 	// change its object (isUnchanged).
 	unchanged map[*shimast.Symbol]bool
 	// packages are the functions of installed packages that the project calls.
-	packages *packageCode
-	// library is every contract of the library, ordered by name, once read.
-	library          []*Contract
+	packages         *packageCode
 	workingDirectory string
-	diagnostics      []driver.Diagnostic
 	options          configuration.Options
-	proved           int
+	// library is every contract of the library, ordered by name, once read.
+	library     []*Contract
+	diagnostics []driver.Diagnostic
+	proved      int
 	// depth is how many annotations are being resolved inside of one another.
 	depth int
 	// assumedFrom is the position of the outermost shape whose agreement the
@@ -348,6 +355,7 @@ func New(
 		options:           options,
 		solver:            solver,
 		libraryFiles:      map[*shimast.SourceFile]bool{},
+		libraryScripts:    map[string]bool{},
 		projectFiles:      findProjectFiles(program, options),
 		contracts:         map[*shimast.Node]*Contract{},
 		shapes:            map[*shimast.Node]*shape{},
@@ -376,10 +384,9 @@ func New(
 		variableUses:   nil, common: nil, unchanged: map[*shimast.Symbol]bool{},
 		errorMakers: map[*shimast.Node]bool{}, errorFunctions: map[*shimast.Node]bool{},
 		reportedPlaces: map[*shimast.Node]map[*shimast.Node]bool{},
-		ownership:      true,
-		runtimeChecks:  true, asksInSetters: false,
-		library:     nil,
-		packages:    newPackageCode(),
+		endAnswers:     newEndAnswers(),
+		ownership:      true, runtimeChecks: true, asksInSetters: false,
+		library: nil, packages: newPackageCode(),
 		diagnostics: nil,
 		proved:      noneProved,
 		depth:       settings.EmptyLength,
@@ -424,6 +431,7 @@ func newStrangerAnswers() strangerAnswers {
 func newObjectAnswers() objectAnswers {
 	return objectAnswers{
 		madeObjects:    nil,
+		objectsTyped:   nil,
 		madeWritten:    map[string]bool{},
 		waitingObjects: nil,
 		waitingTypes:   nil,
@@ -432,6 +440,7 @@ func newObjectAnswers() objectAnswers {
 		preserved:      map[shapePair]bool{},
 		importCircles:  importCircles{},
 		openBreaks:     map[objectPair]bool{},
+		entities:       &entityNumbers{last: map[entityKind]int{}},
 	}
 }
 
@@ -475,26 +484,10 @@ func (analyzer *Analyzer) WithoutRuntimeChecks() *Analyzer {
 	return analyzer
 }
 
-// take keeps the text of a file with runtime checks.
-func (result *Result) take(edits *fileEdits) {
-	if len(edits.edits) > settings.EmptyLength {
-		result.Rewritten[string(edits.file.FileName())] = edits.render()
-	}
-
-	if edits.hasCheckedKey {
-		result.CheckedKeys = append(result.CheckedKeys, edits.file)
-	}
-}
-
 // Run analyses every project file.
 func (analyzer *Analyzer) Run() *Result {
 	result := &Result{
-		Rewritten:     map[string]string{},
-		Files:         nil,
-		CheckedKeys:   nil,
-		Diagnostics:   nil,
-		Proved:        noneProved,
-		PackageFiles:  nil,
+		Rewritten: map[string]string{}, Files: nil, Diagnostics: nil, Proved: noneProved, PackageFiles: nil,
 		PackagesError: nil,
 	}
 
@@ -503,10 +496,18 @@ func (analyzer *Analyzer) Run() *Result {
 	analyzer.checkLibrary()
 	analyzer.checkDeclaredContracts()
 	analyzer.checkMergedPackages()
-
 	analyzer.checkEncodings()
 	analyzer.checkFieldNames()
 	result.PackagesError = analyzer.provePackageCode()
+
+	analyzer.recursion = newRecursionProof(analyzer)
+	analyzer.structures = newStructures(analyzer)
+
+	// The proof of the loops says which checks the emitted code needs, so it is written
+	// when every loop has been judged.
+	var changes []*fileEdits
+
+	written := analyzer.namesLikeGenerated()
 
 	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {
@@ -519,13 +520,27 @@ func (analyzer *Analyzer) Run() *Result {
 		analyzer.checkImports(file)
 		analyzer.checkGlobalObject(file)
 
-		edits := newFileEdits(analyzer, file)
+		edits := analyzer.editsOf(file, written)
 		analyzer.checkForeignContracts(file)
 		analyzer.checkModuleOwnership(file)
 		analyzer.proveStatements(file, moduleTopLevel, file.AsNode(), file.Statements.Nodes)
 		analyzer.visit(edits, file, file.AsNode())
+		analyzer.warnAwaits(file)
 
-		result.take(edits)
+		changes = append(changes, edits)
+	}
+
+	for _, file := range result.Files {
+		analyzer.checkTraversals(file)
+	}
+
+	// Which functions check that a value has no cycle depends on the proofs of the
+	// recursions too.
+	analyzer.recursion.prove()
+	analyzer.structures.settle()
+
+	if analyzer.runtimeChecks {
+		analyzer.writeRewritten(result, changes)
 	}
 
 	analyzer.restsOnResolution()
@@ -535,6 +550,20 @@ func (analyzer *Analyzer) Run() *Result {
 	result.PackageFiles = analyzer.packages.digests
 
 	return result
+}
+
+// writeRewritten writes the runtime checks that the proofs ask for, and the text of each
+// file that has one. It reports nothing: what a check needs is known before.
+func (analyzer *Analyzer) writeRewritten(result *Result, changes []*fileEdits) {
+	analyzer.structures.writeChecks(changes)
+
+	for _, edits := range changes {
+		analyzer.guardSizes(edits, edits.file.AsNode())
+
+		if len(edits.edits) > settings.EmptyLength {
+			result.Rewritten[string(edits.file.FileName())] = edits.render()
+		}
+	}
 }
 
 // visit analyses every function, class static block and field initializer
@@ -587,7 +616,7 @@ func (analyzer *Analyzer) report(file *shimast.SourceFile, node *shimast.Node, c
 
 	analyzer.diagnostics = append(
 		analyzer.diagnostics,
-		driver.NewLintDiagnostic(file, start, end, int32(code), driver.SeverityError, message),
+		driver.NewLintDiagnostic(file, start, end, int32(code), code.Severity(), message),
 	)
 }
 

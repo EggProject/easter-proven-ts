@@ -198,7 +198,8 @@ export function named(boxes: Record<string, Box<number>>, key: string): void {
   if (box !== undefined) { box.value = -1; }
 }
 `,
-		"an awaited object and a method in a constant": declarations + `
+		"an awaited object and a method in a constant": endSign +
+			"awaited goes on after this await\n" + declarations + `
 export async function awaited(loading: Promise<Box<number>>): Promise<void> {
   const box = await loading;
   box.value = -1;

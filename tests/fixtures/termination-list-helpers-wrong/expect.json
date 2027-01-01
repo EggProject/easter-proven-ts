@@ -1,0 +1,225 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/exported-closes-in-front.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-closes-on-walk.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/helper-self.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/helper-two-calls.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/helper-handed-twice.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/helper-recursive-walk.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/later-given.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over own in visit."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/later-given.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion visit -> visit."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/later-given-own.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over own in visit."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/later-given-own.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion visit -> visit."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/later-closure.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over own in visit."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/later-closure.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion visit -> visit."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/later-both.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over own in visit."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/later-both.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion visit -> visit."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/returned-self.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/returned-itself-list.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/returned-outer.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/returned-method-replaced.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/returned-let.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/returned-made.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/push-self.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/two-levels-same.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over all in (anonymous function)."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/start-self.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/start-self.ts",
+        "line": 2,
+        "contains": [
+          "kid is used after it was moved into parameter tree of walk at src/start-self.ts:2 in an earlier iteration of the loop, which stores it at src/start-self.ts:2."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/mutual.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/mutual.ts",
+        "line": 2,
+        "contains": [
+          "kid is used after it was moved into parameter tree of walk at src/mutual.ts:2 in an earlier iteration of the loop, which stores it at src/mutual.ts:2."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/element-changed-outside.ts",
+        "line": 2,
+        "contains": [
+          "kids is used after it was moved into parameter the elements of tree.children.reduce at src/element-changed-outside.ts:2, which stores it at src/element-changed-outside.ts:2."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/element-changed-outside.ts",
+        "line": 2,
+        "contains": ["Contract not proven for argument tree of deep in walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/element-changed-outside.ts",
+        "line": 2,
+        "contains": [
+          "kid is used after it was moved into parameter the elements of tree.children.reduce at src/element-changed-outside.ts:2, which stores it at src/element-changed-outside.ts:2."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/element-changed-outside.ts",
+        "line": 3,
+        "contains": ["Contract not proven for argument tree of deep in deep."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/inner-inside-outer.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/inner-inside-parent.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rest-captured.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over same in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rest-itself.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over rest in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rest-stack-parent.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      }
+    ]
+  }
+}

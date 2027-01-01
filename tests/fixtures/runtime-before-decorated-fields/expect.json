@@ -1,0 +1,43 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 21,
+        "contains": ["End not proven for @kept in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 28,
+        "contains": ["End not proven for @kept in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 51,
+        "contains": ["End not proven for @initial in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 66,
+        "contains": ["End not proven for @unset in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 70,
+        "contains": ["End not proven for @unset in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 76,
+        "contains": ["End not proven for @kept in module top level."]
+      }
+    ]
+  }
+}

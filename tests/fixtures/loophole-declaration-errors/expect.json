@@ -19,6 +19,33 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 17,
+        "contains": [
+          "End not proven for wide.put(null) in run",
+          "no analysis of the package shows that Cell.put ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 22,
+        "contains": [
+          "End not proven for wide.put(null) in runUnchecked",
+          "no analysis of the package shows that Cell.put ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 24,
+        "contains": [
+          "End not proven for otherWide.put(null) in runUnchecked",
+          "no analysis of the package shows that Cell.put ends"
+        ]
+      },
+      {
         "code": "TS2636",
         "file": "src/unchecked.d.ts",
         "line": 2,

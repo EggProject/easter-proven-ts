@@ -80,3 +80,28 @@ export function key(): keyof Sizes { return 5; }
 `,
 	})
 }
+
+// globalValue is a variable whose type names all global variables again, as window and self do.
+const globalValue = `
+declare global {
+  var limit: PositiveNumber;
+  var view: Page & typeof globalThis;
+  interface Page { width: number }
+}
+`
+
+// The type of such a variable is a part of itself. The analysis ends all the same, and a write
+// through it is not let through.
+func TestAValueWhoseTypeNamesItself(test *testing.T) {
+	test.Parallel()
+	expectWrongPrograms(test, map[string]reportedProgram{
+		"a write under such a type": {want: isViolated(), source: globalValue + `
+export function wrong(): void { view.limit = -1; }
+`},
+	})
+	expectCorrectPrograms(test, map[string]string{
+		"a field without a condition": globalValue + `
+export function width(): number { return view.width; }
+`,
+	})
+}

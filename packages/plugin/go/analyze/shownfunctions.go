@@ -24,8 +24,8 @@ type functionAnswers struct {
 	// withCondition, withFunction and breakable remember for a type whether it has a condition, whether a
 	// function stands in it and whether a value can break it (remembered).
 	withCondition, withFunction, breakable map[*shape]bool
-	// structures are the types of packages with their structure.
-	structures map[*shape]*shape
+	// packageStructures are the types of packages with their structure.
+	packageStructures map[*shape]*shape
 	// staticMembers are the static members of a class.
 	staticMembers map[*shimast.Node][]*field
 }
@@ -34,7 +34,7 @@ func newFunctionAnswers() functionAnswers {
 	return functionAnswers{
 		functionShapes: map[*shimchecker.Type]*shape{}, declaredSignatures: map[*shimast.Node]*shape{},
 		calledObjects: map[*shape]*shape{}, staticMembers: map[*shimast.Node][]*field{},
-		shownInside: map[*shimast.Symbol]int{}, structures: map[*shape]*shape{},
+		shownInside: map[*shimast.Symbol]int{}, packageStructures: map[*shape]*shape{},
 		withCondition: map[*shape]bool{}, withFunction: map[*shape]bool{}, breakable: map[*shape]bool{},
 	}
 }
@@ -284,8 +284,9 @@ func isOutsideType(current *shimchecker.Type) bool {
 // type of the elements that its values give.
 func givesElements(name string) bool {
 	return slices.Contains([]string{
-		"ConcatArray", "IterableIterator", "AsyncIterable", "AsyncIterableIterator", "Generator", "AsyncGenerator",
-		iteratorInterface, iteratorTypeName, "ArrayIterator", "SetIterator", asyncIteratorInterface,
+		"ConcatArray", iterableIteratorName, asyncIterableName, asyncIterableIteratorName, generatorTypeName,
+		asyncGeneratorTypeName,
+		iteratorClass, iteratorTypeName, "ArrayIterator", "SetIterator", asyncIteratorTypeName,
 		"AsyncIteratorObject",
 	}, name)
 }

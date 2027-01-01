@@ -26,7 +26,7 @@ export function keeper(): () => void {
 }
 
 export function priceAfterTheFurtherFunction(): number {
-  for (const callback of later) {
+  for (const callback of [...later]) {
     callback();
   }
 

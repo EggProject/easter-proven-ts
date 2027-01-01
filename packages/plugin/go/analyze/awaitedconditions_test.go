@@ -12,11 +12,11 @@ import (
 const (
 	declaredCalculations = "export declare function remainder(first: number, second: number): number;\n" +
 		"export declare function mean(first: number, second: number): number;\n" +
-		"export declare function root(first: string, second: string): number;\n"
+		"export declare function part(first: string, second: string): number;\n"
 	calculations = "export const remainder = (first, second) => first % second;\n" +
 		"export const mean = (first, second) => (first * second) / (first + second);\n" +
-		"export const root = (first, second) => Math.sqrt(first.length + second.length);\n"
-	usedCalculations = "import { mean, remainder, root } from \"pricing\";\n"
+		"export const part = (first, second) => (first.length % (second.length + 1)) / 7;\n"
+	usedCalculations = "import { mean, part, remainder } from \"pricing\";\n"
 )
 
 // TestConditionsAreAskedForWhenTheyAreNeeded holds that a call whose result no obligation depends
@@ -37,7 +37,7 @@ func TestConditionsAreAskedForWhenTheyAreNeeded(test *testing.T) {
 		`total(first: number, second: number): PositiveNumber {
 			console.log(mean(first, second)); return first > 1 ? first : 1; }`: singleQuery,
 		`total(first: number, second: number): PositiveNumber { return mean(first, second); }`: queryAndItsProof,
-		`total(first: string, second: string): PositiveNumber { return root(first, second); }`: queryAndItsProof,
+		`total(first: string, second: string): PositiveNumber { return part(first, second); }`: queryAndItsProof,
 	} {
 		test.Run(function, func(test *testing.T) {
 			test.Parallel()
@@ -67,7 +67,7 @@ func TestConditionsAreKnownInLoops(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			expectMessages(test, analyzeProject(test, packageOfPrices(declaredMagnitude, magnitudeCode,
+			expectMessages(test, analyzePackages(test, packageOfPrices(declaredMagnitude, magnitudeCode,
 				usedMagnitude+"export function total(price: number): PositiveNumber { "+function+" }")))
 		})
 	}

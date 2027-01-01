@@ -89,18 +89,18 @@
         "contains": ["item is returned: item is declared outside this function"]
       },
       {
+        "code": "CP200",
+        "file": "src/computed.ts",
+        "line": 6,
+        "contains": ["Contract not proven for argument items of store in use"]
+      },
+      {
         "code": "CP401",
         "file": "src/computed.ts",
         "line": 6,
         "contains": [
           "item is used after it was moved into parameter item of store at src/computed.ts:6, which stores it at src/computed.ts:5"
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/computed.ts",
-        "line": 6,
-        "contains": ["Contract not proven for argument items of store in use"]
       },
       {
         "code": "CP100",
@@ -185,6 +185,46 @@
         "file": "src/correct-other-started.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/correct-other-started.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that first goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/correct-other-started.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that read goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/correct-other-started.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/correct-other-started.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP100",
@@ -327,6 +367,36 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/flat.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that first goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/flat.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that second goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/flat.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP403",
         "file": "src/flat.ts",
         "line": 8,
@@ -353,6 +423,16 @@
         "file": "src/from-async.ts",
         "line": 3,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/from-async.ts",
+        "line": 5,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP403",
@@ -435,6 +515,36 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/inner-pair.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that first goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/inner-pair.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that read goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/inner-pair.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP403",
         "file": "src/inner-pair.ts",
         "line": 8,
@@ -515,6 +625,16 @@
         "file": "src/map-async.ts",
         "line": 3,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/map-async.ts",
+        "line": 5,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP403",
@@ -727,6 +847,36 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/nested-all.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that first goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/nested-all.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that second goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/nested-all.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP403",
         "file": "src/nested-all.ts",
         "line": 8,
@@ -903,6 +1053,36 @@
         "file": "src/settled.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/settled.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that first goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/settled.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that read goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/settled.ts",
+        "line": 8,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP403",

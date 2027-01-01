@@ -33,6 +33,14 @@ func TestReadonlyPartKeepsItsValueWhileNobodyCanWriteIt(test *testing.T) {
 	expectPrograms(test, "readonly-parts.txt")
 }
 
+// TestADisproofNeedsCodeThatRuns verifies that a disproof does not rely on what a getter can
+// change of which nobody knows that it stands behind a field: neither on whether an object is
+// there, nor on the length of a list, which still limits a loop.
+func TestADisproofNeedsCodeThatRuns(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "fields-that-a-getter-can-give.txt")
+}
+
 // TestCapturedVariableGetsAValueOfItsType verifies the writes of a variable that a function
 // captures, and that a value whose type fits is accepted.
 func TestCapturedVariableGetsAValueOfItsType(test *testing.T) {

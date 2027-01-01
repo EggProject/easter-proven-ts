@@ -171,13 +171,19 @@ func (analyzer *Analyzer) callsTextMethod(node, callee *shimast.Node) bool {
 		return false
 	}
 
-	disturbed := analyzer.disturbedByMethod(callee, name)
-
-	return disturbed.changesNothing() && !analyzer.conversionRuns(callee.Expression()) &&
+	return analyzer.isUndisturbed(callee, name, node.Arguments()) && !analyzer.conversionRuns(callee.Expression()) &&
 		!analyzer.expressionRuns(callee, name, node.Arguments()) &&
 		all(node.Arguments(), func(argument *shimast.Node) bool {
 			return analyzer.regularExpression(argument) != nil || !analyzer.conversionRuns(argument)
 		})
+}
+
+// isUndisturbed reports whether no function that the program put in the place of a function of the
+// library can change an object there, and no argument hides one.
+func (analyzer *Analyzer) isUndisturbed(callee *shimast.Node, name string, arguments []*shimast.Node) bool {
+	disturbed := analyzer.disturbedByMethod(callee, name)
+
+	return disturbed.changesNothing() && !slices.ContainsFunc(arguments, analyzer.canHideObject)
 }
 
 // isOfText reports whether a member is one of a text or a number.
@@ -198,7 +204,69 @@ func (analyzer *Analyzer) expressionRuns(callee *shimast.Node, name string, argu
 
 // patternMethods are the methods of a text that take a regular expression.
 func patternMethods() []string {
-	return []string{"match", "matchAll", replaceMethod, replaceAllMethod, searchMethod, splitMethod}
+	return []string{matchMethod, matchAllMethod, replaceMethod, replaceAllMethod, searchMethod, splitMethod}
+}
+
+// callsPlainReader reports whether a call runs a global function or a function of a global object of
+// the standard library that only reads its arguments, such as Number(text) or JSON.parse(text), and
+// no argument is an object. A function put in its place can change an object, and so can a callback
+// and the conversion of an object that an assertion hides.
+func (analyzer *Analyzer) callsPlainReader(node, callee *shimast.Node) bool {
+	callee = skipOuter(callee)
+
+	if node.Kind != shimast.KindCallExpression || !analyzer.callsStandardLibrary(node) ||
+		!analyzer.namesGlobalFunction(callee) || slices.ContainsFunc(node.Arguments(), isSpread) ||
+		!analyzer.arePrimitive(node.Arguments()) {
+		return false
+	}
+
+	function := standardFunctionOf(analyzer.checker.GetResolvedSignature(node).Declaration())
+	if !isReading(function) || resumesCode(function) || iterates(node, function) {
+		return false
+	}
+
+	name := callee
+	if isMemberAccess(callee) {
+		name = memberNameOf(callee)
+	}
+
+	return analyzer.isUndisturbed(callee, name.Text(), node.Arguments())
+}
+
+// namesGlobalFunction reports whether a callee is a global function of the library, or a function of
+// one of its global objects.
+func (analyzer *Analyzer) namesGlobalFunction(callee *shimast.Node) bool {
+	return (callee.Kind == shimast.KindIdentifier || analyzer.isNamespace(callee)) && analyzer.namesLibrary(callee)
+}
+
+// canHideObject reports whether an object of the program can stand behind the type of a number or a
+// text, as in { toString } as unknown as string: its conversion runs code. Where the search does not
+// know the values, a declared type answers, because it is checked while the program runs.
+func (analyzer *Analyzer) canHideObject(expression *shimast.Node) bool {
+	if analyzer.regularExpression(expression) != nil {
+		return false
+	}
+
+	flow := analyzer.givenFlow()
+	cell := flow.of(skipOuter(expression))
+	flow.spread()
+
+	isChecked := flow.isChecked(expression)
+	if flow.isLost() || cell == nil {
+		return !isChecked
+	}
+
+	return slices.ContainsFunc(cell.inOrder, func(held *entity) bool {
+		switch held.kind {
+		case functionEntity, classEntity:
+			return true
+		case objectEntity:
+			// The list that split makes stands for its elements too.
+			return !isChecked || held.node == nil || held.node.Kind != shimast.KindCallExpression
+		default:
+			return false
+		}
+	})
 }
 
 // arePlainArguments reports whether every argument is a number, a text,
@@ -288,7 +356,12 @@ func (prover *prover) slice(call *textCallee) value {
 	}
 
 	if startKnown && endKnown {
-		return scalarValue(smt.Slice(prover.named(call.text), start, end))
+		result := scalarValue(smt.Slice(prover.named(call.text), start, end))
+		if bounds, known := call.bounds(); known && prover.isRecursive() {
+			prover.noteSlice(call, bounds, result)
+		}
+
+		return result
 	}
 
 	return prover.sliceBetween(call)
@@ -326,6 +399,10 @@ func (prover *prover) sliceBetween(call *textCallee) value {
 	}
 
 	prover.assume(facts, label+": a part of a text")
+
+	if bounds, known := call.bounds(); known {
+		prover.noteSlice(call, bounds, result)
+	}
 
 	return result
 }
@@ -526,6 +603,7 @@ func (prover *prover) calledTag(node, tag *shimast.Node) value {
 	nodes[settings.FirstElement] = node.AsTaggedTemplateExpression().Template
 
 	arguments := slices.Concat([]value{unknownValue()}, prover.values(nodes[singleArgument:]))
+	prover.recordCall(node, arguments)
 	calleeName := nodeText(prover.file, tag)
 
 	prover.obligateBorrowedDuring(node, calleeName, nil)

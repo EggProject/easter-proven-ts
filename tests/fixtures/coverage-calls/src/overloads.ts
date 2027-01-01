@@ -9,3 +9,7 @@ function size(value: string | readonly number[]): PositiveOrZeroNumber {
 export function sizeOfText(text: string): PositiveOrZeroNumber {
   return size(text);
 }
+
+export function sizeOfTextWrong(text: string): PositiveOrZeroNumber {
+  return size(text) - 1;
+}

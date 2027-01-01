@@ -17,7 +17,7 @@ func TestProductFactsHoldForEveryProduct(test *testing.T) {
 	test.Parallel()
 
 	expectFactInHalfPrecision(test, times, func(product, left, right Term) Term {
-		return And(productFacts(product, left, right)...)
+		return And(append(productFacts(product, left, right), smallerThan(product, left, right))...)
 	})
 }
 
@@ -38,6 +38,7 @@ func expectFactInHalfPrecision(test *testing.T, operator string, fact func(resul
 	inHalfPrecision := strings.NewReplacer(
 		Float.SMT(), "(_ FloatingPoint 5 11)",
 		Number(largestShrinkingFactor).Text, "(fp #b0 #b01111 #b0000000000)",
+		Number(largestHalvingFactor).Text, "(fp #b0 #b01110 #b0000000000)",
 	)
 	script := "(declare-const left " + Float.SMT() + ")(declare-const right " + Float.SMT() + ")" +
 		"(define-const result " + Float.SMT() + " " + Arithmetic(operator, left, right).Text + ")" +
@@ -58,7 +59,9 @@ func TestFactsHoldForDoubles(test *testing.T) {
 	test.Parallel()
 
 	magnitudes := []float64{
-		settings.Zero, math.SmallestNonzeroFloat64, math.Nextafter(largestShrinkingFactor, settings.Zero),
+		settings.Zero, math.SmallestNonzeroFloat64, largestHalvingFactor,
+		math.Nextafter(largestHalvingFactor, largestShrinkingFactor),
+		math.Nextafter(largestShrinkingFactor, settings.Zero),
 		largestShrinkingFactor, math.Nextafter(largestShrinkingFactor, math.MaxFloat64), LargestSafeInteger,
 		math.MaxFloat64, math.Inf(settings.PositiveSign), math.NaN(),
 	}
@@ -73,13 +76,20 @@ func TestFactsHoldForDoubles(test *testing.T) {
 		}
 	}
 
-	solver := Solver{Path: testenvironment.Z3(test), Rlimit: settings.TestResourceLimit, open: nil}
+	solver := Solver{Path: testenvironment.Z3(test), Rlimit: settings.TestResourceLimit, open: nil, answers: nil}
 
-	result, checkError := solver.Check(&Query{
+	expectProved(test, &solver, &Query{
 		Declarations: nil, Hypotheses: nil, Goal: And(facts...), Observe: nil,
 	})
+}
+
+// expectProved fails when z3 does not prove a query within the limit of the solver.
+func expectProved(test *testing.T, solver *Solver, query *Query) {
+	test.Helper()
+
+	result, checkError := solver.Check(query)
 	if checkError != nil || result.Status != Proved {
-		test.Errorf("a result breaks a fact: %+v %v", result, checkError)
+		test.Errorf("not proven in %d steps: %+v %v", solver.Rlimit, result, checkError)
 	}
 }
 
@@ -106,7 +116,7 @@ func TestEveryProductHasOneConstant(test *testing.T) {
 		sum = Arithmetic("+", sum, total)
 	}
 
-	solver := Solver{Path: "", Rlimit: settings.TestResourceLimit, open: nil}
+	solver := Solver{Path: "", Rlimit: settings.TestResourceLimit, open: nil, answers: nil}
 	script := solver.Script(&Query{
 		Declarations: []Declaration{{Name: price.Text, Sort: Float}, {Name: count.Text, Sort: Float}},
 		Hypotheses:   []Term{Equal(squared, price)},
@@ -134,9 +144,9 @@ func TestAPriceWithADiscountIsCheap(test *testing.T) {
 
 	price, discount := Variable("price", Float), Variable("discount", Float)
 	factor := Arithmetic("-", Number(largestShrinkingFactor), Arithmetic("/", discount, Number(percent)))
-	solver := Solver{Path: testenvironment.Z3(test), Rlimit: limit, open: nil}
+	solver := Solver{Path: testenvironment.Z3(test), Rlimit: limit, open: nil, answers: nil}
 
-	result, checkError := solver.Check(&Query{
+	expectProved(test, &solver, &Query{
 		Declarations: []Declaration{{Name: price.Text, Sort: Float}, {Name: discount.Text, Sort: Float}},
 		Hypotheses: []Term{
 			IsFinite(price), Compare(settings.GreaterOrEqual, price, Number(settings.Zero)),
@@ -149,9 +159,28 @@ func TestAPriceWithADiscountIsCheap(test *testing.T) {
 		),
 		Observe: nil,
 	})
-	if checkError != nil || result.Status != Proved {
-		test.Errorf("not proven in %d steps: %+v %v", limit, result, checkError)
-	}
+}
+
+// TestAPartOfANumberIsSmallerInFewSteps verifies that a positive number times a written part of at
+// most one half is smaller in few steps. Without the fact about it, this question of a loop took
+// between 300,000 and 13,800,000, by the part and by the order of the same assertions.
+func TestAPartOfANumberIsSmallerInFewSteps(test *testing.T) {
+	test.Parallel()
+
+	const part, most, limit = 0.3, 1_000_000_000_000_000, 300_000
+
+	total := Variable("total", Float)
+	solver := Solver{Path: testenvironment.Z3(test), Rlimit: limit, open: nil, answers: nil}
+
+	expectProved(test, &solver, &Query{
+		Declarations: []Declaration{{Name: total.Text, Sort: Float}},
+		Hypotheses: []Term{
+			Compare(settings.GreaterThan, total, Number(settings.Zero)),
+			Compare(settings.LessOrEqual, total, Number(most)),
+		},
+		Goal:    Compare(settings.LessThan, Arithmetic(times, total, Number(part)), total),
+		Observe: nil,
+	})
 }
 
 // TestTheDistanceOfIntegersIsCheap verifies that the difference of two safe integers,
@@ -168,9 +197,9 @@ func TestTheDistanceOfIntegersIsCheap(test *testing.T) {
 		Compare(settings.GreaterThan, first, second),
 		Arithmetic(settings.Subtraction, first, second), Arithmetic(settings.Subtraction, second, first),
 	)
-	solver := Solver{Path: testenvironment.Z3(test), Rlimit: limit, open: nil}
+	solver := Solver{Path: testenvironment.Z3(test), Rlimit: limit, open: nil, answers: nil}
 
-	result, checkError := solver.Check(&Query{
+	expectProved(test, &solver, &Query{
 		Declarations: []Declaration{{Name: first.Text, Sort: Float}, {Name: second.Text, Sort: Float}},
 		Hypotheses: []Term{
 			IsSafeInteger(first), Compare(settings.GreaterOrEqual, first, least),
@@ -179,9 +208,6 @@ func TestTheDistanceOfIntegersIsCheap(test *testing.T) {
 		Goal:    And(IsSafeInteger(distance), Compare(settings.GreaterOrEqual, distance, least)),
 		Observe: nil,
 	})
-	if checkError != nil || result.Status != Proved {
-		test.Errorf("not proven in %d steps: %+v %v", limit, result, checkError)
-	}
 }
 
 // TestOnlyASumInsideOfARoundingHasAFact verifies that a sum gets its fact once, and only where

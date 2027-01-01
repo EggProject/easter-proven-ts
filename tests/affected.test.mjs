@@ -73,15 +73,31 @@ const cases = [
   {
     file: "packages/types/index.d.ts",
     selects: [
-      ...PLUGIN,
-      "fixtures:declaration-errors",
+      "examples:nextjs",
+      "examples:react-vite",
+      "fixtures ",
       "go:analyze",
-      "go:plugin",
       "go:predicate",
       LINT,
+      "renaming ",
       "scripts:documentation",
       "scripts:language-programs",
       "scripts:wrong-programs",
+      "solver",
+    ],
+  },
+  // What imports the package as an ECMAScript module gets this declaration: every example, the projects of the test of declaration files, the program that the tests of go:plugin build, and the language programs of this kind of modules.
+  {
+    file: "packages/types/index.d.mts",
+    selects: [
+      "examples:",
+      "fixtures ",
+      "fixtures:declaration-errors",
+      "go:analyze",
+      "go:plugin",
+      LINT,
+      "scripts:documentation",
+      "scripts:language-programs",
     ],
   },
   {

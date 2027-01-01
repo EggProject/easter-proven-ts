@@ -1,0 +1,116 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "given-twice.js",
+      "expression": "(()=>{const t={ value: 1, children: [{ value: 2, children: [{ value: 3, children: [] }] }] };return module.f(t.children,t)})()",
+      "returns": 3
+    },
+    {
+      "module": "local.js",
+      "expression": "module.run()",
+      "returns": 3
+    },
+    {
+      "module": "of-parts.js",
+      "expression": "module.f([{ value: 1, children: [{ value: 2, children: [] }] }])",
+      "returns": 2
+    },
+    {
+      "module": "of-tree-literal.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "of-tree.js",
+      "expression": "module.f([{ value: 1, children: [{ value: 2, children: [] }] }][0])",
+      "returns": 1
+    },
+    {
+      "module": "pop-readonly.js",
+      "expression": "module.f([{ value: 1, children: [{ value: 2, children: [] }] }])",
+      "returns": 2
+    },
+    {
+      "module": "pop.js",
+      "expression": "module.f([{ value: 1, children: [{ value: 2, children: [] }] }])",
+      "returns": 2
+    },
+    {
+      "module": "shift.js",
+      "expression": "module.f([{ value: 1, children: [{ value: 2, children: [] }] }])",
+      "returns": 2
+    },
+    {
+      "module": "then-recursion.js",
+      "expression": "module.f({ value: 1, children: [{ value: 2, children: [] }] })",
+      "returns": 3
+    },
+    {
+      "module": "alone-before.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "alone-behind.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "alone-branch.js",
+      "expression": "module.run()",
+      "returns": 1
+    },
+    {
+      "module": "alone-truthy.js",
+      "expression": "module.run()",
+      "returns": 2
+    },
+    {
+      "module": "pop-cycle-stopped.js",
+      "expression": "(()=>{const t={value:1,children:[]};t.children.push(t);return module.f([t])})()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "pop-own-list-stopped.js",
+      "expression": "(()=>{const t={value:1,children:[]};t.children.push({value:1,children:t.children});return module.f(t.children)})()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "two-lists-stopped.js",
+      "expression": "(()=>{const a=[],b=[];const x={value:1,children:a},y={value:1,children:b};a.push(y);return module.f([x],b,x)})()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "count-nothing-beside-index.js",
+      "expression": "module.f([{ value: 1, children: [{ value: 2, children: [] }] }, { value: 1, children: [{ value: 2, children: [] }] }])",
+      "returns": 12
+    },
+    {
+      "module": "count-nothing-beside-place.js",
+      "expression": "module.f([{ value: 1, children: [{ value: 2, children: [] }] }, { value: 1, children: [{ value: 2, children: [] }] }])",
+      "returns": 12
+    },
+    {
+      "module": "count-nothing-beside-pop.js",
+      "expression": "module.f([{ value: 1, children: [{ value: 2, children: [] }] }, { value: 1, children: [{ value: 2, children: [] }] }])",
+      "returns": 12
+    },
+    {
+      "module": "count-nothing-beside-stack.js",
+      "expression": "module.f([{ value: 1, children: [{ value: 2, children: [] }] }, { value: 1, children: [] }])",
+      "returns": 9
+    },
+    {
+      "module": "count-nothing-taken-last.js",
+      "expression": "module.f([null, { value: 1, children: [{ value: 2, children: [] }] }, null, null])",
+      "returns": 5
+    }
+  ]
+}

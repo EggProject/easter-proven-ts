@@ -1,0 +1,52 @@
+=== the callback of map is a function of a package
+end not proven: for [1].map(work) in start
+declare function work(): void;
+export function start(): void { void [1].map(work); }
+
+=== the callback of Array.from is a function of a package
+end not proven: for Array.from([1], work) in start
+declare function work(): void;
+export function start(): void { void Array.from([1], work); }
+
+=== what makes a promise is a function of a package
+want: End not proven for new Promise<void>(work) in start
+want: Contract not proven for argument of reject in work in start
+declare function work(): void;
+export function start(): void { void new Promise<void>(work); }
+
+=== a reaction of a promise is a function of a package
+end not proven: for Promise.resolve().then(work) in start
+declare function work(): void;
+export function start(): void { void Promise.resolve().then(work); }
+
+=== a timer is a function of a package
+end not proven: for setTimeout(work, 1) in start
+declare function work(): void;
+export function start(): void { setTimeout(work, 1); }
+
+=== an interval is a function of a package
+end not proven: for setInterval(work, 1) in start
+declare function work(): void;
+export function start(): void { setInterval(work, 1); }
+
+=== a listener of an event is a function of a package
+end not proven: for new EventTarget().addEventListener("go", work) in start
+declare function work(): void;
+export function start(): void { new EventTarget().addEventListener("go", work); }
+
+=== what a stack runs when it is disposed of is a function of a package
+end not proven: for stack.defer(work) in start
+declare function work(): void;
+export function start(): void { const stack: DisposableStack = new DisposableStack(); stack.defer(work); }
+
+=== what a stack runs for a value is a function of a package
+end not proven: for stack.adopt(1, work) in start
+declare function work(): void;
+export function start(): void { const stack: AsyncDisposableStack = new AsyncDisposableStack(); stack.adopt(1, work); }
+
+=== a timer, a listener and a stack get functions of the project
+export function start(): void { const stack: DisposableStack = new DisposableStack(); stack.defer((): void => {}); setTimeout((): void => {}, 1); new EventTarget().addEventListener("go", (): void => {}); stack.dispose(); }
+
+=== a timer and a stack hand on a number of a package
+declare const size: number;
+export function start(): void { const stack: DisposableStack = new DisposableStack(); void stack.adopt(size, (one: number): void => { void one; }); setTimeout((one: number): void => { void one; }, 1, size); stack.dispose(); }

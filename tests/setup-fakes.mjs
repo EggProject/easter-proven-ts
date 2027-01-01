@@ -97,6 +97,19 @@ const writeExecutable = async (file, text) => {
 const pathWith = (directory) => `${directory}${path.delimiter}${process.env.PATH ?? ""}`;
 
 /**
+ * The PATH with which npm starts a script: the folder of programs of the package and of each folder above it, whether it is there or not, and then the one that was there before (https://github.com/npm/run-script/blob/main/lib/set-path.js).
+ * @param {string} folder - The folder of the package.
+ * @param {string} before - The PATH before.
+ * @returns {string} The PATH.
+ */
+const pathOfNpm = (folder, before) => {
+  const above = path.dirname(folder);
+  const programs = path.join(folder, "node_modules", ".bin");
+  const rest = above === folder ? before : pathOfNpm(above, before);
+  return [programs, rest].join(path.delimiter);
+};
+
+/**
  * Reads the calls the fakes have logged and empties the log.
  * @param {string} log - The log.
  * @returns {Promise<string[]>} The calls, one text each.
@@ -223,4 +236,12 @@ const makeEmptyTtsc = async (directory) => {
   await Promise.all(trees.map(async (tree) => mkdir(tree, { recursive: true })));
 };
 
-export { makeEmptyTtsc, pathWith, setupCheckout, takeCalls, withDirectory, writeExecutable };
+export {
+  makeEmptyTtsc,
+  pathOfNpm,
+  pathWith,
+  setupCheckout,
+  takeCalls,
+  withDirectory,
+  writeExecutable,
+};

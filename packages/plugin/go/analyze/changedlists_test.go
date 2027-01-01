@@ -121,7 +121,7 @@ export function changed(items: [PositiveNumber, number]): void { same(items)[1] 
 interface Box<Type> { value: Type; set(value: Type): void }
 export function changed(held: Box<number>): void { let pair = { held }; pair.held.set(-1); pair.held.value = -1; }
 `,
-		"an object literal in a variable that gets another one": `
+		"an object literal in a variable that gets another one": endSign + `end of the while loop in changed
 export function changed(items: PositiveNumber[]): void {
   let state = { items, index: 0 };
   while (state.index < 3) { state = { items: state.items, index: state.index + 1 }; }

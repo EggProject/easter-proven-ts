@@ -1,0 +1,1 @@
+export function f(items: readonly number[]): number { function* one(): Generator<number> { yield 1; } let n = 0; for (const item of items) { const [first] = one(); n += item + (first ?? 0); } return n; }

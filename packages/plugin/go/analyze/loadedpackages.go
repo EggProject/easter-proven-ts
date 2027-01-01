@@ -164,10 +164,12 @@ func foldersOfModules(module *importedModule) iter.Seq[string] {
 	}
 }
 
-// foldersAbove are a folder and those around it, the nearest first.
+// foldersAbove are a folder and those around it, the nearest first, up to the root, which is
+// C:/ on Windows. There path.Dir goes on to a dot, and the file system refuses a path that
+// begins nowhere.
 func foldersAbove(folder string) iter.Seq[string] {
 	return func(yield func(string) bool) {
-		for place, below := folder, ""; place != below; place, below = path.Dir(place), place {
+		for place, below := folder, ""; place != below; place, below = shimtspath.GetDirectoryPath(place), place {
 			if !yield(place) {
 				return
 			}

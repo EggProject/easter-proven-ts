@@ -387,7 +387,7 @@ func TestEntryThatRunsTheOutputOfASource(test *testing.T) {
 			source: sourceOfJSX, loaded: writtenJSX, options: map[string]any{jsxOption: automaticJSX}, isRead: false,
 		},
 		"that keeps JSX": {
-			source: sourceOfJSX, loaded: writtenJSX, options: map[string]any{jsxOption: "preserve"}, isRead: true,
+			source: sourceOfJSX, loaded: writtenJSX, options: map[string]any{jsxOption: keptAsWritten}, isRead: true,
 		},
 		"of an ES module":         {source: sourceOfNode, loaded: "dist/src/right.mjs", options: nil, isRead: true},
 		"of a module of CommonJS": {source: "src/right.cts", loaded: "dist/src/right.cjs", options: nil, isRead: true},
@@ -555,7 +555,9 @@ func TestEntryThatNamesAStylesheet(test *testing.T) {
 		"with a function": {
 			types: "export declare function count(): number;\n",
 			main:  importTheme + "export const total: number = count();\n",
-			want:  []string{notProvenResult + shopPackage, canRunInstead(theme, typesOfTheme)},
+			want: []string{
+				notProvenResult + shopPackage, canRunInstead(theme, typesOfTheme), notProvenEnd("count()"),
+			},
 		},
 	} {
 		test.Run(name, func(test *testing.T) {
@@ -843,7 +845,11 @@ func TestAddedImportsDescribedByAnotherPackage(test *testing.T) {
 		links:   map[string]string{linkedOwn: ownFolder},
 		options: map[string]any{jsxOption: automaticJSX, importSourceOption: ownFolder},
 		roots:   []string{pageFile}, exclude: nil,
-	}, runsInstead(ownFolder, typesOfOwn+"/jsx-runtime.d.ts"), notProvenElement(ownFolder))
+	},
+		runsInstead(ownFolder, typesOfOwn+"/jsx-runtime.d.ts"),
+		notProvenElement(ownFolder),
+		notProvenEnd(keyAfterSpread),
+	)
 }
 
 // workspace is a project whose package c, with one file, is used by the packages
@@ -924,11 +930,15 @@ func TestSecondCopyBehindALink(test *testing.T) {
 		"merged": {
 			options: nil, exclude: nil, want: []string{
 				missing, wrongResultOf(installedShop + indexScript), notProvenResult + shopPackage,
+				notProvenEnd("first()"), notProvenEnd(callOfLowest),
 			},
 		},
 		"without merging": {
 			options: map[string]any{"deduplicatePackages": false}, exclude: nil,
-			want: []string{notProvenResult + shopPackage, notProvenImport(shopPackage)},
+			want: []string{
+				notProvenResult + shopPackage, notProvenImport(shopPackage), notProvenEnd("first()"),
+				notProvenEnd(callOfLowest),
+			},
 		},
 		"excluded": {options: nil, exclude: []string{shopPackage}, want: []string{unprovenPrice}},
 	} {

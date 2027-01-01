@@ -58,7 +58,7 @@ func isAllowedWord(token string) bool {
 		"false", "null", "undefined", "any", "unknown", "string", "number", "object",
 		"RangeError", "JSON", "stringify", "name", "length", "get", "has", "values",
 		"value", "checked", "violation", "check", "failure", "label", "path", "location", "index", "entry",
-		"element", "Array", "isArray", "async", "await",
+		"element", "Array", "isArray", "async", "await", "rounds", "size",
 		"visited", entriesName, "first", "end", "next", "added", "helper", "holds", "isTried", "solving",
 		"while", "else", "void", "boolean", "break", "continue", "members", "fitting", "part", "whole", "waiting",
 		"asked", "askedBy", "asking", "failed", "current", "Function", "prototype", "call", "bind", "Map", "set",

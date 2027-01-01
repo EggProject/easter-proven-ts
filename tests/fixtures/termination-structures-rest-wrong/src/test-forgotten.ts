@@ -1,0 +1,2 @@
+export function reach(graph: ReadonlyMap<string, readonly string[]>, start: string): number { const seen = new Set<string>(); const open: string[] = [start]; let sum = 0; while (open.length > 0) { const id = open.shift(); if (id === undefined) { break; } seen.add(id); sum += 1; open.push(...(graph.get(id) ?? [])); } return sum; }
+export function run(): number { return reach(new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]]), "a"); }

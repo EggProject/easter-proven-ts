@@ -12,8 +12,9 @@ import {
   TASK_ENVIRONMENT,
 } from "./settings.mjs";
 import { ROOT_PACKAGE, readConfiguration } from "./statement.mjs";
+import { access, readFile } from "node:fs/promises";
 import { bundledGo, writeGoWork } from "./go-environment.mjs";
-import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { requireInstalled } from "./current-packages.mjs";
 import { runInherited } from "./child-process.mjs";
 import { runTraced } from "./trace.mjs";
@@ -32,6 +33,45 @@ const statedVariables = async () => {
 };
 
 /**
+ * Whether a folder is missing.
+ * @param {string} folder - Its path.
+ * @returns {Promise<boolean>} True when nothing stands there.
+ */
+const isMissing = async (folder) => {
+  try {
+    await access(folder);
+    return false;
+  } catch {
+    return true;
+  }
+};
+
+/**
+ * The folders with programs that npm puts in front of PATH for a package below the root, and that do not exist: npm names one in the folder of the package and in each folder above it, whether it is there or not.
+ * @param {string} folder - The folder of the package, where npm starts its scripts.
+ * @returns {Promise<string[]>} The folders. Those of the root and above it are the same for every task.
+ */
+const missingProgramFolders = async (folder) => {
+  if (folder === REPOSITORY_ROOT || !folder.startsWith(`${REPOSITORY_ROOT}${path.sep}`)) {
+    return [];
+  }
+  const programs = path.join(folder, "node_modules", ".bin");
+  const above = await missingProgramFolders(path.dirname(folder));
+  return (await isMissing(programs)) ? [programs, ...above] : above;
+};
+
+/**
+ * The PATH of the command, without the folders of npm that do not exist. ttsc keeps what it prepared for the build of the plugin under the value of PATH: with the folder of the package in it, every fixture prepared the plugin again, which took longer than its check. No program is lost, because a folder that is not there has none.
+ * @param {string} searched - The PATH of this process.
+ * @returns {Promise<string>} The folders, in the same order.
+ */
+const pathOf = async (searched) => {
+  const missing = new Set(await missingProgramFolders(process.cwd()));
+  const folders = searched.split(path.delimiter);
+  return folders.filter((folder) => !missing.has(folder)).join(path.delimiter);
+};
+
+/**
  * The environment of the command. The result of a traced task is stored for every computer, so it gets no other variable than those named here and in turbo.json: npm and Turborepo hand on more, for example NODE_OPTIONS.
  * @param {Readonly<Record<string, string | undefined>>} environment - The one of this process.
  * @param {boolean} isTraced - Whether the task has to prove what it reads.
@@ -43,7 +83,11 @@ const environmentOf = async (environment, isTraced) => {
   const kept = Object.entries(environment).filter(([name]) =>
     isTraced ? names.has(name) : !name.startsWith(TURBOREPO_VARIABLES),
   );
-  return { ...Object.fromEntries(kept), ...(isTraced ? TASK_ENVIRONMENT : PLUGIN_ENVIRONMENT) };
+  return {
+    ...Object.fromEntries(kept),
+    PATH: await pathOf(environment.PATH ?? ""),
+    ...(isTraced ? TASK_ENVIRONMENT : PLUGIN_ENVIRONMENT),
+  };
 };
 
 /**

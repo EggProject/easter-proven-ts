@@ -59,7 +59,7 @@ func TestTypesAgreeWithTheChecker(test *testing.T) {
 		fmt.Fprintf(&source, "export function value%d(value: { of: %s }): void { void value; }\n", index, written)
 	}
 
-	for _, message := range analyzeProject(test, temporaryProject{
+	for _, message := range analyzePackages(test, temporaryProject{
 		files: map[string]string{mainModule: source.String()}, links: nil, options: nil, roots: nil, exclude: nil,
 	}) {
 		test.Error(message)

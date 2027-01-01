@@ -62,11 +62,19 @@ func TestCodeThatRunsWithoutACallEndsTheFacts(test *testing.T) {
 		"JSON.stringify": `const text = JSON.stringify(trap); if (text === "b") { return 0; }`,
 	}
 
+	// Nothing shows that the elements of trap come to an end.
+	ends := map[string][]string{
+		"spread into an array":  {"for the spread of trap in use"},
+		"spread into arguments": {"for the spread of trap in use"},
+		"iterator in a loop":    {"for the for...of over trap in use"},
+	}
+
 	cases := make([]effectCase, settings.EmptyLength, len(statements))
 	for name, statement := range statements {
 		cases = append(cases, effectCase{
 			name: name, source: guarded("  " + statement),
 			want: []string{"Contract not proven for return value of use"},
+			ends: ends[name],
 		})
 	}
 
@@ -80,14 +88,14 @@ func TestGetterIsReadLikeAFunction(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "it only reads", want: nil, source: implicitTypes + `
+		{name: "it only reads", ends: nil, want: nil, source: implicitTypes + `
 export function use(plain: Plain): PositiveOrZeroNumber {
   if (!Number.isFinite(plain.price) || plain.price < 0) { return 0; }
   const read = plain.shown; if (read > 5) { return 0; }
   return plain.price;
 }
 `},
-		{name: "it runs another getter", source: implicitTypes + `
+		{name: "it runs another getter", ends: nil, source: implicitTypes + `
 export function use(outer: Outer): PositiveOrZeroNumber {
   if (!Number.isFinite(outer.trap.price) || outer.trap.price < 0) { return 0; }
   const read = outer.reading; if (read > 5) { return 0; }

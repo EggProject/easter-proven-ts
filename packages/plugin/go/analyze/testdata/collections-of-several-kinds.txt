@@ -1,0 +1,162 @@
+=== a Set that can be undefined
+want: [CP200] End not proven for the call
+export function f(): void {
+  const values: Set<number> | undefined = Math.random() > 2 ? undefined : new Set([1]);
+  values?.forEach((value: number): void => { values.add(value + 1); });
+}
+
+=== a Map that can be undefined
+want: [CP200] End not proven for the call
+export function f(): void {
+  const values: Map<number, number> | undefined = Math.random() > 2 ? undefined : new Map([[1, 1]]);
+  values?.forEach((value: number): void => { values.set(value + 1, value + 1); });
+}
+
+=== the key of a Map that can be undefined
+want: [CP200] End not proven for the call
+export function f(): void {
+  const values: Map<number, number> | undefined = Math.random() > 2 ? undefined : new Map([[1, 1]]);
+  values?.forEach((value: number, key: number): void => { values.set(key + 1, value); });
+}
+
+=== the third parameter for a Set that can be undefined
+want: [CP200] End not proven for the call
+export function f(): void {
+  const values: Set<number> | undefined = Math.random() > 2 ? undefined : new Set([1]);
+  values?.forEach((value: number, key: number, all: Set<number>): void => { all.add(value + 1); });
+}
+
+=== a class that extends Set
+want: [CP200] End not proven for the call
+class Own extends Set<number> {}
+export function f(): void {
+  const values: Own = new Own([1]);
+  values.forEach((value: number): void => { values.add(value + 1); });
+}
+
+=== a class that extends a class that extends Set
+want: [CP200] End not proven for the call
+class One extends Set<number> {}
+class Two extends One {}
+export function f(): void {
+  const values: Two = new Two([1]);
+  values.forEach((value: number): void => { values.add(value + 1); });
+}
+
+=== a Set or a Map
+want: [CP200] End not proven for the call
+export function f(): void {
+  const one: Set<number> = new Set([1]);
+  const values: Set<number> | Map<number, number> = Math.random() > 2 ? new Map([[1, 1]]) : one;
+  values.forEach((value: number): void => { one.add(value + 1); });
+}
+
+=== a type parameter that can be undefined
+want: [CP200] End not proven for the call
+function run<T extends Set<number> | undefined>(values: T): void {
+  values?.forEach((value: number): void => { values.add(value + 1); });
+}
+export function f(): void { run(new Set([1])); }
+
+=== a name in a parameter
+want: [CP200] End not proven for the call
+export function f(name: "forEach"): void {
+  const values: Set<number> = new Set([1]);
+  values[name]((value: number): void => { values.add(value + 1); });
+}
+
+=== a Set with a further field
+want: [CP200] End not proven for the call
+export function f(): void {
+  const values: Set<number> & { readonly name?: string } = new Set([1]);
+  values.forEach((value: number): void => { values.add(value + 1); });
+}
+
+=== a loop over a Set with a further field
+want: [CP200] End not proven for the for
+export function f(): void {
+  const values: Set<number> & { readonly name?: string } = new Set([1]);
+  for (const value of values) { values.add(value + 1); }
+}
+
+=== read of a Set that can be undefined
+export function f(values: ReadonlySet<number> | undefined): number {
+  let sum = 0;
+  values?.forEach((value: number): void => { sum = value; });
+  return sum;
+}
+
+=== write under a key that is there
+export function f(): void {
+  const values: Map<number, number> | undefined = Math.random() > 2 ? undefined : new Map([[1, 1]]);
+  values?.forEach((value: number, key: number): void => { values.set(key, value + 1); });
+}
+
+=== removal from a Set that can be undefined
+export function f(): void {
+  const values: Set<number> | undefined = Math.random() > 2 ? undefined : new Set([1]);
+  values?.forEach((value: number, key: number, all: Set<number>): void => { all.delete(value); });
+}
+
+=== calls that read no Set to its end
+export function f(): void {
+  const values: Set<number> | undefined = Math.random() > 2 ? undefined : new Set([1]);
+  values?.add(2);
+  values?.delete(1);
+  values?.clear();
+  void values?.has(1);
+}
+
+=== read of a class that extends Set
+class Own extends Set<number> {}
+export function f(): number {
+  const values: Own = new Own([1]);
+  let sum = 0;
+  values.forEach((value: number): void => { sum = value; });
+  return sum;
+}
+
+=== a class that extends a class that extends Array
+class One extends Array<number> {}
+class Two extends One {}
+const values: Two = new Two(1);
+export function f(): void {
+  values.forEach((value: number): void => { values.length = 0; });
+}
+
+=== read of a Set or a list
+export function f(values: ReadonlySet<number> | readonly number[]): number {
+  let sum = 0;
+  values.forEach((value: number): void => { sum = value; });
+  return sum;
+}
+
+=== a name that is never forEach
+export function f(name: "has" | "delete"): boolean {
+  const values: Set<number> = new Set([1]);
+  return values[name](1);
+}
+
+=== read of a Set with a further field
+export function f(values: ReadonlySet<number> & { readonly name?: string }): number {
+  let sum = 0;
+  for (const value of values) { sum = value; }
+  values.forEach((value: number): void => { sum = value; });
+  return sum;
+}
+
+=== read of a list with a further field
+export function f(values: readonly number[] & { readonly name?: string }): number {
+  let sum = 0;
+  for (const value of values) { sum = value; }
+  values.forEach((value: number): void => { sum = value; });
+  return sum;
+}
+
+=== read of a text with a further field
+type Name = string & { readonly mark?: "name" };
+export function f(value: Name): number {
+  let sum = 0;
+  for (const letter of value) { sum = letter.length; }
+  return sum;
+}

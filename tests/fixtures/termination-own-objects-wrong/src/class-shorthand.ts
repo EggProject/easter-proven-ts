@@ -1,0 +1,1 @@
+class Basket { readonly items: number[] = [1]; public addFrom(other: Basket): number { for (const value of other.items) { this.items.push(value); } return this.items.length; } } export function f(): number { const one = new Basket(); const two = new Basket(); const items = two.items; Object.assign(one, { items }); return one.addFrom(two); }

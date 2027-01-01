@@ -2,11 +2,10 @@ package analyze
 
 import (
 	"cmp"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -17,18 +16,30 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// edit inserts text at position. Of two edits at the same position, the text of the one with the
-// larger opening stands first, and of two with the same opening the one with the smaller sequence.
+// editRank orders the edits at one position.
+type editRank int
+
+const (
+	closesCheck editRank = iota
+	insertsText
+)
+
+// edit inserts text at position. Of two edits at the same position, the text of
+// the one with the smaller sequence stands first.
 type edit struct {
+	// moved is a node whose rendered text follows the text, and behind stands behind it.
+	moved *shimast.Node
+	// replaced is the node in whose place the text stands.
+	replaced *shimast.Node
 	text     string
+	behind   string
+	// rank is closesCheck when the text closes a check, which was opened at start. The start
+	// is kept as a negative number, so that the check that was opened last closes first.
+	rank     editRank
+	start    int
 	position int
-	// opening is where the expression starts that the text closes, or opensNothing.
-	opening  int
 	sequence int
 }
-
-// opensNothing is the opening of a text that closes no check.
-const opensNothing = -1
 
 // fileEdits collects the runtime checks for one source file.
 type fileEdits struct {
@@ -59,53 +70,120 @@ type fileEdits struct {
 	checksCase bool
 	// visits is set when a helper checks a recursive type.
 	visits bool
-	// hasCheckedKey is set when a check stands in a computed key of a parameter.
-	hasCheckedKey bool
+	// checksSizes, checksSteps, checksCallbacks, checksLimits, checksTypes and
+	// checksFound are set for the checks that keep a loop from being endless, each of which needs helpers of
+	// its own.
+	checksSizes     bool
+	checksSteps     bool
+	checksCallbacks bool
+	checksLimits    bool
+	// checksMost is set for a length to which other code may add some elements.
+	checksMost  bool
+	checksTypes bool
+	checksFound bool
+	// checksPlaces is set for a loop whose rounds a written number limits. The others are
+	// set for the checks of the iterators that a spread, a pattern or a method of the
+	// library reads.
+	checksPlaces bool
+	copiesSteps  bool
+	// readsIndexes is set for a reader that also takes a value without an iterator.
+	readsIndexes      bool
+	checksTargets     bool
+	checksMapped      bool
+	checksComparisons bool
+	// checksWalks is set for a loop that walks along the nodes of a page.
+	checksWalks bool
+	// countsPairs says that a check asks for the size of a list of names and values, which has none.
+	countsPairs bool
+	// checksCycles is set for the check that a value has no cycle, and notesParts when a
+	// call can say that it gives a part of a checked value.
+	checksCycles bool
+	notesParts   bool
+	// countsLevels is set when a recursion along the nodes of a page is counted.
+	countsLevels bool
+	// countsTurns is set when the calls that a page makes before its next task are counted.
+	countsTurns bool
+	// countsWalks is set when a loop counts the objects that it walks.
+	countsWalks bool
+	// states is the number of variables that these checks declare.
+	states int
 }
 
 func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
-	// The path in the project is the same in every folder. Two projects can have the same one, and
-	// files that are no modules share their names on a page, so the text tells them apart.
-	sum := sha256.Sum256([]byte(analyzer.relativeName(file) + newline + file.Text()))
-
 	return &fileEdits{
-		analyzer: analyzer,
-		file:     file,
-		prefix:   settings.GeneratedNamePrefix + hex.EncodeToString(sum[:settings.GeneratedNameHashBytes]) + "_",
-		helpers:  map[string]*shape{},
-		names:    map[*shape]string{},
-		edits:    nil,
-
+		analyzer:    analyzer,
+		file:        file,
+		prefix:      generatedPrefix(analyzer.namingText(file)),
+		helpers:     map[string]*shape{},
+		names:       map[*shape]string{},
 		lastNumbers: map[string]int{},
+		recursions:  map[*shape]recursion{},
+		classes:     map[string]bool{},
+		edits:       nil,
 
-		checksArrays:   false,
-		readsOwn:       false,
-		checksResolved: false,
-		checksPatterns: false,
-		checksCase:     false,
-		visits:         false,
-		hasCheckedKey:  false,
-		recursions:     map[*shape]recursion{},
-		classes:        map[string]bool{},
+		checksArrays:      false,
+		readsOwn:          false,
+		checksResolved:    false,
+		checksPatterns:    false,
+		checksCase:        false,
+		visits:            false,
+		checksSizes:       false,
+		checksSteps:       false,
+		checksCallbacks:   false,
+		checksLimits:      false,
+		checksMost:        false,
+		checksTypes:       false,
+		checksFound:       false,
+		checksPlaces:      false,
+		copiesSteps:       false,
+		readsIndexes:      false,
+		countsPairs:       false,
+		checksWalks:       false,
+		checksTargets:     false,
+		checksMapped:      false,
+		checksComparisons: false,
+		checksCycles:      false,
+		notesParts:        false,
+		countsLevels:      false,
+		countsTurns:       false,
+		countsWalks:       false,
+		states:            settings.EmptyLength,
 	}
 }
 
 func (edits *fileEdits) insert(position int, text string) {
 	edits.edits = append(edits.edits, edit{
-		position: position, text: text, opening: opensNothing, sequence: len(edits.edits),
+		position: position, text: edits.apart(position, text), moved: nil, behind: "", replaced: nil, rank: insertsText,
+		start: settings.EmptyLength, sequence: len(edits.edits),
 	})
 }
 
 // insertClosing inserts the text that closes the check of an expression. Two checked expressions
 // that end at the same position lie one inside the other, and the one that starts later is the inner
 // one, which has to be closed first. The order of the insertions does not say which one that is: visit
-// reaches a function in the initial value of a field before a constructor that stands after it.
+// reaches a function in the initial value of a field before a constructor that stands after it. When
+// both start at the same position too, visit has reached the outer one first.
 func (edits *fileEdits) insertClosing(expression *shimast.Node, text string) {
 	edits.edits = append(edits.edits, edit{
-		position: expression.End(),
-		text:     text,
-		opening:  skipTrivia(edits.file.Text(), expression.Pos()),
-		sequence: len(edits.edits),
+		position: expression.End(), text: text, moved: nil, behind: "", replaced: nil, rank: closesCheck,
+		start: -edits.startOf(expression), sequence: -len(edits.edits),
+	})
+}
+
+// replace puts a name in the place of a node, whose text then stands somewhere else.
+func (edits *fileEdits) replace(node *shimast.Node, name string) {
+	position := edits.startOf(node)
+	edits.edits = append(edits.edits, edit{
+		position: position, text: edits.apart(position, name) + settings.Space, moved: nil, behind: "", replaced: node,
+		rank: insertsText, start: settings.EmptyLength, sequence: math.MaxInt,
+	})
+}
+
+// insertMoved inserts the text of a node, with the checks in it, between two texts.
+func (edits *fileEdits) insertMoved(position int, before string, moved *shimast.Node, behind string) {
+	edits.edits = append(edits.edits, edit{
+		position: position, text: before, moved: moved, behind: behind, replaced: nil, rank: insertsText,
+		start: settings.EmptyLength, sequence: len(edits.edits),
 	})
 }
 
@@ -226,17 +304,37 @@ func (analyzer *Analyzer) instrumentBlock(
 	body := functionNode.Body()
 
 	if len(entry) > settings.EmptyLength {
-		checks := strings.Join(entry, endStatement) + ";"
-
-		if last := lastDirective(body); last != nil {
-			// The semicolon ends a statement that is written without one.
-			edits.insert(last.End(), endStatement+checks)
-		} else {
-			edits.insert(skipTrivia(edits.file.Text(), body.Pos())+len("{"), " "+checks)
-		}
+		edits.insert(entryPosition(functionNode), entryStatements(functionNode, strings.Join(entry, endStatement)))
 	}
 
 	analyzer.wrapReturns(edits, body, returns, name)
+}
+
+// entryPosition is the place in the body of a function where the checks of its parameters
+// run: behind the statement that stays in front of them.
+func entryPosition(function *shimast.Node) int {
+	body := function.Body()
+	start := skipTrivia(sourceFileOf(function).Text(), body.Pos())
+
+	if body.Kind != shimast.KindBlock {
+		return start
+	}
+
+	if last := lastDirective(body); last != nil {
+		return last.End()
+	}
+
+	return start + len("{")
+}
+
+// entryStatements is the text of statements at entryPosition. The semicolon in front ends a
+// statement that is written without one.
+func entryStatements(function *shimast.Node, statements string) string {
+	if lastDirective(function.Body()) == nil {
+		return settings.Space + statements + ";"
+	}
+
+	return endStatement + statements + ";"
 }
 
 // instrumentExpressionBody wraps the body of an expression-bodied arrow
@@ -258,7 +356,7 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 		prefix.WriteString(check + ", ")
 	}
 
-	if checker := edits.checkerName(returns.shape); checker != "" {
+	if checker := analyzer.exitChecker(edits, body, returns); checker != "" {
 		edits.insert(start, prefix.String()+edits.exitHelper(returns)+"((")
 		location := analyzer.location(edits.file, body)
 		edits.insertClosing(body, "), "+edits.returnCheckArguments(checker, name, location)+"))")
@@ -294,7 +392,7 @@ func (analyzer *Analyzer) wrapReturns(
 	returns returnTypeContracts,
 	name string,
 ) {
-	if edits.checkerName(returns.shape) == "" {
+	if returns.shape.kind == shapeAnything {
 		return
 	}
 
@@ -326,8 +424,12 @@ func (analyzer *Analyzer) wrapReturn(
 		return
 	}
 
+	checker := analyzer.exitChecker(edits, expression, returns)
+	if checker == "" {
+		return
+	}
+
 	start := skipTrivia(edits.file.Text(), expression.Pos())
-	checker := edits.checkerName(returns.shape)
 	edits.insert(start, edits.exitHelper(returns)+"((")
 	edits.insertClosing(
 		expression,
@@ -337,6 +439,18 @@ func (analyzer *Analyzer) wrapReturn(
 			analyzer.location(edits.file, expression),
 		)+settings.CloseParenthesis,
 	)
+}
+
+// exitChecker is the check of what a function returns, or "" for one that needs none. The Promise
+// of runForever gives no value, so nothing is left to check.
+func (analyzer *Analyzer) exitChecker(
+	edits *fileEdits, expression *shimast.Node, returns returnTypeContracts,
+) string {
+	if returns.resolves && analyzer.callsRunForever(expression) {
+		return ""
+	}
+
+	return edits.checkerName(returns.shape)
 }
 
 // returnCheckArguments renders the arguments after the value of the exit check.
@@ -361,53 +475,137 @@ func (edits *fileEdits) render() string {
 		}
 
 		// The checks tell which shared helpers they need.
-		helpers.WriteString(newline)
 		helpers.WriteString(edits.sharedHelpersSource())
 		helpers.WriteString(checks.String())
-		helpers.WriteString(newline)
 	}
 
-	if edits.checksArrays {
-		edits.insert(edits.firstStatementPosition(),
-			edits.capture(isArrayHelper, "((value: unknown) => value is any[])", globalObject+"Array.isArray"))
+	helpers.WriteString(edits.guardHelpersSource())
+	helpers.WriteString(edits.cycleHelpersSource())
+
+	edits.captureLibrary()
+	edits.sortEdits()
+
+	rendered := edits.renderBetween(settings.EmptyLength, len(edits.file.Text()), func(edit) bool { return true })
+
+	if helpers.Len() > settings.EmptyLength {
+		rendered += newline + helpers.String() + newline
+	}
+
+	return rendered
+}
+
+// captureLibrary keeps the functions of the library that the helpers call, in front of the
+// first statement.
+func (edits *fileEdits) captureLibrary() {
+	captures := edits.typeTestCaptures() + edits.classCaptures() + edits.caseCaptures() + edits.visitCaptures()
+
+	if edits.checksCycles {
+		captures += edits.cycleCaptures()
+	}
+
+	if edits.copiesSteps || edits.readsIndexes {
+		captures += edits.capture(iteratorKey, anyType, globalObject+"Symbol.iterator")
+	}
+
+	if edits.copiesSteps {
+		captures += edits.capture(
+			listIterator, anyType, globalObject+"Array.prototype["+globalObject+"Symbol.iterator]",
+		)
 	}
 
 	if edits.readsOwn {
 		// The declarations of a library before ES2022 have no Object.hasOwn.
-		edits.insert(edits.firstStatementPosition(), edits.capture(hasOwnHelper,
-			"((value: object, name: string) => boolean)", boundMethod("Object.prototype.hasOwnProperty")))
+		captures += edits.capture(hasOwnHelper,
+			"((value: object, name: string) => boolean)", boundMethod("Object.prototype.hasOwnProperty"))
 	}
 
-	if captures := edits.classCaptures() + edits.caseCaptures() + edits.visitCaptures(); captures != "" {
+	if captures != "" {
 		edits.insert(edits.firstStatementPosition(), captures)
 	}
+}
 
+// typeTestCaptures keep the functions that tell a list and a typed array apart from an object.
+func (edits *fileEdits) typeTestCaptures() string {
+	captures, asksLists := "", edits.checksTypes || edits.asksSizes()
+	if edits.checksArrays || edits.checksCycles || asksLists {
+		captures = edits.capture(isArrayHelper, "((value: unknown) => value is any[])", globalObject+"Array.isArray")
+	}
+
+	if asksLists {
+		captures += edits.capture(isViewHelper, anyType, globalObject+"ArrayBuffer.isView")
+	}
+
+	return captures
+}
+
+// renderNode renders a node with the edits in it, and nothing without a node.
+func (edits *fileEdits) renderNode(node *shimast.Node) string {
+	if node == nil {
+		return ""
+	}
+
+	start, end := edits.startOf(node), node.End()
+
+	return edits.renderBetween(start, end, func(inner edit) bool {
+		return inner.position > start && inner.position < end
+	})
+}
+
+// sortEdits orders the edits by their position, and at the same one the texts that close a
+// check first.
+func (edits *fileEdits) sortEdits() {
 	slices.SortFunc(edits.edits, func(first, second edit) int {
 		return cmp.Or(
-			cmp.Compare(first.position, second.position),
-			cmp.Compare(second.opening, first.opening),
-			cmp.Compare(first.sequence, second.sequence),
+			cmp.Compare(first.position, second.position), cmp.Compare(first.rank, second.rank),
+			cmp.Compare(first.start, second.start), cmp.Compare(first.sequence, second.sequence),
 		)
 	})
+}
+
+// renderBetween renders the text between two positions with the sorted edits that belong
+// to it. Those in a node that is moved stand in the text of that node.
+func (edits *fileEdits) renderBetween(start, end int, belongs func(change edit) bool) string {
+	var rendered strings.Builder
 
 	text := edits.file.Text()
+	written := start
 
-	var (
-		rendered strings.Builder
-		written  int
-	)
+	for _, change := range edits.placedBetween(start, end) {
+		if change.position < written || !belongs(change) {
+			continue
+		}
 
-	for _, change := range edits.edits {
 		rendered.WriteString(text[written:change.position])
 		rendered.WriteString(change.text)
 
 		written = change.position
+
+		if change.replaced != nil {
+			written = change.replaced.End()
+		}
+
+		rendered.WriteString(edits.renderNode(change.moved) + change.behind)
 	}
 
-	rendered.WriteString(text[written:])
-	rendered.WriteString(helpers.String())
+	rendered.WriteString(text[written:end])
 
 	return rendered.String()
+}
+
+// placedBetween are the edits of a part of the text, found without a look at the other ones,
+// because every moved node asks for its own.
+func (edits *fileEdits) placedBetween(start, end int) []edit {
+	first, _ := slices.BinarySearchFunc(edits.edits, start, func(change edit, position int) int {
+		return cmp.Compare(change.position, position)
+	})
+	inside := edits.edits[first:]
+
+	behind := slices.IndexFunc(inside, func(change edit) bool { return change.position > end })
+	if behind < settings.Zero {
+		return inside
+	}
+
+	return inside[:behind]
 }
 
 // capture generates what keeps a function of the platform as it was when the module loaded, so

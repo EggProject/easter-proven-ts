@@ -1,0 +1,792 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts",
+        "line": 10,
+        "contains": ["Not proven that load goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for the for...of over ids in read",
+          "load(id) at src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts:16 can add an element to ids during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-then-of-what-load-waits-for-is-a-getter-that-adds.ts",
+        "line": 21,
+        "contains": ["kept is passed to read, which runs code that can change kept"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-class-that-extends-promise-gets-a-function.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over all in read",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-class-that-extends-promise-gets-a-function.ts",
+        "line": 8,
+        "contains": ["Contract not proven for argument of reject in run in read."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-class-that-extends-set-whose-constructor-runs-add.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over prices in read",
+          "new Loud([1]) at src/a-class-that-extends-set-whose-constructor-runs-add.ts:12 can add an element to prices during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-decorator-replaces-the-class.ts",
+        "line": 14,
+        "contains": [
+          "runForever of @easter-proven-ts/types",
+          "End not proven for @loud in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-decorator-replaces-the-class.ts",
+        "line": 20,
+        "contains": [
+          "End not proven for the for...of over prices in read",
+          "new Line() at src/a-decorator-replaces-the-class.ts:21 can add an element to prices during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-decorator-replaces-the-class.ts",
+        "line": 26,
+        "contains": [
+          "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-field-initializer-adds.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over prices in read",
+          "new Line() at src/a-field-initializer-adds.ts:9 can add an element to prices during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-field-initializer-adds.ts",
+        "line": 14,
+        "contains": [
+          "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-field-initializer-of-a-class-that-extends-what-a-function-makes.ts",
+        "line": 13,
+        "contains": ["end of the for loop in read.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-field-initializer-of-a-class-that-extends-what-a-function-makes.ts",
+        "line": 18,
+        "contains": [
+          "kept is passed to read, which runs code that can change kept, and parameter all of read has a readonly field: kept is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-field-of-a-parameter-that-gets-the-group.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over order.names in f",
+          "found.push(name) at src/a-field-of-a-parameter-that-gets-the-group.ts:7 can add an element to order.names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-getter-of-an-earlier-call-holds-the-group.ts",
+        "line": 19,
+        "contains": [
+          "made is used after it was captured by the function at src/a-getter-of-an-earlier-call-holds-the-group.ts:10, which can run after f returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-getter-of-an-earlier-call-with-an-index.ts",
+        "line": 18,
+        "contains": [
+          "made is used after it was captured by the function at src/a-getter-of-an-earlier-call-with-an-index.ts:9, which can run after f returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-getter-of-an-earlier-call.ts",
+        "line": 18,
+        "contains": [
+          "made is used after it was captured by the function at src/a-getter-of-an-earlier-call.ts:9, which can run after f returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-limit-that-a-base-class-raises.ts",
+        "line": 13,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-limit-that-a-constructor-raises.ts",
+        "line": 10,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-limit-that-a-field-initializer-raises.ts",
+        "line": 8,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-limit-that-an-async-function-raises.ts",
+        "line": 9,
+        "contains": ["end of the for loop in f.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 17,
+        "contains": ["held is returned: held is declared outside this function"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 22,
+        "contains": [
+          "End not proven for the for...of over values in storePassed",
+          "passed.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:23 can add an element to values during the traversal"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 32,
+        "contains": [
+          "passed is passed to pass, which runs code that can change passed, and parameter values of pass has a readonly field: passed is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 36,
+        "contains": [
+          "End not proven for the for...of over values in storeRenamed",
+          "renamed.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:37 can add an element to values during the traversal"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 46,
+        "contains": [
+          "End not proven for the for...of over values in storeGiven",
+          "given.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:47 can add an element to values during the traversal"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 56,
+        "contains": [
+          "End not proven for the for...of over values in storeCalled",
+          "called.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:57 can add an element to values during the traversal"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 62,
+        "contains": [
+          "called cannot be moved into parameter argument 2 of storeCalled.call, which can store it, because its body is not visible: called is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 66,
+        "contains": [
+          "End not proven for the for...of over values in storeChosen",
+          "chosen.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:67 can add an element to values during the traversal"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 72,
+        "contains": [
+          "isOther ? other : chosen is passed to storeChosen, which runs code that can change chosen, and parameter values of storeChosen has a readonly field: chosen is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 76,
+        "contains": [
+          "End not proven for the for...of over values in storeMissing",
+          "missing.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:77 can add an element to values during the traversal"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 87,
+        "contains": [
+          "End not proven for the for...of over values in storeAssigned",
+          "assigned.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:88 can add an element to values during the traversal"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 93,
+        "contains": [
+          "Contract not proven for end of the for loop in storeByIndex",
+          "values can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 99,
+        "contains": [
+          "indexed is passed to storeByIndex, which runs code that can change indexed, and parameter values of storeByIndex has a readonly field: indexed is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 103,
+        "contains": [
+          "Contract not proven for end of the for loop in fill",
+          "read can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-a-call-gives.ts",
+        "line": 113,
+        "contains": [
+          "End not proven for the for...of over values in storeHeld",
+          "held.push(value) at src/a-list-of-the-module-that-a-call-gives.ts:114 can add an element to values during the traversal"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-is-exported.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over values in storeAll",
+          "stored.push(value) at src/a-list-of-the-module-that-is-exported.ts:10 can add an element to values during the traversal"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-is-exported.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for the for...of over values in storeRenamed",
+          "renamed.push(value) at src/a-list-of-the-module-that-is-exported.ts:16 can add an element to values during the traversal"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-list-of-the-module-that-is-exported.ts",
+        "line": 21,
+        "contains": [
+          "End not proven for the for...of over values in storeOnly",
+          "only.push(value) at src/a-list-of-the-module-that-is-exported.ts:22 can add an element to values during the traversal"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-list-of-the-module-that-is-exported.ts",
+        "line": 27,
+        "contains": ["stored is passed to storeAll"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-list-of-the-module-that-is-exported.ts",
+        "line": 28,
+        "contains": ["renamed is passed to storeRenamed"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-list-of-the-module-that-is-exported.ts",
+        "line": 29,
+        "contains": ["only is passed to storeOnly"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-map-of-the-caller.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over names in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-map-of-the-module-whose-list-the-caller-gives.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over names in group",
+          "found.push(name) at src/a-map-of-the-module-whose-list-the-caller-gives.ts:6 can add an element to names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-map-of-the-module-whose-list-the-caller-gives.ts",
+        "line": 7,
+        "contains": ["found is stored in groups: groups is declared outside this function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/a-map-of-the-module-whose-list-the-caller-gives.ts",
+        "line": 12,
+        "contains": [
+          "groups.get(\"a\") ?? [] is passed to group, which runs code that can change groups, and parameter names of group has a readonly field: groups is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-parameter-that-gets-the-group-later.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "found.push(name) at src/a-parameter-that-gets-the-group-later.ts:8 can add an element to names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-pattern-gives-the-variable-the-list.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "found.push(name) at src/a-pattern-gives-the-variable-the-list.ts:7 can add an element to names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-second-name-of-the-map.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "found.push(name) at src/a-second-name-of-the-map.ts:8 can add an element to names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-set-that-can-be-null.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/an-error-whose-message-is-an-object.ts",
+        "line": 10,
+        "contains": ["end of the for loop in read.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/an-error-whose-message-is-an-object.ts",
+        "line": 11,
+        "contains": [
+          "text is used after it was moved into parameter text of Failure at src/an-error-whose-message-is-an-object.ts:11 in an earlier iteration of the loop, which is not proven to let it go: the analysis cannot follow it at src/an-error-whose-message-is-an-object.ts:5"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/foreach-with-a-function-that-gets-the-map.ts",
+        "line": 3,
+        "contains": ["kept is stored in all: kept is declared outside this function"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/foreach-with-a-function-that-gets-the-map.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the call groups.forEach(...) in f",
+          "put at src/foreach-with-a-function-that-gets-the-map.ts:9 can add an element to groups during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/foreach-with-a-function-that-gets-the-map.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "groups.get(\"a\")?.push(name) at src/foreach-with-a-function-that-gets-the-map.ts:11 can add an element to names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/load-adds-after-its-await-and-the-loop-waits.ts",
+        "line": 4,
+        "contains": ["Not proven that load goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/load-adds-after-its-await-and-the-loop-waits.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over ids in read",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/load-adds-after-its-await-and-the-loop-waits.ts",
+        "line": 12,
+        "contains": ["Not proven that read goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/load-adds-after-its-await-and-the-loop-waits.ts",
+        "line": 17,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/load-adds-after-its-await-and-the-loop-waits.ts",
+        "line": 17,
+        "contains": [
+          "kept is passed to read, which runs code that can change kept, and parameter ids of read has a readonly field: kept is declared outside this function"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/load-adds-before-its-await.ts",
+        "line": 5,
+        "contains": ["Not proven that load goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/load-adds-before-its-await.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over ids in read",
+          "load(id) at src/load-adds-before-its-await.ts:11 can add an element to ids during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/load-adds-before-its-await.ts",
+        "line": 16,
+        "contains": [
+          "kept is passed to read, which runs code that can change kept, and parameter ids of read has a readonly field: kept is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-gives-the-map.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "found.push(name) at src/set-gives-the-map.ts:7 can add an element to names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-is-taken-without-a-call.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "groups.get(\"a\")?.push(name) at src/set-is-taken-without-a-call.ts:7 can add an element to names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/set-is-taken-without-a-call.ts",
+        "line": 6,
+        "contains": [
+          "names is used after it was moved into parameter argument 2 of put at src/set-is-taken-without-a-call.ts:5, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/set-is-taken-without-a-call.ts",
+        "line": 7,
+        "contains": [
+          "groups is used after it was moved into parameter argument 1 of groups.set.bind at src/set-is-taken-without-a-call.ts:4, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/set-is-taken-without-a-call.ts",
+        "line": 9,
+        "contains": [
+          "groups is used after it was moved into parameter argument 1 of groups.set.bind at src/set-is-taken-without-a-call.ts:4, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-with-a-spread.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "groups.get(\"a\")?.push(name) at src/set-with-a-spread.ts:6 can add an element to names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-base-class-adds-without-a-constructor.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over prices in read",
+          "kept.push(1) at src/the-base-class-adds-without-a-constructor.ts:5 can add an element to prices during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-base-class-adds-without-a-constructor.ts",
+        "line": 17,
+        "contains": [
+          "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-base-class-adds.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for the for...of over prices in read",
+          "new Line(price) at src/the-base-class-adds.ts:16 can add an element to prices during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-base-class-adds.ts",
+        "line": 21,
+        "contains": [
+          "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-callback-of-foreach-gets-the-map.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the call groups.forEach(...) in f",
+          "all.set(\"a\", names) at src/the-callback-of-foreach-gets-the-map.ts:6 can add an element to groups during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-callback-of-foreach-gets-the-map.ts",
+        "line": 6,
+        "contains": ["names is stored in all: names is declared outside this function"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-callback-of-foreach-gets-the-map.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "found.push(name) at src/the-callback-of-foreach-gets-the-map.ts:10 can add an element to names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-class-is-a-parameter.ts",
+        "line": 14,
+        "contains": ["End not proven for the for...of over prices in read."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-class-is-a-parameter.ts",
+        "line": 20,
+        "contains": [
+          "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-constructor-adds-to-the-list-that-is-read.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over prices in read",
+          "new Line(price) at src/the-constructor-adds-to-the-list-that-is-read.ts:11 can add an element to prices during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-constructor-adds-to-the-list-that-is-read.ts",
+        "line": 16,
+        "contains": [
+          "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-constructor-calls-a-method-that-a-subclass-replaces.ts",
+        "line": 16,
+        "contains": [
+          "End not proven for the for...of over prices in read",
+          "kept.push(1) at src/the-constructor-calls-a-method-that-a-subclass-replaces.ts:11 can add an element to prices during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/the-constructor-calls-a-method-that-a-subclass-replaces.ts",
+        "line": 22,
+        "contains": [
+          "kept is passed to read, which runs code that can change kept, and parameter prices of read has a readonly field: kept is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-constructor-gets-the-list.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over prices in f",
+          "list.push(1) at src/the-constructor-gets-the-list.ts:4 can add an element to prices during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-list-is-held-by-the-map-and-read.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "found.push(name) at src/the-list-is-held-by-the-map-and-read.ts:8 can add an element to names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-list-that-is-read-goes-into-the-map-first.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "found.push(name) at src/the-list-that-is-read-goes-into-the-map-first.ts:7 can add an element to names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-map-is-lent-to-a-function-that-puts-it-in.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "found.push(name) at src/the-map-is-lent-to-a-function-that-puts-it-in.ts:10 can add an element to names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/the-map-is-lent-to-a-function-that-puts-it-in.ts",
+        "line": 8,
+        "contains": [
+          "names is used after it was moved into parameter names of put at src/the-map-is-lent-to-a-function-that-puts-it-in.ts:7, which stores it at src/the-map-is-lent-to-a-function-that-puts-it-in.ts:3"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-map-is-made-with-it.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "found.push(name) at src/the-map-is-made-with-it.ts:6 can add an element to names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-other-side-of-the-operator-is-the-list.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "found.push(name) at src/the-other-side-of-the-operator-is-the-list.ts:6 can add an element to names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-then-of-what-load-returns-adds-to-the-set.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for the for...of over ids in read",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/the-then-of-what-load-waits-for-adds-to-the-set.ts",
+        "line": 10,
+        "contains": ["Not proven that load goes on after this await."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-then-of-what-load-waits-for-adds-to-the-set.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for the for...of over ids in read",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-variable-gets-the-list-on-one-path.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over names in f",
+          "found.push(name) at src/the-variable-gets-the-list-on-one-path.ts:9 can add an element to names during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-class-that-extends-set-whose-constructor-runs-add.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of Loud.add."]
+      }
+    ]
+  }
+}

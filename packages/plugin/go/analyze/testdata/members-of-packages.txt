@@ -1,4 +1,8 @@
 === a spread of an object with methods only
+end not proven: for createContext<Api>(
+end not proven: for useContext(context) in g
+end not proven: for useContext(context).run() in g
+end not proven: for useRef(1) in g
 import type { PositiveNumber } from "@easter-proven-ts/types";
 import { createContext, useContext, useRef } from "react";
 interface Api { run(): void }

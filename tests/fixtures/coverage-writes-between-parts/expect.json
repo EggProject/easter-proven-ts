@@ -3,6 +3,15 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP200",
+        "file": "src/hidden-code-between-parts.ts",
+        "line": 28,
+        "contains": [
+          "End not proven for the spread of lowering in afterASpreadWrong",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/hidden-code-between-parts.ts",
         "line": 29,

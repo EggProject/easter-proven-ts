@@ -43,6 +43,16 @@
         "file": "src/shared-configuration.ts",
         "line": 3,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/shared-configuration.ts",
+        "line": 12,
+        "contains": [
+          "Not proven that both goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       }
     ]
   }

@@ -49,6 +49,15 @@
         "file": "src/set-like-that-changes-nothing.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-like-that-changes-nothing.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the call numbers.isSubsetOf(...) in run",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
       }
     ]
   }

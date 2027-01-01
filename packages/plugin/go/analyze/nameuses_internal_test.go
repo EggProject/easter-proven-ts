@@ -7,7 +7,9 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // localFunctions are local functions that are only called, and others that are
@@ -147,5 +149,29 @@ func TestHelpersWithOneNameAreNumbered(test *testing.T) {
 		if name := given(asked.base); name != asked.want {
 			test.Errorf("helper %d of %s has the name %s, want %s", index, asked.base, name, asked.want)
 		}
+	}
+}
+
+// TestAssignmentsAreSearchedOnce verifies that the search for the assignments of a variable
+// is kept: a recursion that is reported lets every other one of its circle be judged again,
+// and each time the whole program was walked for its parameters.
+func TestAssignmentsAreSearchedOnce(test *testing.T) {
+	test.Parallel()
+
+	analyzer := loaded(test, `
+export function first(left: number): void { if (left > 1) { first(left + 1); second(left); } }
+export function second(right: number): void { if (right > 2) { second(right + 1); first(right); } }
+`)
+	analyzer.solver = &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
+	reported := analyzer.Run().Diagnostics
+
+	const reports, parameters = 3, 2
+
+	if len(reported) != reports {
+		test.Errorf("%d recursions are reported, want %d", len(reported), reports)
+	}
+
+	if answers := len(analyzer.assigned); answers != parameters {
+		test.Errorf("%d answers are kept, want one for each of the %d parameters", answers, parameters)
 	}
 }

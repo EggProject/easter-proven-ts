@@ -1,0 +1,72 @@
+The fields of the objects of a page that are in no list of pagefieldlists.go or pagefields.go, each
+with the reason. TestEveryFieldOfAPageIsListed reads this file.
+
+reason: Its specification has not been read for the list, so a write to it stays undecided.
+AnalyserNode: fftSize maxDecibels minDecibels smoothingTimeConstant
+AudioBufferSourceNode: buffer loop loopEnd loopStart
+AudioNode: channelCount channelCountMode channelInterpretation
+AudioParam: automationRate value
+BiquadFilterNode: type
+CSSCounterStyleRule: additiveSymbols fallback name negative pad prefix range speakAs suffix symbols system
+CSSFontFaceDescriptors: font-display font-family font-feature-settings font-stretch font-style font-weight fontDisplay fontFamily fontFeatureSettings fontStretch fontStyle fontWeight size-adjust sizeAdjust src unicode-range unicodeRange
+CSSFontFaceRule: style
+CSSFontFeatureValuesRule: fontFamily
+CSSKeyframeRule: keyText style
+CSSKeyframesRule: name
+CSSKeywordValue: value
+CSSMatrixComponent: matrix
+CSSMediaRule: media
+CSSNestedDeclarations: style
+CSSPageDescriptors: margin-bottom margin-left margin-right margin-top
+CSSPerspective: length
+CSSPositionTryDescriptors: align-self alignSelf block-size blockSize bottom height inline-size inlineSize inset inset-block inset-block-end inset-block-start inset-inline inset-inline-end inset-inline-start insetBlock insetBlockEnd insetBlockStart insetInline insetInlineEnd insetInlineStart justify-self justifySelf left margin margin-block margin-block-end margin-block-start margin-bottom margin-inline margin-inline-end margin-inline-start margin-left margin-right margin-top marginBlock marginBlockEnd marginBlockStart marginBottom marginInline marginInlineEnd marginInlineStart marginLeft marginRight marginTop max-block-size max-height max-inline-size max-width maxBlockSize maxHeight maxInlineSize maxWidth min-block-size min-height min-inline-size min-width minBlockSize minHeight minInlineSize minWidth place-self placeSelf position-anchor position-area positionAnchor positionArea right top width
+CSSPositionTryRule: style
+CSSRotate: angle x y z
+CSSScale: x y z
+CSSSkew: ax ay
+CSSSkewX: ax
+CSSSkewY: ay
+CSSTransformComponent: is2D
+CSSTranslate: x y z
+CSSUnitValue: value
+CSSVariableReferenceValue: variable
+ConvolverNode: buffer normalize
+DOMMatrix: a b c d e f m11 m12 m13 m14 m21 m22 m23 m24 m31 m32 m33 m34 m41 m42 m43 m44
+DOMPoint: w x y z
+FontFace: ascentOverride descentOverride display family featureSettings lineGapOverride stretch style unicodeRange variationSettings weight
+GPUObjectBase: label
+HTMLHeadingElement: align
+HTMLMediaElement: disableRemotePlayback
+HTMLVideoElement: disablePictureInPicture
+Highlight: priority type
+IDBIndex: name
+IDBObjectStore: name
+ImageTrack: selected
+KeyframeEffect: iterationComposite
+MediaMetadata: album artist artwork title
+MediaSession: metadata playbackState
+MediaSource: duration
+MediaStreamTrack: contentHint enabled
+OscillatorNode: type
+PannerNode: coneInnerAngle coneOuterAngle coneOuterGain distanceModel maxDistance panningModel refDistance rolloffFactor
+QueuingStrategy: highWaterMark size
+RTCDataChannel: binaryType bufferedAmountLowThreshold
+RTCEncodedAudioFrame: data
+RTCEncodedVideoFrame: data
+RTCRtpReceiver: jitterBufferTarget transform
+RTCRtpSender: transform
+RTCRtpTransceiver: direction
+SVGAElement: download hreflang ping referrerPolicy rel relList type
+SVGImageElement: crossOrigin
+SVGPreserveAspectRatio: align meetOrSlice
+SVGSVGElement: currentScale
+SVGScriptElement: type
+SVGStyleElement: disabled media title type
+SourceBuffer: appendWindowEnd appendWindowStart mode timestampOffset
+SpeechSynthesisUtterance: lang pitch rate text voice volume
+VTTCue: align line lineAlign position positionAlign region size snapToLines text vertical
+VTTRegion: id lines regionAnchorX regionAnchorY scroll viewportAnchorX viewportAnchorY width
+WaveShaperNode: curve oversample
+WebGLRenderingContextBase: drawingBufferColorSpace unpackColorSpace
+WebTransportDatagramDuplexStream: incomingHighWaterMark incomingMaxAge outgoingHighWaterMark outgoingMaxAge
+WebTransportSendStream: sendOrder

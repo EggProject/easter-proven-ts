@@ -42,7 +42,7 @@ declare function g(x: Goods | null): void;
 export function f(a: { price: number } | null): void { g(a); }
 
 === a number without a condition
-want: Contract not proven for argument x of g in f
+want: Contract violated: argument x of g in f
 interface Goods { price: PositiveOrZeroNumber }
 declare function g(x: PositiveOrZeroNumber | null): void;
 export function f(a?: number): void { if (a !== undefined) { g(a); } }

@@ -1,0 +1,72 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": [
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/adds-stopped.ts",
+        "line": 1,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/given-numbers.ts",
+        "line": 1,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/given-target.ts",
+        "line": 1,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/given.ts",
+        "line": 1,
+        "contains": ["Not proven that f goes on after this await."]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/own.ts",
+        "line": 1,
+        "contains": ["Not proven that f goes on after this await."]
+      }
+    ]
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "given-numbers.js",
+      "expression": "module.f([1, 2])",
+      "resolves": 3
+    },
+    {
+      "module": "given-target.js",
+      "expression": "module.f([1, 2])",
+      "resolves": 3
+    },
+    {
+      "module": "given.js",
+      "expression": "module.f([Promise.resolve(1), Promise.resolve(2)])",
+      "resolves": 3
+    },
+    {
+      "module": "own.js",
+      "expression": "module.f()",
+      "resolves": 2
+    },
+    {
+      "module": "adds-stopped.js",
+      "expression": "module.f((() => { const all = [Promise.resolve(1)]; const p = all; p[0] = { then(done) { p.push(p[0]); done(1); } }; return p; })())",
+      "rejects": "ContractViolation"
+    }
+  ]
+}

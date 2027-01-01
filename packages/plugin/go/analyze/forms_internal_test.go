@@ -5,9 +5,11 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"weak"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
@@ -15,6 +17,7 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // unwrittenForms are the forms no source file has after it was parsed without
@@ -163,9 +166,16 @@ func loadedFiles(test *testing.T, texts map[string]string) *Analyzer {
 		if closeError != nil {
 			test.Error(closeError)
 		}
+
+		// A test keeps its cleanups until its parent ends, and with them the program.
+		program = nil
 	})
 
-	return New(program, directory, configuration.Defaults(), nil)
+	// These tests ask about the program and not for a proof. A question that comes up in a run fails
+	// to start this solver, which is reported, and a test that needs the answer gives it z3.
+	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
+
+	return New(program, directory, configuration.Defaults(), solver)
 }
 
 // onlyFile is the one file of an analyzer that loaded made.
@@ -373,4 +383,27 @@ func writeSource(test *testing.T, path, text string) {
 	if writeError != nil {
 		test.Fatal(writeError)
 	}
+}
+
+// TestAProgramIsReleasedAfterItsTest finds a program that stays in the memory until the last test of
+// the package ends. All of them together took more memory than the computers of the CI have.
+func TestAProgramIsReleasedAfterItsTest(test *testing.T) {
+	test.Parallel()
+
+	var kept weak.Pointer[driver.Program]
+
+	// This runs after the parallel test below has ended, while the outer test still holds it.
+	test.Cleanup(func() {
+		runtime.GC()
+
+		if kept.Value() != nil {
+			test.Error("the program of a test that has ended is still in the memory")
+		}
+	})
+
+	test.Run("a test that loads a program", func(inner *testing.T) {
+		inner.Parallel()
+
+		kept = weak.Make(loadedFiles(inner, map[string]string{singleFile: "export {};"}).program)
+	})
 }

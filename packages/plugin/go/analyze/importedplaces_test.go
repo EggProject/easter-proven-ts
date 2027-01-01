@@ -4,6 +4,7 @@ import (
 	"maps"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -25,6 +26,8 @@ const (
 	wrongModule  = "export const count = \"wrong\";\n"
 	unreadModule = "[CP900] "
 	nearerFile   = "src/tsconfig.json"
+	emptyElement = "<p />"
+	emptyPage    = "export const page: string = " + emptyElement + ";\n"
 	// configurationForJavaScript is the configuration for JavaScript beside the sources.
 	configurationForJavaScript = "src/jsconfig.json"
 	browserFields              = "{ \"browser\": "
@@ -94,8 +97,8 @@ func TestEntryThatOnlySomeRunnersFind(test *testing.T) {
 		"an extension nobody has seen": {target: ownLowestPath, file: "own/lowest.unknown", found: ""},
 		"capital letters":              {target: ownLowestPath, file: "own/Lowest.JS", found: ""},
 		"another form of an accent":    {target: "./own/\u00e1r", file: "own/a\u0301r.js", found: ""},
-		"a field of a folder":          {target: "./own", file: "own/package.json", found: "own"},
-		"a file of a folder":           {target: "./own/", file: "own/index.mjs", found: "own"},
+		"a field of a folder":          {target: "./own", file: "own/package.json", found: ownFolder},
+		"a file of a folder":           {target: "./own/", file: "own/index.mjs", found: ownFolder},
 		"JSON of a folder":             {target: ownLowestPath, file: "own/lowest/index.json", found: ""},
 		"a folder without a module":    {target: ownLowestPath, file: "own/lowest/read.md", found: ownLowest},
 		"a file beside a source":       {target: "./src/price", file: "src/price.mjs", found: ""},
@@ -595,7 +598,6 @@ func TestOtherRuntimeOfJSX(test *testing.T) {
 
 	const (
 		installedRuntime = "node_modules/own/jsx-runtime"
-		page             = "export const page: string = <p />;\n"
 	)
 
 	for name, one := range map[string]struct {
@@ -626,7 +628,7 @@ func TestOtherRuntimeOfJSX(test *testing.T) {
 
 			files := map[string]string{
 				installedRuntime + ".d.ts": runtimeOfJSX, installedRuntime + javaScript: rightCount,
-				pageFile: page, patchFile: patch,
+				pageFile: emptyPage, patchFile: patch,
 			}
 			maps.Copy(files, one.files)
 
@@ -634,7 +636,7 @@ func TestOtherRuntimeOfJSX(test *testing.T) {
 				files: files, links: nil,
 				options: map[string]any{jsxOption: automaticJSX, importSourceOption: ownFolder},
 				roots:   []string{pageFile}, exclude: nil,
-			}, one.want...)
+			}, append(slices.Clone(one.want), notProvenEnd(emptyElement))...)
 		})
 	}
 }
@@ -688,7 +690,7 @@ func TestRuntimeForTheDevelopmentInAPackageOfTheProject(test *testing.T) {
 
 			files := map[string]string{
 				ownFolder + manifestFile: "{ \"name\": \"own\" }", runtime: runtimeInTypeScript,
-				pageFile: "export const page: string = <p />;\n",
+				pageFile: emptyPage,
 			}
 			maps.Copy(files, one.files)
 

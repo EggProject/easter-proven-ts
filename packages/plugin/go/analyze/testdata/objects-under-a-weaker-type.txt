@@ -99,6 +99,7 @@ export function right(): number { return body({ price: 1, valueOf(): number { re
 function read(item: Item): number { return item.price; }
 export function right(): number { const item: Good = { price: 1 }; return read(item) + item.price; }
 === a call that keeps a local object as a type parameter
+end not proven: for made() in right
 class Box<Type> { value: Type; constructor(value: Type) { this.value = value; } }
 declare function made(): Good;
 export function right(): void { const box = new Box(made()); void box; }

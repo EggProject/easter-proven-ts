@@ -1,0 +1,2 @@
+export function reach(graph: Readonly<Record<string, readonly string[]>>, start: string): number { const seen = new Set<string>([start]); const open: string[] = [start]; while (open.length > 0) { const id = open.shift(); if (id === undefined) { break; } for (const next of graph[id] ?? []) { if (!seen.has(next)) { seen.add(next); open.push(next); } } } return seen.size; }
+export function run(): number { return reach({ a: ["b"], b: ["a"] }, "a"); }

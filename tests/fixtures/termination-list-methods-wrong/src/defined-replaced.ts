@@ -1,0 +1,1 @@
+export function f(): number { const list = [1, 2]; Object.defineProperty = ((given: number[]): number[] => { given.push(1); return given; }) as typeof Object.defineProperty; for (const value of list) { Object.defineProperty(list, "0", { value }); } return list.length; }

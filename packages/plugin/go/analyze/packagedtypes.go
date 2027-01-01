@@ -69,13 +69,15 @@ func (analyzer *Analyzer) structureOf(current *shape) *shape {
 		return current
 	}
 
-	if _, found := analyzer.structures[current]; !found {
+	if _, found := analyzer.packageStructures[current]; !found {
 		// A type can refer to itself.
-		analyzer.structures[current] = current
-		analyzer.structures[current] = analyzer.whole(func() *shape { return analyzer.newStructure(current.packaged) })
+		analyzer.packageStructures[current] = current
+		analyzer.packageStructures[current] = analyzer.whole(func() *shape {
+			return analyzer.newStructure(current.packaged)
+		})
 	}
 
-	return analyzer.structures[current]
+	return analyzer.packageStructures[current]
 }
 
 func (analyzer *Analyzer) newStructure(named *packagedType) *shape {

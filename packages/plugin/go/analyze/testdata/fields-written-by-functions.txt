@@ -1,0 +1,1683 @@
+=== set wrong
+want: Contract violated: value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(item, "price", -1);
+  return item.price;
+}
+
+=== set correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(item, "price", 2);
+  return item.price;
+}
+
+=== set key wrong
+want: Contract violated: value assigned to item[key] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+const key: string = String("price");
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(item, key, -1);
+  return item.price;
+}
+
+=== set receiver wrong
+want: Contract violated: value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set({}, "price", -1, item);
+  return item.price;
+}
+
+=== set receiver correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set({}, "price", 2, item);
+  return item.price;
+}
+
+=== define wrong
+want: Contract violated: value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Object.defineProperty(item, "price", { value: -1 });
+  return item.price;
+}
+
+=== define correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Object.defineProperty(item, "price", { value: 2 });
+  return item.price;
+}
+
+=== define getter wrong
+want: Contract not proven for value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Object.defineProperty(item, "price", { get: (): number => -1 });
+  return item.price;
+}
+
+=== define all wrong
+want: Contract violated: value assigned to item.price in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Object.defineProperties(item, { price: { value: -1 } });
+  return item.price;
+}
+
+=== define all correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Object.defineProperties(item, { price: { value: 2 } });
+  return item.price;
+}
+
+=== parent wrong
+want: Contract violated: value assigned to offer.discount in run
+interface Offer {
+  discount?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const offer: Offer = {};
+  Object.setPrototypeOf(offer, { discount: -1 });
+  return offer.discount ?? 0;
+}
+
+=== parent correct
+interface Offer {
+  discount?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const offer: Offer = {};
+  Object.setPrototypeOf(offer, { discount: 2 });
+  return offer.discount ?? 0;
+}
+
+=== set optional wrong
+want: Contract violated: value assigned to offer["discount"] in run
+interface Offer {
+  discount?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const offer: Offer = {};
+  Reflect.set(offer, "discount", -1);
+  return offer.discount ?? 0;
+}
+
+=== set optional correct
+interface Offer {
+  discount?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const offer: Offer = {};
+  Reflect.set(offer, "discount", 2);
+  return offer.discount ?? 0;
+}
+
+=== list set wrong
+want: Contract violated: value assigned to list[0] in run
+export function run(): number {
+  const list: PositiveOrZeroNumber[] = [1];
+  Reflect.set(list, 0, -1);
+  return list[0] ?? 0;
+}
+
+=== list set correct
+export function run(): number {
+  const list: PositiveOrZeroNumber[] = [1];
+  Reflect.set(list, 0, 2);
+  return list[0] ?? 0;
+}
+
+=== list length wrong
+want: Contract not proven for value assigned to list["length"] in run
+export function run(): number {
+  const list: PositiveOrZeroNumber[] = [1];
+  Reflect.set(list, "length", 3);
+  return list[2] === undefined ? -1 : list[2];
+}
+
+=== this define wrong
+want: Contract violated: value assigned to this["price"] in Shop.run
+class Shop {
+  public price: PositiveOrZeroNumber = 1;
+  public run(): number {
+    Object.defineProperty(this, "price", { value: -1 });
+    return this.price;
+  }
+}
+export function run(): number {
+  return new Shop().run();
+}
+
+=== this define of a value that is not proven at the return
+want: Contract not proven for this.price of Shop.run when it returns
+class Shop {
+  public price: PositiveOrZeroNumber = 1;
+  public run(): number {
+    Object.defineProperty(this, "price", { value: 2 });
+    return this.price;
+  }
+}
+export function run(): number {
+  return new Shop().run();
+}
+
+=== module set wrong
+want: Contract violated: value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+const item: Ware = { price: 1, name: "a" };
+export function run(): number {
+  Reflect.set(item, "price", -1);
+  return item.price;
+}
+
+=== module set correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+const item: Ware = { price: 1, name: "a" };
+export function run(): number {
+  Reflect.set(item, "price", 2);
+  return item.price;
+}
+
+=== record define wrong
+want: Contract violated: value assigned to all["a"] in run
+export function run(): number {
+  const all: Record<string, PositiveOrZeroNumber> = {};
+  Object.defineProperty(all, "a", { value: -1 });
+  return all["a"] ?? 0;
+}
+
+=== assertion wrong
+want: Contract violated: value assigned to item as object["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(item as object, "price", -1);
+  return item.price;
+}
+
+=== assertion correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(item as object, "price", 2);
+  return item.price;
+}
+
+=== second name wrong
+want: Contract violated: value assigned to other["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  const other: { price: number } = item;
+  Reflect.set(other, "price", -1);
+  return item.price;
+}
+
+=== second name correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  const other: { price: number } = item;
+  Reflect.set(other, "price", 2);
+  return item.price;
+}
+
+=== helper object wrong
+want: Contract not proven for value assigned to on["price"] in put
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+function put(on: object, value: number): void {
+  Reflect.set(on, "price", value);
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  put(item, -1);
+  return item.price;
+}
+
+=== delete wrong
+want: Contract not proven for value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.deleteProperty(item, "price");
+  return item.price;
+}
+
+=== symbol wrong
+want: Contract violated: value assigned to item[mark] in run
+const mark = Symbol("mark");
+export function run(): number {
+  const item: { [mark]: PositiveOrZeroNumber } = { [mark]: 1 };
+  Reflect.set(item, mark, -1);
+  return item[mark];
+}
+
+=== symbol correct, which nobody proves yet
+want: Contract not proven for initial value of variable item in run
+const mark = Symbol("mark");
+export function run(): number {
+  const item: { [mark]: PositiveOrZeroNumber } = { [mark]: 1 };
+  Reflect.set(item, mark, 2);
+  return item[mark];
+}
+
+=== taken wrong
+want: Contract violated: value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  const put = Reflect.set;
+  put(item, "price", -1);
+  return item.price;
+}
+
+=== taken correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  const put = Reflect.set;
+  put(item, "price", 2);
+  return item.price;
+}
+
+=== type name wrong
+want: Contract not proven for value assigned to item["name"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(item, "name", 5);
+  return item.name.length;
+}
+
+=== type name correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(item, "name", "bc");
+  return item.name.length;
+}
+
+=== type name define wrong
+want: Contract not proven for value assigned to item["name"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Object.defineProperty(item, "name", { value: 5 });
+  return item.name.length;
+}
+
+=== type name define correct
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): number {
+  const item: Ware = { price: 1, name: "a" };
+  Object.defineProperty(item, "name", { value: "bc" });
+  return item.name.length;
+}
+
+=== type plain delete wrong
+want: Contract not proven for value assigned to box["size"] in run
+interface Box {
+  size: number;
+}
+export function run(): PositiveOrZeroNumber {
+  const box: Box = { size: 1 };
+  Reflect.deleteProperty(box, "size");
+  return Math.min(Math.abs(box.size), 9);
+}
+
+=== type plain delete optional wrong
+want: Contract not proven for return value of run
+export function run(): PositiveOrZeroNumber {
+  const box: { size?: number } = { size: 1 };
+  Reflect.deleteProperty(box, "size");
+  return box.size === undefined ? -1 : 1;
+}
+
+=== type plain delete optional correct
+export function run(): PositiveOrZeroNumber {
+  const box: { size?: number } = { size: 1 };
+  Reflect.deleteProperty(box, "size");
+  return box.size === undefined ? 2 : 1;
+}
+
+=== describe chosen wrong
+want: Contract not proven for value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): PositiveOrZeroNumber {
+  const item: Ware = { price: 1, name: "a" };
+  const how: PropertyDescriptor = Math.random() < 2 ? { value: -1 } : { value: 1 };
+  Object.defineProperty(item, "price", how);
+  return item.price;
+}
+
+=== describe widened wrong
+want: Contract not proven for value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): PositiveOrZeroNumber {
+  const item: Ware = { price: 1, name: "a" };
+  const base = { value: -1, enumerable: true };
+  const how: { enumerable: boolean } = base;
+  Object.defineProperty(item, "price", how);
+  return item.price;
+}
+
+=== describe setter wrong
+want: Contract not proven for value assigned to box["size"] in run
+interface Box {
+  size: number;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  Object.defineProperty(box, "size", {
+    set(value: number): void {
+      void value;
+    },
+  });
+  return box.size;
+}
+
+=== describe setter correct
+interface Box {
+  size: number;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  Object.defineProperty(box, "size", { configurable: true });
+  return box.size;
+}
+
+=== describe writable getter wrong
+want: Contract not proven for value assigned to box["size"] in run
+interface Box {
+  size: number;
+}
+export function run(): number {
+  const box: Box = {
+    get size(): number {
+      return 1;
+    },
+  };
+  Object.defineProperty(box, "size", { writable: true });
+  return box.size;
+}
+
+=== describe writable getter correct
+interface Box {
+  size: number;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  Object.defineProperty(box, "size", { writable: false });
+  return box.size;
+}
+
+=== describe writable accessor wrong
+want: Contract not proven for value assigned to shop["price"] in run
+class Shop {
+  public get price(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  Object.defineProperty(shop, "price", { writable: true });
+  return shop.price;
+}
+
+=== describe writable accessor correct
+class Shop {
+  public price: number = 1;
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  Object.defineProperty(shop, "price", { writable: true });
+  return shop.price;
+}
+
+=== describe getter before wrong
+want: Contract not proven for value assigned to box["size"] in run
+interface Box {
+  size: number;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  Object.defineProperty(box, "size", { get: (): number => 1, configurable: true });
+  Object.defineProperty(box, "size", { writable: true });
+  return box.size;
+}
+
+=== describe inherited wrong
+want: Contract not proven for value assigned to shop["fee"] in run
+class Shop {
+  public fee(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  Object.defineProperty(shop, "fee", { enumerable: false });
+  return shop.fee();
+}
+
+=== describe inherited correct
+class Shop {
+  public static fee(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  Object.defineProperty(Shop, "fee", { enumerable: true });
+  return Shop.fee();
+}
+
+=== describe typed wrong
+want: Contract not proven for value assigned to box["size"] in run
+interface Box {
+  size: number;
+}
+interface How {
+  value: string;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  const how: How = { value: "x" };
+  Object.defineProperty(box, "size", how as { value: string });
+  return box.size;
+}
+
+=== describe typed correct
+interface Box {
+  size: number;
+}
+function how(): { value: number } {
+  return { value: 2 };
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  Object.defineProperty(box, "size", how());
+  return box.size;
+}
+
+=== describe keys wrong
+want: Contract not proven for value assigned to box[] in run
+interface Box {
+  size: number;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  Object.defineProperties(box, { [String("size")]: { value: "x" } });
+  return box.size;
+}
+
+=== describe keys correct
+interface Box {
+  size: number;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  Object.defineProperties(box, { [String("size")]: { value: 2 } });
+  return box.size;
+}
+
+=== describe parameter wrong
+want: Contract not proven for value assigned to box["size"] in hide
+interface Box {
+  size: number;
+}
+function hide(box: Box): void {
+  Object.defineProperty(box, "size", { enumerable: false });
+}
+class Own {
+  public get size(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const box: Box = new Own();
+  hide(box);
+  return box.size;
+}
+
+=== spread wrong
+want: Contract not proven for value assigned to
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+export function run(): PositiveOrZeroNumber {
+  const item: Ware = { price: 1, name: "a" };
+  Reflect.set(...([item, "price", -1] as const));
+  return item.price;
+}
+
+=== define method wrong
+want: Contract not proven for value assigned to shop["fee"] in run
+class Shop {
+  public fee(): PositiveOrZeroNumber {
+    return 1;
+  }
+}
+export function run(): PositiveOrZeroNumber {
+  const shop: Shop = new Shop();
+  Object.defineProperty(shop, "fee", { value: (): number => -1 });
+  return shop.fee();
+}
+
+=== define on prototype wrong
+want: Contract not proven for value assigned to Shop.prototype["fee"] in module top level
+class Shop {
+  public fee(): PositiveOrZeroNumber {
+    return 1;
+  }
+}
+Object.defineProperty(Shop.prototype, "fee", { value: (): number => -1 });
+export function run(): PositiveOrZeroNumber {
+  return new Shop().fee();
+}
+
+=== weaker target wrong
+want: Contract not proven for value assigned to on["price"] in put
+interface Ware {
+  price: PositiveOrZeroNumber;
+  name: string;
+}
+function put(on: { name: string }, value: number): void {
+  Reflect.set(on, "price", value);
+}
+export function run(): PositiveOrZeroNumber {
+  const item: Ware = { price: 1, name: "a" };
+  put(item, -1);
+  return item.price;
+}
+
+=== parent null wrong
+want: Contract not proven for value assigned to shop[] in run
+class Shop {
+  public fee(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  Object.setPrototypeOf(shop, null);
+  return shop.fee();
+}
+
+=== parent deleted before wrong
+want: Contract not proven for value assigned to offer.cost in run
+export function run(): number {
+  const offer: { cost?: number } = { cost: 1 };
+  Reflect.deleteProperty(offer, "cost");
+  Object.setPrototypeOf(offer, { cost: "x" });
+  return offer.cost ?? 0;
+}
+
+=== parent deleted before correct
+export function run(): number {
+  const offer: { cost?: number } = { cost: 1 };
+  Object.setPrototypeOf(offer, { cost: "x" });
+  return offer.cost ?? 0;
+}
+
+=== parent record type wrong
+want: Contract not proven for value assigned to all.a in run
+export function run(): number {
+  const all: Record<string, number> = {};
+  Object.setPrototypeOf(all, { a: "x" });
+  return all["a"] as number;
+}
+
+=== parent method wrong
+want: Contract not proven for value assigned to shop[] in run
+class Shop {
+  public fee(): PositiveOrZeroNumber {
+    return 1;
+  }
+}
+export function run(): PositiveOrZeroNumber {
+  const shop: Shop = new Shop();
+  Object.setPrototypeOf(shop, { fee: (): number => -1 });
+  return shop.fee();
+}
+
+=== own description
+want: Contract not proven for value assigned to item["price"] in run
+interface Ware {
+  price: PositiveOrZeroNumber;
+}
+export function run(): PositiveOrZeroNumber {
+  const item: Ware = { price: 1 };
+  const how: PropertyDescriptor | undefined = Object.getOwnPropertyDescriptor(item, "price");
+  if (how !== undefined) {
+    how.value = -1;
+    Object.defineProperty(item, "price", how);
+  }
+  return item.price;
+}
+
+=== deleted by the operator
+want: Contract violated: return value of run can break PositiveOrZeroNumber
+export function run(): PositiveOrZeroNumber {
+  const box: { size?: number } = { size: 1 };
+  delete box.size;
+  return box.size === undefined ? -1 : 1;
+}
+
+=== deleted by the operator and handled
+export function run(): PositiveOrZeroNumber {
+  const box: { size?: number } = { size: 1 };
+  delete box.size;
+  return box.size === undefined ? 2 : 1;
+}
+
+=== parent object wrong of another type
+want: Contract not proven for value assigned to item[] in clean
+class Shop {
+  public name: string = "a";
+  public get price(): number {
+    return 1;
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+function clean(item: object): void {
+  Object.setPrototypeOf(item, null);
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  clean(shop);
+  return shop.price;
+}
+
+=== reflect object wrong of another type
+want: Contract not proven for value assigned to item as object[] in clean
+class Shop {
+  public name: string = "a";
+  public get price(): number {
+    return 1;
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+function clean(item: object): void {
+  Reflect.setPrototypeOf(item as object, null);
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  clean(shop);
+  return shop.price;
+}
+
+=== parent weaker wrong of another type
+want: Contract not proven for value assigned to item[] in clean
+class Shop {
+  public name: string = "a";
+  public get price(): number {
+    return 1;
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+function clean(item: { name: string }): void {
+  Object.setPrototypeOf(item, null);
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  clean(shop);
+  return shop.price;
+}
+
+=== reflect weaker wrong of another type
+want: Contract not proven for value assigned to item as object[] in clean
+class Shop {
+  public name: string = "a";
+  public get price(): number {
+    return 1;
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+function clean(item: { name: string }): void {
+  Reflect.setPrototypeOf(item as object, null);
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  clean(shop);
+  return shop.price;
+}
+
+=== parent empty wrong of another type
+want: Contract not proven for value assigned to item[] in clean
+class Shop {
+  public name: string = "a";
+  public get price(): number {
+    return 1;
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+function clean(item: {}): void {
+  Object.setPrototypeOf(item, null);
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  clean(shop);
+  return shop.price;
+}
+
+=== reflect empty wrong of another type
+want: Contract not proven for value assigned to item as object[] in clean
+class Shop {
+  public name: string = "a";
+  public get price(): number {
+    return 1;
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+function clean(item: {}): void {
+  Reflect.setPrototypeOf(item as object, null);
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  clean(shop);
+  return shop.price;
+}
+
+=== parent any wrong of another type
+want: Contract not proven for value assigned to item[] in clean
+class Shop {
+  public name: string = "a";
+  public get price(): number {
+    return 1;
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+function clean(item: any): void {
+  Object.setPrototypeOf(item, null);
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  clean(shop);
+  return shop.price;
+}
+
+=== reflect any wrong of another type
+want: Contract not proven for value assigned to item as object[] in clean
+class Shop {
+  public name: string = "a";
+  public get price(): number {
+    return 1;
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+function clean(item: any): void {
+  Reflect.setPrototypeOf(item as object, null);
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  clean(shop);
+  return shop.price;
+}
+
+=== parent generic wrong of another type
+want: Contract not proven for value assigned to item[] in clean
+class Shop {
+  public name: string = "a";
+  public get price(): number {
+    return 1;
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+function clean<T extends object>(item: T): void {
+  Object.setPrototypeOf(item, null);
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  clean(shop);
+  return shop.price;
+}
+
+=== parent alias wrong of another type
+want: Contract not proven for value assigned to item[] in run
+class Shop {
+  public name: string = "a";
+  public get price(): number {
+    return 1;
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  const item: object = shop;
+  Object.setPrototypeOf(item, null);
+  return shop.price;
+}
+
+=== parent alias weaker wrong of another type
+want: Contract not proven for value assigned to item[] in run
+class Shop {
+  public name: string = "a";
+  public get price(): number {
+    return 1;
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  const item: { name: string } = shop;
+  Object.setPrototypeOf(item, null);
+  return shop.price;
+}
+
+=== parent asserted wrong of another type
+want: Contract not proven for value assigned to shop as object[] in run
+class Shop {
+  public name: string = "a";
+  public get price(): number {
+    return 1;
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  Object.setPrototypeOf(shop as object, null);
+  return shop.price;
+}
+
+=== parent asserted weaker wrong of another type
+want: Contract not proven for value assigned to shop as { name: string }[] in run
+class Shop {
+  public name: string = "a";
+  public get price(): number {
+    return 1;
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  Object.setPrototypeOf(shop as { name: string }, null);
+  return shop.price;
+}
+
+=== parent other wrong of another type
+want: Contract not proven for value assigned to item[] in run
+class Shop {
+  public name: string = "a";
+  public get price(): number {
+    return 1;
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+class Low {
+  public name: string = "b";
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  const item: { name: string } = shop;
+  Object.setPrototypeOf(item, Low.prototype);
+  return shop.price;
+}
+
+=== parent sub wrong of another type
+want: Low.prototype is stored in this
+class Low {
+  public name: string = "b";
+  public constructor() {
+    Object.setPrototypeOf(this, Low.prototype);
+  }
+}
+class Shop extends Low {
+  public get price(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  return shop.price;
+}
+
+=== parent sub correct of another type
+class Low {
+  public name: string = "b";
+  public constructor() {
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
+class Shop extends Low {
+  public get price(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  return shop.price;
+}
+
+=== parent sub parameter wrong of another type
+want: Low.prototype is stored in this
+class Low {
+  public name: string = "b";
+  public reset(): void {
+    Object.setPrototypeOf(this, Low.prototype);
+  }
+}
+class Shop extends Low {
+  public get price(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  shop.reset();
+  return shop.price;
+}
+
+=== parent sub function wrong of another type
+want: Low.prototype is stored in low
+class Low {
+  public name: string = "b";
+}
+function reset(low: Low): void {
+  Object.setPrototypeOf(low, Low.prototype);
+}
+class Shop extends Low {
+  public get price(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  reset(shop);
+  return shop.price;
+}
+
+=== parent two wrong of another type
+want: Contract not proven for value assigned to low[] in reset
+class Low {
+  public name: string = "b";
+}
+function reset(low: Low, other: Low): void {
+  Object.setPrototypeOf(low, other);
+}
+class Shop extends Low {
+  public get price(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const shop: Shop = new Shop();
+  reset(shop, new Low());
+  return shop.price;
+}
+
+=== parent statics wrong of another type
+want: Contract not proven for value assigned to shop.fee in run
+class Shop {
+  public static fee(): number {
+    return 1;
+  }
+}
+class Sub extends Shop {}
+export function run(): number {
+  const shop: object = Sub;
+  Object.setPrototypeOf(shop, null);
+  return Sub.fee();
+}
+
+=== local hidden cost wrong of another type
+want: Contract violated: value assigned to weak["cost"] in run
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+export function run(): PositiveOrZeroNumber {
+  const box: Box = { size: 1 };
+  const weak: { size: number } = box;
+  Reflect.set(weak, "cost", -1);
+  return box.cost ?? 0;
+}
+
+=== local hidden define wrong of another type
+want: Contract violated: value assigned to weak["cost"] in run
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+export function run(): PositiveOrZeroNumber {
+  const box: Box = { size: 1 };
+  const weak: { size: number } = box;
+  Object.defineProperty(weak, "cost", { value: -1 });
+  return box.cost ?? 0;
+}
+
+=== local hidden parent wrong of another type
+want: Contract violated: value assigned to weak.cost in run
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+export function run(): PositiveOrZeroNumber {
+  const box: Box = { size: 1 };
+  const weak: { size: number } = box;
+  Object.setPrototypeOf(weak, { cost: -1 });
+  return box.cost ?? 0;
+}
+
+=== local hidden parent text wrong of another type
+want: Contract not proven for value assigned to weak.cost in run
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  const weak: { size: number } = box;
+  Object.setPrototypeOf(weak, { cost: "x" });
+  return box.cost ?? 0;
+}
+
+=== local hidden all wrong of another type
+want: Contract violated: value assigned to weak.cost in run
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+export function run(): PositiveOrZeroNumber {
+  const box: Box = { size: 1 };
+  const weak: { size: number } = box;
+  Object.defineProperties(weak, { cost: { value: -1 } });
+  return box.cost ?? 0;
+}
+
+=== local optional delete wrong of another type
+want: Contract not proven for value assigned to weak["size"] in run
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  const weak: { size?: number } = box;
+  Reflect.deleteProperty(weak, "size");
+  return box.size;
+}
+
+=== local optional set wrong of another type
+want: Contract not proven for value assigned to weak["size"] in run
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  const weak: { size?: number } = box;
+  Reflect.set(weak, "size", undefined);
+  return box.size;
+}
+
+=== local optional define wrong of another type
+want: Contract not proven for value assigned to weak["size"] in run
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  const weak: { size?: number } = box;
+  Object.defineProperty(weak, "size", { value: undefined });
+  return box.size;
+}
+
+=== local union set wrong of another type
+want: Contract not proven for value assigned to weak["size"] in run
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  const weak: { size: number | string } = box;
+  Reflect.set(weak, "size", "x");
+  return box.size;
+}
+
+=== local union set correct of another type
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  const weak: { size: number | string } = box;
+  Reflect.set(weak, "size", 2);
+  return box.size;
+}
+
+=== local union define wrong of another type
+want: Contract not proven for value assigned to weak["size"] in run
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  const weak: { size: number | string } = box;
+  Object.defineProperty(weak, "size", { value: "x" });
+  return box.size;
+}
+
+=== local union define all wrong of another type
+want: Contract not proven for value assigned to weak.size in run
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  const weak: { size: number | string } = box;
+  Object.defineProperties(weak, { size: { value: "x" } });
+  return box.size;
+}
+
+=== given hidden cost wrong of another type
+want: Contract not proven for value assigned to weak["cost"] in change
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+function change(weak: { size: number }): void {
+  Reflect.set(weak, "cost", -1);
+}
+export function run(): PositiveOrZeroNumber {
+  const box: Box = { size: 1 };
+  change(box);
+  return box.cost ?? 0;
+}
+
+=== given hidden define wrong of another type
+want: Contract not proven for value assigned to weak["cost"] in change
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+function change(weak: { size: number }): void {
+  Object.defineProperty(weak, "cost", { value: -1 });
+}
+export function run(): PositiveOrZeroNumber {
+  const box: Box = { size: 1 };
+  change(box);
+  return box.cost ?? 0;
+}
+
+=== given hidden parent wrong of another type
+want: Contract not proven for value assigned to weak[] in change
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+function change(weak: { size: number }): void {
+  Object.setPrototypeOf(weak, { cost: -1 });
+}
+export function run(): PositiveOrZeroNumber {
+  const box: Box = { size: 1 };
+  change(box);
+  return box.cost ?? 0;
+}
+
+=== given hidden parent text wrong of another type
+want: Contract not proven for value assigned to weak[] in change
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+function change(weak: { size: number }): void {
+  Object.setPrototypeOf(weak, { cost: "x" });
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  change(box);
+  return box.cost ?? 0;
+}
+
+=== given hidden all wrong of another type
+want: Contract not proven for value assigned to weak.cost in change
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+function change(weak: { size: number }): void {
+  Object.defineProperties(weak, { cost: { value: -1 } });
+}
+export function run(): PositiveOrZeroNumber {
+  const box: Box = { size: 1 };
+  change(box);
+  return box.cost ?? 0;
+}
+
+=== given optional delete wrong of another type
+want: Contract not proven for value assigned to weak["size"] in change
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+function change(weak: { size?: number }): void {
+  Reflect.deleteProperty(weak, "size");
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  change(box);
+  return box.size;
+}
+
+=== given optional set wrong of another type
+want: Contract not proven for value assigned to weak["size"] in change
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+function change(weak: { size?: number }): void {
+  Reflect.set(weak, "size", undefined);
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  change(box);
+  return box.size;
+}
+
+=== given optional define wrong of another type
+want: Contract not proven for value assigned to weak["size"] in change
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+function change(weak: { size?: number }): void {
+  Object.defineProperty(weak, "size", { value: undefined });
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  change(box);
+  return box.size;
+}
+
+=== given union set wrong of another type
+want: Contract not proven for value assigned to weak["size"] in change
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+function change(weak: { size: number | string }): void {
+  Reflect.set(weak, "size", "x");
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  change(box);
+  return box.size;
+}
+
+=== given union set correct of another type
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+function change(weak: { size: number | string }): void {
+  Reflect.set(weak, "size", 2);
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  change(box);
+  return box.size;
+}
+
+=== given union define wrong of another type
+want: Contract not proven for value assigned to weak["size"] in change
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+function change(weak: { size: number | string }): void {
+  Object.defineProperty(weak, "size", { value: "x" });
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  change(box);
+  return box.size;
+}
+
+=== given union define all wrong of another type
+want: Contract not proven for value assigned to weak.size in change
+interface Box {
+  size: number;
+  cost?: PositiveOrZeroNumber;
+}
+function change(weak: { size: number | string }): void {
+  Object.defineProperties(weak, { size: { value: "x" } });
+}
+export function run(): number {
+  const box: Box = { size: 1 };
+  change(box);
+  return box.size;
+}
+
+=== class parent wrong of another type
+want: Contract not proven for value assigned to Sub.fee in run
+class Low {
+  public static fee(): number {
+    return 1;
+  }
+}
+class Sub extends Low {}
+export function run(): number {
+  Object.setPrototypeOf(Sub, null);
+  return Sub.fee();
+}
+
+=== class parent correct of another type
+class Low {
+  public static fee(): number {
+    return 1;
+  }
+}
+class Sub {
+  public static fee(): number {
+    return 2;
+  }
+}
+export function run(): number {
+  Object.setPrototypeOf(Sub, Low);
+  return Sub.fee();
+}
+
+=== target given wrong of another type
+want: Contract not proven for value assigned to this[] in Next.constructor
+class Low {
+  public name: string = "b";
+  public get price(): number {
+    return 1;
+  }
+}
+const low: Low = new Low();
+class Gives {
+  public constructor() {
+    return low;
+  }
+}
+class Next extends Gives {
+  public constructor() {
+    super();
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
+export function run(): number {
+  new Next();
+  return low.price;
+}
+
+=== target error wrong of another type
+want: Contract not proven for value assigned to now[] in run
+class Problem extends Error {
+  public code: number = 1;
+  public constructor() {
+    super("x");
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  const now: Problem = new Problem();
+  Object.setPrototypeOf(now, null);
+  return now.fee();
+}
+
+=== target error correct of another type
+class Problem extends Error {
+  public code: number = 1;
+  public constructor() {
+    super("x");
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+  public fee(): number {
+    return 1;
+  }
+}
+export function run(): number {
+  return new Problem().fee();
+}
+
+=== target error correct beside a hidden value in a new object
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+interface Held { readonly size: number }
+export const held: Held = Object.create({ get size(): number { return 2; } }) as Held;
+interface Row { size: number }
+export function f(k: string, all: Row[]): Record<string, Row[]> { const r: Record<string, Row[]> = {}; r[k] = all; return r; }
+
+=== target error correct beside a hidden value in a parameter
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+interface Held { readonly size: number }
+export const held: Held = Object.create({ get size(): number { return 2; } }) as Held;
+interface Row { size: number }
+export function f(r: Record<string, Row[]>, k: string, all: Row[]): void { r[k] = all; }
+
+=== target error wrong with a hidden class in the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+class Evil { public constructor() { return JSON.parse("{}") as Evil; } }
+interface Bag { readonly size: number }
+export const held: Bag = Object.create({ get size(): number { return 2; } }) as Bag;
+function hide(): object { return Evil; }
+export function f(k: string): void { const all = globalThis as unknown as Record<string, object>; all[k] = hide(); }
+
+=== target error wrong with a hidden class copied into the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+class Evil { public constructor() { return JSON.parse("{}") as Evil; } }
+interface Bag { readonly size: number }
+export const held: Bag = Object.create({ get size(): number { return 2; } }) as Bag;
+function hide(): object { return Evil; }
+export function f(k: string): void { const r: Record<string, object> = {}; r[k] = hide(); Object.assign(globalThis, r); }
+
+=== target error wrong with a hidden class in the prototype of the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+class Evil { public constructor() { return JSON.parse("{}") as Evil; } }
+interface Bag { readonly size: number }
+export const held: Bag = Object.create({ get size(): number { return 2; } }) as Bag;
+function hide(): object { return Evil; }
+export function f(k: string): void { const r: Record<string, object> = {}; r[k] = hide(); Object.setPrototypeOf(globalThis, r); }
+
+=== target error wrong with a hidden class behind a new object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+class Evil { public constructor() { return JSON.parse("{}") as Evil; } }
+interface Bag { readonly size: number }
+export const held: Bag = Object.create({ get size(): number { return 2; } }) as Bag;
+function hide(): object { return Evil; }
+export function f(k: string): void { const r: Record<string, object> = {}; r[k] = hide(); const made: object = Object.create(r) as object; Object.setPrototypeOf(globalThis, made); }
+
+=== target error wrong with a constructor that returns the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+interface Bag { readonly size: number }
+export const held: Bag = Object.create({ get size(): number { return 2; } }) as Bag;
+export function f(k: string, all: object): Record<string, object> { const r: Record<string, object> = {}; r[k] = all; return r; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+class Turned { public constructor() { return globalThis as unknown as Turned; } }
+export class Second extends Turned { public constructor(r: object) { super(); Object.setPrototypeOf(this, r); } }
+
+=== target error wrong with another base class
+want: Contract not proven for value assigned to this[] in Failure.constructor
+interface Bag { readonly size: number }
+export const held: Bag = Object.create({ get size(): number { return 2; } }) as Bag;
+export function f(k: string, all: object): Record<string, object> { const r: Record<string, object> = {}; r[k] = all; return r; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+class Turned { public constructor() { return globalThis as unknown as Turned; } }
+Object.setPrototypeOf(Failure, Turned);
+
+=== target errors correct beside an object under a text
+export function f(k: string, all: object): Record<string, object> { const r: Record<string, object> = {}; r[k] = all; return r; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+export class Second extends Failure { public constructor() { super("a"); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error correct beside an object under a text and a new object
+interface Bag { readonly size: number }
+export const held: Bag = Object.create({ get size(): number { return 2; } }) as Bag;
+export function f(k: string, all: object): Record<string, object> { const r: Record<string, object> = {}; r[k] = all; return r; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error wrong with an object under a text copied into the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export function f(k: string, all: object): void { const r: Record<string, object> = {}; r[k] = all; Object.assign(globalThis, r); }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error wrong with a copy of the dictionary in the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export function f(k: string, all: object): void { const r: Record<string, object> = {}; r[k] = all; const s: Record<string, object> = { ...r }; Object.assign(globalThis, s); }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error wrong with an object under its name copied into the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export function f(all: object): void { const r: Record<string, object> = {}; r["Error"] = all; Object.assign(globalThis, r); }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error wrong with a dictionary as the prototype of the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export function f(k: string, all: object): void { const r: Record<string, object> = {}; r[k] = all; (globalThis as unknown as { __proto__: object }).__proto__ = r; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error wrong with a dictionary copied into the prototype of all objects
+want: Contract not proven for value assigned to this[] in Failure.constructor
+class Evil { public constructor() { return JSON.parse("{}") as Evil; } }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+export function f(k: string, all: object): void { const r: Record<string, object> = {}; r[k] = all; Object.assign(Object.prototype, r); }
+export const evil: object = Evil;
+
+=== target error wrong with another name of the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export function f(k: string, all: object): void { const r: Record<string, object> = globalThis as unknown as Record<string, object>; r[k] = all; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error wrong with a variable that can be the global object
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export function f(k: string, all: object, b: boolean): void { let r: Record<string, object> = {}; if (b) { r = globalThis as unknown as Record<string, object>; } r[k] = all; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }
+
+=== target error wrong with a dictionary from outside
+want: Contract not proven for value assigned to this[] in Failure.constructor
+export function f(r: Record<string, object>, k: string, all: object): void { r[k] = all; }
+export class Failure extends Error { public constructor(message: string) { super(message); Object.setPrototypeOf(this, new.target.prototype); } }

@@ -32,7 +32,7 @@ export function keep(): void {
 }
 
 export function priceAfterTheCallback(): number {
-  for (const callback of later) {
+  for (const callback of [...later]) {
     callback(0);
   }
 

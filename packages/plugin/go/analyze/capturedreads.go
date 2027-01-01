@@ -69,11 +69,7 @@ func (analyzer *Analyzer) iterationKeeps(loop *shimast.ForInOrOfStatement) bool 
 // callbacksKeep reports whether the functions written among the arguments of a
 // call only read from the objects they get.
 func (analyzer *Analyzer) callbacksKeep(call *shimast.Node) bool {
-	return !slices.ContainsFunc(argumentsOf(call), func(argument *shimast.Node) bool {
-		if argument == nil {
-			return false
-		}
-
+	return !slices.ContainsFunc(valuesGiven(call), func(argument *shimast.Node) bool {
 		callback := skipOuter(argument)
 
 		return isFunctionExpression(callback) && !all(callback.Parameters(), func(parameter *shimast.Node) bool {

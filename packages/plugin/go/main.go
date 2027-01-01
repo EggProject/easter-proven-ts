@@ -21,6 +21,7 @@ import (
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/analyze"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/solvers"
@@ -253,7 +254,9 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
-	code := write(command, commandFlags, program, files, questions, result, binary)
+	warnings := warningsOf(typeScriptDiagnostics, pluginDiagnostics)
+
+	code := write(command, commandFlags, program, files, questions, result, binary, warnings)
 	if code == exitSuccess && driver.CountErrors(typeScriptDiagnostics) > noErrors {
 		return exitErrors
 	}
@@ -287,6 +290,19 @@ func asksForDeclarationErrors(command string, program *driver.Program, stopping 
 	}
 
 	return command == checkCommand || (command == buildCommand && stopping > noErrors)
+}
+
+// warningsOf returns the diagnostics that a successful transform hands to a
+// bundler: those of the plugin, which are only warnings where a command writes.
+// ttsc shows nothing else of a transform that succeeds. With an error of
+// TypeScript the command fails after it wrote; ttsc then shows the printed
+// output with every diagnostic, but only while the envelope has none.
+func warningsOf(typeScriptDiagnostics, pluginDiagnostics []driver.Diagnostic) []driver.Diagnostic {
+	if driver.CountErrors(typeScriptDiagnostics) > noErrors {
+		return nil
+	}
+
+	return pluginDiagnostics
 }
 
 // analyzerFor makes the analyzer of a command insert runtime checks only when the
@@ -424,6 +440,7 @@ func write(
 	questions *askedQuestions,
 	result *analyze.Result,
 	binary *solvers.Binary,
+	warnings []driver.Diagnostic,
 ) int {
 	switch command {
 	case buildCommand:
@@ -431,18 +448,20 @@ func write(
 	case transformCommand:
 		graph := programGraph(analysed, commandFlags, questions)
 
-		return transform(commandFlags, graph, result, binary)
+		return transform(commandFlags, graph, result, binary, warnings)
 	}
 
 	return exitSuccess
 }
 
 // withoutSolverFailures drops the per-obligation solver failures of a solver
-// that is missing or not the pinned one, which is reported once as CP900.
+// that is missing or not the pinned one, which is reported once as CP900. Only an
+// obligation can fail so: the message of another code can show source text with
+// the same words.
 func withoutSolverFailures(diagnostics []driver.Diagnostic) []driver.Diagnostic {
 	kept := make([]driver.Diagnostic, settings.EmptyLength, len(diagnostics))
 	for _, reported := range diagnostics {
-		if !strings.Contains(reported.Message, "the solver failed") {
+		if reported.Code != int32(diagnostic.Unproven) || !strings.Contains(reported.Message, "the solver failed") {
 			kept = append(kept, reported)
 		}
 	}
@@ -473,7 +492,8 @@ func loadRewritten(
 	return loadProgram(commandFlags, &loadOptions, noRequest)
 }
 
-// emit writes JavaScript from the source with runtime checks inserted.
+// emit writes JavaScript from the source with runtime checks inserted, and the declarations
+// from the source without them.
 func emit(commandFlags flags, analysed *driver.Program, files *readOnceFiles, result *analyze.Result) int {
 	rewritten, found := loadRewritten(commandFlags, analysed, files, result)
 	if !found {
@@ -481,31 +501,45 @@ func emit(commandFlags flags, analysed *driver.Program, files *readOnceFiles, re
 	}
 	defer closeProgram(rewritten)
 
-	_, emitDiagnostics, emitError := rewritten.EmitAllRaw(nil)
-	if code := emitted(commandFlags, analysed, emitDiagnostics, emitError); code != exitSuccess {
-		return code
+	status := writeOutput(commandFlags, analysed, rewritten, func(name string) bool {
+		return !isDeclarationOutput(name)
+	})
+	options := analysed.TSProgram.Options()
+
+	if status != exitSuccess || !options.GetEmitDeclarations() {
+		return status
 	}
 
-	for _, file := range result.CheckedKeys {
-		_, emitDiagnostics, emitError = analysed.EmitFile(nil, file, writeDeclaration)
-		if code := emitted(commandFlags, analysed, emitDiagnostics, emitError); code != exitSuccess {
-			return code
-		}
-	}
-
-	return exitSuccess
+	// The checks have types of their own, and a declaration of an exported value would show
+	// them, so the declarations come from the source as it is written.
+	return writeOutput(commandFlags, analysed, analysed, isDeclarationOutput)
 }
 
-// emitted reports what an emit found, and returns the exit code for it.
-func emitted(commandFlags flags, analysed *driver.Program, found []driver.Diagnostic, emitError error) int {
+// writeOutput writes the files of a program that belong to an output. Its errors are reported
+// at their places in the analysed program.
+func writeOutput(commandFlags flags, analysed, program *driver.Program, belongs func(name string) bool) int {
+	writeFile := func(name shimtspath.RootedFilePath, text string, _ *shimcompiler.WriteFileData) error {
+		if !belongs(string(name)) {
+			return nil
+		}
+
+		writeError := driver.DefaultWriteFile(string(name), text)
+		if writeError != nil {
+			return fmt.Errorf("write %s: %w", name, writeError)
+		}
+
+		return nil
+	}
+
+	_, emitDiagnostics, emitError := program.EmitAllRaw(writeFile)
 	if emitError != nil {
 		failureLog().Printf("emit failed: %v", emitError)
 
 		return exitInternalFailure
 	}
 
-	if len(found) > settings.EmptyLength {
-		driver.WritePrettyDiagnostics(os.Stderr, asEmitted(analysed, found), commandFlags.workingDirectory)
+	if len(emitDiagnostics) > settings.EmptyLength {
+		driver.WritePrettyDiagnostics(os.Stderr, asEmitted(analysed, emitDiagnostics), commandFlags.workingDirectory)
 
 		return exitErrors
 	}
@@ -513,20 +547,50 @@ func emitted(commandFlags flags, analysed *driver.Program, found []driver.Diagno
 	return exitSuccess
 }
 
-// writeDeclaration writes only declaration files and their source maps. For a file with a check in a
-// computed key of a parameter they come from the source without the checks, because a declaration file
-// repeats the key and does not declare the function of the check.
-func writeDeclaration(name shimtspath.RootedFilePath, text string, _ *shimcompiler.WriteFileData) error {
-	if !shimtspath.IsDeclarationFileName(strings.TrimSuffix(string(name), sourceMapExtension)) {
-		return nil
+// isDeclarationOutput reports whether TypeScript writes a declaration, or its map, to a file.
+func isDeclarationOutput(name string) bool {
+	name = strings.TrimSuffix(name, sourceMapExtension)
+
+	return strings.HasSuffix(name, ".d.ts") || strings.HasSuffix(name, ".d.mts") || strings.HasSuffix(name, ".d.cts")
+}
+
+// envelopeDiagnostic is a diagnostic in the envelope of a transform, in the form
+// ttsc reads (ITtscCompilerDiagnostic).
+type envelopeDiagnostic struct {
+	Start     *int   `json:"start,omitempty"`
+	Length    *int   `json:"length,omitempty"`
+	File      string `json:"file"`
+	Category  string `json:"category"`
+	Message   string `json:"messageText"`
+	Line      int    `json:"line,omitempty"`
+	Character int    `json:"character,omitempty"`
+	Code      int32  `json:"code"`
+}
+
+// envelopeDiagnostics writes diagnostics in the form of the envelope. The category
+// follows from the severity, because ttsc fails a build only for an error: one
+// that is written as a warning would pass.
+func envelopeDiagnostics(reported []driver.Diagnostic) []envelopeDiagnostic {
+	written := make([]envelopeDiagnostic, settings.EmptyLength, len(reported))
+	for _, one := range reported {
+		category := "warning"
+		if one.IsError() {
+			category = "error"
+		}
+
+		written = append(written, envelopeDiagnostic{
+			Start:     one.Start,
+			Length:    one.Length,
+			File:      one.File,
+			Category:  category,
+			Message:   one.Message,
+			Line:      one.Line,
+			Character: one.Column,
+			Code:      one.Code,
+		})
 	}
 
-	writeError := driver.DefaultWriteFile(string(name), text)
-	if writeError != nil {
-		return fmt.Errorf("write %s: %w", name, writeError)
-	}
-
-	return nil
+	return written
 }
 
 // hostInput is what ttsc asks of a file outside of the project that a result rests on.
@@ -651,6 +715,7 @@ func transform(
 	graph *driver.TransformGraph,
 	result *analyze.Result,
 	binary *solvers.Binary,
+	warnings []driver.Diagnostic,
 ) int {
 	inputs := hostInputs(result, binary)
 	envelope := struct {
@@ -659,12 +724,14 @@ func transform(
 		HostInputHashes    map[string]*string     `json:"hostInputHashes"`
 		HostInputRealpaths map[string]*string     `json:"hostInputRealpaths"`
 		HostInputs         []string               `json:"hostInputs"`
+		Diagnostics        []envelopeDiagnostic   `json:"diagnostics"`
 	}{
 		Graph:              graph,
 		TypeScript:         map[string]string{},
 		HostInputHashes:    map[string]*string{},
 		HostInputRealpaths: map[string]*string{},
 		HostInputs:         slices.Sorted(maps.Keys(inputs)),
+		Diagnostics:        envelopeDiagnostics(warnings),
 	}
 
 	for name, input := range inputs {

@@ -10,6 +10,7 @@ For AI agents that write or repair code checked by the plugin, or that work on t
 - [Types and conditions](https://github.com/EggProject/easter-proven-ts/wiki/Types-and-Conditions)
 - [Reading an error](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error)
 - [Data from outside](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside)
+- [Work without an end](https://github.com/EggProject/easter-proven-ts/wiki/Work-Without-an-End)
 - [Use it in your project](https://github.com/EggProject/easter-proven-ts/wiki/Use-It-in-Your-Project)
 - [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven)
 

@@ -47,11 +47,21 @@ func isStandardDeclaration(declaration *shimast.Node) bool {
 	return slices.Contains(typesOfRunners(), name)
 }
 
-// libraryDigests are the digests of the files of the library by their names.
+const (
+	// moduleDeclarations ends the name of the declarations of an ES module.
+	moduleDeclarations = ".d.mts"
+	// internalDeclarations is the file from which the other declarations of the library
+	// take what makes a condition.
+	internalDeclarations = "internal.d.ts"
+)
+
+// libraryDigests are the digests of the declarations of the library by their names.
+// Those of the ES module and of the CommonJS module have the same text.
 func libraryDigests() map[string]string {
 	return map[string]string{
-		"index.d.ts":    settings.LibraryIndexDigest,
-		"internal.d.ts": settings.LibraryInternalDigest,
+		"index.d.ts":                   settings.LibraryIndexDigest,
+		indexName + moduleDeclarations: settings.LibraryIndexDigest,
+		internalDeclarations:           settings.LibraryInternalDigest,
 	}
 }
 

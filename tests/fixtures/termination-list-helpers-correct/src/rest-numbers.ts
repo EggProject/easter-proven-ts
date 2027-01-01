@@ -1,0 +1,1 @@
+export function f(all: readonly number[]): number { let sum = 0; const [first, ...rest] = all; for (const value of all) { rest.push(value); sum += 1; } return sum + rest.length + (first ?? 0 ? 1 : 0); }

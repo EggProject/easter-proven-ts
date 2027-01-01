@@ -27,16 +27,34 @@
         "contains": ["\"paths\" of tsconfig.json leads to a file of the package"]
       },
       {
+        "code": "CP200",
+        "file": "nearer/stored.ts",
+        "line": 3,
+        "contains": ["End not proven for lengthOf(\"tea\") in stored."]
+      },
+      {
         "code": "CP900",
         "file": "src/browser-field.ts",
         "line": 1,
         "contains": ["own/text-tools.mjs is JavaScript that this import runs"]
       },
       {
+        "code": "CP200",
+        "file": "src/browser-field.ts",
+        "line": 3,
+        "contains": ["End not proven for sizeOf(\"tea\") in stored."]
+      },
+      {
         "code": "CP900",
         "file": "src/imports-without-extension.ts",
         "line": 1,
         "contains": ["own/price-tools.mjs is JavaScript that this import runs"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/imports-without-extension.ts",
+        "line": 3,
+        "contains": ["End not proven for sizeOf(\"tea\") in stored."]
       }
     ]
   }

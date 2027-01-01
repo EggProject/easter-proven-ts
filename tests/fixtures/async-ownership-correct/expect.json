@@ -1,7 +1,58 @@
 {
   "check": {
     "exit": 0,
-    "diagnostics": []
+    "diagnostics": [
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 16,
+        "contains": [
+          "Not proven that addAndReturn goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 24,
+        "contains": [
+          "Not proven that countThenWait goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 30,
+        "contains": [
+          "Not proven that countLater goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 36,
+        "contains": [
+          "Not proven that filled goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 43,
+        "contains": [
+          "Not proven that local goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      }
+    ]
   },
   "build": {
     "exit": 0
@@ -15,7 +66,9 @@
     {
       "module": "main.js",
       "expression": "module.local(2)",
-      "resolves": { "items": [2] }
+      "resolves": {
+        "items": [2]
+      }
     },
     {
       "module": "main.js",

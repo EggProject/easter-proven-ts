@@ -38,6 +38,26 @@ export function* several(total: number): Generator<number, void, unknown> { yiel
 export function given(total: PositiveOrZeroNumber = -1): PositiveOrZeroNumber { return total; }
 export function rest(...totals: readonly PositiveOrZeroNumber[]): number { return totals.length; }
 export function unwritten(total: number) { return total; }
+interface Tree { readonly children: readonly Tree[]; }
+export function count(tree: Tree): number {
+  let nodes = 1;
+  for (const child of tree.children) { nodes += count(child); }
+  return nodes;
+}
+export function countedWrong(): number {
+  const children: Tree[] = [];
+  const tree: Tree = { children };
+  children.push(tree);
+  return count(tree);
+}
+export function filled(from: readonly number[], box: { value: number }): void {
+  for (const value of from) { box.value = value; }
+}
+export function indexed(from: readonly number[], box: { value: number }): void {
+  for (let index = 0; index < from.length; index++) { box.value = index; }
+}
+export function endless(from: number[]): void { for (const value of from) { from.push(value); } }
+export function waiting(state: { done: boolean }): void { while (!state.done) { } }
 `
 
 // TestARunWithoutRuntimeChecksReportsTheSame verifies that ttsc check, which writes

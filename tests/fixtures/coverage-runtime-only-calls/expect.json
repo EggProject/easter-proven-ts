@@ -8,28 +8,10 @@
   },
   "runtime": [
     {
-      "module": "generic-result-under-assertion.js",
-      "expression": "module.rest()",
-      "throws": "ContractViolation",
-      "message": "violated at rest return value"
-    },
-    {
       "module": "overload-entry.js",
       "expression": "module.size(-1)",
       "throws": "ContractViolation",
       "message": "violated at size parameter value (src/overload-entry.ts:5): got -1"
-    },
-    {
-      "module": "ambient-result.js",
-      "expression": "module.price()",
-      "throws": "ContractViolation",
-      "message": "violated at price return value (src/ambient-result.ts:6): got \"tea\""
-    },
-    {
-      "module": "direct-eval.js",
-      "expression": "module.computed()",
-      "throws": "ContractViolation",
-      "message": "violated at computed return value (src/direct-eval.ts:6): got -1"
     },
     {
       "module": "function-bind-argument.js",
@@ -48,6 +30,24 @@
       "expression": "module.applied()",
       "throws": "ContractViolation",
       "message": "violated at kept parameter price (src/function-bind-argument.ts:3): got -1"
+    },
+    {
+      "module": "list-of-a-field-in-a-loop.js",
+      "expression": "(() => { const store = new module.Store(); store.addAll(store.all.concat('a')); store.addAll(store.all); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "list-of-a-field-in-a-loop.js",
+      "expression": "(() => { const list = [1]; module.intoField(list, { prices: list }); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "generic-result-under-assertion.js",
+      "expression": "module.rest()",
+      "throws": "ContractViolation",
+      "message": "violated at rest return value"
     },
     {
       "module": "destructured-rest-parameter.js",

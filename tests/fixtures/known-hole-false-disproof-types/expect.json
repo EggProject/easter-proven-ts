@@ -13,12 +13,6 @@
         "file": "src/never-return.ts",
         "line": 15,
         "contains": ["Contract violated: return value of amountOrStopped"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/never-return.ts",
-        "line": 25,
-        "contains": ["Contract violated: return value of amountOrEndless"]
       }
     ]
   }

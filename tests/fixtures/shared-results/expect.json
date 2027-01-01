@@ -21,6 +21,16 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-all.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/await-all.ts",
         "line": 6,
@@ -33,6 +43,16 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-argument.ts",
+        "line": 10,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/await-argument.ts",
         "line": 10,
@@ -43,6 +63,16 @@
         "file": "src/await-array.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-array.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP200",
@@ -63,6 +93,16 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-changed-by-caller.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/await-changed-by-caller.ts",
         "line": 6,
@@ -75,10 +115,30 @@
         "contains": ["Contract not proven for return value of useInline"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-changed-by-caller.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that useInline goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/await-method.ts",
         "line": 3,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-method.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP200",
@@ -91,6 +151,16 @@
         "file": "src/await-passed-on.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-passed-on.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP200",
@@ -105,6 +175,16 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-resolve.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/await-resolve.ts",
         "line": 6,
@@ -115,6 +195,16 @@
         "file": "src/await-returned.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-returned.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP200",
@@ -149,6 +239,16 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/await-wrapped.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/await-wrapped.ts",
         "line": 6,
@@ -161,10 +261,30 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/correct-await-copy.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/correct-await-same.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/correct-await-same.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP100",
@@ -251,10 +371,40 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/correct-optional-await.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/correct-optional-default.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/correct-optional-default.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/correct-optional-default.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that either goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP100",
@@ -455,6 +605,16 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/loop-await.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/loop-await.ts",
         "line": 4,
@@ -489,6 +649,15 @@
         "file": "src/loop-condition-writes.ts",
         "line": 3,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop-condition-writes.ts",
+        "line": 5,
+        "contains": [
+          "Contract not proven for end of the while loop in use",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
       },
       {
         "code": "CP200",
@@ -655,6 +824,16 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/optional-call-awaited.ts",
+        "line": 5,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/optional-call-awaited.ts",
         "line": 5,
@@ -679,6 +858,16 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/optional-default.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/optional-default.ts",
         "line": 6,
@@ -689,6 +878,16 @@
         "file": "src/optional-method-awaited.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/optional-method-awaited.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP100",
@@ -713,6 +912,16 @@
         "file": "src/optional-object.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/optional-object.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP401",
@@ -771,6 +980,16 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/then-awaited.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that use goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/then-awaited.ts",
         "line": 7,
@@ -819,6 +1038,16 @@
         "file": "src/then-parameter.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/then-parameter.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that last goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP200",

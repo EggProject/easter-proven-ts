@@ -15,6 +15,12 @@
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/array-iterated.ts",
+        "line": 8,
+        "contains": ["End not proven for the for...of over prices in count."]
+      },
+      {
         "code": "CP100",
         "file": "src/callback-any.ts",
         "line": 2,
@@ -49,6 +55,12 @@
         "file": "src/callback-spread.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-spread.ts",
+        "line": 5,
+        "contains": ["End not proven for the spread of callbacks in run."]
       },
       {
         "code": "CP100",
@@ -67,6 +79,15 @@
         "file": "src/concat-spreadable.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/concat-spreadable.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for get [Symbol.isConcatSpreadable](): boolean { shared.price = 0; return true; } in module top level",
+          "the library runs [Symbol.isConcatSpreadable] where the call graph does not follow it"
+        ]
       },
       {
         "code": "CP100",
@@ -115,6 +136,12 @@
         "file": "src/decorated-method.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/decorated-method.ts",
+        "line": 8,
+        "contains": ["End not proven for @loud in module top level", "a decorator is not analysed"]
       },
       {
         "code": "CP100",
@@ -195,6 +222,12 @@
         "contains": ["Contract not proven for return value of use"]
       },
       {
+        "code": "CP200",
+        "file": "src/getter-of-element.ts",
+        "line": 5,
+        "contains": ["End not proven for the for...of over prices in sum."]
+      },
+      {
         "code": "CP100",
         "file": "src/map-callback-calls.ts",
         "line": 2,
@@ -235,6 +268,15 @@
         "file": "src/map-iterated.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-iterated.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over prices in count",
+          "the program can replace an operation of the built-in lists at src/getter-at-index.ts:8, so prices can have elements without an end"
+        ]
       },
       {
         "code": "CP100",
@@ -425,9 +467,9 @@
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for argument callbackfn of list.forEach in run"],
         "file": "src/callback-any.ts",
-        "line": 5,
-        "contains": ["Contract not proven for argument callbackfn of list.forEach in run"]
+        "line": 5
       }
     ]
   }

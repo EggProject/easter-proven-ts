@@ -1,0 +1,257 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "getters.js",
+      "expression": "module.weigh(module.all, new module.CallsAFunction())",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "getters.js",
+      "expression": "module.measure(module.all, new module.ReadsAnotherGetter())",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "getters.js",
+      "expression": "module.ownSet(module.all, new module.AddsToItsOwnSet(module.all))",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "reads-and-writes.js",
+      "expression": "module.read(module.readOnes, new module.GetterAdds())",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "reads-and-writes.js",
+      "expression": "module.readWithAnIndex(module.readOnes, new module.GetterAdds())",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "reads-and-writes.js",
+      "expression": "module.readByPattern(module.readOnes, new module.GetterAdds())",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "reads-and-writes.js",
+      "expression": "module.readByPatternWithAnIndex(module.readOnes, new module.GetterAdds())",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "reads-and-writes.js",
+      "expression": "module.readByAddition(module.readOnes, new module.GetterAdds())",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "reads-and-writes.js",
+      "expression": "module.readByAdditionWithAnIndex(module.readOnes, new module.GetterAdds())",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "reads-and-writes.js",
+      "expression": "module.readByChoice(module.chosenOnes, new module.ChoiceAdds())",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "reads-and-writes.js",
+      "expression": "module.written(module.writtenOnes, new module.SetterAdds())",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "reads-and-writes.js",
+      "expression": "module.writtenByIncrement(module.writtenOnes, new module.SetterAdds())",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "reads-and-writes.js",
+      "expression": "module.writtenByIncrementWithAnIndex(module.writtenOnes, new module.SetterAdds())",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "reads-and-writes.js",
+      "expression": "module.writtenByPattern(module.writtenOnes, new module.SetterAdds())",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "reads-and-writes.js",
+      "expression": "module.writtenByForOf(module.writtenOnes, new module.SetterAdds())",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "reads-and-writes.js",
+      "expression": "module.writtenByName(module.collected, new module.ElementAdds(), 'size')",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "unnamed-fields.js",
+      "expression": "module.bySpread(module.names, module.literal)",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "unnamed-fields.js",
+      "expression": "module.bySpreadWithAnIndex(module.names, module.literal)",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "unnamed-fields.js",
+      "expression": "module.byRest(module.names, module.literal)",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "unnamed-fields.js",
+      "expression": "module.byRestWithAnIndex(module.names, module.literal)",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "a-callback-gets-a-field-with-a-hash.js",
+      "expression": "(() => { const basket = new module.Basket(); basket.each((_value, _index, all) => basket.addAll(all)); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "a-class-that-extends-it.js",
+      "expression": "(() => { const open = new module.Open(); open.addAll(open.items); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "a-field-with-a-hash-is-returned.js",
+      "expression": "(() => { const basket = new module.Basket(); basket.addAll(basket.all()); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "a-generator-hands-out-a-field-with-a-hash.js",
+      "expression": "(() => { const basket = new module.Basket(); basket.addAll(basket.all().next().value); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "a-method-hands-out-this.js",
+      "expression": "(() => { const basket = module.f(); basket.addAll(basket.items); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "a-method-returns-this-and-its-list.js",
+      "expression": "(() => { const basket = module.f(); basket.addAll(basket.items); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "another-program-can-read-a-private-set.js",
+      "expression": "(() => { const basket = new module.Basket(); basket.items.add(1); basket.addAll(basket.items); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "the-class-is-exported-later.js",
+      "expression": "(() => { const basket = new module.Basket(); basket.addAll(basket.items); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "the-class-is-given-away.js",
+      "expression": "(() => { const basket = new (module.f())(); basket.addAll(basket.items); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "the-constant-is-exported-later.js",
+      "expression": "module.basket.addAll(module.basket.items)",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "the-constant-is-exported.js",
+      "expression": "module.basket.addAll(module.basket.items)",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "the-object-goes-into-a-list.js",
+      "expression": "(() => { const [basket] = module.f(); basket.addAll(basket.items); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "the-object-with-a-list-is-given-away.js",
+      "expression": "(() => { const [basket] = module.f(); basket.addAll(basket.items); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "a-list-of-the-module-that-is-exported.js",
+      "expression": "module.storeAll(module.stored)",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "a-list-of-the-module-that-is-exported.js",
+      "expression": "module.storeRenamed(module.others)",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "a-list-of-the-module-that-is-exported.js",
+      "expression": "module.storeOnly(module.default)",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "set-with-a-spread.js",
+      "expression": "(() => { const names = ['a']; module.f(names, ['a', names]); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "an-exported-list-under-its-names.js",
+      "expression": "module.readPlain({ get value() { return 1; }, set value(value) { module.plain.push(value); } })",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "an-exported-list-under-its-names.js",
+      "expression": "module.readRenamed({ get value() { return 1; }, set value(value) { module.other.push(value); } })",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "an-exported-list-under-its-names.js",
+      "expression": "module.readQuoted({ get value() { return 1; }, set value(value) { module['a text'].add(value + 1); } })",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "an-exported-list-under-its-names.js",
+      "expression": "module.readShorthand({ get value() { return 1; }, set value(value) { module.shop.shorthand.push(value); } })",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    }
+  ]
+}

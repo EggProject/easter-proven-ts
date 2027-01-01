@@ -1,0 +1,2 @@
+interface Tree { readonly value: number; readonly children: readonly Tree[]; readonly left?: Tree }
+export function walk(tree: Tree): number { let sum = tree.value; for (const child of tree.children) { sum += walk(child); } return sum; } export function run(): number { const kids = new Set<Tree>([{ value: 1, children: [] }]); kids.add({ value: 2, children: [{ value: 3, children: [] }] }); let sum = 0; for (const kid of kids) { sum += walk(kid); } return sum; }

@@ -233,7 +233,7 @@ export function wrong(items: WeakMap<object, Item>, owner: object, key: keyof It
 `,
 		},
 		"a field of an object made from what concat returns": {
-			want: append(isViolated(), isUndecided()...), source: `
+			want: append(isViolated(), isUndecided()...), source: endSign + "box.value in wrong\n" + `
 interface Item { price: PositiveNumber }
 interface Box<Type> { value: Type }
 declare function boxed<Type>(value: Type): Box<Type>;

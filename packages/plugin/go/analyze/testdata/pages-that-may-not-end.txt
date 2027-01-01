@@ -1,0 +1,470 @@
+=== abort field
+want: [CP200] End not proven for the recursion Task.again -> (anonymous function) -> Task.again
+class Task { #controller = new AbortController(); public again(): void { this.#controller.abort(); this.#controller = new AbortController(); this.#controller.signal.addEventListener("abort", (): void => { this.again(); this.again(); }); this.#controller.abort(); } }
+export function f(): void { new Task().again(); }
+
+=== abort new
+want: [CP200] End not proven for the recursion run -> run
+function run(): void { const one = new AbortController(); one.signal.addEventListener("abort", run); one.abort(); }
+export function f(): void { run(); }
+
+=== any element
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(target: EventTarget): void { const own: any = target; own.onclick = (): void => { target.dispatchEvent(new Event("click")); }; target.dispatchEvent(new Event("click")); }
+
+=== hidden function
+want: [CP200] End not proven for the for...of over list in show
+const list: string[] = ["a"];
+export function show(node: Element): void { const add = (): void => { list.push("b"); }; node.id = add as unknown as string; for (const name of list) { console.log(name); (node.id as unknown as () => void)(); } }
+
+=== hidden in const
+want: [CP200] End not proven for the for...of over list in show
+const list: string[] = ["a"];
+export function show(node: Element): void { const add = ((): void => { list.push("b"); }) as unknown as string; node.id = add; for (const name of list) { console.log(name); (node.id as unknown as () => void)(); } }
+
+=== text object
+want: [CP200] End not proven for the for...of over list in show
+const list: string[] = ["a"];
+const text = { toString(): string { list.push("b"); return "b"; } } as unknown as string;
+export function show(url: URL): void { url.hash = "a"; for (const name of list) { url.hash = text; console.log(name); } }
+
+=== own setter
+want: [CP200] End not proven for the for...of over list in show
+const list: string[] = ["a"];
+Object.defineProperty(Element.prototype, "id", { set(value: string): void { list.push(value); } });
+export function show(node: Element): void { for (const name of list) { node.id = name; } }
+
+=== index setter
+want: [CP200] Contract not proven for end of the for loop in show
+const list: string[] = ["a"];
+Object.defineProperty(Element.prototype, "id", { set(value: string): void { list.push(value); } });
+export function show(node: Element): void { for (let index = 0; index < list.length; index += 1) { node.id = "a"; } }
+
+=== class setter
+want: [CP200] End not proven for the for...of over list in show
+const list: string[] = ["a"];
+class Own extends HTMLElement { public override set id(value: string) { list.push(value); } }
+export function show(node: Own): void { for (const name of list) { node.id = name; } }
+
+=== class setter behind element
+want: [CP200] End not proven for the for...of over list in show
+const list: string[] = ["a"];
+class Own extends HTMLElement { public override set id(value: string) { list.push(value); } }
+export function show(own: Own): void { const node: Element = own; for (const name of list) { node.id = name; } }
+
+=== html frame
+want: [CP200] End not proven for the for...of over list in show
+const list: string[] = ["a"];
+document.addEventListener("load", (): void => { list.push("b"); }, true);
+export function show(): void { for (const name of list) { document.body.innerHTML = "<iframe></iframe>" + name; } }
+
+=== html frame index
+want: [CP200] Contract not proven for end of the for loop in show
+const list: string[] = ["a"];
+document.addEventListener("load", (): void => { list.push("b"); }, true);
+export function show(): void { for (let index = 0; index < list.length; index += 1) { document.body.innerHTML = "<iframe></iframe>"; } }
+
+=== append frame index
+want: [CP200] Contract not proven for end of the for loop in show
+const list: string[] = ["a"];
+document.addEventListener("load", (): void => { list.push("b"); }, true);
+export function show(): void { for (let index = 0; index < list.length; index += 1) { document.body.append(document.createElement("iframe")); } }
+
+=== dispatch index
+want: [CP200] Contract not proven for end of the for loop in show
+const list: string[] = ["a"];
+const target = new EventTarget();
+target.addEventListener("one", (): void => { list.push("b"); });
+export function show(): void { for (let index = 0; index < list.length; index += 1) { target.dispatchEvent(new Event("one")); } }
+
+=== children index
+want: [CP200] Contract not proven for end of the for loop in show
+export function show(node: HTMLElement): void { for (let index = 0; index < node.children.length; index += 1) { node.innerHTML += "<p></p>"; } }
+
+=== text while
+want: [CP200] Contract not proven for end of the while loop in show
+export function show(node: HTMLElement): void { while (node.children.length < 5) { node.textContent = "a"; } }
+
+=== children append
+want: [CP200] End not proven for the for...of over node.children in f
+export function f(node: Element): void { for (const child of node.children) { node.append(child.tagName); node.append(document.createElement("li")); } }
+
+=== class list
+want: [CP200] End not proven for the for...of over node.classList in f
+export function f(node: Element): void { for (const name of node.classList) { node.classList.add(name + "x"); } }
+
+=== click closure new
+want: [CP200] End not proven for the recursion (anonymous function) -> go -> (anonymous function)
+function make(): () => void { const link = document.createElement("a"); link.onclick = go; return (): void => { link.click(); }; }
+function go(): void { make()(); }
+export function f(): void { go(); }
+
+=== click let
+want: [CP200] End not proven for the recursion (anonymous function) -> f -> (anonymous function)
+let link = document.createElement("a");
+export function f(): void { link.addEventListener("click", (): void => { link = document.createElement("a"); f(); }); link.click(); }
+
+=== click new
+want: [CP200] End not proven for the recursion make -> make
+function make(): void { const link = document.createElement("a"); link.addEventListener("click", make); link.click(); }
+export function f(): void { make(); }
+
+=== click text
+want: [CP200] End not proven for document.body.click() in f
+export function f(): void { const box = document.createElement("div"); box.innerHTML = '<a onclick="document.body.click()"></a>'; document.body.append(box); document.body.click(); }
+
+=== value while
+want: [CP200] Contract not proven for end of the while loop in show
+export function show(node: HTMLInputElement): void { while (node.value.length < 5) { node.value = ""; } }
+
+=== tab while
+want: [CP200] Contract not proven for end of the while loop in show
+export function show(node: HTMLInputElement): void { while (node.tabIndex < 5) { node.tabIndex = 1; } }
+
+=== focus index
+want: [CP200] Contract not proven for end of the for loop in show
+const list: string[] = ["a"];
+export function show(node: HTMLInputElement): void { node.onfocus = (): void => { list.push("b"); }; for (let index = 0; index < list.length; index += 1) { node.focus(); node.blur(); } }
+
+=== style while
+want: [CP200] Contract not proven for end of the while loop in show
+export function show(node: HTMLElement): void { while (node.style.length < 3) { node.style.color = "nothing"; } }
+
+=== max length while
+want: [CP200] Contract not proven for end of the for loop in show
+export function show(node: HTMLInputElement): void { for (let index = 0; index < node.maxLength; index += 1) { node.maxLength += 1; } }
+
+=== dispatch detail
+want: [CP200] End not proven for the recursion go -> go
+const target = new EventTarget();
+function go(): void { target.dispatchEvent(new CustomEvent("one", { detail: go })); }
+export function f(): void { target.addEventListener("one", (event: Event): void => { (event as CustomEvent<() => void>).detail(); }); go(); }
+
+=== dispatch in traversal
+want: [CP200] End not proven for the for...of over list in f
+const list: number[] = [1];
+const target = new EventTarget();
+export function f(): void { target.addEventListener("one", (): void => { list.push(1); }); for (const value of list) { target.dispatchEvent(new CustomEvent("one", { detail: value })); } }
+
+=== dispatch in while
+want: [CP200] Contract not proven for end of the while loop in f
+const box = { count: 3 };
+const target = new EventTarget();
+export function f(): void { target.addEventListener("one", (): void => { box.count += 1; }); while (box.count > 0) { box.count -= 1; target.dispatchEvent(new Event("one")); } }
+
+=== dispatch init
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(target: EventTarget): void { const event = new Event("two"); event.initEvent("one"); target.addEventListener("one", (): void => { target.dispatchEvent(event); }); target.dispatchEvent(event); }
+
+=== dispatch own
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(target: EventTarget): void { target.addEventListener("done", (): void => { target.dispatchEvent(new Event("done")); }); target.dispatchEvent(new Event("done")); }
+
+=== dispatch same event
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(target: EventTarget, event: Event): void { target.addEventListener("one", (): void => { target.dispatchEvent(event); }); }
+
+=== dispatch two
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function) -> (anonymous function)
+export function f(target: EventTarget): void { target.addEventListener("one", (): void => { target.dispatchEvent(new Event("two")); }); target.addEventListener("two", (): void => { target.dispatchEvent(new Event("one")); }); }
+
+=== dispatch unknown name
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(target: EventTarget, name: string): void { target.addEventListener("one", (): void => { target.dispatchEvent(new Event(name)); }); target.dispatchEvent(new Event("one")); }
+
+=== html key
+want: [CP200] End not proven for the for...of over list in show
+const list: string[] = ["a"];
+document.addEventListener("load", (): void => { list.push("b"); }, true);
+export function show(key: "innerHTML" | "id"): void { for (const name of list) { document.body[key] = "<iframe></iframe>" + name; } }
+
+=== html new
+want: [CP200] End not proven for the for...of over list in show
+const list: string[] = ["a"];
+document.addEventListener("load", (): void => { list.push("b"); }, true);
+export function show(): void { const holder = document.createElement("div"); document.body.append(holder); for (const name of list) { holder.innerHTML = "<iframe></iframe>" + name; } }
+
+=== html insert
+want: [CP200] End not proven for the for...of over list in show
+const list: string[] = ["a"];
+document.addEventListener("load", (): void => { list.push("b"); }, true);
+export function show(): void { for (const name of list) { document.body.insertAdjacentHTML("beforeend", "<iframe></iframe>" + name); } }
+
+=== record setter
+want: [CP200] End not proven for the for...of over list in show
+const list: string[] = ["a"];
+const record: Record<string, string> = { set one(value: string) { list.push(value); } };
+export function show(): void { for (const name of list) { record["one"] = name; } }
+
+=== shadow html
+want: [CP200] End not proven for the for...of over list in show
+const list: string[] = ["a"];
+document.addEventListener("load", (): void => { list.push("b"); }, true);
+export function show(root: ShadowRoot): void { for (const name of list) { root.innerHTML = "<iframe></iframe>" + name; } }
+
+=== focus blur
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(one: HTMLInputElement): void { one.onblur = (): void => { one.focus(); one.blur(); }; one.focus(); one.blur(); }
+
+=== focus circle
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(one: HTMLInputElement, two: HTMLInputElement): void { one.addEventListener("focus", (): void => { two.focus(); }); two.addEventListener("focus", (): void => { one.focus(); }); one.focus(); }
+
+=== frame assign
+want: [CP200] End not proven for the recursion add -> add
+function add(): void { document.body.append(Object.assign(document.createElement("iframe"), { onload: add })); }
+export function f(): void { add(); }
+
+=== frame capture
+want: [CP200] End not proven for the recursion add -> add
+function add(): void { document.body.append(document.createElement("iframe")); }
+export function f(): void { document.addEventListener("load", add, true); add(); }
+
+=== frame element
+want: [CP200] End not proven for the recursion add -> add
+function add(): void { const frame: Element = document.createElement("iframe"); frame.addEventListener("load", add); document.body.append(frame); }
+export function f(): void { add(); }
+
+=== frame onload
+want: [CP200] End not proven for the recursion add -> add
+function add(): void { const frame = document.createElement("iframe"); frame.onload = add; document.body.append(frame); }
+export function f(): void { add(); }
+
+=== frame
+want: [CP200] End not proven for the recursion add -> add
+function add(): void { const frame = document.createElement("iframe"); frame.addEventListener("load", add); document.body.append(frame); }
+export function f(): void { add(); }
+
+=== given away
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(target: EventTarget, subscribe: (run: () => void) => void): void { subscribe((): void => { target.dispatchEvent(new Event("one")); }); target.dispatchEvent(new Event("one")); }
+
+=== handle event
+want: [CP200] End not proven for the recursion Listener.handleEvent -> Listener.handleEvent
+class Listener { public constructor(private readonly target: EventTarget) {} public handleEvent(): void { this.target.dispatchEvent(new Event("one")); } }
+export function f(target: EventTarget): void { target.addEventListener("one", new Listener(target)); target.dispatchEvent(new Event("one")); }
+
+=== inner own element
+want: [CP200] End not proven for the recursion Own.connectedCallback -> Own.connectedCallback
+class Own extends HTMLElement { public connectedCallback(): void { this.innerHTML = "<my-own></my-own>"; } }
+customElements.define("my-own", Own);
+
+=== key write
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(node: HTMLElement, name: "onclick"): void { node[name] = (): void => { node.dispatchEvent(new Event("click")); }; node.dispatchEvent(new Event("click")); }
+
+=== listen unknown name
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(target: EventTarget, name: string): void { target.addEventListener(name, (): void => { target.dispatchEvent(new Event("one")); }); target.dispatchEvent(new Event("one")); }
+
+=== listener in loop append each
+want: [CP200] End not proven for the for...of over list in f
+const list: string[] = ["a"];
+export function f(node: HTMLIFrameElement): void { node.addEventListener("load", (): void => { list.push("b"); }); for (const name of list) { document.body.append(name, node); } }
+
+=== set asserted
+want: [CP200] End not proven for the for...of over names in show
+export function show(names: Set<string>): void { const list = names as unknown as DOMTokenList; for (const name of names) { list.add(name + "x"); } }
+
+=== set as node
+want: [CP200] End not proven for the for...of over names in show
+export function show(names: Set<string>): void { const node = { classList: names } as unknown as Element; for (const name of names) { node.classList.add(name + "x"); } }
+
+=== url search
+want: [CP200] End not proven for the for...of over url.searchParams in show
+export function show(url: URL): void { for (const [name] of url.searchParams) { url.search = url.search + "&" + name + "=1"; } }
+
+=== setter as node
+want: [CP200] End not proven for the for...of over list in show
+const list: string[] = ["a"];
+const own = { set textContent(value: string) { list.push(value); } };
+export function show(): void { const node = own as unknown as Element; for (const name of list) { node.textContent = name; } }
+
+=== script helper
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+function make(tag: string, text: string): HTMLElement { const made = document.createElement(tag); made.append(text); return made; }
+export function f(): void { document.querySelector("button")?.addEventListener("click", (): void => { document.body.append(make("script", "document.querySelector('button').click()")); }); }
+
+=== storage length
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(): void { for (let index = 0; index < localStorage.length; index += 1) { localStorage.setItem(String(index), "1"); } }
+
+=== store
+want: [CP200] End not proven for the recursion Store.add -> (anonymous function) -> Store.add
+class Store extends EventTarget { public add(): void { this.dispatchEvent(new Event("change")); } }
+const store = new Store();
+export function f(): void { store.addEventListener("change", (): void => { store.add(); }); store.add(); }
+
+=== value text
+want: [CP200] End not proven for the for...of over list in show
+const list: string[] = ["a"];
+const text = { toString(): string { list.push("b"); return "b"; } };
+export function show(node: Element): void { for (const name of list) { console.log(name); node.textContent = text as unknown as string; } }
+
+=== html frame again
+want: [CP200] End not proven for the recursion add -> add
+function add(): void { document.body.innerHTML = "<iframe></iframe>"; }
+document.addEventListener("load", add, true);
+add();
+
+=== load text adjacent
+want: [CP200] End not proven for root.insertAdjacentHTML("beforeend", "<iframe onload=again()></iframe>") in again
+export function again(root: HTMLElement): void { (globalThis as unknown as { again: () => void }).again = (): void => { again(root); }; root.insertAdjacentHTML("beforeend", "<iframe onload=again()></iframe>"); }
+
+=== load text template
+want: [CP200] End not proven for root.append(box.content) in again
+export function again(root: HTMLElement): void { (globalThis as unknown as { again: () => void }).again = (): void => { again(root); }; const box = document.createElement("template"); box.innerHTML = "<iframe onload=again()></iframe>"; root.append(box.content); }
+
+=== load text drawing
+want: [CP200] End not proven for root.insertAdjacentHTML("beforeend", "<svg onload=again()></svg>") in again
+export function again(root: HTMLElement): void { (globalThis as unknown as { again: () => void }).again = (): void => { again(root); }; root.insertAdjacentHTML("beforeend", "<svg onload=again()></svg>"); }
+
+=== load text apart
+want: [CP200] End not proven for root.insertAdjacentHTML("beforeend", "<iframe " + listener + "></iframe>") in again
+export function again(root: HTMLElement): void { (globalThis as unknown as { again: () => void }).again = (): void => { again(root); }; const listener = "onload=again()"; root.insertAdjacentHTML("beforeend", "<iframe " + listener + "></iframe>"); }
+
+=== load attribute
+want: [CP200] End not proven for root.append(frame) in again
+export function again(root: HTMLElement): void { (globalThis as unknown as { again: () => void }).again = (): void => { again(root); }; const frame = document.createElement("iframe"); frame.setAttribute("onload", "again()"); root.append(frame); }
+
+=== load attribute element
+want: [CP200] End not proven for root.append(frame) in again
+export function again(root: HTMLElement): void { (globalThis as unknown as { again: () => void }).again = (): void => { again(root); }; const frame: Element = document.createElement("iframe"); frame.setAttribute("ONLOAD", "again()"); root.append(frame); }
+
+=== load text inner
+want: [CP200] End not proven for root.innerHTML in again
+export function again(root: HTMLElement): void { (globalThis as unknown as { again: () => void }).again = (): void => { again(root); }; root.innerHTML = "<iframe onload=again()></iframe>"; }
+
+=== children grow
+want: [CP200] End not proven for the for...of over node.children in f
+export function f(node: Element): void { for (const child of node.children) { node.append(document.createElement(child.tagName === "A" ? "li" : "p")); } }
+
+=== child nodes spread
+want: [CP200] End not proven for the for...of over node.childNodes in f
+export function f(node: Element): void { for (const child of node.childNodes) { node.append(child.nodeName); } }
+
+=== form data grows
+want: [CP200] End not proven for the for...of over data in f
+export function f(data: FormData): void { for (const [name] of data) { data.append(name, "b"); } }
+
+=== index over children
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(node: Element): void { for (let index = 0; index < node.children.length; index += 1) { node.append(document.createElement("li")); } }
+
+=== child stays
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(node: Element): void { while (node.firstChild) { console.log(node.firstChild.nodeName); } }
+
+=== child goes sometimes
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(node: Element): void { while (node.firstChild) { if (node.childNodes.length > 3) { node.firstChild.remove(); } } }
+
+=== child replaced
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(node: Element): void { while (node.firstChild) { node.firstChild.replaceWith(document.createElement("p")); } }
+
+=== walk without a step
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(node: Element): void { let current: Element | null = node; while (current !== null) { console.log(current.id); } }
+
+=== walk with a step sometimes
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(node: Element): void { let current: Element | null = node; while (current !== null) { if (current.id === "") { current = current.parentElement; } } }
+
+=== query in a while
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(node: Element): void { while (node.querySelector("a") !== null) { console.log("a"); } }
+
+=== popstate address
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(): void { window.addEventListener("popstate", (): void => { location.hash = "a"; }); location.hash = "b"; }
+
+=== toggle dialog
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(dialog: HTMLDialogElement): void { dialog.addEventListener("beforetoggle", (): void => { dialog.close(); dialog.showModal(); }); dialog.showModal(); }
+
+=== reset circle
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(form: HTMLFormElement): void { form.addEventListener("reset", (): void => { form.reset(); }); form.reset(); }
+
+=== form data circle
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(form: HTMLFormElement): void { form.addEventListener("formdata", (): void => { console.log(new FormData(form).get("a")); }); console.log(new FormData(form).get("a")); }
+
+=== invalid circle
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(field: HTMLInputElement): void { field.oninvalid = (): void => { field.checkValidity(); }; field.checkValidity(); }
+
+=== popover field
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(node: HTMLElement): void { node.addEventListener("beforetoggle", (): void => { node.popover = null; node.popover = "auto"; node.showPopover(); }); node.popover = null; }
+
+=== request that waits
+want: [CP200] End not proven for request.open("GET", "/a", false) in f
+export function f(): void { const request = new XMLHttpRequest(); request.open("GET", "/a", false); request.send(); }
+
+=== walker with a filter
+want: [CP200] End not proven for document.createTreeWalker(root, NodeFilter.SHOW_ALL, filter) in f
+export function f(root: Node, filter: NodeFilter): TreeWalker { return document.createTreeWalker(root, NodeFilter.SHOW_ALL, filter); }
+
+=== field in no list
+want: [CP200] End not proven for video.disablePictureInPicture in f
+export function f(video: HTMLVideoElement): void { video.disablePictureInPicture = true; }
+
+=== assigned address
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(): void { window.addEventListener("popstate", (): void => { Object.assign(location, { hash: "a" }); }); location.hash = "b"; }
+
+=== address behind a key
+want: [CP200] End not proven for the recursion (anonymous function) -> (anonymous function)
+export function f(key: "hash" | "search"): void { window.addEventListener("popstate", (): void => { location[key] = "a"; }); location.hash = "b"; }
+
+=== listener in parts of a text
+want: [CP200] End not proven for node.insertAdjacentHTML("beforeend", "<iframe on" + event + "=again()></iframe>") in again
+export function again(node: Element, event: string): void { node.insertAdjacentHTML("beforeend", "<iframe on" + event + "=again()></iframe>"); }
+
+=== text of a script
+want: [CP200] End not proven for the recursion run -> run
+function run(): void { const made = document.createElement("script"); document.body.append(made); made.textContent = "window.dispatchEvent(new Event('go'))"; }
+export function f(): void { window.addEventListener("go", run); run(); }
+
+=== attribute of listener copied
+want: [CP200] End not proven for list.append(document.createElement("p")) in f
+export function f(from: { name: string }, to: Element, list: Element): void { to.setAttribute(from.name, "run()"); list.append(document.createElement("p")); }
+
+=== tag made body
+want: [CP200] End not proven for the for...of over document.getElementsByTagName("LI") in f
+export function f(): void { for (const item of document.getElementsByTagName("LI")) { console.log(item.id); document.body.append(document.createElement("li")); } }
+
+=== tag markup body
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(): void { const found = document.getElementsByTagName("p"); for (let index = 0; index < found.length; index += 1) { document.body.innerHTML += "<p></p>"; } }
+
+=== script of a new document
+want: [CP200] End not proven for
+function run(): void { const made: Node = document.implementation.createDocument("http://www.w3.org/1999/xhtml", "script", null).documentElement; made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }
+
+=== script with a prefix of a new document
+want: [CP200] End not proven for
+function run(): void { const made: Node = document.implementation.createDocument("http://www.w3.org/1999/xhtml", "html:script").firstChild!; document.body.append(made); made.textContent = 'window.dispatchEvent(new Event("go"))'; }
+export function f(): void { window.addEventListener('go', run); run(); }
+
+=== copy of a script of the page
+want: [CP200] End not proven for
+function run(): void { const made: Node = document.querySelector("script")!.cloneNode(); made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }
+
+=== copy of a script for another document
+want: [CP200] End not proven for
+function run(): void { const made: Node = document.importNode(document.scripts[0]!); made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }
+
+=== click of own elements behind functions of the library
+want: [CP200] End not proven for the recursion (anonymous function) -> click -> (anonymous function)
+let press: () => void = (): void => {};
+export function connect(given: { readonly element: HTMLElement }): void { const button: HTMLElement = given.element; press = (): void => { button.click(); }; }
+export class Plain extends HTMLElement { public override click: () => void = Date.now; }
+export class First extends HTMLElement { public first: number = 1; public override click: () => void = Date.now; }
+export class Second extends HTMLElement { public second: number = 1; public override click: () => void = (): void => { press(); }; }
+export class Third extends HTMLElement { public third: number = 1; public override click: () => void = (): void => { press(); }; }

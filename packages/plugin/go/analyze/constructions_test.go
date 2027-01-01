@@ -1,6 +1,7 @@
 package analyze_test
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -17,6 +18,108 @@ const (
 	makesLowOfConstant = "new kinds.Low();"
 )
 
+// changesPrototype is a call whose end is not proven: it changes an object that the call graph does
+// not know.
+const changesPrototype = "for Object.setPrototypeOf("
+
+// openWrite begins the message about a value whose place is not known.
+const openWrite = "[CP200] Contract not proven for value assigned to "
+
+// untypedKinds is a namespace, which only a value of the type any can change.
+const untypedKinds = "(Kinds as any)"
+
+// expectedMessages are what a program has to get, as in effectCase.
+type expectedMessages struct{ want, ends []string }
+
+// openWriteOf is a change after which nobody knows what the object finds in its prototype.
+func openWriteOf(object string, more ...string) expectedMessages {
+	return expectedMessages{want: append([]string{openWrite + object}, more...), ends: nil}
+}
+
+// changedPrototypes are changes of a prototype, and what each leads to for the class Low.
+func changedPrototypes() map[string]expectedMessages {
+	quiet := expectedMessages{want: nil, ends: nil}
+	counted := expectedMessages{want: []string{currentCanChange}, ends: nil}
+	replaced := openWriteOf("Low[]", currentCanChange)
+
+	return map[string]expectedMessages{
+		"Object.setPrototypeOf(Other.prototype, Plain.prototype);": quiet,
+		"Object.setPrototypeOf(Other, Raising);":                   quiet,
+		"Object.setPrototypeOf(Plain, Raising);":                   quiet,
+		"Object.setPrototypeOf(Low, null);":                        quiet,
+		"Object.setPrototypeOf(Array, Raising);": {
+			[]string{openWrite + "Array[]"},
+			[]string{changesPrototype},
+		},
+		"Object.setPrototypeOf(function (): void {}, Raising);": openWriteOf(
+			"function (): void {}[]",
+		),
+		"Object.setPrototypeOf(Low, Raising.prototype);":                            quiet,
+		"function clean(item: object): void { Object.setPrototypeOf(item, null); }": openWriteOf("item[]"),
+		"function put(key: string): void { (Low as any)[key] = 5; }":                quiet,
+		"function put(key: string): void { Object.defineProperty(Low, key, {}); }": openWriteOf(
+			"Low[key]",
+		),
+		"const Same = Low;\nObject.setPrototypeOf(Same, Raising);":                               counted,
+		"const kinds = { Low };\nObject.setPrototypeOf(kinds.Low, Raising);":                     counted,
+		"const { Low: Same } = { Low };\nObject.setPrototypeOf(Same, Raising);":                  counted,
+		"Object.setPrototypeOf(Low, new Object(Raising) as object);":                             replaced,
+		"function put(Kind: new () => object): void { Object.setPrototypeOf(Low, new Kind()); }": replaced,
+		"class Point {}\nObject.setPrototypeOf(new Point(), Raising);": openWriteOf(
+			"new Point()[]",
+		),
+		"Object.setPrototypeOf(new Map<string, number>(), Raising);": openWriteOf(
+			"new Map<string, number>()[]",
+		),
+		"function put(item: object): void { Object.setPrototypeOf(item, Raising); }": {
+			[]string{openWrite + "item[]", currentCanChange},
+			[]string{changesPrototype},
+		},
+		"function put(value: object): void { Object.setPrototypeOf(Low, value); }": replaced,
+		"Object.setPrototypeOf(Low, function (): void { current.price = 5; });":    replaced,
+	}
+}
+
+// hiddenPrototypes are such changes behind a Proxy, a class that gives another object, and names
+// that are not written as members.
+func hiddenPrototypes() map[string]expectedMessages {
+	return map[string]expectedMessages{
+		"Object.setPrototypeOf(new Proxy(Low, {}), Raising);": {
+			want: []string{openWrite + "new Proxy(Low, {})[]", currentCanChange},
+			ends: []string{"for new Proxy("},
+		},
+		"Object.setPrototypeOf(Low, new Proxy(Raising, {}));": {
+			want: []string{openWrite + "Low[]", currentCanChange},
+			ends: []string{"for new Proxy("},
+		},
+		"Reflect.set({}, \"__proto__\", Raising, Low);": {
+			want: []string{openWrite + "Low[\"__proto__\"]", currentCanChange},
+			ends: nil,
+		},
+		"class Failure extends mixed(Error) { public constructor() { super(); " +
+			"Object.setPrototypeOf(this, new.target.prototype); } }\n" +
+			"function mixed(Base: new () => Error): new () => Error { return Base; }\n": {
+			want: []string{openWrite + "this[]"}, ends: nil,
+		},
+		"const both: [object, object] = [Low, Raising];\nObject.setPrototypeOf(...both);": {
+			want: []string{
+				openWrite + "both[]",
+				currentCanChange,
+			},
+			ends: []string{"for the spread of both in module top level.", lowAgain},
+		},
+		"class Gives { public constructor() { return Low; } }\n" +
+			"class Next extends Gives {}\nObject.setPrototypeOf(new Next(), Raising);": openWriteOf(
+			"new Next()[]",
+			currentCanChange,
+		),
+		"class Gives { public constructor() { return Low; } }\nclass Next extends Gives { " +
+			"public constructor() { super(); Object.setPrototypeOf(this, Raising); } }": {
+			want: []string{openWrite + "this[]", currentCanChange}, ends: nil,
+		},
+	}
+}
+
 // TestPrototypeThatRunsNoOtherConstructor verifies that a changed prototype counts for
 // the classes that can get another constructor through it, and for no other one.
 func TestPrototypeThatRunsNoOtherConstructor(test *testing.T) {
@@ -24,101 +127,81 @@ func TestPrototypeThatRunsNoOtherConstructor(test *testing.T) {
 
 	const classes = "class Plain {}\nclass Low extends Plain {}\nclass Other extends Plain {}\n" + raisingClass
 
-	wrong := []string{currentCanChange}
-
-	changed := map[string][]string{
-		"Object.setPrototypeOf(Other.prototype, Plain.prototype);":                               nil,
-		"Object.setPrototypeOf(Other, Raising);":                                                 nil,
-		"Object.setPrototypeOf(Plain, Raising);":                                                 nil,
-		"Object.setPrototypeOf(Low, null);":                                                      nil,
-		"Object.setPrototypeOf(Array, Raising);":                                                 nil,
-		"Object.setPrototypeOf(function (): void {}, Raising);":                                  nil,
-		"Object.setPrototypeOf(Low, Raising.prototype);":                                         nil,
-		"function clean(item: object): void { Object.setPrototypeOf(item, null); }":              nil,
-		"function put(key: string): void { (Low as any)[key] = 5; }":                             nil,
-		"function put(key: string): void { Object.defineProperty(Low, key, {}); }":               nil,
-		"const Same = Low;\nObject.setPrototypeOf(Same, Raising);":                               wrong,
-		"const kinds = { Low };\nObject.setPrototypeOf(kinds.Low, Raising);":                     wrong,
-		"const { Low: Same } = { Low };\nObject.setPrototypeOf(Same, Raising);":                  wrong,
-		"Object.setPrototypeOf(Low, new Object(Raising) as object);":                             wrong,
-		"function put(Kind: new () => object): void { Object.setPrototypeOf(Low, new Kind()); }": wrong,
-		"class Point {}\nObject.setPrototypeOf(new Point(), Raising);":                           nil,
-		"Object.setPrototypeOf(new Map<string, number>(), Raising);":                             nil,
-		"function put(item: object): void { Object.setPrototypeOf(item, Raising); }":             wrong,
-		"function put(value: object): void { Object.setPrototypeOf(Low, value); }":               wrong,
-		"Object.setPrototypeOf(Low, function (): void { current.price = 5; });":                  wrong,
-		"Object.setPrototypeOf(new Proxy(Low, {}), Raising);":                                    wrong,
-		"Object.setPrototypeOf(Low, new Proxy(Raising, {}));":                                    wrong,
-		"Reflect.set({}, \"__proto__\", Raising, Low);":                                          wrong,
-		"class Failure extends mixed(Error) { public constructor() { super(); " +
-			"Object.setPrototypeOf(this, new.target.prototype); } }\n" +
-			"function mixed(Base: new () => Error): new () => Error { return Base; }\n": nil,
-		"const both: [object, object] = [Low, Raising];\nObject.setPrototypeOf(...both);": wrong,
-		"class Gives { public constructor() { return Low; } }\n" +
-			"class Next extends Gives {}\nObject.setPrototypeOf(new Next(), Raising);": wrong,
-		"class Gives { public constructor() { return Low; } }\nclass Next extends Gives { " +
-			"public constructor() { super(); Object.setPrototypeOf(this, Raising); } }": wrong,
-	}
+	changed := changedPrototypes()
+	maps.Copy(changed, hiddenPrototypes())
 
 	cases := make([]effectCase, settings.EmptyLength, len(changed))
 
-	for changes, want := range changed {
+	for changes, expected := range changed {
 		cases = append(cases, effectCase{
-			name: changes, source: madeWhileRead(classes+changes+lineEnd, makesLow), want: want,
+			name: changes, source: madeWhileRead(classes+changes+lineEnd, makesLow),
+			want: expected.want, ends: expected.ends,
 		})
 	}
 
 	expectCases(test, append(cases, effectCase{
-		name: "a class between the two", want: wrong, source: madeWhileRead(classes+
+		name: "a class between the two",
+		ends: nil,
+		want: []string{currentCanChange},
+		source: madeWhileRead(classes+
 			"class Last extends Low { public constructor() { super(); } }\nObject.setPrototypeOf(Low, Raising);\n",
 			"new Last();"),
 	}))
 }
 
-// kindsOfHolder are objects that hold the class Low: how each is declared, its name where
-// the project writes a member of it, and a new of the class in it.
-func kindsOfHolder() map[string]struct{ declared, kinds, made string } {
-	const (
-		namespace = "namespace Kinds { export class Low {} }\n"
-		untyped   = "(Kinds as any)"
-	)
+// classHolder is one of kindsOfHolder; ends are the parts whose end is never proven.
+type classHolder struct {
+	declared, kinds, made string
+	ends                  []string
+}
 
-	return map[string]struct{ declared, kinds, made string }{
+// kindsOfHolder are objects that hold the class Low: how each is declared, its name where
+// the project writes a member of it, and a new of the class in it. The call graph does not
+// follow a class that a pattern takes out of a namespace, so the end of that new is not proven.
+func kindsOfHolder() map[string]classHolder {
+	const namespace = "namespace Kinds { export class Low {} }\n"
+
+	return map[string]classHolder{
 		"object": {
 			declared: "class Low {}\nconst Kinds: { Low: new () => object } = { Low };\n",
-			kinds:    "Kinds", made: makesLowOfKinds,
+			kinds:    "Kinds", made: makesLowOfKinds, ends: nil,
 		},
 		"static field": {
 			declared: "class Low {}\nclass Kinds { public static Low: new () => object = Low; }\n",
-			kinds:    "Kinds", made: makesLowOfKinds,
+			kinds:    "Kinds", made: makesLowOfKinds, ends: nil,
 		},
-		"namespace":        {declared: namespace, kinds: untyped, made: makesLowOfKinds},
-		"name in brackets": {declared: namespace, kinds: untyped, made: "new Kinds[\"Low\"]();"},
-		"pattern":          {declared: namespace + "const { Low } = Kinds;\n", kinds: untyped, made: makesLow},
+		"namespace":        {declared: namespace, kinds: untypedKinds, made: makesLowOfKinds, ends: nil},
+		"name in brackets": {declared: namespace, kinds: untypedKinds, made: "new Kinds[\"Low\"]();", ends: nil},
+		"pattern": {
+			declared: namespace + "const { Low } = Kinds;\n",
+			kinds:    untypedKinds,
+			made:     makesLow,
+			ends:     nil,
+		},
 		"import of the member": {
-			declared: namespace + "import Low = Kinds.Low;\n", kinds: untyped, made: makesLow,
+			declared: namespace + "import Low = Kinds.Low;\n", kinds: untypedKinds, made: makesLow, ends: nil,
 		},
 		"import that is exported": {
-			declared: namespace + "namespace Big { export import Mine = Kinds.Low; }\n", kinds: untyped,
-			made: "new Big.Mine();",
+			declared: namespace + "namespace Big { export import Mine = Kinds.Low; }\n", kinds: untypedKinds,
+			made: "new Big.Mine();", ends: nil,
 		},
 		"another block": {
 			declared: namespace + "namespace Kinds { export function make(): void { new Low(); } }\n",
-			kinds:    untyped, made: "Kinds.make();",
+			kinds:    untypedKinds, made: "Kinds.make();", ends: nil,
 		},
 		"exported constant": {
 			declared: "namespace Kinds { export const Low: new () => object = class {}; " +
 				"export function make(): void { new Low(); } }\n",
-			kinds: untyped, made: "Kinds.make();",
+			kinds: untypedKinds, made: "Kinds.make();", ends: nil,
 		},
 		"namespace of a class": {
-			declared: "class Kinds {}\n" + namespace, kinds: untyped, made: makesLowOfKinds,
+			declared: "class Kinds {}\n" + namespace, kinds: untypedKinds, made: makesLowOfKinds, ends: nil,
 		},
 	}
 }
 
 // writesOfHolder are changes of such an object, here KINDS, and what each leads to.
-func writesOfHolder() map[string][]string {
+func writesOfHolder() map[string]expectedMessages {
 	const (
 		table = "const table: Record<string, () => void> = {};\n" +
 			"function fill(key: string): void { table[key] = (): void => {}; }\n"
@@ -129,21 +212,32 @@ func writesOfHolder() map[string][]string {
 
 	wrong := []string{currentCanChange}
 
-	return map[string][]string{
-		"":                           nil,
-		table:                        nil,
-		copies:                       nil,
-		"KINDS.Low = Raising;\n":     wrong,
-		"[KINDS.Low] = [Raising];\n": wrong,
-		"const other = KINDS;\nother.Low = Raising;\n":                         wrong,
-		"Object.assign(KINDS, { Low: Raising });\n":                            wrong,
-		"Reflect.set(KINDS, \"Low\", Raising);\n":                              wrong,
-		"Object.defineProperty(KINDS, \"Low\", { value: Raising });\n":         wrong,
-		"function put(key: string): void { (KINDS as any)[key] = Raising; }\n": wrong,
-		gives + "put(KINDS, \"Low\");\n":                                       wrong,
+	return map[string]expectedMessages{
+		"":                           {want: nil, ends: nil},
+		table:                        {want: nil, ends: nil},
+		copies:                       {want: nil, ends: nil},
+		"KINDS.Low = Raising;\n":     {want: wrong, ends: nil},
+		"[KINDS.Low] = [Raising];\n": {want: wrong, ends: nil},
+		"const other = KINDS;\nother.Low = Raising;\n": {want: wrong, ends: nil},
+		"Object.assign(KINDS, { Low: Raising });\n":    {want: wrong, ends: nil},
+		"Reflect.set(KINDS, \"Low\", Raising);\n": {
+			want: wrong,
+			ends: nil,
+		},
+		"Object.defineProperty(KINDS, \"Low\", { value: Raising });\n": {
+			want: wrong,
+			ends: nil,
+		},
+		"function put(key: string): void { (KINDS as any)[key] = Raising; }\n": {want: wrong, ends: nil},
+		gives + "put(KINDS, \"Low\");\n":                                       {want: wrong, ends: nil},
 		"function copy(source: { size: number }): void { Object.assign(KINDS, source); }\n" +
-			"const more = { size: 1, Low: Raising };\ncopy(more);\n": wrong,
+			"const more = { size: 1, Low: Raising };\ncopy(more);\n": {want: wrong, ends: nil},
 	}
+}
+
+// byLibrary reports whether a function of the library that has the value as any writes the member.
+func byLibrary(writes string) bool {
+	return strings.HasPrefix(writes, "Reflect.set(") || strings.HasPrefix(writes, "Object.defineProperty(")
 }
 
 // TestClassInAMemberThatNothingWrites verifies that a class is known behind a member of a
@@ -156,42 +250,59 @@ func TestClassInAMemberThatNothingWrites(test *testing.T) {
 	cases := make([]effectCase, settings.EmptyLength, len(holders)*len(changed))
 
 	for name, one := range holders {
-		for writes, want := range changed {
+		for writes, expected := range changed {
+			want := expected.want
+			if one.kinds == untypedKinds && byLibrary(writes) {
+				// No type says which values the member can have.
+				want = append([]string{openWrite + untypedKinds + "[\"Low\"]"}, want...)
+			}
+
 			cases = append(cases, effectCase{
-				name: name + ", " + writes, want: want, source: madeWhileRead(
+				name: name + ", " + writes, want: want, ends: slices.Concat(expected.ends, one.ends),
+				source: madeWhileRead(
 					raisingClass+one.declared+strings.ReplaceAll(writes, "KINDS", one.kinds), one.made),
 			})
 		}
 	}
 
 	expectCases(test, append(cases, []effectCase{
-		{name: "a member after a spread", want: wrong, source: madeWhileRead(raisingClass+
+		{name: "a member after a spread", ends: nil, want: wrong, source: madeWhileRead(raisingClass+
 			"class Low {}\nconst more: { Low: new () => object } = { Low: Raising };\n"+
 			"const kinds: { Low: new () => object } = { Low, ...(more as object) };\n", makesLowOfConstant)},
-		{name: "an arrow function in another object", want: nil, source: madeWhileRead(raisingClass+
+		{name: "an arrow function in another object", ends: nil, want: nil, source: madeWhileRead(raisingClass+
 			"namespace Kinds { export class Low {} }\nconst table: Record<string, () => void> = {};\n"+
 			"table.Low = (): void => {};\n", makesLowOfKinds)},
-		{name: "another member", want: nil, source: madeWhileRead(raisingClass+
+		{name: "another member", ends: nil, want: nil, source: madeWhileRead(raisingClass+
 			"namespace Kinds { export class Low {} }\n(Kinds as any).High = Raising;\n", makesLowOfKinds)},
-		{name: "a getter", want: wrong, source: madeWhileRead(raisingClass+
+		{name: "a getter", ends: nil, want: wrong, source: madeWhileRead(raisingClass+
 			"const kinds = { get Low(): new () => object { return Raising; } };\n", makesLowOfConstant)},
-		{name: "a static field under a name that is not known", want: wrong, source: madeWhileRead(raisingClass+
-			"const key: \"High\" = String(\"Low\") as \"High\";\nclass Low {}\n"+
-			"class Kinds { public static Low: new () => object = Low; "+
-			"public static [key]: new () => object = Raising; }\n",
-			makesLowOfKinds)},
-		{name: "a write through an index signature", want: wrong, source: madeWhileRead(raisingClass+
+		{
+			name: "a static field under a name that is not known",
+			ends: nil,
+			want: wrong,
+			source: madeWhileRead(raisingClass+
+				"const key: \"High\" = String(\"Low\") as \"High\";\nclass Low {}\n"+
+				"class Kinds { public static Low: new () => object = Low; "+
+				"public static [key]: new () => object = Raising; }\n",
+				makesLowOfKinds),
+		},
+		{name: "a write through an index signature", ends: nil, want: wrong, source: madeWhileRead(raisingClass+
 			"interface Table { [name: string]: new () => object; High: new () => object }\nclass Low {}\n"+
 			"const Kinds: { Low: new () => object; High: new () => object } = { Low, High: Low };\n"+
 			"function put(table: Table, key: string): void { table[key] = Raising; }\nput(Kinds as any, \"Low\");\n",
 			makesLowOfKinds)},
-		{name: "a static field that a class inherits", want: wrong, source: madeWhileRead(raisingClass+
+		{name: "a static field that a class inherits", ends: nil, want: wrong, source: madeWhileRead(raisingClass+
 			"class Kinds { public static Low: new () => object = Raising; }\nclass More extends Kinds {}\n",
 			"new More.Low();")},
-		{name: "constants that hold each other", want: wrong, source: madeWhileRead(
-			"interface Kinds { readonly Low: new () => object }\n// @ts-expect-error\n"+
-				"const first: Kinds = { Low: second.Low };\n"+
-				"const second: Kinds = { Low: first.Low };\n", "new first.Low();")},
+		{
+			name: "constants that hold each other",
+			ends: []string{"for new first.Low() in rely."},
+			want: wrong,
+			source: madeWhileRead(
+				"interface Kinds { readonly Low: new () => object }\n// @ts-expect-error\n"+
+					"const first: Kinds = { Low: second.Low };\n"+
+					"const second: Kinds = { Low: first.Low };\n", "new first.Low();"),
+		},
 	}...))
 }
 
@@ -208,23 +319,31 @@ func TestFactsSurviveAKnownClass(test *testing.T) {
 
 	const makesLowOfShop = "new Shop.Low();"
 
+	const changedElsewhere = "namespace Shop { export class Low CLASS}\nObject.setPrototypeOf({}, null);\n"
+
+	const undeclaredBase = "declare class Thing {}\nclass Next CLASS"
+
 	named := map[string]string{
-		"class Low CLASS":                            makesLow,
-		"class Low CLASSconst Other = Low;\n":        "new Other();",
-		"const Low = class CLASS":                    makesLow,
-		"namespace Shop { export class Low CLASS}\n": makesLowOfShop,
-		"namespace Shop { export class Low CLASS}\nObject.setPrototypeOf({}, null);\n": makesLowOfShop,
-		"class Low CLASSconst kinds = { Low };\n":                                      makesLowOfConstant,
-		"class Shop {}\nnamespace Shop { export class Low CLASS}\n":                    makesLowOfShop,
-		"declare class Thing {}\nclass Next CLASS":                                     "class Last extends Thing {}",
-		"class Low<Type> { public one?: Type; public constructor() {} }\n":             "new (Low<number>)();",
+		"class Low CLASS":                                                  makesLow,
+		"class Low CLASSconst Other = Low;\n":                              "new Other();",
+		"const Low = class CLASS":                                          makesLow,
+		"namespace Shop { export class Low CLASS}\n":                       makesLowOfShop,
+		changedElsewhere:                                                   makesLowOfShop,
+		"class Low CLASSconst kinds = { Low };\n":                          makesLowOfConstant,
+		"class Shop {}\nnamespace Shop { export class Low CLASS}\n":        makesLowOfShop,
+		undeclaredBase:                                                     "class Last extends Thing {}",
+		"class Low<Type> { public one?: Type; public constructor() {} }\n": "new (Low<number>)();",
 	}
 
 	cases := make([]effectCase, settings.EmptyLength, len(named))
 
+	ends := map[string][]string{
+		undeclaredBase: {"for Thing in make."},
+	}
+
 	for classes, makes := range named {
 		cases = append(cases, effectCase{
-			name: classes, want: nil, source: state + strings.ReplaceAll(classes, "CLASS", plain) +
+			name: classes, ends: ends[classes], want: nil, source: state + strings.ReplaceAll(classes, "CLASS", plain) +
 				"function make(): void { " + makes + " }\nexport function use(): PositiveOrZeroNumber { if (" + facts +
 				") { make(); return state.price; } return 1; }\n",
 		})
@@ -272,4 +391,12 @@ func TestConstructorBehindAnOverload(test *testing.T) {
 			test.Errorf("%s: the price is lowered, and the return is not reported: %q", name, messages)
 		}
 	}
+}
+
+// TestValuesThatFunctionsOfTheLibraryWrite verifies that a value that Reflect.set, a description,
+// a new prototype or a deletion gives to a field has the obligations of an assignment. Only the
+// message that the function is not known to end stopped these programs before.
+func TestValuesThatFunctionsOfTheLibraryWrite(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "fields-written-by-functions.txt")
 }

@@ -1,0 +1,22 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/cyclic-tree.ts",
+        "line": 9,
+        "contains": [
+          "not proven for argument tree of f in countRing",
+          "children.push(ring) at src/cyclic-tree.ts:8 changes a list that already is a part of an object"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/remaining.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion f -> f."]
+      }
+    ]
+  }
+}

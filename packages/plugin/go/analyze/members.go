@@ -23,6 +23,7 @@ func (prover *prover) assignMember(assigned *shimast.Node, given, stored value) 
 		}
 	}
 
+	written := prover.writtenLengthOf(assigned)
 	record := func(int) {}
 
 	switch assigned.Kind {
@@ -47,6 +48,7 @@ func (prover *prover) assignMember(assigned *shimast.Node, given, stored value) 
 	before := prover.epoch
 	prover.nextOwnEpoch()
 	record(before)
+	prover.noteWrittenLength(assigned, written, stored)
 }
 
 // assignProperty stores a value in object.name.
@@ -911,7 +913,13 @@ func (prover *prover) addedArguments(node, callee *shimast.Node) argumentRange {
 	end := len(node.Arguments())
 
 	method, known := prover.analyzer.accessedName(callee)
-	if !known {
+
+	switch {
+	case known:
+	case prover.analyzer.isNumberKey(callee):
+		// An element of the list is called, and no method of it.
+		return argumentRange{first: end, end: end}
+	default:
 		// Any of the methods that add elements can have the name.
 		return argumentRange{first: settings.FirstElement, end: end}
 	}

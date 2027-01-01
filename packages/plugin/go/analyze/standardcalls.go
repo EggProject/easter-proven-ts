@@ -22,18 +22,23 @@ const (
 // Constructor and The Reflect Object).
 func firstArgumentWriters() map[string][]string {
 	return map[string][]string{
-		objectConstructor: {assignMethod, "defineProperty", "defineProperties", "setPrototypeOf"},
-		reflectNamespace:  {setMethod, "defineProperty", deletePropertyMethod, "setPrototypeOf"},
+		objectConstructor: {assignMethod, definePropertyMethod, definePropertiesMethod, setterOfPrototype},
+		reflectNamespace:  {setMethod, definePropertyMethod, deletePropertyMethod, setterOfPrototype},
 	}
 }
 
 // The types of the standard library that give their values one after the other.
 const (
 	asyncGeneratorTypeName = "AsyncGenerator"
+	iterableName           = "Iterable"
+	arrayLikeName          = "ArrayLike"
 	generatorTypeName      = "Generator"
 	iteratorTypeName       = "IteratorObject"
-	iteratorInterface      = "Iterator"
-	asyncIteratorInterface = "AsyncIterator"
+	iteratorConstructor    = "IteratorConstructor"
+	disposableStack        = "DisposableStack"
+	asyncDisposableStack   = "AsyncDisposableStack"
+	// iteratorSteps are the methods that run the code of a generator.
+	iteratorSteps = "next return throw"
 )
 
 // The methods of the standard library that store or write.
@@ -47,6 +52,9 @@ const (
 	// preciseSumMethod is Math.sumPrecise, which goes through its argument with an iterator.
 	preciseSumMethod = "sumPrecise"
 )
+
+// matchMethod is a method of a text that takes a regular expression.
+const matchMethod = "match"
 
 // collectionStores are the methods of a collection of the standard library
 // that store their arguments in it.
@@ -70,6 +78,7 @@ const (
 	promiseConstructor    = "PromiseConstructor"
 	promiseLikeName       = "PromiseLike"
 	regularExpressionName = "RegExp"
+	infinityName          = "Infinity"
 	objectTypeName        = "Object"
 	stringTypeName        = "String"
 	booleanTypeName       = "Boolean"
@@ -91,14 +100,55 @@ func collections() []string {
 // give them back in their result. The functions of any other object count as
 // code whose body is not visible.
 func readingOwners() []string {
+	return append(nativeErrorConstructors(),
+		"Array",
+		arrayConstructor,
+		asyncGeneratorTypeName,
+		asyncIteratorTypeName,
+		bigIntegerTypeName,
+		"BigIntConstructor",
+		booleanTypeName,
+		consoleTypeName,
+		dateObject,
+		dateConstructor,
+		"Error",
+		errorConstructorName,
+		generatorTypeName,
+		iteratorClass,
+		iteratorTypeName,
+		jsonObject,
+		mapTypeName,
+		readonlyMapTypeName,
+		mapConstructor,
+		mathObject,
+		numberObject,
+		numberConstructor,
+		objectTypeName,
+		objectConstructor,
+		promiseTypeName,
+		promiseConstructor,
+		promiseLikeName,
+		reflectNamespace,
+		regularExpressionName,
+		setTypeName,
+		readonlySetTypeName,
+		stringTypeName,
+		stringConstructorName,
+		symbolTypeName,
+		symbolConstructorName,
+		weakMapTypeName,
+		"WeakRef",
+		weakSetTypeName,
+	)
+}
+
+// nativeErrorConstructors make the kinds of errors besides Error itself. Like that one they only
+// read the message and the options that they get
+// (https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-nativeerror).
+func nativeErrorConstructors() []string {
 	return []string{
-		"Array", arrayConstructor, asyncGeneratorTypeName, asyncIteratorInterface, bigIntegerTypeName,
-		"BigIntConstructor", booleanTypeName, consoleTypeName, dateObject, dateConstructor, "Error",
-		"ErrorConstructor", generatorTypeName, iteratorInterface, iteratorTypeName,
-		jsonObject, mapTypeName, readonlyMapTypeName, mapConstructor, mathObject, numberObject, numberConstructor,
-		objectTypeName, objectConstructor, promiseTypeName, promiseConstructor, promiseLikeName, reflectNamespace,
-		regularExpressionName, setTypeName, readonlySetTypeName, stringTypeName, "StringConstructor", symbolTypeName,
-		"SymbolConstructor", weakMapTypeName, "WeakRef", weakSetTypeName,
+		"EvalErrorConstructor", "RangeErrorConstructor", "ReferenceErrorConstructor",
+		"SyntaxErrorConstructor", "TypeErrorConstructor", "URIErrorConstructor",
 	}
 }
 
@@ -106,7 +156,14 @@ func readingOwners() []string {
 // read what they get; structuredClone copies it.
 func readingFunctions() []string {
 	return []string{
-		cloneFunction, isNaNName, isFiniteName, "parseInt", "parseFloat", stringTypeName, "Number", booleanTypeName,
+		cloneFunction,
+		isNaNName,
+		isFiniteName,
+		"parseInt",
+		"parseFloat",
+		stringTypeName,
+		numberObject,
+		booleanTypeName,
 	}
 }
 
@@ -164,10 +221,19 @@ func (walker *ownershipWalker) standardCall(node, callee *shimast.Node) {
 
 	walker.runsForStandard(node, function)
 
-	if walker.analyzer.keepsNoArgument(node, function) {
-		return
+	switch {
+	case walker.analyzer.keepsNoArgument(node, function):
+	case node.Kind == shimast.KindTaggedTemplateExpression && !isReading(function):
+		// The first argument is a new array of texts, and no function of the library but
+		// String.raw is made for it.
+		walker.outsideCall(node)
+	default:
+		walker.standardArguments(node, callee, function)
 	}
+}
 
+// standardArguments handles what a function of the library does with its arguments.
+func (walker *ownershipWalker) standardArguments(node, callee *shimast.Node, function standardFunction) {
 	switch {
 	case slices.Contains(firstArgumentWriters()[function.owner], function.name):
 		walker.writesArguments(node, function)
@@ -220,11 +286,38 @@ func (analyzer *Analyzer) holdsInItself(node *shimast.Node, function standardFun
 // ECMA-402 (Intl), and the standards of URL, Fetch, File API, DOM and Encoding.
 func readingClasses() []string {
 	return append(
-		typedArrays(), "ArrayBuffer", "SharedArrayBuffer", "DataView", "AggregateError", "EvalError", "URIError",
-		"ReferenceError", "NumberFormat", "DateTimeFormat", "Collator", "PluralRules", "RelativeTimeFormat",
-		"ListFormat", "DisplayNames", "Segmenter", "Locale", "DurationFormat", "URL", "URLSearchParams", "Headers",
-		"Request", "Response", "Blob", "File", "FormData", "TextEncoder", "TextDecoder", "Event", "CustomEvent",
-		"DOMException", "AbortController",
+		typedArrays(),
+		"ArrayBuffer",
+		"SharedArrayBuffer",
+		"DataView",
+		"AggregateError",
+		"EvalError",
+		"URIError",
+		"ReferenceError",
+		"NumberFormat",
+		"DateTimeFormat",
+		"Collator",
+		"PluralRules",
+		"RelativeTimeFormat",
+		"ListFormat",
+		"DisplayNames",
+		"Segmenter",
+		"Locale",
+		"DurationFormat",
+		addressName,
+		"URLSearchParams",
+		headersName,
+		"Request",
+		"Response",
+		"Blob",
+		"File",
+		formDataName,
+		"TextEncoder",
+		"TextDecoder",
+		"Event",
+		"CustomEvent",
+		"DOMException",
+		"AbortController",
 	)
 }
 
@@ -271,7 +364,7 @@ func (analyzer *Analyzer) standardRunsOf(node *shimast.Node, function standardFu
 	var runs []standardRun
 
 	if callee := calleeOf(node); isArrayOwner(function.owner) && isMemberAccess(callee) &&
-		convertsElements(function, len(node.Arguments())) {
+		convertsElements(function, len(argumentsOf(node))) {
 		runs = append(runs, standardRun{
 			object: callee.Expression(), functions: analyzer.elementConversions(callee.Expression()),
 		})
@@ -290,18 +383,24 @@ func (analyzer *Analyzer) standardRunsOf(node *shimast.Node, function standardFu
 	return append(runs, analyzer.settersOf(node, function)...)
 }
 
-// settersOf are the setters of the objects that a function of the standard
-// library writes.
+// settersOf are the functions that can stand behind the objects that a function of the standard
+// library writes: every setter for one that sets a member. A definition, a deletion and a new
+// prototype replace what is there without running it (ECMAScript, ValidateAndApplyPropertyDescriptor),
+// so only a trap of a Proxy sees them.
 func (analyzer *Analyzer) settersOf(node *shimast.Node, function standardFunction) []standardRun {
-	if !slices.Contains(firstArgumentWriters()[function.owner], function.name) {
+	if !slices.Contains(firstArgumentWriters()[function.owner], function.name) ||
+		node.Kind == shimast.KindTaggedTemplateExpression {
 		return nil
 	}
 
 	var runs []standardRun
 
+	sets := function.name == assignMethod || function.name == setMethod
+
 	for _, target := range writtenArguments(function, node.Arguments()).targets {
-		current := analyzer.checker.GetTypeAtLocation(target)
-		runs = append(runs, standardRun{object: target, functions: analyzer.everyAccessor(current, setterMember)})
+		functions := analyzer.everyAccessor(analyzer.checker.GetTypeAtLocation(target), setterMember)
+		runs = append(runs, standardRun{object: target, functions: slices.DeleteFunc(functions,
+			func(member memberFunction) bool { return !sets && !member.trap })})
 	}
 
 	return runs
@@ -490,7 +589,7 @@ func immediateCallers() map[string][]string {
 		objectConstructor:   {groupByMethod},
 		mapConstructor:      {groupByMethod},
 		stringTypeName:      {replaceMethod, replaceAllMethod},
-		jsonObject:          {"parse", "stringify"},
+		jsonObject:          {"parse", stringifyMethod},
 	}
 }
 
@@ -723,5 +822,5 @@ func (analyzer *Analyzer) settlesTogether(call *shimast.Node) bool {
 
 	function := standardFunctionOf(analyzer.checker.GetResolvedSignature(call).Declaration())
 
-	return function.owner == promiseConstructor && (function.name == "all" || function.name == "allSettled")
+	return function.owner == promiseConstructor && (function.name == "all" || function.name == allSettledMethod)
 }

@@ -111,14 +111,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP401",
-        "file": "src/entries-of-parameter.ts",
-        "line": 7,
-        "contains": [
-          "one is used after it was moved into saved at src/entries-of-parameter.ts:7 in an earlier iteration of the loop"
-        ]
-      },
-      {
         "code": "CP200",
         "file": "src/entries-of-parameter.ts",
         "line": 7,
@@ -135,6 +127,14 @@
       {
         "code": "CP401",
         "file": "src/entries-of-parameter.ts",
+        "line": 7,
+        "contains": [
+          "one is used after it was moved into saved at src/entries-of-parameter.ts:7 in an earlier iteration of the loop"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/entries-of-parameter.ts",
         "line": 11,
         "contains": [
           "item is used after it was moved into parameter items of keepEntries at src/entries-of-parameter.ts:10, which stores it at src/entries-of-parameter.ts:7"
@@ -145,6 +145,36 @@
         "file": "src/one-object-twice-captured.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/one-object-twice-captured.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that pause goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/one-object-twice-captured.ts",
+        "line": 5,
+        "contains": [
+          "Not proven that run goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/one-object-twice-captured.ts",
+        "line": 6,
+        "contains": [
+          "Not proven that late goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP100",
@@ -207,32 +237,32 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP401",
-        "file": "src/one-object-twice-weaker-parameter.ts",
-        "line": 9,
-        "contains": [
-          "one is used after it was moved into saved at src/one-object-twice-weaker-parameter.ts:9 in an earlier iteration of the loop"
-        ]
-      },
-      {
-        "code": "CP401",
-        "file": "src/one-object-twice-weaker-parameter.ts",
-        "line": 9,
-        "contains": [
-          "one is used after it was moved into saved at src/one-object-twice-weaker-parameter.ts:9 in an earlier iteration of the loop"
-        ]
-      },
-      {
         "code": "CP200",
         "file": "src/one-object-twice-weaker-parameter.ts",
         "line": 9,
         "contains": ["Contract not proven for argument item of read in run."]
       },
       {
+        "code": "CP401",
+        "file": "src/one-object-twice-weaker-parameter.ts",
+        "line": 9,
+        "contains": [
+          "one is used after it was moved into saved at src/one-object-twice-weaker-parameter.ts:9 in an earlier iteration of the loop"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/one-object-twice-weaker-parameter.ts",
         "line": 9,
         "contains": ["Contract not proven for parameter items[] of run when it calls saved.push."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/one-object-twice-weaker-parameter.ts",
+        "line": 9,
+        "contains": [
+          "one is used after it was moved into saved at src/one-object-twice-weaker-parameter.ts:9 in an earlier iteration of the loop"
+        ]
       },
       {
         "code": "CP200",
@@ -261,26 +291,26 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP401",
-        "file": "src/one-object-twice-weaker.ts",
-        "line": 9,
-        "contains": [
-          "one is used after it was moved into saved at src/one-object-twice-weaker.ts:9 in an earlier iteration of the loop"
-        ]
-      },
-      {
-        "code": "CP401",
-        "file": "src/one-object-twice-weaker.ts",
-        "line": 9,
-        "contains": [
-          "one is used after it was moved into saved at src/one-object-twice-weaker.ts:9 in an earlier iteration of the loop"
-        ]
-      },
-      {
         "code": "CP200",
         "contains": ["Contract not proven for argument item.price of read in run"],
         "file": "src/one-object-twice-weaker.ts",
         "line": 9
+      },
+      {
+        "code": "CP401",
+        "file": "src/one-object-twice-weaker.ts",
+        "line": 9,
+        "contains": [
+          "one is used after it was moved into saved at src/one-object-twice-weaker.ts:9 in an earlier iteration of the loop"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/one-object-twice-weaker.ts",
+        "line": 9,
+        "contains": [
+          "one is used after it was moved into saved at src/one-object-twice-weaker.ts:9 in an earlier iteration of the loop"
+        ]
       },
       {
         "code": "CP100",

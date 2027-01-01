@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"maps"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -49,6 +50,7 @@ func (prover *prover) loopCandidates(current *loop) []candidate {
 	}
 
 	candidates = append(candidates, guardCandidates(current)...)
+	candidates = append(candidates, prover.endCandidates(current)...)
 
 	seen := map[string]bool{}
 	kept := make([]candidate, settings.EmptyLength, len(candidates))
@@ -66,15 +68,98 @@ func (prover *prover) loopCandidates(current *loop) []candidate {
 	return kept
 }
 
+// endCandidates are the smallest and the largest number that a variable can be when the loop starts,
+// for the variables that a round gives the result of a division. The end of a search that halves
+// stays below such a number, and only small integers are added without rounding.
+func (prover *prover) endCandidates(current *loop) []candidate {
+	var candidates []candidate
+
+	atStart := prover.startQuery(current)
+
+	for _, binding := range current.bindings {
+		slot := current.slots[binding.value]
+		if slot.state.Sort != smt.Float || !smt.Divides(slot.next) {
+			continue
+		}
+
+		ends := smt.EndsOf(atStart, slot.initial)
+		candidates = append(candidates, candidatesBetween(binding.name, slot.state, ends)...)
+	}
+
+	return candidates
+}
+
+// candidatesBetween say that a variable stays between the ends of its value in front of a loop.
+func candidatesBetween(name string, state smt.Term, ends smt.Ends) []candidate {
+	var candidates []candidate
+
+	if !math.IsInf(ends.Low, settings.EitherSign) {
+		candidates = append(candidates, candidate{
+			term: smt.Compare(settings.GreaterOrEqual, state, smt.Number(ends.Low)),
+			text: name + " >= " + formatNumber(ends.Low) + " (its smallest value in front of the loop)",
+		})
+	}
+
+	if !math.IsInf(ends.High, settings.EitherSign) {
+		candidates = append(candidates, candidate{
+			term: smt.Compare(settings.LessOrEqual, state, smt.Number(ends.High)),
+			text: name + " <= " + formatNumber(ends.High) + " (its largest value in front of the loop)",
+		})
+	}
+
+	return candidates
+}
+
+func formatNumber(number float64) string {
+	const everyDigit = -1
+
+	return strconv.FormatFloat(number, 'f', everyDigit, settings.DoubleBits)
+}
+
+// startQuery has what is known when a loop starts.
+func (prover *prover) startQuery(current *loop) *smt.Query {
+	return prover.rangeQuery(prover.knownAtStart(current), current.entryPath)
+}
+
 // overState is a term in which the length of a text that a loop changes is
 // calculated from the text, and what is read from a text that can be undefined
 // is what it is when the text is present: only this mentions the state of the
 // loop alone. The two can differ, and only what is proven of the result is used.
 func (prover *prover) overState(current smt.Term, about *loop) smt.Term {
+	return prover.withLengths(current, func(length *textLength) bool { return !length.isOlderThan(about) })
+}
+
+// overRound is overState for the proof that a loop ends, which also uses what is known about
+// one round. A text that the round reads and that the loop does not carry, such as item.name
+// in for (const item of items), keeps the number of its length: every fact about the length
+// is about this number, and none is about the calculation, which costs z3 far more. What the
+// loop carries is read once for all terms that the result is asked for.
+func (prover *prover) overRound(about *loop) func(current smt.Term) smt.Term {
+	carried := maps.Clone(about.stateNames)
+	if carried == nil {
+		carried = map[string]bool{}
+	}
+
+	for index := range about.slots {
+		slot := &about.slots[index]
+		addConstants(carried, slot.state)
+		addConstants(carried, slot.next)
+	}
+
+	return func(current smt.Term) smt.Term {
+		return prover.withLengths(current, func(length *textLength) bool {
+			return !length.isOlderThan(about) && mentionsAny(length.text, carried)
+		})
+	}
+}
+
+// withLengths is a term in which the length of each text that isCalculated names is
+// calculated from the text.
+func (prover *prover) withLengths(current smt.Term, isCalculated func(length *textLength) bool) smt.Term {
 	current = prover.whilePresent(current)
 
 	for _, length := range prover.lengths {
-		if !length.isOlderThan(about) {
+		if isCalculated(length) {
 			current = smt.WithLength(current, length.number, length.text, slices.Sorted(maps.Keys(length.thresholds)))
 		}
 	}
@@ -225,12 +310,9 @@ func without(all, removed []candidate) []candidate {
 
 // initiated are the candidates that hold for the state when the loop starts.
 func (prover *prover) initiated(current *loop, candidates []candidate) []candidate {
-	start := map[string]smt.Term{}
-	for index := range current.slots {
-		start[current.slots[index].state.Text] = current.slots[index].initial
-	}
-
-	return prover.holding(prover.knownAtStart(current), current.entryPath, candidates, start)
+	return prover.initiatedBehind(
+		current, candidates, &roundKnowledge{known: prover.knownAtStart(current), path: current.entryPath}, nil,
+	)
 }
 
 // knownAtStart are the positions of the hypotheses that hold when a loop starts:
@@ -266,26 +348,111 @@ func (prover *prover) isAboutState(current smt.Term, about *loop) bool {
 }
 
 // partHolding are the candidates of an independent part that hold after the
-// replacements. z3 checks the conjunction of the remaining candidates, and
-// every candidate its counterexample makes false is dropped, until the
-// conjunction is proven. When a counterexample makes none false, or z3
-// answers unknown, each remaining candidate is checked alone.
+// replacements. Those that follow from the ranges of the numbers alone hold, and
+// those for which a few chosen values are a counterexample do not. z3 checks the
+// conjunction of the others, and every candidate its counterexample makes false is
+// dropped, until the conjunction is proven. When a counterexample makes none false,
+// or z3 answers unknown, each remaining candidate is checked alone, unless there is
+// only one.
 func (prover *prover) partHolding(part *independentPart, replacements map[string]smt.Term) []candidate {
-	remaining := part.candidates
+	if prover.asksRanges {
+		return prover.evidentInCases(part, replacements)
+	}
+
+	judged := prover.quicklyJudged(part, replacements)
+	proven := prover.provenTogether(part, judged.others, replacements)
+
+	return without(part.candidates, without(part.candidates, slices.Concat(judged.chosen, proven)))
+}
+
+// provenTogether are the candidates that z3 proves.
+func (prover *prover) provenTogether(
+	part *independentPart, remaining []candidate, replacements map[string]smt.Term,
+) []candidate {
 	for len(remaining) > settings.EmptyLength {
 		falsified, decided := prover.falsified(part.known, part.path, remaining, replacements)
-		if !decided {
+
+		switch {
+		case !decided && len(remaining) == singleArgument:
+			return nil
+		case !decided:
 			return prover.eachHolding(part.known, part.path, remaining, replacements)
-		}
-
-		if len(falsified) == settings.EmptyLength {
+		case len(falsified) == settings.EmptyLength:
 			return remaining
+		default:
+			remaining = without(remaining, falsified)
 		}
-
-		remaining = without(remaining, falsified)
 	}
 
 	return nil
+}
+
+// evidentInCases are the candidates that the ranges of the numbers show in each case of the
+// conditions that they rest on.
+func (prover *prover) evidentInCases(part *independentPart, replacements map[string]smt.Term) []candidate {
+	stated := prover.rangeQuery(part.known, part.path)
+
+	terms := substituted(part.candidates, replacements)
+	judged := divided(part.candidates, smt.Evident(stated, terms)).withCases(stated, replacements)
+
+	return without(part.candidates, without(part.candidates, judged.chosen))
+}
+
+// quicklyJudged chooses the candidates of a part that hold without a question to z3. The
+// others are those that z3 has to decide.
+func (prover *prover) quicklyJudged(part *independentPart, replacements map[string]smt.Term) dividedCandidates {
+	stated := prover.rangeQuery(part.known, part.path)
+
+	judged := divided(part.candidates, smt.Evident(stated, substituted(part.candidates, replacements)))
+	if len(judged.others) == settings.EmptyLength {
+		return judged
+	}
+
+	// A counterexample has to satisfy the definitions, too.
+	whole := *stated
+	known := prover.withoutFreeTexts(
+		part.known, slices.Concat(substituted(judged.others, replacements), part.path),
+	)
+	whole.Hypotheses = slices.Concat(prover.hypothesesAt(known, nil), part.path)
+	judged.others = divided(judged.others, smt.Refuted(&whole, substituted(judged.others, replacements))).others
+
+	return judged.withCases(stated, replacements)
+}
+
+// substituted are the terms of candidates after the replacements.
+func substituted(candidates []candidate, replacements map[string]smt.Term) []smt.Term {
+	return smt.SubstituteAll(candidateTerms(candidates), replacements)
+}
+
+// dividedCandidates are the candidates that are chosen, and the others.
+type dividedCandidates struct {
+	chosen, others []candidate
+}
+
+// withCases also chooses the others that hold in each case of the conditions that they rest on.
+func (judged dividedCandidates) withCases(stated *smt.Query, replacements map[string]smt.Term) dividedCandidates {
+	inCases := make([]bool, len(judged.others))
+	for index := range judged.others {
+		inCases[index] = smt.EvidentInCases(stated, smt.Substitute(judged.others[index].term, replacements))
+	}
+
+	further := divided(judged.others, inCases)
+
+	return dividedCandidates{chosen: slices.Concat(judged.chosen, further.chosen), others: further.others}
+}
+
+func divided(candidates []candidate, isChosen []bool) dividedCandidates {
+	result := dividedCandidates{chosen: nil, others: nil}
+
+	for index := range candidates {
+		if isChosen[index] {
+			result.chosen = append(result.chosen, candidates[index])
+		} else {
+			result.others = append(result.others, candidates[index])
+		}
+	}
+
+	return result
 }
 
 // falsified asks z3 for the conjunction of the candidates and returns the
@@ -310,7 +477,7 @@ func (prover *prover) falsified(
 
 	result, solveError := prover.decide(&question{
 		replacements: nil, known: known, path: path, observe: observed, goal: goal, shown: goal,
-		limit: settings.InvariantLimit,
+		limit: prover.candidateLimit(goal),
 	})
 	if solveError != nil || result.Status == smt.Unknown {
 		return nil, false
@@ -319,6 +486,15 @@ func (prover *prover) falsified(
 	dropped := falseIn(result.Model, candidates)
 
 	return dropped, result.Status == smt.Proved || len(dropped) > settings.EmptyLength
+}
+
+// candidateLimit is the limit of the steps of z3 for a candidate.
+func (prover *prover) candidateLimit(goal smt.Term) uint64 {
+	if prover.asksMeasures || smt.Divides(goal) || smt.MeasuresJoinedText(goal) {
+		return settings.DividedResourceLimit
+	}
+
+	return settings.InvariantLimit
 }
 
 // falseIn are the candidates a counterexample shows false: the observed
@@ -346,7 +522,8 @@ func (prover *prover) eachHolding(
 	var holding []candidate
 
 	for index := range candidates {
-		if prover.proves(known, path, smt.Substitute(candidates[index].term, replacements)) {
+		goal := smt.Substitute(candidates[index].term, replacements)
+		if prover.provesWithin(prover.candidateLimit(goal), known, path, goal) {
 			holding = append(holding, candidates[index])
 		}
 	}
@@ -370,9 +547,14 @@ func (prover *prover) consecutive(current *loop, alive []candidate) []candidate 
 // proves reports whether z3 proves goal from the hypotheses at the known
 // positions and a path.
 func (prover *prover) proves(known []int, path []smt.Term, goal smt.Term) bool {
+	return prover.provesWithin(settings.InvariantLimit, known, path, goal)
+}
+
+// provesWithin is proves with another limit of the steps of z3.
+func (prover *prover) provesWithin(limit uint64, known []int, path []smt.Term, goal smt.Term) bool {
 	result, solveError := prover.decide(&question{
 		replacements: nil, known: known, path: path, observe: nil, goal: goal, shown: goal,
-		limit: settings.InvariantLimit,
+		limit: limit,
 	})
 
 	return solveError == nil && result.Status == smt.Proved

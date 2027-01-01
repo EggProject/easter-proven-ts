@@ -247,6 +247,36 @@ func (writing *sharing) name(name, content string) {
 	writing.opening.WriteString("(let ((" + name + settings.Space + content + ")) ")
 }
 
+// HasPart reports whether one of some texts stands in a term, also in a part that has a
+// name in place of its text.
+func HasPart(current Term, texts []string) bool {
+	return showsPart(current, texts, map[string]bool{})
+}
+
+// showsPart is HasPart for the parts that seen does not have: many parts can name the same one.
+func showsPart(current Term, texts []string, seen map[string]bool) bool {
+	if slices.ContainsFunc(texts, func(text string) bool { return strings.Contains(current.Text, text) }) {
+		return true
+	}
+
+	if current.uses == nil {
+		return false
+	}
+
+	found := false
+
+	scanSymbols(current.Text, func(symbol string) string {
+		if used := current.uses.find(symbol); !found && used != nil && !seen[symbol] {
+			seen[symbol] = true
+			found = showsPart(used.content, texts, seen)
+		}
+
+		return symbol
+	})
+
+	return found
+}
+
 // opened is the term without a name of its own: its text when the term is a
 // definition.
 func opened(current Term) Term {

@@ -1,6 +1,9 @@
 package analyze_test
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // storedFunctions declares functions that ask for more, or promise less, than a place of the types Loose and
 // Gives allows.
@@ -24,7 +27,9 @@ const (
 func wrongStorings(storings map[string]reportedProgram) map[string]reportedProgram {
 	programs := make(map[string]reportedProgram, len(storings))
 	for name, one := range storings {
-		programs[name] = reportedProgram{source: storedFunctions + one.source, want: one.want}
+		program := cutLines(one.source, endSign).program
+		signs := strings.TrimSuffix(one.source, program)
+		programs[name] = reportedProgram{source: signs + storedFunctions + program, want: one.want}
 	}
 
 	return programs
@@ -157,9 +162,14 @@ export function all(given: { read?: Strict }): Loose { return (given.read ??= lo
 			want: []string{weakerParameter},
 		},
 		"with a descriptor that has only a set": {
-			source: `
+			source: endSign + `Object.defineProperty(held, "read", { set(): void {} })
 export function all(held: { read: Loose }): void { Object.defineProperty(held, "read", { set(): void {} }); }`,
-			want: []string{"the type of Object.defineProperty"},
+			want: []string{"a value whose type is not known to fit", "the type of Object.defineProperty"},
+		},
+		"with a descriptor without a value, where the class of the object can have a get": {
+			source: `
+export function all(held: { read: Loose }): void { Object.defineProperty(held, "read", { enumerable: false }); }`,
+			want: []string{"a value whose type is not known to fit"},
 		},
 		"with Object.assign under a condition": {
 			source: `
@@ -171,7 +181,10 @@ export function all(held: { read: Loose }, flag: boolean): void { Object.assign(
 		"Object.assign under a condition": `
 export function all(held: { read: Loose }, flag: boolean): void { Object.assign(held, flag && { read: loose }); }`,
 		"a descriptor without a value": `
-export function all(held: { read: Loose }): void { Object.defineProperty(held, "read", { enumerable: false }); }`,
+export function all(): void {
+  const held: { read: Loose } = { read: loose };
+  Object.defineProperty(held, "read", { enumerable: false });
+}`,
 	}))
 }
 
@@ -247,11 +260,13 @@ export type Used = [Options, PositiveOrZeroNumber];
 	}
 
 	expectMessages(test, messagesOf(`export const all: Options = { onPrice: strict };`), weakerParameter)
-	expectMessages(test, messagesOf(`export function all(): void { run({ onPrice: strict }); }`), weakerParameter)
+	expectMessages(test, messagesOf(`export function all(): void { run({ onPrice: strict }); }`), weakerParameter,
+		notProvenEnd("run({ onPrice: strict })"))
 	expectMessages(test, messagesOf(`
 const held = { onPrice: loose };
 export const all: Options = { ...held, name: "a" };
-export function use(): void { const own = { onPrice: loose }; run(own); run({ onPrice: loose }); }`))
+export function use(): void { const own = { onPrice: loose }; run(own); run({ onPrice: loose }); }`),
+		notProvenEnd("run(own)"), notProvenEnd("run({ onPrice: loose })"))
 }
 
 // A package can leave out the type of a parameter, which "skipLibCheck" hides.
@@ -268,5 +283,5 @@ export function all(): void { run(loose); }
 `)
 	project.options = map[string]any{skipLibraryOption: true}
 
-	expectMessages(test, analyzeProject(test, project))
+	expectMessages(test, analyzeProject(test, project), notProvenEnd("run(loose)"))
 }

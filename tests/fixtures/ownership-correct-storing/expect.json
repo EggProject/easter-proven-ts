@@ -9,16 +9,56 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/abort-controller-kept.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that load goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/abort-signal.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/abort-signal.ts",
+        "line": 5,
+        "contains": [
+          "Not proven that load goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/copy-stored.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/copy-stored.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that one goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/copy-stored.ts",
+        "line": 5,
+        "contains": [
+          "Not proven that two goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP100",
@@ -69,10 +109,30 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/fetch-controller.ts",
+        "line": 5,
+        "contains": [
+          "Not proven that load goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/fetch-form.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/fetch-form.ts",
+        "line": 5,
+        "contains": [
+          "Not proven that send goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP100",
@@ -81,10 +141,30 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/fetch-headers.ts",
+        "line": 5,
+        "contains": [
+          "Not proven that load goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/fetch-signal.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/fetch-signal.ts",
+        "line": 5,
+        "contains": [
+          "Not proven that load goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP100",
@@ -129,6 +209,16 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/loop-stores-each.ts",
+        "line": 5,
+        "contains": [
+          "Not proven that store goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/loop-stores-global.ts",
         "line": 2,
@@ -147,10 +237,30 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/promise-kept.ts",
+        "line": 5,
+        "contains": [
+          "Not proven that fetchCount goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/read-before-storing.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/read-before-storing.ts",
+        "line": 4,
+        "contains": [
+          "Not proven that one goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP100",
@@ -187,6 +297,16 @@
         "file": "src/results-remembered.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/results-remembered.ts",
+        "line": 5,
+        "contains": [
+          "Not proven that read goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP100",

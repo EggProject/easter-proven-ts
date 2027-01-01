@@ -11,7 +11,7 @@ const mainWithElements = "main.tsx"
 
 // elements declares the elements without a library: a function that makes them, and components. The
 // field of a class component that has its attributes has the name held, so no name of React counts.
-const elements = libraryImport + `
+const elements = "/** @jsx make */\n" + libraryImport + `
 declare global {
   namespace JSX {
     type Element = object;
@@ -20,8 +20,8 @@ declare global {
     interface ElementChildrenAttribute { children: object }
     interface IntrinsicElements { p: { readonly title?: string; readonly children?: unknown } }
   }
-  const React: { createElement(...given: readonly unknown[]): object };
 }
+function make(...given: readonly unknown[]): object { return given; }
 type Price = PositiveOrZeroNumber;
 interface Priced { readonly price: Price }
 function Show(given: Priced): JSX.Element { return given; }
@@ -168,7 +168,7 @@ export namespace own {
 		"an unknown value": {
 			source: `/** @jsx own.make */
 export namespace own { export declare const make: any;` + namespaceOfText,
-			want: isUnfollowed(),
+			want: append(isUnfollowed(), notProvenEnd("<p />")),
 		},
 		"a weaker function in it": {
 			source: `/** @jsx make */
@@ -193,6 +193,90 @@ export namespace own { export function make(_name: string, _given: null): null {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 			expectMessages(test, messagesOfElements(test, one.source), one.want...)
+		})
+	}
+}
+
+// startOfOwnMaker declares elements that are texts, and what the functions that make them get.
+const startOfOwnMaker = `/** @jsx make */
+declare global {
+  namespace JSX {
+    type Element = string;
+    interface IntrinsicElements { p: { readonly read?: () => string } }
+  }
+}
+type Given = { readonly read?: () => string } | null;
+type Component = string | ((given: object) => string);
+function Done(): string { return "a"; }
+`
+
+// The functions that make an element: one runs an attribute, the other one runs the component.
+const (
+	makerOfAttributes = "function make(_name: Component, given: Given): string { return given?.read?.() ?? \"\"; }\n"
+	makerOfComponents = "function make(name: Component, _given: Given): string { " +
+		"return typeof name === \"function\" ? name({}) : name; }\n"
+	makesTag = "export function use(): string { return <p />; }"
+)
+
+// TestElementOfAMakerThatEnds verifies that an element ends when the function of the project that makes
+// it ends, with the component and the attributes that it runs.
+func TestElementOfAMakerThatEnds(test *testing.T) {
+	test.Parallel()
+
+	for name, source := range map[string]string{
+		"a maker":     makerOfAttributes + makesTag,
+		"a component": makerOfComponents + "export function use(): string { return <Done />; }",
+		"children in a list": "function make(_name: Component, _given: Given, ...children: readonly string[]): " +
+			"string {\n" +
+			"  return children.map((child: string): string => child).join(\"\");\n}\n" +
+			"export function use(): string { return <p><p />b</p>; }",
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			expectMessages(test, messagesOfElements(test, startOfOwnMaker+source))
+		})
+	}
+}
+
+// TestElementOfAMakerWithoutAnEnd verifies that an element gets the message of what its maker runs.
+func TestElementOfAMakerWithoutAnEnd(test *testing.T) {
+	test.Parallel()
+
+	const recursion = "the recursion"
+
+	for name, one := range map[string]struct {
+		source string
+		end    string
+	}{
+		"a maker that leads back": {
+			source: "function make(_name: Component, _given: Given): string { return use(); }\n" + makesTag,
+			end:    recursion,
+		},
+		"an attribute that leads back": {
+			source: makerOfAttributes + "export function use(): string { return <p read={use} />; }", end: recursion,
+		},
+		"an attribute in a spread that leads back": {
+			source: makerOfAttributes + "export function use(): string { return <p {...{ read: use }} />; }",
+			end:    recursion,
+		},
+		"a component that makes itself": {
+			source: makerOfComponents + "export function Own(): string { return <Own />; }", end: recursion,
+		},
+		"a fragment whose function runs": {
+			source: "/** @jsxFrag Done */\n" + makerOfComponents + "export function use(): string { return <>a</>; }",
+			end:    "name({})",
+		},
+		"a maker that can be one of a package": {
+			source: `declare const other: { make(name: Component, given: Given): string };
+declare const isOther: boolean;
+const own: { make(name: Component, given: Given): string } = isOther ? other : { make: (): string => "" };
+const make = own.make;
+` + makesTag, end: "<p />",
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			expectMessages(test, messagesOfElements(test, startOfOwnMaker+one.source), notProvenEnd(one.end))
 		})
 	}
 }

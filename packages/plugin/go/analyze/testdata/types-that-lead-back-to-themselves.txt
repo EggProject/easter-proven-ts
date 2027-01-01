@@ -143,6 +143,7 @@ function pick(x: Shown): Item2 { return x; }
 export function f(x: Shown, raw: PositiveOrZeroNumber): void { const y = pick(x); y.price = raw; }
 
 === one type under an alias and its own name, without a body
+end not proven: pick(x) in f.
 interface Item2 { price: PositiveOrZeroNumber }
 type Shown = Item2;
 declare function pick(x: Shown): Item2;

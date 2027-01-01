@@ -1,0 +1,358 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/generator-spread.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the spread of numbers() in generatorSpread.",
+          "the generator numbers may never end: nothing proves that its loop at src/generator-spread.ts:4 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over all in growingSet.",
+          "all.add(item) at src/growing-collections.ts:7 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for the for...of over values in growingMap.",
+          "values.set(key, 1) at src/growing-collections.ts:16 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 23,
+        "contains": [
+          "End not proven for the for...of over all in clearedSet.",
+          "all.add(item) at src/growing-collections.ts:25 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 36,
+        "contains": [
+          "End not proven for the for...of over all in growingInCalledFunction",
+          "target.add(item + 1) at src/growing-collections.ts:31 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 45,
+        "contains": [
+          "End not proven for the for...of over all in growingThroughSecondName",
+          "same.add(item + 1) at src/growing-collections.ts:46 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 53,
+        "contains": [
+          "End not proven for the for...of over list in growingArray",
+          "list.push(item) at src/growing-collections.ts:54 can add an element to list during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 61,
+        "contains": [
+          "End not proven for the for...of over list in growingArrayByIndex",
+          "list[list.length] at src/growing-collections.ts:62 can add an element to list during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 69,
+        "contains": [
+          "End not proven for the for...of over list in growingArrayByReflection",
+          "Reflect.apply(list.push, list, [item]) at src/growing-collections.ts:70 can add an element to list during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growing-collections.ts",
+        "line": 70,
+        "contains": [
+          "list is used after it was moved into parameter argument 2 of Reflect.apply at src/growing-collections.ts:70 in an earlier iteration of the loop, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/growing-collections.ts",
+        "line": 70,
+        "contains": [
+          "list is used after it was moved into parameter argument 2 of Reflect.apply at src/growing-collections.ts:70 in an earlier iteration of the loop, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 77,
+        "contains": [
+          "End not proven for the for...of over list in growingInComparator",
+          "list.push(item) at src/growing-collections.ts:79 can add an element to list during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/holders.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over items in readsNames",
+          "all.add(make()) at src/holders.ts:19 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/holders.ts",
+        "line": 24,
+        "contains": [
+          "all is used after it was captured by the function at src/holders.ts:18, which can run after getterAdds returns"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/holders.ts",
+        "line": 26,
+        "contains": [
+          "all is passed to readsNames, which runs code that can change all, and parameter items of readsNames has a readonly field: all is not owned by this function"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/holders.ts",
+        "line": 26,
+        "contains": [
+          "all is used after it was captured by the function at src/holders.ts:18, which can run after getterAdds returns"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/holders.ts",
+        "line": 44,
+        "contains": [
+          "all is used after it was captured by the function at src/holders.ts:45, which can run after hookAdds returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/holders.ts",
+        "line": 53,
+        "contains": [
+          "End not proven for the for...of over values in addsToField",
+          "holder.same.add(value + 1) at src/holders.ts:54 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/holders.ts",
+        "line": 61,
+        "contains": [
+          "End not proven for the for...of over values in addsToSecond",
+          "same.add(`${value}a`) at src/holders.ts:62 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/holders.ts",
+        "line": 75,
+        "contains": [
+          "End not proven for the for...of over values in addsToThird",
+          "same.add(value + 1n) at src/holders.ts:76 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/kept-functions.ts",
+        "line": 19,
+        "contains": [
+          "all cannot be moved into parameter argument 1 of all.add.bind, which can store it, because its body is not visible: all is captured by the function at src/kept-functions.ts:5"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/kept-functions.ts",
+        "line": 20,
+        "contains": [
+          "all cannot be moved into parameter argument 1 of all.add.bind, which can store it, because its body is not visible: all is captured by the function at src/kept-functions.ts:5"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/kept-functions.ts",
+        "line": 24,
+        "contains": [
+          "End not proven for the for...of over from in runsPushed",
+          "table[0]?.() at src/kept-functions.ts:26 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/kept-functions.ts",
+        "line": 33,
+        "contains": [
+          "End not proven for the for...of over from in runsFilled",
+          "filled[0]?.() at src/kept-functions.ts:35 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/kept-functions.ts",
+        "line": 42,
+        "contains": [
+          "End not proven for the for...of over from in runsBound",
+          "adder(last + 1) at src/kept-functions.ts:44 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/kept-functions.ts",
+        "line": 51,
+        "contains": [
+          "End not proven for the for...of over from in runsBoundInObject",
+          "tools.add(last + 1) at src/kept-functions.ts:53 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/narrow-types.ts",
+        "line": 21,
+        "contains": [
+          "End not proven for the for...of over from in copyToPart",
+          "to.add(value + 1) at src/narrow-types.ts:22 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/narrow-types.ts",
+        "line": 27,
+        "contains": [
+          "End not proven for the for...of over from in copyWith",
+          "add(value + 1) at src/narrow-types.ts:28 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/narrow-types.ts",
+        "line": 50,
+        "contains": [
+          "all is used after it was moved into parameter argument 1 of all.add.bind at src/narrow-types.ts:50, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/own-iterator.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the call Array.from(...) in ownIterator.",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/own-iterator.ts",
+        "line": 16,
+        "contains": [
+          "End not proven for the for...of over endless in ownIteratorInLoop.",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-values.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over from in copySet",
+          "to.add(value + 1) at src/same-values.ts:4 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-values.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over from in copyMap",
+          "to.set(key + 1, 1) at src/same-values.ts:10 can add an element to from during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/same-values.ts",
+        "line": 50,
+        "contains": [
+          "first and second are passed to copySet together, and parameter to of copySet can change them"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-values.ts",
+        "line": 59,
+        "contains": [
+          "End not proven for the for...of over from.all in copyFields",
+          "to.all.add(value + 1) at src/same-values.ts:60 can add an element to from.all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/same-values.ts",
+        "line": 86,
+        "contains": [
+          "End not proven for the for...of over other.all in Log.addFrom",
+          "this.all.add(value + 1) at src/same-values.ts:87 can add an element to other.all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/same-values.ts",
+        "line": 95,
+        "contains": [
+          "log and ...one are passed to log.addFrom together, and parameter this of log.addFrom can change them"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/holders.ts",
+        "line": 34,
+        "contains": [
+          "End not proven for the for...of over values in callsHook.",
+          "all.set(key + 1, 1) at src/holders.ts:46 can add an element to values during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 70,
+        "contains": [
+          "Contract not proven for argument target of Reflect.apply in growingArrayByReflection."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/narrow-types.ts",
+        "line": 48,
+        "contains": ["Contract not proven for argument to of copyTo in copiesToItself."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/narrow-types.ts",
+        "line": 56,
+        "contains": ["Contract not proven for argument to of putTo in putsToItself."]
+      }
+    ]
+  }
+}

@@ -300,6 +300,11 @@
         {
           "form": "promiseReject"
         }
+      ],
+      "endNotProven": [
+        {
+          "form": "proxyForEach"
+        }
       ]
     },
     "call-in-every-position": {
@@ -675,6 +680,26 @@
           "position": "computedGetterKey",
           "value": "field"
         }
+      ],
+      "endNotProven": [
+        {
+          "position": "doCondition"
+        },
+        {
+          "position": "dynamicImport"
+        },
+        {
+          "position": "forCondition"
+        },
+        {
+          "position": "forIncrement"
+        },
+        {
+          "position": "forInitializer"
+        },
+        {
+          "position": "whileCondition"
+        }
       ]
     },
     "two-parameters-one-object": {
@@ -860,6 +885,14 @@
         },
         {
           "leaves": "nested"
+        }
+      ],
+      "endNotProven": [
+        {
+          "leaves": "foreign"
+        },
+        {
+          "leaves": "foreignCallback"
         }
       ]
     },
@@ -1139,6 +1172,11 @@
         {
           "strong": "module"
         }
+      ],
+      "endNotProven": [
+        {
+          "weak": "foreign"
+        }
       ]
     },
     "two-names-of-one-result": {
@@ -1360,6 +1398,15 @@
         {
           "result": "container",
           "from": "promiseAll"
+        }
+      ],
+      "endNotProven": [
+        {
+          "spoils": "foreign"
+        },
+        {
+          "from": "generator",
+          "result": "arrayRest"
         }
       ]
     },
@@ -5153,6 +5200,11 @@
         {
           "root": "moduleReexported"
         }
+      ],
+      "endNotProven": [
+        {
+          "leave": "foreign"
+        }
       ]
     },
     "one-object-in-two-parts": {
@@ -5673,6 +5725,17 @@
       "refused": [
         {
           "type": "weaker"
+        }
+      ],
+      "endNotProven": [
+        {
+          "store": "coalesce"
+        },
+        {
+          "store": "literal"
+        },
+        {
+          "store": "read"
         }
       ]
     },
@@ -6330,6 +6393,17 @@
         {
           "low": "negative"
         }
+      ],
+      "endNotProven": [
+        {
+          "take": "descriptor"
+        },
+        {
+          "take": "reflect"
+        },
+        {
+          "take": "reflectUnderName"
+        }
       ]
     },
     "weaker-value-stored-under-an-assertion": {
@@ -6499,6 +6573,11 @@
       "refused": [
         {
           "low": "negative"
+        }
+      ],
+      "endNotProven": [
+        {
+          "hide": "assertion"
         }
       ]
     },
@@ -6695,6 +6774,14 @@
         {
           "way": "list"
         }
+      ],
+      "endNotProven": [
+        {
+          "given": "strictFirst"
+        },
+        {
+          "given": "weakerFirst"
+        }
       ]
     },
     "object-changed-twice-under-two-names": {
@@ -6751,7 +6838,33 @@
           }
         }
       },
-      "refused": []
+      "refused": [],
+      "endNotProven": [
+        {
+          "change": "after"
+        },
+        {
+          "change": "branch"
+        },
+        {
+          "change": "key"
+        },
+        {
+          "change": "lent"
+        },
+        {
+          "change": "loop"
+        },
+        {
+          "change": "nested"
+        },
+        {
+          "change": "tried"
+        },
+        {
+          "change": "twoFunctions"
+        }
+      ]
     },
     "hidden-code-at-every-form": {
       "text": [
@@ -8515,6 +8628,50 @@
           "form": "loopIn",
           "effect": "objectInFunction"
         }
+      ],
+      "endNotProven": [
+        {
+          "form": "loopIn"
+        },
+        {
+          "form": "loopOf"
+        },
+        {
+          "form": "loopOfAwait"
+        },
+        {
+          "form": "loopOfAwaitSync"
+        },
+        {
+          "form": "loopOfTarget"
+        },
+        {
+          "form": "spreadInArray"
+        },
+        {
+          "form": "spreadInCall"
+        },
+        {
+          "form": "spreadInNew"
+        },
+        {
+          "form": "spreadInProjectCall"
+        },
+        {
+          "form": "usingInForLoop"
+        },
+        {
+          "form": "yieldAll"
+        },
+        {
+          "form": "yieldAllAsync"
+        },
+        {
+          "form": "yieldAllInside"
+        },
+        {
+          "form": "yieldAllSync"
+        }
       ]
     },
     "hidden-code-before-the-next-part": {
@@ -8860,6 +9017,32 @@
         {
           "form": "loopCondition"
         }
+      ],
+      "endNotProven": [
+        {
+          "form": "loopBody"
+        },
+        {
+          "form": "loopCondition"
+        },
+        {
+          "form": "spreadInArray"
+        },
+        {
+          "form": "spreadInCall"
+        },
+        {
+          "form": "spreadInMethodCall"
+        },
+        {
+          "form": "spreadInNew"
+        },
+        {
+          "form": "spreadInProjectCall"
+        },
+        {
+          "form": "whileCondition"
+        }
       ]
     },
     "array-that-a-callback-gets": {
@@ -9054,6 +9237,14 @@
         },
         {
           "way": "inPlace"
+        }
+      ],
+      "endNotProven": [
+        {
+          "way": "define"
+        },
+        {
+          "way": "set"
         }
       ]
     },

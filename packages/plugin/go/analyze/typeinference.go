@@ -599,4 +599,4 @@ func (analyzer *Analyzer) scopeWithInferred(
 
 // isReadAsList reports whether a type of the standard library is one whose elements are read, and
 // of which nothing more is known.
-func isReadAsList(name string) bool { return name == "Iterable" || name == "ArrayLike" }
+func isReadAsList(name string) bool { return name == iterableName || name == arrayLikeName }

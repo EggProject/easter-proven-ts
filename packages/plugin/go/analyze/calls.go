@@ -69,6 +69,8 @@ func (prover *prover) plainCall(
 
 	argumentNodes, calleeName := node.Arguments(), nodeText(prover.file, callee)
 	arguments := prover.values(argumentNodes)
+	prover.recordCall(node, arguments)
+	source := prover.partSourceOf(node, callee, receiver, arguments)
 
 	resolved := prover.analysedCallee(node, calleeName)
 	if resolved.declaration == nil {
@@ -98,7 +100,7 @@ func (prover *prover) plainCall(
 
 	prover.exposeReceiver(node, effects, receiver)
 
-	if !prover.analyzer.callsTextMethod(node, callee) && !prover.changesNoObject(node, callee, declaration, receiver) {
+	if !prover.analyzer.callsReader(node, callee) && !prover.changesNoObject(node, callee, declaration, receiver) {
 		change, before := prover.changedByMethod(node, callee, receiver, arguments), prover.epoch
 		prover.changedByCall(node, effects, lent)
 		prover.recordKnownChange(before, change)
@@ -111,14 +113,16 @@ func (prover *prover) plainCall(
 		return resultOf(declaration, arguments)
 	})
 
-	if effects != nil {
-		prover.aliasResults(node, declaration, effects, result, receiver, arguments)
-	}
-
+	prover.aliasResults(node, declaration, effects, result, receiver, arguments)
 	prover.aliasSettled(then, result)
 	prover.followMeaning(node, callee, declaration, arguments, result)
 
-	return result
+	return prover.comparePart(source, result)
+}
+
+// callsReader reports whether a call only reads: a method of a text, or a plain function of the library.
+func (analyzer *Analyzer) callsReader(node, callee *shimast.Node) bool {
+	return analyzer.callsTextMethod(node, callee) || analyzer.callsPlainReader(node, callee)
 }
 
 // obligateChange records the obligations of what a method puts into an array or a collection.
@@ -162,8 +166,8 @@ func (prover *prover) calledOn(node, callee *shimast.Node) (*thenCall, value) {
 	return nil, prover.receiverOf(callee)
 }
 
-// receiverOf runs the callee, which comes before the arguments, and is the value a method
-// is called on, or an unknown value for any other callee.
+// receiverOf runs the callee, which comes before the arguments, with the name in object[name].
+// It is the value a method is called on, or an unknown value for any other callee.
 func (prover *prover) receiverOf(callee *shimast.Node) value {
 	switch callee.Kind {
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
@@ -178,6 +182,7 @@ func (prover *prover) receiverOf(callee *shimast.Node) value {
 	case shimast.KindIdentifier, shimast.KindImportKeyword:
 		// A name runs nothing.
 	default:
+		// What makes the function runs in front of the arguments, as take(-1) in take(-1)(2).
 		prover.value(callee)
 	}
 
@@ -206,7 +211,7 @@ func (prover *prover) changedByCall(node *shimast.Node, effects *functionEffects
 func (analyzer *Analyzer) makesOnlyError(declaration *shimast.Node, arguments []*shimast.Node) bool {
 	owner := standardFunctionOf(declaration).owner
 
-	return isStandardLibraryFile(sourceFileOf(declaration)) && strings.HasSuffix(owner, "ErrorConstructor") &&
+	return isStandardLibraryFile(sourceFileOf(declaration)) && strings.HasSuffix(owner, errorConstructorName) &&
 		owner != "AggregateErrorConstructor" && all(arguments, func(argument *shimast.Node) bool {
 		return !analyzer.canBeObject(argument) || analyzer.isMadeInPlace(argument)
 	})
@@ -235,6 +240,7 @@ func (prover *prover) libraryWrites(
 
 	function := standardFunctionOf(declaration)
 	if slices.Contains(firstArgumentWriters()[function.owner], function.name) {
+		prover.definesValues(node, function, arguments)
 		prover.exposeWritten(function, node.Arguments(), arguments)
 	}
 
@@ -594,6 +600,7 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 		if node.Kind == shimast.KindSpreadElement {
 			spread := prover.value(node.Expression())
 			prover.spreads[node] = spread
+			prover.noteSpread(node, spread)
 			prover.implicitRun(node)
 			prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), spread) })
 			prover.runsElsewhere(unseenRun())

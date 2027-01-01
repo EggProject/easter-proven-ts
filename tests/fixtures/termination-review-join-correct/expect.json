@@ -1,0 +1,21 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "static-block-loop.js",
+      "expression": "module.Table.squares.at(-1)",
+      "returns": 81
+    },
+    {
+      "module": "collection-with-own-add.js",
+      "expression": "module.sizes()",
+      "returns": 3
+    }
+  ]
+}

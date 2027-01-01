@@ -1,0 +1,1084 @@
+The functions of the library of TypeScript that are in no list of endingfunctions.go, each with the
+reason. TestEveryFunctionOfTheLibraryIsListed reads this file.
+
+reason: It runs a text as code, which the plugin does not see.
+-: eval
+AsyncGeneratorFunction: call new
+AsyncGeneratorFunctionConstructor: call new
+FunctionConstructor: call new
+GeneratorFunction: call new
+GeneratorFunctionConstructor: call new
+
+reason: The call graph follows it by itself: it runs the function of the program that it gets.
+CallableFunction: apply bind call
+Function: apply bind call
+NewableFunction: apply bind call
+Reflect: apply construct
+
+reason: It makes an object whose traps run at every use of the object, and no rule follows them.
+ProxyConstructor: new revocable
+ProxyHandler: apply construct defineProperty deleteProperty get getOwnPropertyDescriptor getPrototypeOf has isExtensible ownKeys preventExtensions set setPrototypeOf
+revocable: revoke
+
+reason: It waits for another thread, which may never wake it.
+Atomics: wait
+
+reason: It changes the pattern and the place of a regular expression that other rules read as fixed.
+RegExp: compile
+
+reason: It stands for a function that the program gives or implements: the body decides, not a list.
+-: acceptNode lookupNamespaceURI then
+AsyncDisposable: [Symbol.asyncDispose]
+AsyncIterable: [Symbol.asyncIterator]
+AsyncIterableIterator: [Symbol.asyncIterator]
+AsyncIterator: next return throw
+AudioDataOutputCallback: call
+BlobCallback: call
+ClassAccessorDecoratorContext: addInitializer
+ClassAccessorDecoratorResult: get init set
+ClassAccessorDecoratorTarget: get set
+ClassDecoratorContext: addInitializer
+ClassFieldDecoratorContext: addInitializer
+ClassGetterDecoratorContext: addInitializer
+ClassMethodDecoratorContext: addInitializer
+ClassSetterDecoratorContext: addInitializer
+ConcatArray: join slice
+DecodeErrorCallback: call
+DecodeSuccessCallback: call
+Disposable: [Symbol.dispose]
+EncodedAudioChunkOutputCallback: call
+EncodedVideoChunkOutputCallback: call
+ErrorCallback: call
+EventListener: call
+EventListenerObject: handleEvent
+FileCallback: call
+FileSystemEntriesCallback: call
+FileSystemEntryCallback: call
+FrameRequestCallback: call
+FunctionStringCallback: call
+IdleRequestCallback: call
+IntersectionObserverCallback: call
+Iterable: [Symbol.iterator]
+IterableIterator: [Symbol.iterator]
+Iterator: next return throw
+LockGrantedCallback: call
+MediaSessionActionHandler: call
+MutationCallback: call
+NavigationInterceptHandler: call
+NavigationPrecommitHandler: call
+NotificationPermissionCallback: call
+OnBeforeUnloadEventHandlerNonNull: call
+OnErrorEventHandlerNonNull: call
+PerformanceObserverCallback: call
+PositionCallback: call
+PositionErrorCallback: call
+PropertyDescriptor: get set
+QueuingStrategySize: call
+RTCPeerConnectionErrorCallback: call
+RTCSessionDescriptionCallback: call
+ReadonlySetLike: has keys
+RemotePlaybackAvailabilityCallback: call
+ReportingObserverCallback: call
+ResizeObserverCallback: call
+SchedulerPostTaskCallback: call
+TransformerFlushCallback: call
+TransformerStartCallback: call
+TransformerTransformCallback: call
+TypedPropertyDescriptor: get set
+UnderlyingByteSource: pull start
+UnderlyingDefaultSource: pull start
+UnderlyingSinkAbortCallback: call
+UnderlyingSinkCloseCallback: call
+UnderlyingSinkStartCallback: call
+UnderlyingSinkWriteCallback: call
+UnderlyingSourceCancelCallback: call
+UnderlyingSourcePullCallback: call
+UnderlyingSourceStartCallback: call
+VideoFrameOutputCallback: call
+VideoFrameRequestCallback: call
+ViewTransitionUpdateCallback: call
+VoidFunction: call
+WebCodecsErrorCallback: call
+access: get has set
+matcher: [Symbol.match]
+searchValue: [Symbol.replace]
+searcher: [Symbol.search]
+splitter: [Symbol.split]
+
+reason: It runs an iterator, which can be endless, and the rules for traversals do not name it.
+IteratorObject: chunks includes join
+
+reason: The rules for traversals do not know how long it runs: its object can grow meanwhile.
+Cache: keys
+CacheStorage: keys
+FileSystemDirectoryHandle: [Symbol.asyncIterator] entries keys values
+FileSystemDirectoryHandleAsyncIterator: [Symbol.asyncIterator]
+Navigation: entries
+ReadableStream: [Symbol.asyncIterator] values
+ReadableStreamAsyncIterator: [Symbol.asyncIterator]
+
+reason: It waits for a person.
+-: alert confirm print prompt
+Window: alert confirm print prompt
+
+reason: It raises an event, and the listeners run before it returns.
+-: dispatchEvent
+Navigation: navigate reload
+
+reason: It changes or copies a tree of elements, and the reactions of custom elements run before it returns ([CEReactions]).
+Document: close execCommand open write writeln
+Range: createContextualFragment
+XSLTProcessor: transformToDocument transformToFragment
+
+reason: Its specification has not been read for the list, so a call of the constructor stays undecided.
+AbortSignal: new
+AbstractRange: new
+AnalyserNode: new
+Animation: new
+AnimationEffect: new
+AnimationEvent: new
+AnimationPlaybackEvent: new
+AnimationTimeline: new
+Attr: new
+AudioBuffer: new
+AudioBufferSourceNode: new
+AudioContext: new
+AudioData: new
+AudioDecoder: new
+AudioDestinationNode: new
+AudioEncoder: new
+AudioListener: new
+AudioNode: new
+AudioParam: new
+AudioParamMap: new
+AudioProcessingEvent: new
+AudioScheduledSourceNode: new
+AudioWorklet: new
+AudioWorkletNode: new
+AuthenticatorAssertionResponse: new
+AuthenticatorAttestationResponse: new
+AuthenticatorResponse: new
+BarProp: new
+BaseAudioContext: new
+BeforeUnloadEvent: new
+BiquadFilterNode: new
+BlobEvent: new
+ByteLengthQueuingStrategy: new
+CDATASection: new
+CSSAnimation: new
+CSSConditionRule: new
+CSSContainerRule: new
+CSSCounterStyleRule: new
+CSSFontFaceDescriptors: new
+CSSFontFaceRule: new
+CSSFontFeatureValuesRule: new
+CSSFontPaletteValuesRule: new
+CSSGroupingRule: new
+CSSImageValue: new
+CSSImportRule: new
+CSSKeyframeRule: new
+CSSKeyframesRule: new
+CSSKeywordValue: new
+CSSLayerBlockRule: new
+CSSLayerStatementRule: new
+CSSMathClamp: new
+CSSMathInvert: new
+CSSMathMax: new
+CSSMathMin: new
+CSSMathNegate: new
+CSSMathProduct: new
+CSSMathSum: new
+CSSMathValue: new
+CSSMatrixComponent: new
+CSSMediaRule: new
+CSSNamespaceRule: new
+CSSNestedDeclarations: new
+CSSNumericArray: new
+CSSNumericValue: new
+CSSPageDescriptors: new
+CSSPageRule: new
+CSSPerspective: new
+CSSPositionTryDescriptors: new
+CSSPositionTryRule: new
+CSSPropertyRule: new
+CSSRotate: new
+CSSRule: new
+CSSRuleList: new
+CSSScale: new
+CSSScopeRule: new
+CSSSkew: new
+CSSSkewX: new
+CSSSkewY: new
+CSSStartingStyleRule: new
+CSSStyleDeclaration: new
+CSSStyleProperties: new
+CSSStyleRule: new
+CSSStyleValue: new
+CSSSupportsRule: new
+CSSTransformComponent: new
+CSSTransformValue: new
+CSSTransition: new
+CSSTranslate: new
+CSSUnitValue: new
+CSSUnparsedValue: new
+CSSVariableReferenceValue: new
+CSSViewTransitionRule: new
+Cache: new
+CacheStorage: new
+CanvasCaptureMediaStreamTrack: new
+CanvasGradient: new
+CanvasPattern: new
+CanvasRenderingContext2D: new
+CaretPosition: new
+ChannelMergerNode: new
+ChannelSplitterNode: new
+CharacterData: new
+Clipboard: new
+ClipboardItem: new
+CloseEvent: new
+CloseWatcher: new
+CommandEvent: new
+CompileError: new
+CompressionStream: new
+ConstantSourceNode: new
+ContentVisibilityAutoStateChangeEvent: new
+ConvolverNode: new
+CookieChangeEvent: new
+CookieStore: new
+CookieStoreManager: new
+CountQueuingStrategy: new
+Credential: new
+CredentialsContainer: new
+Crypto: new
+CryptoKey: new
+CustomElementConstructor: new
+CustomElementRegistry: new
+CustomStateSet: new
+DOMException: new
+DOMImplementation: new
+DOMMatrix: new
+DOMMatrixReadOnly: new
+DOMPoint: new
+DOMPointReadOnly: new
+DOMQuad: new
+DOMRect: new
+DOMRectList: new
+DOMRectReadOnly: new
+DOMStringList: new
+DOMStringMap: new
+DOMTokenList: new
+DataTransfer: new
+DataTransferItem: new
+DataTransferItemList: new
+DecompressionStream: new
+DelayNode: new
+DeviceMotionEvent: new
+DeviceOrientationEvent: new
+DigitalCredential: new
+Document: new
+DocumentPictureInPicture: new
+DocumentPictureInPictureEvent: new
+DocumentTimeline: new
+DocumentType: new
+DynamicsCompressorNode: new
+Element: new
+ElementInternals: new
+EncodedAudioChunk: new
+EncodedVideoChunk: new
+EventCounts: new
+Exception: new
+External: new
+FileList: new
+FileSystem: new
+FileSystemDirectoryEntry: new
+FileSystemDirectoryHandle: new
+FileSystemDirectoryReader: new
+FileSystemEntry: new
+FileSystemFileEntry: new
+FileSystemFileHandle: new
+FileSystemHandle: new
+FileSystemWritableFileStream: new
+FontFace: new
+FontFaceSet: new
+FontFaceSetLoadEvent: new
+FragmentDirective: new
+GPU: new
+GPUAdapter: new
+GPUAdapterInfo: new
+GPUBindGroup: new
+GPUBindGroupLayout: new
+GPUBuffer: new
+GPUCanvasContext: new
+GPUCommandBuffer: new
+GPUCommandEncoder: new
+GPUCompilationInfo: new
+GPUCompilationMessage: new
+GPUComputePassEncoder: new
+GPUComputePipeline: new
+GPUDevice: new
+GPUDeviceLostInfo: new
+GPUError: new
+GPUExternalTexture: new
+GPUInternalError: new
+GPUOutOfMemoryError: new
+GPUPipelineError: new
+GPUPipelineLayout: new
+GPUQuerySet: new
+GPUQueue: new
+GPURenderBundle: new
+GPURenderBundleEncoder: new
+GPURenderPassEncoder: new
+GPURenderPipeline: new
+GPUSampler: new
+GPUShaderModule: new
+GPUSupportedFeatures: new
+GPUSupportedLimits: new
+GPUTexture: new
+GPUTextureView: new
+GPUUncapturedErrorEvent: new
+GPUValidationError: new
+GainNode: new
+Gamepad: new
+GamepadButton: new
+GamepadEvent: new
+GamepadHapticActuator: new
+Geolocation: new
+GeolocationCoordinates: new
+GeolocationPosition: new
+GeolocationPositionError: new
+Global: new
+HTMLAllCollection: new
+HTMLAnchorElement: new
+HTMLAreaElement: new
+HTMLAudioElement: new
+HTMLBRElement: new
+HTMLBaseElement: new
+HTMLBodyElement: new
+HTMLButtonElement: new
+HTMLCanvasElement: new
+HTMLCollection: new
+HTMLDListElement: new
+HTMLDataElement: new
+HTMLDataListElement: new
+HTMLDetailsElement: new
+HTMLDialogElement: new
+HTMLDirectoryElement: new
+HTMLDivElement: new
+HTMLDocument: new
+HTMLEmbedElement: new
+HTMLFieldSetElement: new
+HTMLFontElement: new
+HTMLFormControlsCollection: new
+HTMLFormElement: new
+HTMLFrameElement: new
+HTMLFrameSetElement: new
+HTMLHRElement: new
+HTMLHeadElement: new
+HTMLHeadingElement: new
+HTMLHtmlElement: new
+HTMLIFrameElement: new
+HTMLImageElement: new
+HTMLInputElement: new
+HTMLLIElement: new
+HTMLLabelElement: new
+HTMLLegendElement: new
+HTMLLinkElement: new
+HTMLMapElement: new
+HTMLMarqueeElement: new
+HTMLMediaElement: new
+HTMLMenuElement: new
+HTMLMetaElement: new
+HTMLMeterElement: new
+HTMLModElement: new
+HTMLOListElement: new
+HTMLObjectElement: new
+HTMLOptGroupElement: new
+HTMLOptionElement: new
+HTMLOptionsCollection: new
+HTMLOutputElement: new
+HTMLParagraphElement: new
+HTMLParamElement: new
+HTMLPictureElement: new
+HTMLPreElement: new
+HTMLProgressElement: new
+HTMLQuoteElement: new
+HTMLScriptElement: new
+HTMLSelectElement: new
+HTMLSlotElement: new
+HTMLSourceElement: new
+HTMLSpanElement: new
+HTMLStyleElement: new
+HTMLTableCaptionElement: new
+HTMLTableCellElement: new
+HTMLTableColElement: new
+HTMLTableElement: new
+HTMLTableRowElement: new
+HTMLTableSectionElement: new
+HTMLTemplateElement: new
+HTMLTextAreaElement: new
+HTMLTimeElement: new
+HTMLTitleElement: new
+HTMLTrackElement: new
+HTMLUListElement: new
+HTMLUnknownElement: new
+HTMLVideoElement: new
+Highlight: new
+HighlightRegistry: new
+History: new
+IDBCursor: new
+IDBCursorWithValue: new
+IDBDatabase: new
+IDBFactory: new
+IDBIndex: new
+IDBKeyRange: new
+IDBObjectStore: new
+IDBOpenDBRequest: new
+IDBRequest: new
+IDBTransaction: new
+IDBVersionChangeEvent: new
+IIRFilterNode: new
+IdleDeadline: new
+ImageBitmap: new
+ImageBitmapRenderingContext: new
+ImageCapture: new
+ImageData: new
+ImageDecoder: new
+ImageTrack: new
+ImageTrackList: new
+InputDeviceInfo: new
+Instance: new
+IntersectionObserverEntry: new
+KeyframeEffect: new
+LargestContentfulPaint: new
+LinkError: new
+Location: new
+Lock: new
+LockManager: new
+MIDIAccess: new
+MIDIConnectionEvent: new
+MIDIInput: new
+MIDIInputMap: new
+MIDIMessageEvent: new
+MIDIOutput: new
+MIDIOutputMap: new
+MIDIPort: new
+MathMLElement: new
+MediaCapabilities: new
+MediaDeviceInfo: new
+MediaDevices: new
+MediaElementAudioSourceNode: new
+MediaEncryptedEvent: new
+MediaError: new
+MediaKeyMessageEvent: new
+MediaKeySession: new
+MediaKeyStatusMap: new
+MediaKeySystemAccess: new
+MediaKeys: new
+MediaList: new
+MediaMetadata: new
+MediaQueryList: new
+MediaQueryListEvent: new
+MediaRecorder: new
+MediaSession: new
+MediaSource: new
+MediaSourceHandle: new
+MediaStream: new
+MediaStreamAudioDestinationNode: new
+MediaStreamAudioSourceNode: new
+MediaStreamTrack: new
+MediaStreamTrackEvent: new
+Memory: new
+MessagePort: new
+MimeType: new
+MimeTypeArray: new
+Module: new
+MutationRecord: new
+NamedNodeMap: new
+NavigateEvent: new
+Navigation: new
+NavigationActivation: new
+NavigationCurrentEntryChangeEvent: new
+NavigationDestination: new
+NavigationHistoryEntry: new
+NavigationPrecommitController: new
+NavigationPreloadManager: new
+NavigationTransition: new
+Navigator: new
+NavigatorLogin: new
+Node: new
+NodeIterator: new
+NodeList: new
+Notification: new
+OfflineAudioCompletionEvent: new
+OfflineAudioContext: new
+OffscreenCanvas: new
+OffscreenCanvasRenderingContext2D: new
+Origin: new
+OscillatorNode: new
+OverconstrainedError: new
+PageRevealEvent: new
+PageSwapEvent: new
+PannerNode: new
+PaymentAddress: new
+PaymentMethodChangeEvent: new
+PaymentRequest: new
+PaymentRequestUpdateEvent: new
+PaymentResponse: new
+Performance: new
+PerformanceEntry: new
+PerformanceEventTiming: new
+PerformanceMark: new
+PerformanceMeasure: new
+PerformanceNavigation: new
+PerformanceNavigationTiming: new
+PerformanceObserverEntryList: new
+PerformancePaintTiming: new
+PerformanceResourceTiming: new
+PerformanceServerTiming: new
+PerformanceTiming: new
+PeriodicWave: new
+PermissionStatus: new
+Permissions: new
+PictureInPictureEvent: new
+PictureInPictureWindow: new
+Plugin: new
+PluginArray: new
+ProcessingInstruction: new
+PromiseRejectionEvent: new
+PublicKeyCredential: new
+PushManager: new
+PushSubscription: new
+PushSubscriptionOptions: new
+RTCCertificate: new
+RTCDTMFSender: new
+RTCDTMFToneChangeEvent: new
+RTCDataChannel: new
+RTCDataChannelEvent: new
+RTCDtlsTransport: new
+RTCEncodedAudioFrame: new
+RTCEncodedVideoFrame: new
+RTCError: new
+RTCErrorEvent: new
+RTCIceCandidate: new
+RTCIceTransport: new
+RTCPeerConnection: new
+RTCPeerConnectionIceErrorEvent: new
+RTCPeerConnectionIceEvent: new
+RTCRtpReceiver: new
+RTCRtpScriptTransform: new
+RTCRtpSender: new
+RTCRtpTransceiver: new
+RTCSctpTransport: new
+RTCSessionDescription: new
+RTCStatsReport: new
+RTCTrackEvent: new
+RadioNodeList: new
+ReadableByteStreamController: new
+ReadableStream: new
+ReadableStreamBYOBReader: new
+ReadableStreamBYOBRequest: new
+ReadableStreamDefaultController: new
+ReadableStreamDefaultReader: new
+RemotePlayback: new
+ReportingObserver: new
+ResizeObserverEntry: new
+ResizeObserverSize: new
+RuntimeError: new
+SVGAElement: new
+SVGAngle: new
+SVGAnimateElement: new
+SVGAnimateMotionElement: new
+SVGAnimateTransformElement: new
+SVGAnimatedAngle: new
+SVGAnimatedBoolean: new
+SVGAnimatedEnumeration: new
+SVGAnimatedInteger: new
+SVGAnimatedLength: new
+SVGAnimatedLengthList: new
+SVGAnimatedNumber: new
+SVGAnimatedNumberList: new
+SVGAnimatedPreserveAspectRatio: new
+SVGAnimatedRect: new
+SVGAnimatedString: new
+SVGAnimatedTransformList: new
+SVGAnimationElement: new
+SVGCircleElement: new
+SVGClipPathElement: new
+SVGComponentTransferFunctionElement: new
+SVGDefsElement: new
+SVGDescElement: new
+SVGElement: new
+SVGEllipseElement: new
+SVGFEBlendElement: new
+SVGFEColorMatrixElement: new
+SVGFEComponentTransferElement: new
+SVGFECompositeElement: new
+SVGFEConvolveMatrixElement: new
+SVGFEDiffuseLightingElement: new
+SVGFEDisplacementMapElement: new
+SVGFEDistantLightElement: new
+SVGFEDropShadowElement: new
+SVGFEFloodElement: new
+SVGFEFuncAElement: new
+SVGFEFuncBElement: new
+SVGFEFuncGElement: new
+SVGFEFuncRElement: new
+SVGFEGaussianBlurElement: new
+SVGFEImageElement: new
+SVGFEMergeElement: new
+SVGFEMergeNodeElement: new
+SVGFEMorphologyElement: new
+SVGFEOffsetElement: new
+SVGFEPointLightElement: new
+SVGFESpecularLightingElement: new
+SVGFESpotLightElement: new
+SVGFETileElement: new
+SVGFETurbulenceElement: new
+SVGFilterElement: new
+SVGForeignObjectElement: new
+SVGGElement: new
+SVGGeometryElement: new
+SVGGradientElement: new
+SVGGraphicsElement: new
+SVGImageElement: new
+SVGLength: new
+SVGLengthList: new
+SVGLineElement: new
+SVGLinearGradientElement: new
+SVGMPathElement: new
+SVGMarkerElement: new
+SVGMaskElement: new
+SVGMetadataElement: new
+SVGNumber: new
+SVGNumberList: new
+SVGPathElement: new
+SVGPatternElement: new
+SVGPointList: new
+SVGPolygonElement: new
+SVGPolylineElement: new
+SVGPreserveAspectRatio: new
+SVGRadialGradientElement: new
+SVGRectElement: new
+SVGSVGElement: new
+SVGScriptElement: new
+SVGSetElement: new
+SVGStopElement: new
+SVGStringList: new
+SVGStyleElement: new
+SVGSwitchElement: new
+SVGSymbolElement: new
+SVGTSpanElement: new
+SVGTextContentElement: new
+SVGTextElement: new
+SVGTextPathElement: new
+SVGTextPositioningElement: new
+SVGTitleElement: new
+SVGTransform: new
+SVGTransformList: new
+SVGUnitTypes: new
+SVGUseElement: new
+SVGViewElement: new
+Sanitizer: new
+Scheduler: new
+Screen: new
+ScreenOrientation: new
+ScriptProcessorNode: new
+ScrollTimeline: new
+SecurityPolicyViolationEvent: new
+Selection: new
+Serial: new
+SerialPort: new
+ServiceWorker: new
+ServiceWorkerContainer: new
+ServiceWorkerRegistration: new
+ShadowRoot: new
+SharedWorker: new
+SourceBuffer: new
+SourceBufferList: new
+SpeechRecognitionAlternative: new
+SpeechRecognitionErrorEvent: new
+SpeechRecognitionEvent: new
+SpeechRecognitionResult: new
+SpeechRecognitionResultList: new
+SpeechSynthesis: new
+SpeechSynthesisErrorEvent: new
+SpeechSynthesisEvent: new
+SpeechSynthesisUtterance: new
+SpeechSynthesisVoice: new
+StaticRange: new
+StereoPannerNode: new
+Storage: new
+StorageManager: new
+StylePropertyMap: new
+StylePropertyMapReadOnly: new
+StyleSheet: new
+StyleSheetList: new
+SubtleCrypto: new
+Table: new
+Tag: new
+TaskController: new
+TaskPriorityChangeEvent: new
+TaskSignal: new
+TextDecoderStream: new
+TextEncoderStream: new
+TextEvent: new
+TextMetrics: new
+TextTrack: new
+TextTrackCue: new
+TextTrackCueList: new
+TextTrackList: new
+TimeRanges: new
+Touch: new
+TouchList: new
+TrackEvent: new
+TransformStream: new
+TransformStreamDefaultController: new
+TreeWalker: new
+URLPattern: new
+UserActivation: new
+VTTCue: new
+VTTRegion: new
+ValidityState: new
+VideoColorSpace: new
+VideoDecoder: new
+VideoEncoder: new
+VideoFrame: new
+VideoPlaybackQuality: new
+ViewTimeline: new
+ViewTransition: new
+ViewTransitionTypeSet: new
+VisualViewport: new
+WGSLLanguageFeatures: new
+WakeLock: new
+WakeLockSentinel: new
+WaveShaperNode: new
+WebGL2RenderingContext: new
+WebGLActiveInfo: new
+WebGLBuffer: new
+WebGLContextEvent: new
+WebGLFramebuffer: new
+WebGLProgram: new
+WebGLQuery: new
+WebGLRenderbuffer: new
+WebGLRenderingContext: new
+WebGLSampler: new
+WebGLShader: new
+WebGLShaderPrecisionFormat: new
+WebGLSync: new
+WebGLTexture: new
+WebGLTransformFeedback: new
+WebGLUniformLocation: new
+WebGLVertexArrayObject: new
+WebTransport: new
+WebTransportBidirectionalStream: new
+WebTransportDatagramDuplexStream: new
+WebTransportError: new
+WebTransportReceiveStream: new
+WebTransportSendStream: new
+Window: new
+Worklet: new
+WritableStream: new
+WritableStreamDefaultController: new
+WritableStreamDefaultWriter: new
+XMLDocument: new
+XMLHttpRequestEventTarget: new
+XMLHttpRequestUpload: new
+XPathEvaluator: new
+XPathExpression: new
+XPathResult: new
+XSLTProcessor: new
+
+reason: Its specification has not been read for the list, so a call stays undecided.
+-: blur captureEvents close createImageBitmap focus moveBy moveTo releaseEvents resizeBy resizeTo stop toString
+ANGLE_instanced_arrays: drawArraysInstancedANGLE drawElementsInstancedANGLE vertexAttribDivisorANGLE
+AbortSignal: throwIfAborted
+AnalyserNode: getByteFrequencyData getByteTimeDomainData getFloatFrequencyData getFloatTimeDomainData
+AudioBuffer: copyFromChannel copyToChannel getChannelData
+AudioBufferSourceNode: start
+AudioContext: close createMediaElementSource createMediaStreamDestination createMediaStreamSource getOutputTimestamp resume suspend
+AudioData: allocationSize clone close copyTo
+AudioDecoder: close configure decode flush isConfigSupported reset
+AudioEncoder: close configure encode flush isConfigSupported reset
+AudioListener: setOrientation setPosition
+AudioNode: connect disconnect
+AudioParam: cancelAndHoldAtTime cancelScheduledValues exponentialRampToValueAtTime linearRampToValueAtTime setTargetAtTime setValueAtTime setValueCurveAtTime
+AudioScheduledSourceNode: start stop
+AuthenticatorAttestationResponse: getAuthenticatorData getPublicKey getPublicKeyAlgorithm getTransports
+BaseAudioContext: createAnalyser createBiquadFilter createBuffer createBufferSource createChannelMerger createChannelSplitter createConstantSource createConvolver createDelay createDynamicsCompressor createGain createIIRFilter createOscillator createPanner createPeriodicWave createScriptProcessor createStereoPanner createWaveShaper decodeAudioData
+BiquadFilterNode: getFrequencyResponse
+CSS: Hz Q cap ch cm cqb cqh cqi cqmax cqmin cqw deg dpcm dpi dppx dvb dvh dvi dvmax dvmin dvw em escape ex fr grad ic kHz lh lvb lvh lvi lvmax lvmin lvw mm ms number pc percent pt px rad rcap rch registerProperty rem rex ric rlh s supports svb svh svi svmax svmin svw turn vb vh vi vmax vmin vw
+CSSGroupingRule: deleteRule insertRule
+CSSKeyframesRule: appendRule deleteRule findRule
+CSSNumericValue: add div equals max min mul parse sub to toSum type
+CSSStyleSheet: addRule removeRule
+CSSStyleValue: parse parseAll toString
+CSSTransformComponent: toMatrix toString
+CSSTransformValue: toMatrix
+Cache: add addAll delete match matchAll put
+CacheStorage: delete has match open
+CanvasCaptureMediaStreamTrack: requestFrame
+CanvasSettings: getContextAttributes
+CanvasUserInterface: drawFocusIfNeeded
+CaretPosition: getClientRect
+Clipboard: read write
+ClipboardItem: getType supports
+CloseWatcher: close destroy requestClose
+CompileError: call
+CompositionEvent: initCompositionEvent
+Console: timeStamp
+CookieStore: delete get getAll set
+CookieStoreManager: getSubscriptions subscribe unsubscribe
+Credential: isConditionalMediationAvailable
+CredentialsContainer: create get preventSilentAccess store
+CustomEvent: initCustomEvent
+DOMMatrix: fromFloat32Array fromFloat64Array fromMatrix invertSelf multiplySelf preMultiplySelf rotateAxisAngleSelf rotateFromVectorSelf rotateSelf scale3dSelf scaleSelf setMatrixValue skewXSelf skewYSelf translateSelf
+DOMMatrixReadOnly: flipX flipY fromFloat32Array fromFloat64Array fromMatrix inverse multiply rotate rotateAxisAngle rotateFromVector scale scale3d scaleNonUniform skewX skewY toFloat32Array toFloat64Array toJSON toString transformPoint translate
+DOMPoint: fromPoint
+DOMPointReadOnly: fromPoint matrixTransform toJSON
+DOMQuad: fromQuad fromRect getBounds toJSON
+DOMRect: fromRect
+DOMRectList: item
+DOMRectReadOnly: fromRect toJSON
+DOMStringList: contains item
+DOMTokenList: toString
+DataTransferItem: getAsString webkitGetAsEntry
+DigitalCredential: toJSON userAgentAllowsProtocol
+Document: captureEvents caretRangeFromPoint clear exitFullscreen exitPictureInPicture exitPointerLock hasStorageAccess parseHTMLUnsafe queryCommandEnabled queryCommandIndeterm queryCommandState queryCommandSupported queryCommandValue releaseEvents requestStorageAccess startViewTransition
+DocumentPictureInPicture: requestWindow
+Element: computedStyleMap hasPointerCapture releasePointerCapture requestFullscreen requestPointerLock setPointerCapture
+EncodedAudioChunk: copyTo
+EncodedVideoChunk: copyTo
+Exception: getArg is
+External: AddSearchProvider IsSearchProviderInstalled
+FileReader: readAsBinaryString
+FileSystemDirectoryEntry: createReader getDirectory getFile
+FileSystemDirectoryHandle: getDirectoryHandle getFileHandle removeEntry resolve
+FileSystemDirectoryReader: readEntries
+FileSystemEntry: getParent
+FileSystemFileEntry: file
+FileSystemFileHandle: createWritable getFile
+FileSystemHandle: isSameEntry
+FileSystemWritableFileStream: seek truncate write
+FontFace: load
+FontFaceSet: check load
+GPU: getPreferredCanvasFormat requestAdapter
+GPUAdapter: requestDevice
+GPUBindingCommandsMixin: setBindGroup
+GPUBuffer: destroy getMappedRange mapAsync unmap
+GPUCanvasContext: configure getConfiguration getCurrentTexture unconfigure
+GPUCommandEncoder: beginComputePass beginRenderPass clearBuffer copyBufferToBuffer copyBufferToTexture copyTextureToBuffer copyTextureToTexture finish resolveQuerySet
+GPUComputePassEncoder: dispatchWorkgroups dispatchWorkgroupsIndirect end setPipeline
+GPUDebugCommandsMixin: insertDebugMarker popDebugGroup pushDebugGroup
+GPUDevice: createBindGroup createBindGroupLayout createBuffer createCommandEncoder createComputePipeline createComputePipelineAsync createPipelineLayout createQuerySet createRenderBundleEncoder createRenderPipeline createRenderPipelineAsync createSampler createShaderModule createTexture destroy importExternalTexture popErrorScope pushErrorScope
+GPUPipelineBase: getBindGroupLayout
+GPUQuerySet: destroy
+GPUQueue: copyExternalImageToTexture onSubmittedWorkDone submit writeBuffer writeTexture
+GPURenderBundleEncoder: finish
+GPURenderCommandsMixin: draw drawIndexed drawIndexedIndirect drawIndirect setIndexBuffer setPipeline setVertexBuffer
+GPURenderPassEncoder: beginOcclusionQuery end endOcclusionQuery executeBundles setBlendConstant setScissorRect setStencilReference setViewport
+GPUShaderModule: getCompilationInfo
+GPUTexture: createView destroy
+GamepadHapticActuator: playEffect reset
+Geolocation: clearWatch getCurrentPosition watchPosition
+GeolocationCoordinates: toJSON
+GeolocationPosition: toJSON
+Global: valueOf
+HTMLAllCollection: item namedItem
+HTMLCanvasElement: captureStream transferControlToOffscreen
+HTMLEmbedElement: getSVGDocument
+HTMLHyperlinkElementUtils: toString
+HTMLIFrameElement: getSVGDocument
+HTMLImageElement: decode
+HTMLInputElement: showPicker
+HTMLMarqueeElement: start stop
+HTMLMediaElement: addTextTrack captureStream setMediaKeys setSinkId
+HTMLObjectElement: getSVGDocument
+HTMLScriptElement: supports
+HTMLSelectElement: showPicker
+HTMLVideoElement: cancelVideoFrameCallback getVideoPlaybackQuality requestPictureInPicture requestVideoFrameCallback
+HighlightRegistry: highlightsFromPoint
+IDBCursor: advance continue continuePrimaryKey delete update
+IDBDatabase: close createObjectStore deleteObjectStore transaction
+IDBFactory: cmp databases deleteDatabase open
+IDBIndex: count get getAll getAllKeys getKey openCursor openKeyCursor
+IDBKeyRange: bound includes lowerBound only upperBound
+IDBObjectStore: add clear count createIndex delete deleteIndex get getAll getAllKeys getKey index openCursor openKeyCursor put
+IDBTransaction: abort commit objectStore
+IIRFilterNode: getFrequencyResponse
+IdleDeadline: timeRemaining
+ImageBitmap: close
+ImageBitmapRenderingContext: transferFromImageBitmap
+ImageCapture: getPhotoCapabilities getPhotoSettings grabFrame takePhoto
+ImageDecoder: close decode isTypeSupported reset
+ImportMeta: resolve
+InputDeviceInfo: getCapabilities
+InputEvent: getTargetRanges
+KeyboardEvent: initKeyboardEvent
+KeyframeEffect: getKeyframes setKeyframes
+LargestContentfulPaint: toJSON
+LinkError: call
+Location: toString
+LockManager: query request
+MIDIOutput: send
+MIDIPort: close open
+MediaCapabilities: decodingInfo encodingInfo
+MediaDeviceInfo: toJSON
+MediaDevices: enumerateDevices getDisplayMedia getSupportedConstraints getUserMedia
+MediaKeySession: close generateRequest load remove update
+MediaKeyStatusMap: get has
+MediaKeySystemAccess: createMediaKeys getConfiguration
+MediaKeys: createSession getStatusForPolicy setServerCertificate
+MediaList: appendMedium deleteMedium item toString
+MediaQueryList: addListener removeListener
+MediaRecorder: isTypeSupported pause requestData resume start stop
+MediaSession: setActionHandler setCameraActive setMicrophoneActive setPositionState
+MediaSource: addSourceBuffer clearLiveSeekableRange endOfStream isTypeSupported removeSourceBuffer setLiveSeekableRange
+MediaStream: addTrack clone getAudioTracks getTrackById getTracks getVideoTracks removeTrack
+MediaStreamTrack: applyConstraints clone getCapabilities getConstraints getSettings stop
+Memory: grow toFixedLengthBuffer toResizableBuffer
+MessageEvent: initMessageEvent
+MimeTypeArray: item namedItem
+Module: customSections exports imports
+MouseEvent: getModifierState initMouseEvent
+NavigateEvent: intercept scroll
+Navigation: back forward traverseTo updateCurrentEntry
+NavigationDestination: getState
+NavigationHistoryEntry: getState
+NavigationPrecommitController: addHandler redirect
+NavigationPreloadManager: disable enable getState setHeaderValue
+Navigator: canShare getGamepads requestMIDIAccess requestMediaKeySystemAccess sendBeacon share vibrate
+NavigatorBadge: clearAppBadge setAppBadge
+NavigatorContentUtils: registerProtocolHandler
+NavigatorLogin: setStatus
+NavigatorPlugins: javaEnabled
+Notification: close requestPermission
+OES_draw_buffers_indexed: blendEquationSeparateiOES blendEquationiOES blendFuncSeparateiOES blendFunciOES colorMaskiOES disableiOES enableiOES
+OES_vertex_array_object: bindVertexArrayOES createVertexArrayOES deleteVertexArrayOES isVertexArrayOES
+OVR_multiview2: framebufferTextureMultiviewOVR
+OfflineAudioContext: resume startRendering suspend
+OffscreenCanvas: convertToBlob getContext transferToImageBitmap
+Origin: from isSameOrigin isSameSite
+OscillatorNode: setPeriodicWave
+PannerNode: setOrientation setPosition
+PaymentAddress: toJSON
+PaymentRequest: abort canMakePayment show
+PaymentRequestUpdateEvent: updateWith
+PaymentResponse: complete retry toJSON
+Performance: clearResourceTimings setResourceTimingBufferSize toJSON
+PerformanceEntry: toJSON
+PerformanceEventTiming: toJSON
+PerformanceNavigation: toJSON
+PerformanceNavigationTiming: toJSON
+PerformanceObserverEntryList: getEntries getEntriesByName getEntriesByType
+PerformancePaintTiming: toJSON
+PerformanceResourceTiming: toJSON
+PerformanceServerTiming: toJSON
+PerformanceTiming: toJSON
+Permissions: query
+Plugin: item namedItem
+PluginArray: item namedItem refresh
+PointerEvent: getCoalescedEvents getPredictedEvents
+PublicKeyCredential: getClientCapabilities getClientExtensionResults isConditionalMediationAvailable isUserVerifyingPlatformAuthenticatorAvailable parseCreationOptionsFromJSON parseRequestOptionsFromJSON signalAllAcceptedCredentials signalCurrentUserDetails signalUnknownCredential toJSON
+PushManager: getSubscription permissionState subscribe
+PushSubscription: getKey toJSON unsubscribe
+RTCCertificate: getFingerprints
+RTCDTMFSender: insertDTMF
+RTCDataChannel: close send
+RTCDtlsTransport: getRemoteCertificates
+RTCEncodedAudioFrame: getMetadata
+RTCEncodedVideoFrame: getMetadata
+RTCIceCandidate: toJSON
+RTCIceTransport: getSelectedCandidatePair
+RTCPeerConnection: addIceCandidate addTrack addTransceiver close createAnswer createDataChannel createOffer generateCertificate getConfiguration getReceivers getSenders getStats getTransceivers removeTrack restartIce setConfiguration setLocalDescription setRemoteDescription
+RTCRtpReceiver: getCapabilities getContributingSources getParameters getStats getSynchronizationSources
+RTCRtpSender: getCapabilities getParameters getStats replaceTrack setParameters setStreams
+RTCRtpTransceiver: setCodecPreferences stop
+RTCSessionDescription: toJSON
+ReadableByteStreamController: close enqueue error
+ReadableStream: cancel getReader pipeThrough pipeTo tee
+ReadableStreamBYOBReader: read releaseLock
+ReadableStreamBYOBRequest: respond respondWithNewView
+ReadableStreamDefaultController: close enqueue
+ReadableStreamDefaultReader: read releaseLock
+ReadableStreamGenericReader: cancel
+RemotePlayback: cancelWatchAvailability prompt watchAvailability
+ReportingObserver: disconnect observe takeRecords
+RuntimeError: call
+SVGAngle: convertToSpecifiedUnits newValueSpecifiedUnits
+SVGAnimationElement: beginElement beginElementAt endElement endElementAt getCurrentTime getSimpleDuration getStartTime
+SVGFEDropShadowElement: setStdDeviation
+SVGFEGaussianBlurElement: setStdDeviation
+SVGGeometryElement: getPointAtLength getTotalLength isPointInFill isPointInStroke
+SVGGraphicsElement: getBBox getCTM getScreenCTM
+SVGLength: convertToSpecifiedUnits newValueSpecifiedUnits
+SVGLengthList: appendItem clear getItem initialize insertItemBefore removeItem replaceItem
+SVGMarkerElement: setOrientToAngle setOrientToAuto
+SVGNumberList: appendItem clear getItem initialize insertItemBefore removeItem replaceItem
+SVGPathElement: getPointAtLength getTotalLength
+SVGPointList: appendItem clear getItem initialize insertItemBefore removeItem replaceItem
+SVGSVGElement: animationsPaused checkEnclosure checkIntersection createSVGAngle createSVGLength createSVGMatrix createSVGNumber createSVGPoint createSVGRect createSVGTransform createSVGTransformFromMatrix deselectAll forceRedraw getCurrentTime getElementById getEnclosureList getIntersectionList pauseAnimations setCurrentTime suspendRedraw unpauseAnimations unsuspendRedraw unsuspendRedrawAll
+SVGStringList: appendItem clear getItem initialize insertItemBefore removeItem replaceItem
+SVGTextContentElement: getCharNumAtPosition getComputedTextLength getEndPositionOfChar getExtentOfChar getNumberOfChars getRotationOfChar getStartPositionOfChar getSubStringLength selectSubString
+SVGTransform: setMatrix setRotate setScale setSkewX setSkewY setTranslate
+SVGTransformList: appendItem clear consolidate createSVGTransformFromMatrix getItem initialize insertItemBefore removeItem replaceItem
+Sanitizer: allowAttribute allowElement get removeAttribute removeElement removeUnsafe replaceElementWithChildren setComments setDataAttributes
+Scheduler: postTask yield
+ScreenOrientation: lock unlock
+Serial: getPorts requestPort
+SerialPort: close forget getInfo getSignals open setSignals
+ServiceWorker: postMessage
+ServiceWorkerContainer: getRegistration getRegistrations register startMessages
+ServiceWorkerRegistration: getNotifications showNotification unregister update
+ShadowRoot: getHTML
+SourceBuffer: abort appendBuffer changeType remove
+SpeechRecognitionResult: item
+SpeechRecognitionResultList: item
+SpeechSynthesis: cancel getVoices pause resume speak
+StorageEvent: initStorageEvent
+StorageManager: estimate getDirectory persist persisted
+StylePropertyMap: append clear delete set
+StylePropertyMapReadOnly: get getAll has
+StyleSheetList: item
+Table: get grow set
+TaskController: setPriority
+TaskSignal: any
+TextEvent: initTextEvent
+TextTrack: addCue removeCue
+TextTrackCueList: getCueById
+TextTrackList: getTrackById
+TimeRanges: end start
+TouchList: item
+TransformStreamDefaultController: enqueue error terminate
+UIEvent: initUIEvent
+URLPattern: exec test
+VTTCue: getCueAsHTML
+VideoColorSpace: toJSON
+VideoDecoder: close configure decode flush isConfigSupported reset
+VideoEncoder: close configure encode flush isConfigSupported reset
+VideoFrame: allocationSize clone close copyTo
+ViewTransition: skipTransition
+WEBGL_compressed_texture_astc: getSupportedProfiles
+WEBGL_debug_shaders: getTranslatedShaderSource
+WEBGL_draw_buffers: drawBuffersWEBGL
+WEBGL_lose_context: loseContext restoreContext
+WEBGL_multi_draw: multiDrawArraysInstancedWEBGL multiDrawArraysWEBGL multiDrawElementsInstancedWEBGL multiDrawElementsWEBGL
+WakeLock: request
+WakeLockSentinel: release
+WebAssembly: compile compileStreaming instantiate instantiateStreaming validate
+WebGL2RenderingContextBase: beginQuery beginTransformFeedback bindBufferBase bindBufferRange bindSampler bindTransformFeedback bindVertexArray blitFramebuffer clearBufferfi clearBufferfv clearBufferiv clearBufferuiv clientWaitSync compressedTexImage3D compressedTexSubImage3D copyBufferSubData copyTexSubImage3D createQuery createSampler createTransformFeedback createVertexArray deleteQuery deleteSampler deleteSync deleteTransformFeedback deleteVertexArray drawArraysInstanced drawBuffers drawElementsInstanced drawRangeElements endQuery endTransformFeedback fenceSync framebufferTextureLayer getActiveUniformBlockName getActiveUniformBlockParameter getActiveUniforms getBufferSubData getFragDataLocation getIndexedParameter getInternalformatParameter getQuery getQueryParameter getSamplerParameter getSyncParameter getTransformFeedbackVarying getUniformBlockIndex getUniformIndices invalidateFramebuffer invalidateSubFramebuffer isQuery isSampler isSync isTransformFeedback isVertexArray pauseTransformFeedback readBuffer renderbufferStorageMultisample resumeTransformFeedback samplerParameterf samplerParameteri texImage3D texStorage2D texStorage3D texSubImage3D transformFeedbackVaryings uniform1ui uniform1uiv uniform2ui uniform2uiv uniform3ui uniform3uiv uniform4ui uniform4uiv uniformBlockBinding uniformMatrix2x3fv uniformMatrix2x4fv uniformMatrix3x2fv uniformMatrix3x4fv uniformMatrix4x2fv uniformMatrix4x3fv vertexAttribDivisor vertexAttribI4i vertexAttribI4iv vertexAttribI4ui vertexAttribI4uiv vertexAttribIPointer waitSync
+WebGL2RenderingContextOverloads: bufferData bufferSubData compressedTexImage2D compressedTexSubImage2D readPixels texImage2D texSubImage2D uniform1fv uniform1iv uniform2fv uniform2iv uniform3fv uniform3iv uniform4fv uniform4iv uniformMatrix2fv uniformMatrix3fv uniformMatrix4fv
+WebGLRenderingContextBase: activeTexture attachShader bindAttribLocation bindBuffer bindFramebuffer bindRenderbuffer bindTexture blendColor blendEquation blendEquationSeparate blendFunc blendFuncSeparate checkFramebufferStatus clear clearColor clearDepth clearStencil colorMask compileShader copyTexImage2D copyTexSubImage2D createBuffer createFramebuffer createProgram createRenderbuffer createShader createTexture cullFace deleteBuffer deleteFramebuffer deleteProgram deleteRenderbuffer deleteShader deleteTexture depthFunc depthMask depthRange detachShader disable disableVertexAttribArray drawArrays drawElements enable enableVertexAttribArray finish flush framebufferRenderbuffer framebufferTexture2D frontFace generateMipmap getActiveAttrib getActiveUniform getAttachedShaders getAttribLocation getBufferParameter getContextAttributes getError getExtension getFramebufferAttachmentParameter getParameter getProgramInfoLog getProgramParameter getRenderbufferParameter getShaderInfoLog getShaderParameter getShaderPrecisionFormat getShaderSource getSupportedExtensions getTexParameter getUniform getUniformLocation getVertexAttrib getVertexAttribOffset hint isBuffer isContextLost isEnabled isFramebuffer isProgram isRenderbuffer isShader isTexture lineWidth linkProgram pixelStorei polygonOffset renderbufferStorage sampleCoverage scissor shaderSource stencilFunc stencilFuncSeparate stencilMask stencilMaskSeparate stencilOp stencilOpSeparate texParameterf texParameteri uniform1f uniform1i uniform2f uniform2i uniform3f uniform3i uniform4f uniform4i useProgram validateProgram vertexAttrib1f vertexAttrib1fv vertexAttrib2f vertexAttrib2fv vertexAttrib3f vertexAttrib3fv vertexAttrib4f vertexAttrib4fv vertexAttribPointer viewport
+WebGLRenderingContextOverloads: bufferData bufferSubData compressedTexImage2D compressedTexSubImage2D readPixels texImage2D texSubImage2D uniform1fv uniform1iv uniform2fv uniform2iv uniform3fv uniform3iv uniform4fv uniform4iv uniformMatrix2fv uniformMatrix3fv uniformMatrix4fv
+WebTransport: close createBidirectionalStream createUnidirectionalStream getStats
+WebTransportReceiveStream: getStats
+WebTransportSendStream: getStats
+Window: blur captureEvents close focus moveBy moveTo releaseEvents resizeBy resizeTo stop
+WindowOrWorkerGlobalScope: createImageBitmap
+Worklet: addModule
+WritableStream: abort close getWriter
+WritableStreamDefaultController: error
+WritableStreamDefaultWriter: abort close releaseLock write
+XPathEvaluatorBase: createExpression createNSResolver evaluate
+XPathExpression: evaluate
+XPathResult: iterateNext snapshotItem
+XSLTProcessor: clearParameters getParameter importStylesheet removeParameter reset setParameter

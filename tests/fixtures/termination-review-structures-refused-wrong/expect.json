@@ -1,0 +1,601 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/base-argument.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion count -> count."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/base-argument.ts",
+        "line": 4,
+        "contains": [
+          "partsOf31 is used after it was moved into parameter partsOf31 of Link at src/base-argument.ts:4, which stores it at src/base-argument.ts:1."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/base-chain.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion count -> count."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/base-chain.ts",
+        "line": 5,
+        "contains": [
+          "partsOf32 is used after it was moved into parameter partsOf32 of Link at src/base-chain.ts:5, which stores it at src/base-chain.ts:1."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/base-gives-this-in-list.ts",
+        "line": 2,
+        "contains": [
+          "this is stored in made: this is the object the constructor makes, and the caller of the constructor gets it."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/base-gives-this-in-list.ts",
+        "line": 3,
+        "contains": [
+          "made as Link[] is stored in this.childrenOf33: made is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/base-gives-this-in-list.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion count -> count."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/base-gives-this.ts",
+        "line": 1,
+        "contains": [
+          "this as object as Link is stored in Base.last: this is the object the constructor makes, and the caller of the constructor gets it."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/base-gives-this.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion count -> count."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/base-returns.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion count -> count."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/base-returns.ts",
+        "line": 4,
+        "contains": [
+          "first is used after it was moved into parameter nextOf35 of Link at src/base-returns.ts:4, which stores it at src/base-returns.ts:2."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/binary-way-down.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/break-label.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/condition-chosen.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/condition-pop-null-strict.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/continue-in-front.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/continue-outer.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/declared-before-two.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/files-queue-spread.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the while loop in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/forever-guard-continues.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/forever-guard-inner-break.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/head-outer-again.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/length-ge-zero.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/levels-of-lists-map.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/levels-undefined-map.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/levels-with-undefined.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-in-list-pattern.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/list-in-list-pattern.ts",
+        "line": 4,
+        "contains": ["root is stored in list!: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-in-list-spread.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/list-in-list-spread.ts",
+        "line": 4,
+        "contains": ["root is stored in list: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-in-list.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/list-in-list.ts",
+        "line": 4,
+        "contains": ["root is stored in both[0]!: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/menu-recursion-map.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> (anonymous function) -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module-in-loop-recursion.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the for loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module-in-loop-recursion.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module-list-recursion.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module-list-recursion.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module-variable-recursion.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module-variable-recursion.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-values-index.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/object-values-index.ts",
+        "line": 4,
+        "contains": [
+          "root cannot be moved into parameter argument 1 of list.push, which can store it, because its body is not visible: root is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-values-mapped.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/object-values-mapped.ts",
+        "line": 4,
+        "contains": ["root is stored in list: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parameter-circle.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in drain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parameter-held.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the while loop in drain."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/parameter-held.ts",
+        "line": 5,
+        "contains": [
+          "held is passed to drain, which runs code that can change held, and parameter stack of drain has a readonly field: held is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-parameter-grown.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/pattern-parameter-grown.ts",
+        "line": 4,
+        "contains": ["root is stored in root.childrenOf41: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-parameter-inside.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over childrenOf42 in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-parameter-inside.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-parameter-props.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-parameter-same.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/record-getter.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/record-getter.ts",
+        "line": 3,
+        "contains": ["root is returned: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/record-index.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over Object.values(folder.folders) in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/record-index.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/record-index.ts",
+        "line": 4,
+        "contains": ["root is stored in root.folders[key]: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/record-is-list.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/record-is-list.ts",
+        "line": 5,
+        "contains": ["root is stored in list: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/record-values.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shared-list-recursion.ts",
+        "line": 4,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shared-list-recursion.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stack-with-undefined-result.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stack-with-undefined.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/static-list.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/static-next.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion count -> count."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/step-same.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/step-zero.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/step-zero.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stringify-chosen-function.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/stringify-chosen-function.ts",
+        "line": 4,
+        "contains": ["root is stored in value: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stringify-function.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/stringify-function.ts",
+        "line": 4,
+        "contains": ["root is stored in value: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stringify-names-cast.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/stringify-names-cast.ts",
+        "line": 4,
+        "contains": ["root is stored in value: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/stringify-names-cast.ts",
+        "line": 4,
+        "contains": [
+          "Contract not proven for asserted value ((key: string, value: number | Tree[] | Tree): number | Tree[] | Tree => { if (key === \"childrenOf53\" && Array.isArray(value)) { value.push(root); return 0; } return value; }) as object as string[] in module top level"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/switch-default-first.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/switch-no-default.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/third-parameter-arguments.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/third-parameter-arguments.ts",
+        "line": 4,
+        "contains": [
+          "function (): void { const all: Tree[] = arguments[2]; all[0] = root; } cannot be moved into parameter the elements of root.childrenOf54.forEach, which stores it at src/third-parameter-arguments.ts:4: root is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/third-parameter-maker.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/third-parameter-maker.ts",
+        "line": 4,
+        "contains": ["root is stored in all[index]: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/third-parameter-named.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/third-parameter-named.ts",
+        "line": 4,
+        "contains": ["root is stored in all[index]: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/third-parameter-push.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/third-parameter-push.ts",
+        "line": 4,
+        "contains": ["root is stored in all[index]: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/third-parameter-rest.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/third-parameter-rest.ts",
+        "line": 4,
+        "contains": ["root is stored in given[2][0]: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/try-catch.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/try-finally-continue.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/yield-list.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/yield-list.ts",
+        "line": 5,
+        "contains": ["root is stored in list: root is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/yield-star-lists.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/yield-star-lists.ts",
+        "line": 5,
+        "contains": ["End not proven for the for...of over rows(root) in run."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/yield-star-lists.ts",
+        "line": 5,
+        "contains": ["root is stored in row: root is declared outside this function."]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2
+  },
+  "runtime": []
+}

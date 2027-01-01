@@ -34,6 +34,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/accessor-decorator-of-any-class.ts",
+        "line": 7,
+        "contains": ["End not proven for @lowered in module top level."]
+      },
+      {
+        "code": "CP200",
         "file": "src/accessor-decorator.ts",
         "line": 3,
         "contains": ["Contract not proven for parameter _target in lowered"]
@@ -49,6 +55,12 @@
         "file": "src/accessor-decorator.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of lowered"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/accessor-decorator.ts",
+        "line": 7,
+        "contains": ["End not proven for @lowered in module top level."]
       },
       {
         "code": "CP100",
@@ -71,6 +83,12 @@
         "contains": ["Contract not proven for return value[] of collected"]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/array-from-async.ts",
+        "line": 7
+      },
+      {
         "code": "CP100",
         "file": "src/async-arrow-function.ts",
         "line": 4,
@@ -83,10 +101,22 @@
         "contains": ["Contract violated: return value of priceWrong"]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/async-generator-return-and-throw.ts",
+        "line": 8
+      },
+      {
         "code": "CP200",
         "file": "src/async-generator-return-and-throw.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of returned"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/async-generator-return-and-throw.ts",
+        "line": 12
       },
       {
         "code": "CP200",
@@ -113,6 +143,12 @@
         "contains": ["Contract not proven for return value of prices"]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/async-iterator-from-generator.ts",
+        "line": 7
+      },
+      {
         "code": "CP200",
         "file": "src/async-iterator-from-generator.ts",
         "line": 8,
@@ -131,10 +167,28 @@
         "contains": ["Contract not proven for return value of loaded"]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/await-using-declaration.ts",
+        "line": 4
+      },
+      {
         "code": "CP200",
         "file": "src/await-using-declaration.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of read"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/awaited-rejection.ts",
+        "line": 8
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/awaited-rejection.ts",
+        "line": 15
       },
       {
         "code": "CP100",
@@ -143,16 +197,40 @@
         "contains": ["Contract violated: return value of readWrong"]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/awaited-value.ts",
+        "line": 7
+      },
+      {
         "code": "CP100",
         "file": "src/awaited-value.ts",
         "line": 10,
         "contains": ["Contract violated: return value of readWrong"]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/awaited-value.ts",
+        "line": 10
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/change-during-await.ts",
+        "line": 9
+      },
+      {
         "code": "CP200",
         "file": "src/change-during-await.ts",
         "line": 10,
         "contains": ["Contract not proven for return value of read"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-decorator.ts",
+        "line": 8,
+        "contains": ["End not proven for @replaced in module top level."]
       },
       {
         "code": "CP100",
@@ -205,10 +283,28 @@
         "contains": ["Contract violated: argument price of Item in madeWrong"]
       },
       {
+        "code": "CP200",
+        "file": "src/decorated-method.ts",
+        "line": 11,
+        "contains": ["End not proven for @logged in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/decorated-method.ts",
+        "line": 16,
+        "contains": ["End not proven for @logged in module top level."]
+      },
+      {
         "code": "CP100",
         "file": "src/decorated-method.ts",
         "line": 18,
         "contains": ["Contract violated: return value of Pricing.priceWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/decorator-argument.ts",
+        "line": 8,
+        "contains": ["End not proven for @limited(-1) in price."]
       },
       {
         "code": "CP100",
@@ -218,9 +314,21 @@
       },
       {
         "code": "CP200",
+        "file": "src/decorator-argument.ts",
+        "line": 17,
+        "contains": ["End not proven for @limited(1) in counterpart"]
+      },
+      {
+        "code": "CP200",
         "file": "src/disposable-stack.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of disposed"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/disposable-stack.ts",
+        "line": 16
       },
       {
         "code": "CP200",
@@ -241,6 +349,12 @@
         "contains": ["Contract not proven for return value of disposed"]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/disposal-methods.ts",
+        "line": 10
+      },
+      {
         "code": "CP200",
         "file": "src/disposal-methods.ts",
         "line": 11,
@@ -259,10 +373,22 @@
         "contains": ["Contract violated: value assigned to this.price in ItemWrong.constructor"]
       },
       {
+        "code": "CP200",
+        "file": "src/field-decorator.ts",
+        "line": 9,
+        "contains": ["End not proven for @lowered in module top level."]
+      },
+      {
         "code": "CP100",
         "file": "src/field-initializer.ts",
         "line": 7,
         "contains": ["Contract violated: initial value of field price in field price"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/for-await-array.ts",
+        "line": 8
       },
       {
         "code": "CP200",
@@ -271,10 +397,22 @@
         "contains": ["Contract not proven for return value of last"]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/for-await-loop.ts",
+        "line": 8
+      },
+      {
         "code": "CP200",
         "file": "src/for-await-loop.ts",
         "line": 11,
         "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/for-each-of-an-extended-set.ts",
+        "line": 14,
+        "contains": ["End not proven for the call amounts.forEach(...) in filledWrong"]
       },
       {
         "code": "CP200",
@@ -383,6 +521,12 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/getter-decorator.ts",
+        "line": 9,
+        "contains": ["End not proven for @lowered in module top level."]
+      },
+      {
         "code": "CP100",
         "file": "src/getter.ts",
         "line": 13,
@@ -411,6 +555,14 @@
         "file": "src/iterator-from.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of joined"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/iterator-from.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the call Iterator.concat([1], [2]).toArray(...) in joined."
+        ]
       },
       {
         "code": "CP200",
@@ -463,8 +615,30 @@
       {
         "code": "CP200",
         "file": "src/iterator-zip.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the call Iterator.zip([prices, prices]).toArray(...) in counted."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/iterator-zip.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of countedByKey"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/iterator-zip.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the call Iterator.zipKeyed({ first: [1] }).toArray(...) in countedByKey."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-decorator-replacement.ts",
+        "line": 9,
+        "contains": ["End not proven for @lowered in module top level."]
       },
       {
         "code": "CP100",
@@ -479,6 +653,12 @@
         "contains": ["Contract not proven for return value of read"]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/never-settling-promise.ts",
+        "line": 4
+      },
+      {
         "code": "CP100",
         "file": "src/overriding-field-type.ts",
         "line": 16,
@@ -491,16 +671,16 @@
         "contains": ["Contract not proven for return value of made"]
       },
       {
-        "code": "CP100",
-        "file": "src/parameter-property.ts",
-        "line": 10,
-        "contains": ["Contract violated: argument price of Item in madeWrong"]
-      },
-      {
         "code": "CP200",
         "file": "src/parameter-property.ts",
         "line": 10,
         "contains": ["Contract not proven for return value of madeWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/parameter-property.ts",
+        "line": 10,
+        "contains": ["Contract violated: argument price of Item in madeWrong"]
       },
       {
         "code": "CP200",
@@ -535,16 +715,47 @@
         "contains": ["Contract not proven for return value of Item.priceOf"]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/promise-all-keyed.ts",
+        "line": 7
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/promise-all-keyed.ts",
+        "line": 8
+      },
+      {
         "code": "CP200",
         "file": "src/promise-all-keyed.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of read"]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/promise-all-settled.ts",
+        "line": 7
+      },
+      {
         "code": "CP200",
         "file": "src/promise-all-settled.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of read"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/promise-all.ts",
+        "line": 7
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/promise-all.ts",
+        "line": 11,
+        "contains": ["Not proven that readWrong goes on after this await"]
       },
       {
         "code": "CP100",
@@ -557,6 +768,18 @@
         "file": "src/promise-any.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of read"]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/promise-any.ts",
+        "line": 7
+      },
+      {
+        "code": "CP200",
+        "file": "src/promise-catch.ts",
+        "line": 6,
+        "contains": ["End not proven for lookup(name) in priceOrZero."]
       },
       {
         "code": "CP200",
@@ -607,6 +830,12 @@
         "contains": ["Contract not proven for return value of read"]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/promise-race.ts",
+        "line": 7
+      },
+      {
         "code": "CP200",
         "file": "src/promise-reject.ts",
         "line": 4,
@@ -649,6 +878,19 @@
         "contains": ["Contract violated: return value of Item.priceWrong"]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/shared-state-after-await.ts",
+        "line": 8
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/shared-state-after-await.ts",
+        "line": 12,
+        "contains": ["Not proven that readWrong goes on after this await"]
+      },
+      {
         "code": "CP200",
         "contains": ["Contract not proven for return value of readWrong"],
         "file": "src/shared-state-after-await.ts",
@@ -656,9 +898,9 @@
       },
       {
         "code": "CP200",
-        "contains": ["Contract not proven for return value of lowest"],
         "file": "src/static-block.ts",
-        "line": 12
+        "line": 12,
+        "contains": ["Contract not proven for return value of lowest."]
       },
       {
         "code": "CP100",
@@ -717,6 +959,12 @@
         "contains": ["Contract not proven for return value of read"]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/thenable.ts",
+        "line": 7
+      },
+      {
         "code": "CP200",
         "file": "src/this-field.ts",
         "line": 7,
@@ -754,63 +1002,63 @@
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for member keep in class StrictStore"],
         "file": "src/overriding-method-parameter.ts",
-        "line": 9,
-        "contains": ["Contract not proven for member keep in class StrictStore"]
+        "line": 9
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable store in kept"],
         "file": "src/overriding-method-parameter.ts",
-        "line": 14,
-        "contains": ["Contract not proven for initial value of variable store in kept"]
+        "line": 14
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for member price in class Item"],
         "file": "src/implemented-interface.ts",
-        "line": 7,
-        "contains": ["Contract not proven for member price in class Item"]
+        "line": 7
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable item in read"],
         "file": "src/implemented-interface.ts",
-        "line": 12,
-        "contains": ["Contract not proven for initial value of variable item in read"]
+        "line": 12
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for member price in class Discounted"],
         "file": "src/overriding-method-result.ts",
-        "line": 9,
-        "contains": ["Contract not proven for member price in class Discounted"]
+        "line": 9
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable item in lowest"],
         "file": "src/overriding-method-result.ts",
-        "line": 14,
-        "contains": ["Contract not proven for initial value of variable item in lowest"]
+        "line": 14
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for member of in class Lowered"],
         "file": "src/overriding-method-result.ts",
-        "line": 25,
-        "contains": ["Contract not proven for member of in class Lowered"]
+        "line": 25
       },
       {
         "code": "CP100",
+        "contains": ["Contract violated: return value of heightWrong"],
         "file": "src/class-interface-merging.ts",
-        "line": 17,
-        "contains": ["Contract violated: return value of heightWrong"]
+        "line": 17
       },
       {
         "code": "CP100",
+        "contains": ["Contract violated: return value of feeWrong"],
         "file": "src/class-interface-merging.ts",
-        "line": 29,
-        "contains": ["Contract violated: return value of feeWrong"]
+        "line": 29
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for member totalOf in class TaxedBasket"],
         "file": "src/overriding-method-parameter.ts",
-        "line": 30,
-        "contains": ["Contract not proven for member totalOf in class TaxedBasket"]
+        "line": 30
       }
     ]
   }

@@ -187,6 +187,9 @@ export function f(s: N): void {
   s["good-tea"] = { price: 1 };
 }
 === a name that the second of two template signatures is for, without a condition
+end not proven: for given() in f
+end not proven: for s["loss-tea"] in f
+end not proven: for s["good-tea"] in f
 type N = {
   [k: ` + backtick + `good-${string}` + backtick + `]: Item;
   [k: ` + backtick + `loss-${string}` + backtick + `]: Plain;
@@ -281,7 +284,7 @@ func TestWriteUnderAKeyKeepsEveryIndexSignature(test *testing.T) {
 
 	// The object itself is undecided, because a condition under an index signature
 	// is not proven. The values written into it are.
-	eachProgram(test, writtenUnderAKeyCorrectly, func(test *testing.T, messages []string) {
+	eachProgram(test, writtenUnderAKeyCorrectly, func(test *testing.T, messages, _ []string) {
 		test.Helper()
 
 		if reported := strings.Join(messages, lineEnd); strings.Contains(reported, "value assigned to") {

@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/samchon/ttsc/packages/ttsc/driver"
+
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
@@ -33,7 +35,7 @@ func TestLanguagePrograms(test *testing.T) {
 	}
 
 	programs := readLanguagePrograms(test, path)
-	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
+	solverPath := testenvironment.Z3(test)
 	messages := make([][]string, len(programs))
 
 	test.Run("each", func(test *testing.T) {
@@ -41,6 +43,9 @@ func TestLanguagePrograms(test *testing.T) {
 			test.Run(strconv.Itoa(index), func(test *testing.T) {
 				test.Parallel()
 
+				// A solver keeps the answers of z3, so two programs that run at the same time cannot
+				// share one.
+				solver := &smt.Solver{Path: solverPath, Rlimit: settings.ResourceLimit}
 				messages[index] = languageMessages(test, program, solver)
 			})
 		}
@@ -109,7 +114,10 @@ func languageMessages(test *testing.T, program languageProgram, solver *smt.Solv
 	result := analyzeModulesAs(test, `"module":"`+program.Modules+checkedComments, modules, solver)
 
 	for _, reported := range result.Diagnostics {
-		messages = append(messages, reported.Message)
+		// The build passes with a warning, so it refuses no program and catches none.
+		if reported.Severity == driver.SeverityError {
+			messages = append(messages, reported.Message)
+		}
 	}
 
 	return messages

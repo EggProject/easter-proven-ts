@@ -13,30 +13,38 @@ func analyzeComputedTypes(test *testing.T, source string) []string {
 
 	const importOfContracts = "import type { PositiveNumber } from \"@easter-proven-ts/types\";"
 
-	return analyzeProject(test, temporaryProject{
+	return analyzePackages(test, temporaryProject{
 		files: map[string]string{mainModule: importOfContracts + source + "export type Used = PositiveNumber;\n"},
 		links: nil, options: nil, roots: nil, exclude: nil,
 	})
 }
 
+// expectWrongPrograms expects the messages of each program, and those about the end that it
+// names in front of its code.
 func expectWrongPrograms(test *testing.T, programs map[string]reportedProgram) {
 	test.Helper()
 
 	for name, one := range programs {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
-			expectMessages(test, analyzeComputedTypes(test, one.source), one.want...)
+
+			cut := cutLines(one.source, endSign)
+			expectValuesAndEnds(test, analyzeComputedTypes(test, cut.program), one.want, cut.texts)
 		})
 	}
 }
 
+// expectCorrectPrograms expects no message but those about the end that a program names in front
+// of its code.
 func expectCorrectPrograms(test *testing.T, programs map[string]string) {
 	test.Helper()
 
 	for name, source := range programs {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
-			expectMessages(test, analyzeComputedTypes(test, source))
+
+			cut := cutLines(source, endSign)
+			expectMessages(test, analyzeComputedTypes(test, cut.program), cut.texts...)
 		})
 	}
 }

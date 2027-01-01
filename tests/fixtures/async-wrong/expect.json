@@ -3,6 +3,12 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 12
+      },
+      {
         "code": "CP100",
         "file": "src/main.ts",
         "line": 13,
@@ -24,6 +30,12 @@
         ]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 21
+      },
+      {
         "code": "CP100",
         "file": "src/main.ts",
         "line": 22,
@@ -32,6 +44,12 @@
           "counterexample:",
           "=> returns -"
         ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 26
       },
       {
         "code": "CP100",

@@ -1,0 +1,36 @@
+{
+  "packages": {
+    "slow-package": {
+      "index.d.ts": "export declare function spin(): void;\nexport declare function again(run: () => void): void;\n",
+      "index.js": "\"use strict\";\nexports.spin = () => {\n  for (;;) {}\n};\nexports.again = (run) => {\n  run();\n};\n",
+      "package.json": "{ \"name\": \"slow-package\", \"version\": \"1.0.0\", \"main\": \"index.js\", \"types\": \"index.d.ts\" }\n"
+    }
+  },
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/external-calls-back.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for again(...) in f.",
+          "no analysis of the package shows that again ends",
+          "https://github.com/EggProject/easter-proven-ts/issues/47"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/external-calls-back.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion f -> (anonymous function) -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/external-sync.ts",
+        "line": 4,
+        "contains": ["End not proven for spin() in f.", "runForever"]
+      }
+    ]
+  }
+}

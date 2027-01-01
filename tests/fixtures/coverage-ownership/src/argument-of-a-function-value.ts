@@ -27,7 +27,7 @@ export class Light implements Rule {
   }
 }
 export function allowed(rules: readonly Rule[], parcel: Parcel): PositiveOrZeroNumber {
-  for (const rule of rules) {
+  for (const rule of [...rules]) {
     if (!rule.allows(parcel)) {
       return 0;
     }

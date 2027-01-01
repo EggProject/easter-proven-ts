@@ -1,0 +1,63 @@
+import type { PositiveInteger, PositiveOrZeroInteger, PositiveOrZeroNumber } from "@easter-proven-ts/types";
+
+// The function of the platform gets a text and runs no other code.
+export function show(names: readonly string[]): void {
+  for (const name of names) {
+    console.log(name);
+  }
+}
+
+// Every call shows that the two lists are different ones.
+function copyByIndex(values: readonly number[], target: number[]): void {
+  for (let index = 0; index < values.length; index++) {
+    target.push(values[index] ?? 0);
+  }
+}
+
+export function joins(values: readonly number[], more: readonly number[]): number {
+  const all: number[] = [];
+  copyByIndex(values, all);
+  copyByIndex([1, 2], all);
+  copyByIndex(more, all);
+  return all.length;
+}
+
+interface Total {
+  amount: number;
+}
+
+// A field with this name is no length of a list, and Math.max runs no code of the
+// program.
+export function largest(values: readonly number[], total: Total): void {
+  for (const value of values) {
+    total.amount = Math.max(total.amount, value);
+  }
+}
+
+// No path leads back to the start of these two.
+export function checks(price: number): void {
+  do {
+    if (price < 0) {
+      throw new RangeError("invalid");
+    }
+  } while (false);
+}
+
+export function firstOnly(price: number): number {
+  let result = 0;
+  while (price > 0) {
+    result += 1;
+    if (result >= 1) {
+      return result;
+    }
+  }
+  return result;
+}
+
+export function pagesOf(rows: PositiveOrZeroInteger, size: PositiveInteger): PositiveOrZeroNumber {
+  let pages = 0;
+  for (let row = 0; row < rows; row += size) {
+    pages += 1;
+  }
+  return pages;
+}

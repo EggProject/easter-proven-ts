@@ -1,0 +1,639 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/closing.ts",
+        "line": 7,
+        "contains": ["Contract not proven for end of the while loop in closes"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for the for...of over resetsShared() in countOfModule.",
+          "the generator resetsShared may never end: nothing proves that its loop at src/counted-rounds.ts:11 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 37,
+        "contains": [
+          "End not proven for the for...of over resets() in countInStep.",
+          "the generator resets may never end: nothing proves that its loop at src/counted-rounds.ts:32 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 56,
+        "contains": [
+          "End not proven for the for...of over made in countInStoredGenerator.",
+          "the generator resets may never end: nothing proves that its loop at src/counted-rounds.ts:50 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 79,
+        "contains": [
+          "End not proven for the for...of over source in countInIterator.",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 98,
+        "contains": [
+          "End not proven for the for...of over raises() in limitMoves.",
+          "the generator raises may never end: nothing proves that its loop at src/counted-rounds.ts:93 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 111,
+        "contains": [
+          "End not proven for the for...of over all in limitIsSize.",
+          "all.add(value + 1) at src/counted-rounds.ts:112 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 124,
+        "contains": [
+          "End not proven for the for...of over zeros() in finallyGoesOn.",
+          "the generator zeros may never end: nothing proves that its loop at src/counted-rounds.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 141,
+        "contains": [
+          "End not proven for the for...of over zeros() in limitIsInfinite.",
+          "the generator zeros may never end: nothing proves that its loop at src/counted-rounds.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/counted-rounds.ts",
+        "line": 166,
+        "contains": [
+          "End not proven for the for...of over takesFive() in readerTakesBack.",
+          "the generator takesFive may never end: the generator zeros may never end: nothing proves that its loop at src/counted-rounds.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the spread of passesOn() in spreadOfDelegation.",
+          "the generator passesOn may never end: the generator numbers may never end: nothing proves that its loop at src/delegation.ts:2 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for one step of startsItself in startsItself",
+          "the generator startsItself starts itself again here before it has given an element, and nothing proves that this recursion ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for the recursion startsItself -> startsItself",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for one step of readsItself in readsItself",
+          "the generator readsItself starts itself again here before it has given an element, and nothing proves that this recursion ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for the recursion readsItself -> readsItself",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 25,
+        "contains": [
+          "End not proven for one step of startsOther in startsOther",
+          "the generator startsOther starts itself again here before it has given an element, and nothing proves that this recursion ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 25,
+        "contains": [
+          "End not proven for the recursion startsOther -> startsFirst -> startsOther",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/delegation.ts",
+        "line": 30,
+        "contains": [
+          "End not proven for one step of startsFirst in startsFirst",
+          "the generator startsFirst starts itself again here before it has given an element, and nothing proves that this recursion ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/derived-iterators.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over all.values().map((one: number): number => one + 1) in behindMap",
+          "all.add(value) at src/derived-iterators.ts:5 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/derived-iterators.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the for...of over read in behindMapInConstant",
+          "all.add(value) at src/derived-iterators.ts:13 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/derived-iterators.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for the for...of over all.values().flatMap((one: number): number[] => [one + 1]) in behindFlatMap",
+          "all.add(value) at src/derived-iterators.ts:20 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/derived-iterators.ts",
+        "line": 26,
+        "contains": [
+          "End not proven for the for...of over Iterator.from(all).map((one: number): number => one + 1) in behindFrom",
+          "all.add(value) at src/derived-iterators.ts:27 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/derived-iterators.ts",
+        "line": 27,
+        "contains": [
+          "all is used after it was moved into parameter argument 1 of Iterator.from at src/derived-iterators.ts:26, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/derived-iterators.ts",
+        "line": 41,
+        "contains": ["End not proven for the call [1]"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/derived-iterators.ts",
+        "line": 55,
+        "contains": [
+          "End not proven for the for...of over all in stepsOfIterator",
+          "steps.next() at src/derived-iterators.ts:56 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/derived-iterators.ts",
+        "line": 55,
+        "contains": [
+          "all is used after it was captured by the function at src/derived-iterators.ts:50, which can run after stepsOfIterator returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/digits.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over digits() in untilEleven.",
+          "the generator digits may never end: nothing proves that its loop at src/digits.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/digits.ts",
+        "line": 21,
+        "contains": [
+          "End not proven for the for...of over digits() in breakAtEleven.",
+          "the generator digits may never end: nothing proves that its loop at src/digits.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/digits.ts",
+        "line": 29,
+        "contains": [
+          "End not proven for the spread of digits() in spread.",
+          "the generator digits may never end: nothing proves that its loop at src/digits.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/digits.ts",
+        "line": 33,
+        "contains": [
+          "End not proven for the pattern [, ...others] in rest.",
+          "the generator digits may never end: nothing proves that its loop at src/digits.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/digits.ts",
+        "line": 40,
+        "contains": [
+          "End not proven for the for...of over digits() in untilLimit",
+          "the generator digits may never end: nothing proves that its loop at src/digits.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/digits.ts",
+        "line": 50,
+        "contains": [
+          "End not proven for the for...of over digits() in changesSign.",
+          "the generator digits may never end: nothing proves that its loop at src/digits.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-reader.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over elements(own) in readerAdds",
+          "the generator elements may never end: own.add(item + 1) at src/growing-reader.ts:11 can add an element to own during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-reader.ts",
+        "line": 18,
+        "contains": [
+          "End not proven for the call own.forEach(...) in forEachAdds.",
+          "own.add(item) at src/growing-reader.ts:20 can add an element to own during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-reader.ts",
+        "line": 27,
+        "contains": [
+          "End not proven for the call own.forEach(...) in forEachAddsToArgument",
+          "all.add(item + 1) at src/growing-reader.ts:28 can add an element to own during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-reader.ts",
+        "line": 35,
+        "contains": [
+          "End not proven for the call Array.from(...) in mapperAdds",
+          "own.add(item + 1) at src/growing-reader.ts:36 can add an element to own during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/growing-reader.ts",
+        "line": 46,
+        "contains": ["Not proven that callerCanAdd goes on after this await"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-elsewhere.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over other(all) in readsAnImport",
+          "the generator renamed may never end: all.push(value) at src/read-elsewhere.ts:7 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-elsewhere.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for the for...of over inside[\"other\"](all) in readsThroughTheNamespace",
+          "the generator renamed may never end: all.push(value) at src/read-elsewhere.ts:14 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over values in aboveOne",
+          "code that the program does not show can run between two elements, such as a setter of another program, and it can add an element to values; the emitted code cannot count the elements here"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 25,
+        "contains": [
+          "End not proven for the for...of over every(all) in readsEvery",
+          "the generator every may never end: all.push(value) at src/read-inside.ts:26 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 32,
+        "contains": [
+          "End not proven for the for...of over aboveOne(all) in readsSome",
+          "the generator aboveOne may never end: all.push(value) at src/read-inside.ts:33 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 40,
+        "contains": [
+          "End not proven for the for...of over make(all) in readsUnderAnotherName",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 47,
+        "contains": [
+          "End not proven for the call Array.from(...) in readsInACallback",
+          "the generator renamed may never end: all.push(value) at src/read-inside.ts:47 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/read-inside.ts",
+        "line": 54,
+        "contains": [
+          "Contract not proven for end of the while loop in readsByHand",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for new Set(...) in inSet.",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the call Array.from(...) in inArray.",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for new Uint8Array(...) in inTypedArray",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the spread of numbers() in inArguments.",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for the call Object.groupBy(...) in inGroups",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/readers.ts",
+        "line": 16,
+        "contains": ["Not proven that inAll goes on after this await"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 16,
+        "contains": [
+          "End not proven for the call Promise.all(...) in inAll",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/readers.ts",
+        "line": 20,
+        "contains": ["Not proven that inRace goes on after this await"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 20,
+        "contains": [
+          "End not proven for the call Promise.race(...) in inRace",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/readers.ts",
+        "line": 24,
+        "contains": ["Not proven that inAsynchronousArray goes on after this await"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 24,
+        "contains": [
+          "End not proven for the call Array.fromAsync(...) in inAsynchronousArray",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 27,
+        "contains": [
+          "End not proven for the call numbers().toArray(...) in inIteratorArray",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 28,
+        "contains": [
+          "End not proven for the call numbers().some(...) in inSome",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 29,
+        "contains": [
+          "End not proven for the call numbers().find(...) in inFind",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 30,
+        "contains": [
+          "End not proven for the call numbers().reduce(...) in inReduce",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 33,
+        "contains": [
+          "End not proven for the call numbers().forEach(...) in inForEach",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 39,
+        "contains": [
+          "End not proven for one step of numbers().filter((value: number): boolean => value === 2) in inFilter",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 40,
+        "contains": [
+          "End not proven for one step of numbers().flatMap((): number[] => []) in inFlatMap",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 41,
+        "contains": [
+          "End not proven for one step of numbers().drop(Infinity) in inDrop",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 44,
+        "contains": [
+          "End not proven for the pattern [, ...others] in inRest.",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 48,
+        "contains": [
+          "End not proven for the pattern [first, ...others] in inParameter",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 54,
+        "contains": [
+          "End not proven for the pattern [, ...others] in inAssignedRest",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 59,
+        "contains": [
+          "End not proven for the for...of over numbers() in inLoop.",
+          "the generator numbers may never end: nothing proves that its loop at src/readers.ts:3 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 77,
+        "contains": [
+          "End not proven for the call Array.from(...) in inOwnIterator.",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/readers.ts",
+        "line": 81,
+        "contains": [
+          "End not proven for the call new Set([1]).union(...) in inUnion",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-likes.ts",
+        "line": 4,
+        "contains": ["End not proven for the call Array.from(...) in growsInTheFunction."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-likes.ts",
+        "line": 11,
+        "contains": ["End not proven for the call Array.from(...) in growsBehindTheType."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-likes.ts",
+        "line": 27,
+        "contains": ["End not proven for the call Array.from(...) in hasAnEndlessIterator."]
+      }
+    ]
+  }
+}

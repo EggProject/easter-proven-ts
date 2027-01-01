@@ -245,7 +245,9 @@ const twice = 2
 // scriptOfPaths is a query with many paths, each of which has the conditions of all
 // paths before it.
 func scriptOfPaths(paths int) string {
-	query := Query{Declarations: nil, Hypotheses: nil, Goal: BooleanLiteral(false), Observe: nil}
+	query := Query{
+		Declarations: nil, Hypotheses: nil, Goal: BooleanLiteral(false), Observe: nil,
+	}
 	before := BooleanLiteral(true)
 
 	for path := range paths {
@@ -255,7 +257,7 @@ func scriptOfPaths(paths int) string {
 		query.Hypotheses = append(query.Hypotheses, apply(Boolean, "=>", before, Variable("path"+number, Boolean)))
 	}
 
-	return (&Solver{Path: "", Rlimit: settings.TestResourceLimit, open: nil}).Script(&query)
+	return (&Solver{Path: "", Rlimit: settings.TestResourceLimit, open: nil, answers: nil}).Script(&query)
 }
 
 // TestAScriptGrowsWithItsPaths verifies that a condition of many assertions is written

@@ -1,0 +1,1 @@
+export function run(): number { const list: number[] = [1, 2, 3]; const other: number[] = [1].reduce((all: number[]): number[] => all, list); for (const one of list) { other.push(one); } return other.length; }

@@ -1,0 +1,2 @@
+export function count(fields: Record<string, string>): number { const seen = new Set<string>(); const open: string[] = ["a"]; let number = 0; while (open.length > 0) { const name = open.pop(); if (name === undefined || seen.has(name)) { continue; } seen.add(name); number += 1; fields[`a${number}`] = "a"; for (const other of Object.keys(fields)) { open.push(other); } } return seen.size; }
+export function run(): number { return count({}); }

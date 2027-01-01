@@ -1,0 +1,43 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/chosen-same.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/chosen-second.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over values in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/defined-length.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over list in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/defined-next.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over list in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/defined-replaced.ts",
+        "line": 1,
+        "contains": ["End not proven for Object.defineProperty in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/defined-replaced.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over list in f."]
+      }
+    ]
+  }
+}

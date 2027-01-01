@@ -1,0 +1,1 @@
+class Basket { readonly items: number[] = [1]; public addFrom(other: Basket): number { for (const value of other.items) { this.items.push(value); } return this.items.length; } } export function f(items: number[]): number { let sum = 0; for (const item of items) { sum = item; } return sum - sum + new Basket().addFrom(new Basket()); }

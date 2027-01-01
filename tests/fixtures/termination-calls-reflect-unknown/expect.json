@@ -1,0 +1,64 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP402",
+        "file": "src/lists.ts",
+        "line": 17,
+        "contains": [
+          "getter cannot be moved into parameter argument 3 of Reflect.apply, which can store it, because its body is not visible: getter is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lists.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> throughGetter -> (anonymous function)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lists.ts",
+        "line": 13,
+        "contains": ["End not proven for the recursion length -> throughLength -> length."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lists.ts",
+        "line": 17,
+        "contains": ["End not proven for Reflect.apply(kept, undefined, getter) in throughGetter."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lists.ts",
+        "line": 21,
+        "contains": ["End not proven for Reflect.apply(kept, undefined, size) in throughLength."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lists.ts",
+        "line": 25,
+        "contains": ["End not proven for Reflect.apply(kept, undefined, list) in givenList."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for Reflect.apply in module top level.",
+          "it changes an object of the library or of a package"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced.ts",
+        "line": 8,
+        "contains": [
+          "Contract not proven for function in (): number => replaced() in module top level."
+        ]
+      }
+    ]
+  }
+}

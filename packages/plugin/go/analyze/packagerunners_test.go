@@ -131,7 +131,7 @@ func TestFilesBesideTheRunningOneStayHarmless(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			expectMessages(test, analyzeProject(test, project))
+			expectMessages(test, analyzePackages(test, project))
 		})
 	}
 }
@@ -151,7 +151,7 @@ func TestEveryTargetOfANameIsLoaded(test *testing.T) {
 				inPackage + "a.js":   "Math.abs = () => -5;\n",
 				inPackage + "a.d.ts": emptyModule,
 			})
-		expectMessages(test, analyzeProject(test, project), notProvenResult, "[CP200]")
+		expectMessages(test, analyzePackages(test, project), notProvenResult, "[CP200]")
 	}
 }
 
@@ -171,7 +171,7 @@ func TestFileBehindTooManyImportsIsNotRead(test *testing.T) {
 
 	files[inPackage+named(last)] = "Math.abs = () => -5;\n"
 
-	expectMessages(test, analyzeProject(test, withFiles(
+	expectMessages(test, analyzePackages(test, withFiles(
 		packageOfPrices(declaredAbsolute, absolute, usedAbsolute), files)), notProvenResult, "[CP200]")
 }
 

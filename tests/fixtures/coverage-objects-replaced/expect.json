@@ -5,6 +5,12 @@
       {
         "code": "CP200",
         "file": "src/replaced-built-in.ts",
+        "line": 8,
+        "contains": ["End not proven for Math.max in byItsResult."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-built-in.ts",
         "line": 9,
         "contains": [
           "Contract not proven for value assigned to item.price in byItsResult",
@@ -14,11 +20,29 @@
       {
         "code": "CP200",
         "file": "src/replaced-built-in.ts",
+        "line": 10,
+        "contains": ["End not proven for Math.max in byItsResult."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-built-in.ts",
+        "line": 14,
+        "contains": ["End not proven for Number.isFinite in byItsAnswer."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-built-in.ts",
         "line": 16,
         "contains": [
           "Contract not proven for value assigned to item.price in byItsAnswer",
           "Number.isFinite(price)"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-built-in.ts",
+        "line": 18,
+        "contains": ["End not proven for Number.isFinite in byItsAnswer."]
       }
     ]
   }

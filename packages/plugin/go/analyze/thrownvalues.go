@@ -580,7 +580,7 @@ func (analyzer *Analyzer) canEndWithout(result *shimchecker.Type) bool {
 func (analyzer *Analyzer) isErrorClass(class *shimast.Node) bool {
 	line, isKnown := analyzer.knownLine(class)
 	if !isKnown || slices.ContainsFunc(line, func(own *shimast.Node) bool {
-		return isAmbient(own) || returnsValue(own) || analyzer.isRebased(own)
+		return isAmbient(own) || constructorReturns(own) || analyzer.isRebased(own)
 	}) {
 		return false
 	}

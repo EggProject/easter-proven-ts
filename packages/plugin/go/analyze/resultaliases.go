@@ -44,6 +44,10 @@ type resultAlias struct {
 func (prover *prover) aliasResults(
 	node, declaration *shimast.Node, effects *functionEffects, result, receiver value, arguments []value,
 ) {
+	if effects == nil {
+		return
+	}
+
 	declared := prover.typeOfResult(node, declaration)
 	read := prover.analyzer.onlyLooksInto(node)
 
@@ -53,7 +57,7 @@ func (prover *prover) aliasResults(
 			result: result, declared: declared, argument: receiver, own: nil, node: callee.Expression(),
 			asserted:  disturbed.asserted,
 			sameType:  prover.analyzer.typeOccursIn(node, callee.Expression()),
-			read:      read && !disturbed.linked,
+			read:      disturbed.isOnlyRead(read),
 			elements:  false,
 			keepsThis: prover.analyzer.givesThis(declaration.Type()),
 		})
@@ -66,11 +70,18 @@ func (prover *prover) aliasResults(
 				result: result, declared: declared, argument: argument, own: nil, node: node.Arguments()[index],
 				asserted: disturbed.asserted,
 				sameType: prover.analyzer.typeOccursIn(node, node.Arguments()[index]),
-				read:     read && !disturbed.linked,
+				read:     disturbed.isOnlyRead(read),
 				elements: false, keepsThis: false,
 			})
 		}
 	}
+}
+
+// isOnlyRead reports whether nothing is written through the result to what a function gives
+// back: the calling function only looks into the result, and the call links the object to no
+// other value.
+func (value valueDisturbance) isOnlyRead(looksInto bool) bool {
+	return looksInto && !value.linked
 }
 
 // givesThis reports whether a return type is this, or this with further members that have

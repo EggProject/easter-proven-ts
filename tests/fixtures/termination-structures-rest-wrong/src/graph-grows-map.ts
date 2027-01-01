@@ -1,0 +1,2 @@
+export function reach(graph: Map<string, string[]>, start: string): number { const seen = new Set<string>(); const open: string[] = [start]; while (open.length > 0) { const id = open.pop(); if (id === undefined || seen.has(id)) { continue; } seen.add(id); graph.set(id, [`${id}x`]); open.push(...(graph.get(id) ?? [])); } return seen.size; }
+export function run(): number { return reach(new Map<string, string[]>(), "a"); }

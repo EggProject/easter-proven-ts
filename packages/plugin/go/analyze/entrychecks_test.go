@@ -1,8 +1,11 @@
 package analyze_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/samchon/ttsc/packages/ttsc/driver"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -17,8 +20,12 @@ func checksBefore(test *testing.T, options, source, expression string) bool {
 	modules := []moduleFile{{name: mainModule, text: source}}
 
 	result := analyzeModulesAs(test, commonJavaScriptModules+options, modules, solver)
-	if len(result.Diagnostics) != settings.EmptyLength || len(result.Rewritten) != oneModule {
-		test.Fatalf("want one rewritten module and no message, got %v", result.Diagnostics)
+	// Nothing shows that a decorator ends, which says nothing about the place of a check.
+	others := slices.DeleteFunc(slices.Clone(result.Diagnostics), func(one driver.Diagnostic) bool {
+		return strings.Contains(one.Message, "a decorator is not analysed")
+	})
+	if len(others) != settings.EmptyLength || len(result.Rewritten) != oneModule {
+		test.Fatalf("want one rewritten module and no other message, got %v", others)
 	}
 
 	for _, text := range result.Rewritten {
@@ -34,34 +41,38 @@ func TestADefaultValueThatRunsCodeStandsBehindTheChecks(test *testing.T) {
 	test.Parallel()
 
 	for value, isChecked := range map[string]bool{
-		`"tea"`:                              false,
-		"`tea`":                              false,
-		"-1":                                 false,
-		"true":                               false,
-		"/tea/":                              false,
-		"(null)":                             false,
-		"fixed":                              false,
-		"(fixed as unknown)":                 false,
-		"(): number => make()":               false,
-		"[1, , [fixed]]":                     false,
-		`{ "a": 1, fixed }`:                  false,
-		"[make()]":                           true,
-		"[...several]":                       true,
-		"{ a: make() }":                      true,
-		"{ [make()]: 1 }":                    true,
-		"{ ...held }":                        true,
-		"-make()":                            true,
-		"make()":                             true,
-		"held.price":                         true,
-		"`${make()}`":                        true,
-		"(fixed > 1 ? make() : fixed)":       true,
-		"class Own { static made = make() }": true,
+		`"tea"`:                               false,
+		"`tea`":                               false,
+		"-1":                                  false,
+		"true":                                false,
+		"/tea/":                               false,
+		"(null)":                              false,
+		"fixed":                               false,
+		"(fixed as unknown)":                  false,
+		"(): number => make()":                false,
+		"[1, , [fixed]]":                      false,
+		`{ "a": 1, fixed }`:                   false,
+		`(fixed === 1 ? "tea" : typeof held)`: false,
+		"(shared = fixed)":                    true,
+		"[make()]":                            true,
+		"[...several]":                        true,
+		"{ a: make() }":                       true,
+		"{ [make()]: 1 }":                     true,
+		"{ ...held }":                         true,
+		"-make()":                             true,
+		"make()":                              true,
+		"held.price":                          true,
+		"`${make()}`":                         true,
+		"(fixed > 1 ? make() : fixed)":        true,
+		"class Own { static made = make() }":  true,
 	} {
 		test.Run(value, func(test *testing.T) {
 			test.Parallel()
 
 			source := `
 const fixed = 1;
+let shared = 0;
+export function last(): number { return shared; }
 const several: readonly number[] = [];
 const held: { readonly price: number } = { price: 1 };
 function make(): number { return fixed; }

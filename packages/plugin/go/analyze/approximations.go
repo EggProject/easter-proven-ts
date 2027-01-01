@@ -78,10 +78,8 @@ func (prover *prover) lengthOfText(text smt.Term, label string) smt.Term {
 		return smt.Length(text)
 	}
 
-	for _, known := range prover.lengths {
-		if known.text.Text == text.Text {
-			return known.number
-		}
+	if known := prover.knownLength(text); known.Text != "" {
+		return known
 	}
 
 	length := &textLength{
@@ -96,6 +94,19 @@ func (prover *prover) lengthOfText(text smt.Term, label string) smt.Term {
 	prover.addThreshold(length, nonEmptyLength)
 
 	return length.number
+}
+
+// knownLength is the constant that lengthOfText gave the length of a text, or a term without a text.
+func (prover *prover) knownLength(text smt.Term) smt.Term {
+	for _, known := range prover.lengths {
+		if known.text.Text == text.Text {
+			return known.number
+		}
+	}
+
+	var unknown smt.Term
+
+	return unknown
 }
 
 // textLengthFact is what the length of every text satisfies: an integer from +0

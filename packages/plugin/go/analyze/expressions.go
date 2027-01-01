@@ -3,10 +3,12 @@ package analyze
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
@@ -48,23 +50,27 @@ func skipOuter(node *shimast.Node) *shimast.Node {
 	}
 }
 
-// condition evaluates a branch condition. A condition that is not a boolean
-// (truthiness of a number, a string or an object) is an unanalysed boolean.
+// condition evaluates a branch condition. A number is true unless it is zero or NaN,
+// and a text unless it is empty
+// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-toboolean).
 func (prover *prover) condition(node *shimast.Node) smt.Term {
 	return prover.truthiness(node, prover.value(node))
 }
 
 // truthiness is whether the value of an expression counts as true.
 func (prover *prover) truthiness(node *shimast.Node, result value) smt.Term {
-	switch {
-	case result.isScalar() && result.term.Sort == smt.Boolean:
-		return smt.And(smt.Not(absentTerm(result)), result.term)
-	case result.object != nil || result.array != nil:
+	if (result.object != nil || result.array != nil) && !prover.analyzer.canBePrimitive(node) {
 		// An object or array is truthy; undefined is not.
 		return smt.Not(absentTerm(result))
-	default:
-		return prover.unknownTruthiness(node)
 	}
+
+	if result.isScalar() {
+		if isTrue, isKnown := truthOfScalar(result.term); isKnown {
+			return smt.And(smt.Not(absentTerm(result)), isTrue)
+		}
+	}
+
+	return prover.unknownTruthiness(node)
 }
 
 // unknownTruthiness is an unanalysed boolean. It is the same one each time for a parameter that
@@ -92,6 +98,51 @@ func (prover *prover) unknownTruthiness(node *shimast.Node) smt.Term {
 	}
 
 	return known
+}
+
+// truthOfScalar is whether a present value counts as true in a condition. False means that its
+// sort does not say it.
+func truthOfScalar(value smt.Term) (smt.Term, bool) {
+	switch value.Sort {
+	case smt.Boolean:
+		return value, true
+	case smt.Float:
+		nothing := smt.Number(settings.Zero)
+
+		return smt.Or(
+			smt.Compare(settings.LessThan, value, nothing),
+			smt.Compare(settings.GreaterThan, value, nothing),
+		), true
+	case smt.String:
+		return smt.IsNotEmpty(value), true
+	default:
+		return value, false
+	}
+}
+
+// canBePrimitive reports whether a text or another primitive value fits the type of an
+// expression that says an object, as "" fits { readonly length: number }, and no check of the
+// function at its entry has refused it.
+func (analyzer *Analyzer) canBePrimitive(expression *shimast.Node) bool {
+	checker := analyzer.checker
+
+	if symbol := analyzer.namedVariable(expression); symbol != nil && symbol.ValueDeclaration() != nil &&
+		symbol.ValueDeclaration().Kind == shimast.KindParameter && !analyzer.isGivenAgain(symbol) {
+		return false
+	}
+
+	primitives := []*shimchecker.Type{
+		checker.GetStringType(), checker.GetNumberType(), checker.GetBooleanType(), checker.GetBigIntType(),
+	}
+
+	members := unionMembers(checker.GetTypeAtLocation(expression))
+
+	return slices.ContainsFunc(members, func(member *shimchecker.Type) bool {
+		return member.Flags()&shimchecker.TypeFlagsObject != noFlags &&
+			slices.ContainsFunc(primitives, func(primitive *shimchecker.Type) bool {
+				return checker.IsTypeAssignableTo(primitive, member)
+			})
+	})
 }
 
 // asserted is the value of an expression that an assertion gives another type.
@@ -233,6 +284,8 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 		shimast.KindYieldExpression:          prover.yieldExpression,
 		shimast.KindTemplateExpression:       prover.template,
 		shimast.KindTaggedTemplateExpression: prover.taggedTemplate,
+		shimast.KindVoidExpression:           prover.voidExpression,
+		shimast.KindTypeOfExpression:         prover.typeOfExpression,
 		shimast.KindJsxElement:               prover.jsxElement,
 		shimast.KindJsxSelfClosingElement:    prover.jsxElement,
 		shimast.KindJsxFragment:              prover.jsxElement,
@@ -245,6 +298,22 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 			return unknownValue()
 		},
 	}
+}
+
+// voidExpression evaluates void operand: the operand runs, and the result is undefined
+// (https://tc39.es/ecma262/#sec-void-operator).
+func (prover *prover) voidExpression(node *shimast.Node) value {
+	prover.value(node.Expression())
+
+	return absentValue()
+}
+
+// typeOfExpression evaluates typeof operand: the operand runs, and to ask for its type runs no
+// code (https://tc39.es/ecma262/#sec-typeof-operator).
+func (prover *prover) typeOfExpression(node *shimast.Node) value {
+	prover.value(node.Expression())
+
+	return prover.opaqueOf(node, nodeText(prover.file, node))
 }
 
 // deleteExpression evaluates delete object.name. A literal has no field with the name
@@ -385,7 +454,8 @@ func (prover *prover) readOutside(identifier *shimast.Node, symbol *shimast.Symb
 		return prover.opaqueOf(identifier, identifier.Text()+outsideReason)
 	}
 
-	if constant := prover.analyzer.withoutAlias(symbol); constant != nil && isConstant(constant) {
+	if constant := prover.analyzer.withoutAlias(symbol); constant != nil && isConstant(constant) &&
+		!prover.analyzer.isReplaceable(constant) {
 		return prover.outerConstant(identifier, constant)
 	}
 
@@ -399,7 +469,7 @@ func (prover *prover) globalNumber(identifier *shimast.Node) (value, bool) {
 		return unknownValue(), false
 	}
 
-	globals := map[string]float64{"NaN": math.NaN(), "Infinity": math.Inf(settings.PositiveSign)}
+	globals := map[string]float64{"NaN": math.NaN(), infinityName: math.Inf(settings.PositiveSign)}
 
 	number, found := globals[identifier.Text()]
 	if !found {
@@ -409,17 +479,46 @@ func (prover *prover) globalNumber(identifier *shimast.Node) (value, bool) {
 	return scalarValue(smt.Number(number)), true
 }
 
-// outerConstant is a constant declared outside the function: an unanalysed
-// value, the same one at every read.
+// outerConstant is a constant declared outside the function: the number or the text that the
+// program writes for it, or an unanalysed value, the same one at every read.
 func (prover *prover) outerConstant(identifier *shimast.Node, symbol *shimast.Symbol) value {
 	if cached, found := prover.outerConstants[symbol]; found {
 		return cached
 	}
 
-	cached := prover.trustedValue(identifier, symbol)
+	cached, isWritten := prover.analyzer.writtenConstant(identifier)
+	if !isWritten || prover.analyzer.readsEarly(identifier, symbol.ValueDeclaration()) {
+		cached = prover.trustedValue(identifier, symbol)
+	}
+
 	prover.outerConstants[symbol] = cached
 
 	return cached
+}
+
+// writtenConstant is the value of a constant for which the program writes a finite number, a
+// calculation of such numbers, or a text. The type has to agree: an assertion can hide the value.
+func (analyzer *Analyzer) writtenConstant(identifier *shimast.Node) (value, bool) {
+	sort, found := analyzer.sortOfType(identifier)
+	if !found {
+		return unknownValue(), false
+	}
+
+	if number, isFinite := analyzer.finiteNumber(identifier); isFinite {
+		return scalarValue(smt.Number(number)), sort == smt.Float
+	}
+
+	symbol := analyzer.valueSymbol(identifier)
+	if !analyzer.holdsWritten(symbol) {
+		return unknownValue(), false
+	}
+
+	written := skipOuter(symbol.ValueDeclaration().Initializer())
+	if written.Kind != shimast.KindStringLiteral && written.Kind != shimast.KindNoSubstitutionTemplateLiteral {
+		return unknownValue(), false
+	}
+
+	return scalarValue(smt.StringLiteral(written.Text())), sort == smt.String
 }
 
 func isConstant(symbol *shimast.Symbol) bool {
@@ -451,17 +550,52 @@ func (prover *prover) propertyAccess(node *shimast.Node) value {
 	name := access.Name().Text()
 
 	switch {
-	case name == lengthProperty && object.isScalar() && object.term.Sort == smt.String:
-		length := prover.lengthOfText(object.term, nodeText(prover.file, node))
-
-		return scalarValue(prover.whenPresent(node, absentTerm(object), length))
-	case name == lengthProperty && object.array != nil:
-		return scalarValue(prover.snapshotOf(object.array).length)
+	case name == lengthProperty && (object.object == nil || prover.analyzer.hasListClass(access.Expression)):
+		return prover.lengthOf(node, access.Expression, object)
 	case object.object != nil:
 		return prover.readField(object.object, name, node)
 	default:
 		return prover.opaqueOf(node, nodeText(prover.file, node))
 	}
+}
+
+// lengthOf is the value of the length of an expression, which a node reads, as in values.length and in
+// const { length } = values: known for a text and for an array of the prover, a length for every other
+// list, and nothing for anything else.
+func (prover *prover) lengthOf(node, expression *shimast.Node, object value) value {
+	switch {
+	case object.isScalar() && object.term.Sort == smt.String:
+		length := prover.lengthOfText(object.term, nodeText(prover.file, node))
+
+		return scalarValue(prover.whenPresent(node, absentTerm(object), length))
+	case object.array != nil:
+		return scalarValue(prover.snapshotOf(object.array).length)
+	case prover.analyzer.isCertainList(expression) || prover.analyzer.isCertainPageLength(node):
+		// The elements are not known. The type of the length can be a union such as 0 | 2,
+		// which has no sort of its own.
+		length := prover.opaqueValue(smt.Float, nodeText(prover.file, node))
+		prover.assume([]smt.Term{textLengthFact(length.term)}, nodeText(prover.file, node)+": a length")
+
+		return length
+	default:
+		return prover.opaqueOf(node, nodeText(prover.file, node))
+	}
+}
+
+// hasLengthOfList reports whether every value of an expression is a list or a text, so
+// that its length is an integer from 0 to 2 ** 53 - 1, whatever the type says further
+// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-lengthofarraylike).
+func (analyzer *Analyzer) hasLengthOfList(expression *shimast.Node) bool {
+	current := analyzer.checker.GetTypeAtLocation(expression)
+	if current == nil {
+		return false
+	}
+
+	return !slices.ContainsFunc(unionMembers(current), func(member *shimchecker.Type) bool {
+		kind := analyzer.collectionOf(member)
+
+		return kind != listCollection && kind != fixedCollection
+	})
 }
 
 // literalIndex returns the array index a value is when it is a number
@@ -489,12 +623,15 @@ func (prover *prover) elementAccess(node *shimast.Node) value {
 
 	index := skipOuter(access.ArgumentExpression)
 
-	if access.QuestionDotToken == nil && object.object != nil && index.Kind == shimast.KindStringLiteral {
+	if access.QuestionDotToken == nil && object.object != nil && (index.Kind == shimast.KindStringLiteral ||
+		index.Kind == shimast.KindNoSubstitutionTemplateLiteral) {
 		return prover.readField(object.object, nameText(index), node)
 	}
 
 	indexValue := prover.value(access.ArgumentExpression)
 	if access.QuestionDotToken != nil || object.array == nil {
+		prover.noteLetter(node, object, indexValue)
+
 		return prover.opaqueOf(node, nodeText(prover.file, node)+" (index not proven in bounds)")
 	}
 

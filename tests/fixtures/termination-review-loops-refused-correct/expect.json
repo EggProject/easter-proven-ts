@@ -1,0 +1,24 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": [
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/waiting.ts",
+        "line": 5,
+        "contains": ["Not proven that fLimitByRoundCorrect goes on after this await"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/waiting.ts",
+        "line": 13,
+        "contains": ["Not proven that fLimitFallsCorrect goes on after this await"]
+      }
+    ]
+  },
+  "build": {
+    "exit": 0
+  }
+}

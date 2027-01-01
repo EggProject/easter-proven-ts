@@ -1,0 +1,543 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/alias-written.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/assigned.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-self.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/helper-writes.ts",
+        "line": 3,
+        "contains": [
+          "sides and tree are passed to put together, and parameter into of put can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/helper-writes.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/let.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/method-writes.ts",
+        "line": 2,
+        "contains": [
+          "sides and tree are passed to sides.set together, and parameter this of sides.set can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-writes.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/props-self.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/props-written.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/prototype.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rest-copy-push.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rest-copy-push.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rest-list-push.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rest-list-push.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rest-values-push.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over tree.children in walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rest-values-push.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/values-self.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/values-spread-literal-self.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/values-spread-self.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/written-by-key.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/written.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-closed-first.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-closed.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-hoisted.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/constant-hoisted.ts",
+        "line": 3,
+        "contains": ["tree is stored in child.children: tree is declared outside this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-holds-list-after.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-holds-list.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-holds-shorthand.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-holds.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-outside-loop.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-self.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/grown-child-outside.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/grown-closed-outside.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/grown-closes.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/grown-closes.ts",
+        "line": 4,
+        "contains": [
+          "tree and tree are passed to grow together, and parameter tree of grow can change them."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/grown-closes.ts",
+        "line": 4,
+        "contains": [
+          "tree is used after it was moved into parameter child of grow at src/grown-closes.ts:4, which stores it at src/grown-closes.ts:3."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/grown-exported.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/grown-field.ts",
+        "line": 5,
+        "contains": [
+          "tree is used after it was moved into parameter tree of keeper.add at src/grown-field.ts:5, which stores it at src/grown-field.ts:3."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/grown-outer.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/grown-outer.ts",
+        "line": 4,
+        "contains": [
+          "own is used after it was moved into parameter child of grow at src/grown-outer.ts:4, which stores it at src/grown-outer.ts:3."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/grown-field.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/grown-module.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-assigned.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over other.items in Basket.addFrom."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/class-assigned.ts",
+        "line": 1,
+        "contains": [
+          "one and two are passed to one.addFrom together, and parameter this of one.addFrom can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-derived.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over other.items in Basket.addFrom."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/class-inner-same.ts",
+        "line": 1,
+        "contains": [
+          "this and this are passed to this.addFrom together, and parameter this of this.addFrom can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-inner-same.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over other.items in Basket.addFrom."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-key.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over other.items in Basket.addFrom."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/class-key.ts",
+        "line": 1,
+        "contains": [
+          "two is used after it was moved into parameter value of put at src/class-key.ts:1, which stores it at src/class-key.ts:1."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-private.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over other.items in Basket.addFrom."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/class-private.ts",
+        "line": 1,
+        "contains": [
+          "own and own are passed to own.addFrom together, and parameter this of own.addFrom can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-same-constant.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over other.items in Basket.addFrom."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/class-same-constant.ts",
+        "line": 1,
+        "contains": [
+          "one and two are passed to one.addFrom together, and parameter this of one.addFrom can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-structural.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over from.items in addFrom."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/class-structural.ts",
+        "line": 1,
+        "contains": [
+          "one and { items: one.items } are passed to addFrom together, and parameter to of addFrom can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-written.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over other.items in Basket.addFrom."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/class-written.ts",
+        "line": 1,
+        "contains": [
+          "two is used after it was moved into parameter other of one.share at src/class-written.ts:1, which stores it at src/class-written.ts:1."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-shorthand.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over other.items in Basket.addFrom."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/class-shorthand.ts",
+        "line": 1,
+        "contains": [
+          "one and two are passed to one.addFrom together, and parameter this of one.addFrom can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-parameter-derived.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over other.items in Basket.addFrom."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/class-parameter-derived.ts",
+        "line": 1,
+        "contains": [
+          "shared is used after it was moved into parameter items of Big at src/class-parameter-derived.ts:1, which stores it at src/class-parameter-derived.ts:1."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-accessor-derived.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over other.items in Basket.addFrom."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/class-accessor-derived.ts",
+        "line": 1,
+        "contains": [
+          "{ value: shared } is stored in this: shared is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-parameter-property.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over other.items in Basket.addFrom."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/class-parameter-property.ts",
+        "line": 1,
+        "contains": [
+          "shared is used after it was moved into parameter items of Basket at src/class-parameter-property.ts:1, which stores it at src/class-parameter-property.ts:1."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-pattern-target.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over other.items in Basket.addFrom."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/class-pattern-target.ts",
+        "line": 1,
+        "contains": [
+          "one and two are passed to one.addFrom together, and parameter this of one.addFrom can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-for.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-given.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion run -> f -> run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-grows-kept.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over all in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-map.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-object.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over kept.values() in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-object.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-taken.ts",
+        "line": 1,
+        "contains": ["End not proven for the recursion f -> f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-adds.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-generator-push.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over items in f."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/first-generator-push.ts",
+        "line": 1,
+        "contains": [
+          "items is used after it was captured by the function at src/first-generator-push.ts:1, which can run after f returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-other.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-second.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-unknown.ts",
+        "line": 1,
+        "contains": ["End not proven for the for...of over items in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-values.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      }
+    ]
+  }
+}

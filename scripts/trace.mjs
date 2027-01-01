@@ -154,10 +154,10 @@ const notStated = ({ files: stated, name, patterns }, used, known) => {
       : stated.has(file);
     return !isCounted && exceptions.every((exception) => !exception.file.test(file));
   };
-  return [
-    ...[...used.files.union(absent)].filter((file) => isUnnoticed(file)),
-    ...foldersNotStated(used, known, isUnnoticed).filter((folder) => !isOnTheWay(folder)),
-  ];
+  const folders = foldersNotStated(used, known, isUnnoticed).filter(
+    (folder) => !isOnTheWay(folder) && exceptions.every(({ file }) => !file.test(folder)),
+  );
+  return [...[...used.files.union(absent)].filter((file) => isUnnoticed(file)), ...folders];
 };
 
 /**

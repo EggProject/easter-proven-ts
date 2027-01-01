@@ -20,7 +20,7 @@ import (
 func namesOfWays() []string {
 	return []string{
 		constructorMember, functionTypeName, evalFunction, "__proto__", valueOfMethod,
-		"__defineGetter__", "__defineSetter__",
+		getterOfLegacy, setterOfLegacy,
 	}
 }
 
@@ -167,7 +167,7 @@ func readsHarmlessMember(use *shimast.Node) bool {
 // texts, numbers, streams and events (https://nodejs.org/api/process.html).
 func harmlessMembersOfProcess() []string {
 	return []string{
-		"abort", "arch", "argv", "browser", "cpuUsage", "cwd", "emit", "emitWarning", "env", "execArgv", "execPath",
+		abortMethod, "arch", "argv", "browser", "cpuUsage", "cwd", "emit", "emitWarning", "env", "execArgv", "execPath",
 		"exit", "exitCode", "hrtime", "listeners", "memoryUsage", "nextTick", "off", "on", "once", "pid", "platform",
 		"release", "removeListener", "stderr", "stdin", "stdout", "title", "type", "uptime", "version", "versions",
 	}

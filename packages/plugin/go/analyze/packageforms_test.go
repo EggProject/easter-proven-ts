@@ -39,12 +39,12 @@ func TestCommentsMakeNoParameters(test *testing.T) {
 
 	const types = "export declare function rawOf(raw: number, limit: PositiveOrZeroNumber): number;\n"
 
-	expectMessages(test, analyzeProject(test, packageOfPrices(types,
+	expectMessages(test, analyzePackages(test, packageOfPrices(types,
 		"/** @this {void} */\nexport function rawOf(raw, limit) { return raw; }\n",
 		"import { rawOf } from \"pricing\";\nexport function raw(): PositiveOrZeroNumber { return rawOf(-1, 1); }\n",
 	)), "[CP200]")
 
-	expectMessages(test, analyzeProject(test, packageOfPrices(
+	expectMessages(test, analyzePackages(test, packageOfPrices(
 		"export declare function rawOf(raw: number, name: string): number;\n",
 		"/** @this {void} */\nexport function rawOf(raw, name) { return raw; }\n",
 		"import { rawOf } from \"pricing\";\nexport function raw(): number { return rawOf(-1, \"\"); }\n")))
@@ -64,7 +64,7 @@ func TestVariablesInTheirOwnValueEnd(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			analyzeProject(test, withFiles(
+			analyzePackages(test, withFiles(
 				commonPackage(clamp+exportOfName+"require(\"./shim\");\n", ""),
 				map[string]string{"node_modules/pricing/shim.js": shim}))
 		})

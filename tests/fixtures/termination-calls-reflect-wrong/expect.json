@@ -1,0 +1,138 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/reflect.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the recursion new Endless -> new Endless.",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect.ts",
+        "line": 19,
+        "contains": [
+          "End not proven for Reflect.apply(run, undefined, [1]) in outside.",
+          "the function that it calls is not known"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect.ts",
+        "line": 22,
+        "contains": [
+          "End not proven for Reflect.apply(flag ? (): number => 1 : run, undefined, []) in choice.",
+          "the function that it calls is not known"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect.ts",
+        "line": 25,
+        "contains": [
+          "End not proven for Reflect.construct(Item, [1], Other) in newTarget.",
+          "Reflect.construct is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect.ts",
+        "line": 31,
+        "contains": [
+          "End not proven for the recursion rising -> rising.",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect.ts",
+        "line": 34,
+        "contains": [
+          "End not proven for the recursion element -> element.",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect.ts",
+        "line": 37,
+        "contains": [
+          "End not proven for the recursion callback -> (anonymous function) -> callback.",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect.ts",
+        "line": 40,
+        "contains": [
+          "End not proven for the recursion receiver -> (anonymous function) -> receiver.",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect.ts",
+        "line": 49,
+        "contains": [
+          "End not proven for the recursion bound -> bound.",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect.ts",
+        "line": 52,
+        "contains": [
+          "End not proven for Reflect.apply(Reflect.apply, undefined, [nested, undefined, []]) in nested.",
+          "Reflect.apply is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect.ts",
+        "line": 52,
+        "contains": [
+          "End not proven for the recursion nested -> nested.",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/reflect.ts",
+        "line": 57,
+        "contains": [
+          "Contract violated: end of the for loop in (anonymous function) can break that every run of the loop ends."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect.ts",
+        "line": 71,
+        "contains": [
+          "End not proven for the spread of own in spread.",
+          "the generator (anonymous function) may never end: nothing proves that its loop at src/reflect.ts:66 ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect.ts",
+        "line": 76,
+        "contains": [
+          "End not proven for the recursion apply -> shadow -> apply.",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect.ts",
+        "line": 52,
+        "contains": ["Contract not proven for argument target of Reflect.apply in nested."]
+      }
+    ]
+  }
+}

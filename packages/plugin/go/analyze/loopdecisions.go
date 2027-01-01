@@ -310,7 +310,7 @@ func (prover *prover) withHypotheses(clause smt.Clause, positions []int) smt.Cla
 		terms = append(terms, premise.Arguments...)
 	}
 
-	known := prover.connectedTo(terms, prover.withoutDefinitions(positions), nil)
+	known := prover.connectedTo(terms, prover.withoutPlaces(prover.withoutDefinitions(positions)), nil)
 	clause.Constraints = append(prover.hypothesesAt(known, nil), clause.Constraints...)
 
 	return clause

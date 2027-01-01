@@ -13,13 +13,14 @@ const firstOption = "(set-option :produce-models true)"
 func TestAQuestionHasOnlyWhatItDependsOn(test *testing.T) {
 	test.Parallel()
 
-	// amount is variable0 and rebate variable1. The goal is about a value of its own.
+	// amount is variable0 and rebate variable1. The ranges of the numbers alone do
+	// not prove the goals, so z3 is asked.
 	queries := queriesOf(test, `
 export function halved(amount: PositiveOrZeroNumber, rebate: PositiveOrZeroNumber): PositiveOrZeroNumber {
-  return rebate > 1 ? amount / 2 : amount / 3;
+  return rebate > 1 ? amount - amount * 0.3 : amount - amount * 0.2;
 }
 export function doubled(amount: PositiveOrZeroNumber, rebate: PositiveOrZeroNumber): PositiveOrZeroNumber {
-  return amount / 2;
+  return amount - amount * 0.3;
 }
 `)
 

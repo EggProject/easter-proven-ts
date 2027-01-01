@@ -20,6 +20,15 @@
       {
         "code": "CP200",
         "file": "src/main.ts",
+        "line": 15,
+        "contains": [
+          "Contract not proven for end of the for loop in sumTo",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
         "line": 18,
         "contains": [
           "no loop invariant proves it",

@@ -1,0 +1,44 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/correct-a-table-of-the-program.ts",
+        "line": 3,
+        "contains": [
+          "Contract violated: return value of control can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wrong-the-functions-of-math.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for table[key] in put.",
+          "it changes an object of the library or of a package"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wrong-the-functions-of-math.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of most."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wrong-the-functions-of-math.ts",
+        "line": 10,
+        "contains": ["Contract not proven for argument table of put in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wrong-the-functions-of-math.ts",
+        "line": 10,
+        "contains": [
+          "Contract not proven for asserted value Math as unknown as Record<string, (...values: number[]) => number> in module top level."
+        ]
+      }
+    ]
+  }
+}

@@ -18,7 +18,7 @@ type wrapper struct {
 func wrappers() []wrapper {
 	return []wrapper{
 		{primitive: settings.StringName, global: stringTypeName},
-		{primitive: settings.NumberName, global: "Number"},
+		{primitive: settings.NumberName, global: numberObject},
 		{primitive: primitiveBoolean, global: booleanTypeName},
 		{primitive: bigIntegerName, global: bigIntegerTypeName},
 		{primitive: symbolName, global: symbolTypeName},

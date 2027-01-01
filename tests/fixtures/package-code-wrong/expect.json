@@ -40,6 +40,30 @@
         "file": "../node_modules/price-tools/index.js",
         "line": 16,
         "contains": ["return value of countOf of the package price-tools can break number."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 6,
+        "contains": ["End not proven for parsePrice(text) in price."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 10,
+        "contains": ["End not proven for negativeOf(amount) in negative."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 14,
+        "contains": ["End not proven for nameOf(code) in name."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 18,
+        "contains": ["End not proven for countOf(text) in count."]
       }
     ]
   }

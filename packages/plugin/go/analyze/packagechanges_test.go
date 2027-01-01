@@ -31,7 +31,7 @@ func TestFunctionThatNeverReturnsProvesNothing(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			messages, _ := runProject(test, packageOfPrices(declaredNumber, script,
+			messages := analyzePackages(test, packageOfPrices(declaredNumber, script,
 				"import { priceOf } from \"pricing\";\n"+
 					"export function price(isOld: boolean): PositiveOrZeroNumber {\n"+
 					"  if (isOld) { return priceOf(1) > 0 ? 1 : 0; }\n  return -1;\n}\n"))
@@ -50,7 +50,7 @@ func TestLoopThatOnlyItsBodyEndsReturnsNothingElse(test *testing.T) {
 		end   = " } while (true); }\n"
 	)
 
-	expectMessages(test, analyzeProject(test, packageOfPrices(declaredNumber, start+"return 0;"+end, usedClamp)))
+	expectMessages(test, analyzePackages(test, packageOfPrices(declaredNumber, start+"return 0;"+end, usedClamp)))
 
 	for name, inner := range map[string]string{
 		"a loop in it":      "for (const one of [amount]) { if (one) break; } return 1;",
@@ -62,7 +62,7 @@ func TestLoopThatOnlyItsBodyEndsReturnsNothingElse(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			expectMessages(test, analyzeProject(test, packageOfPrices(declaredNumber, start+inner+end, usedClamp)))
+			expectMessages(test, analyzePackages(test, packageOfPrices(declaredNumber, start+inner+end, usedClamp)))
 		})
 	}
 
@@ -77,7 +77,7 @@ func TestLoopThatOnlyItsBodyEndsReturnsNothingElse(test *testing.T) {
 			test.Parallel()
 
 			project := packageOfPrices(declaredNumber, script, usedClamp)
-			if messages := analyzeProject(test, project); len(messages) == settings.EmptyLength {
+			if messages := analyzePackages(test, project); len(messages) == settings.EmptyLength {
 				test.Error("the result counts as proven")
 			}
 		})
@@ -91,10 +91,10 @@ func TestCommonModulesGiveNoMoreThanTheirTypes(test *testing.T) {
 	test.Parallel()
 
 	module := packageOfPrices(declaredNumber, rightClamp, usedClamp)
-	expectMessages(test, analyzeProject(test, module))
+	expectMessages(test, analyzePackages(test, module))
 
 	common := withFiles(commonPackage(clamp+exportOfName, ""), map[string]string{typesOfModule: declaredNumber})
-	expectMessages(test, analyzeProject(test, common), "[CP200]")
+	expectMessages(test, analyzePackages(test, common), "[CP200]")
 }
 
 // TestFunctionsThatAreTheExportsCanBeChanged holds that the name of the function that is
@@ -120,7 +120,7 @@ func TestFunctionsThatAreTheExportsCanBeChanged(test *testing.T) {
 		})
 	}
 
-	expectMessages(test, analyzeProject(test, commonPackage(
+	expectMessages(test, analyzePackages(test, commonPackage(
 		wholeFunction+"api.default = api;\nif (typeof api === \"function\") { api(); }\n", "")))
 }
 
@@ -158,7 +158,7 @@ func TestWaysThroughTheProcessAreNotProven(test *testing.T) {
 		})
 	}
 
-	expectMessages(test, analyzeProject(test, commonPackage(clamp+exportOfName+
+	expectMessages(test, analyzePackages(test, commonPackage(clamp+exportOfName+
 		"if (process.env.DEBUG && typeof process === \"object\") { process.stdout.write(process.version); }\n", "")))
 }
 
@@ -202,7 +202,7 @@ func TestDroppedMessageIsReportedForTheCertainFunction(test *testing.T) {
 
 	project := commonPackage("if (process.env.DEBUG) exports.priceOf = require(\"./price\").priceOf;\n"+
 		"else exports.priceOf = require(\"./other\").priceOf;\n", wrong+exportOfName)
-	expectMessages(test, analyzeProject(test, withFiles(project, map[string]string{
+	expectMessages(test, analyzePackages(test, withFiles(project, map[string]string{
 		otherFile:                clamp + exportOfName,
 		inPackage + "price.d.ts": importOfLibrary + "export { priceOf } from \"./index\";\n",
 		mainFile: importOfLibrary + usedClamp + "import { priceOf as certain } from \"pricing/price\";\n" +
@@ -254,7 +254,7 @@ func TestUnreadablePackageLeavesTheOthers(test *testing.T) {
 	}
 
 	project := packageOfPrices(declaredClamp, wrongClamp, usedClamp+usedTextOfNames)
-	expectMessages(test, analyzeProject(test, withFiles(project, map[string]string{
+	expectMessages(test, analyzePackages(test, withFiles(project, map[string]string{
 		"node_modules/names/package.json": strings.ReplaceAll(esModule, "pricing", "names"),
 		"node_modules/names/index.d.ts":   declaredText,
 		"node_modules/names/index.js":     encoded.String(),
@@ -319,7 +319,7 @@ func TestWrongFileIsReportedWhenNoOtherOneCanRun(test *testing.T) {
 			test.Parallel()
 
 			project := withFiles(packageOfPrices(declaredClamp, wrongClamp, usedClamp), one.files)
-			expectMessages(test, analyzeProject(test, project), one.want...)
+			expectMessages(test, analyzePackages(test, project), one.want...)
 		})
 	}
 }
@@ -355,7 +355,7 @@ func TestLongFormulasOfPackagesEnd(test *testing.T) {
 			test.Parallel()
 
 			project := packageOfPrices(declaredClamp, one.script, usedClamp)
-			expectMessages(test, analyzeProject(test, project), one.want...)
+			expectMessages(test, analyzePackages(test, project), one.want...)
 		})
 	}
 }

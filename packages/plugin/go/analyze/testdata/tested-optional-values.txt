@@ -1,0 +1,139 @@
+=== a parameter that a switch finds to be there
+export function f(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { switch (price) { case undefined: return 1; default: return price; } }
+
+=== a parameter that typeof finds to be there
+export function f(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { if (typeof price === "number") { return price; } return 1; }
+
+=== a parameter that a switch over typeof finds to be there
+export function f(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { switch (typeof price) { case "number": return price; default: return 1; } }
+
+=== a parameter that is loosely not null
+export function f(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { if (price == null) { return 1; } return price; }
+
+=== the parameter where it is undefined
+want: Contract violated: return value of f
+export function f(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return price === undefined ? price! : 1; }
+
+=== a type predicate that lies
+want: Contract not proven for value is PositiveOrZeroNumber in isThere
+function isThere(value: unknown): value is PositiveOrZeroNumber { return true; }
+export function f(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return isThere(price) ? price : 1; }
+
+=== a variable that a function takes back after the test
+want: Contract not proven for return value of f
+export function f(price?: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  let held = price;
+  const drop = (): void => { held = undefined; };
+  if (held === undefined) { return 1; }
+  drop();
+  return held;
+}
+
+=== a comparison with an element that the list does not have
+want: Contract violated: return value of f
+export function f(prices: number[], price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return price === prices[0] ? price! : 1; }
+
+=== a comparison with a key that the object does not have
+want: Contract not proven for return value of f
+export function f(prices: Record<string, number>, price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return price === prices["a"] ? price! : 1; }
+
+=== a comparison with a value that is there
+export function f(second: PositiveOrZeroNumber, price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return price === second ? price : 1; }
+
+=== a call of an element of a list of functions
+export function f(steps: readonly ((value: PositiveOrZeroNumber) => void)[], index: number): void { steps[index]!(1); }
+
+=== a call of an element with a wrong argument
+want: Contract violated: argument
+export function f(steps: readonly ((value: PositiveOrZeroNumber) => void)[], index: number): void { steps[index]!(-1); }
+
+=== a comparison with a field that the type declares
+export function f(item: Good, price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return price === item.price ? price : 1; }
+
+=== a comparison with a field that an assertion declares
+want: Contract not proven for return value of f
+export function f(raw: string, price?: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  const item = JSON.parse(raw) as Good;
+  return price === item.price ? price! : 1;
+}
+
+=== a comparison with a field of a class that never gets a value
+want: Contract not proven for return value of Shop.test
+class Shop { own!: PositiveOrZeroNumber; test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return price === this.own ? price! : 1; } }
+export function f(): number { return new Shop().test(); }
+
+=== a comparison with a private field that has its value before any code runs
+class Shop { readonly #own: PositiveOrZeroNumber = 1; test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.#own === price ? price : 1; } }
+export function f(): number { return new Shop().test(); }
+
+=== a comparison with a field in a method that runs before the constructor sets it
+want: Contract not proven for return value of Shop.test
+class Shop { private readonly own: PositiveOrZeroNumber; readonly first: PositiveOrZeroNumber; constructor(price?: PositiveOrZeroNumber) { this.first = this.test(price); this.own = 1; } private test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.own === price ? price : 1; } }
+export function f(): number { return new Shop().first; }
+
+=== a comparison with a field in a method that runs for the value of a field in front of it
+want: Contract not proven for return value of Shop.test
+class Shop { readonly first: PositiveOrZeroNumber = this.test(); private readonly own: PositiveOrZeroNumber = 1; private test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.own === price ? price : 1; } }
+export function f(): number { return new Shop().first; }
+
+=== a comparison with a field that the constructor sets
+class Shop { private readonly own: PositiveOrZeroNumber; constructor(own: PositiveOrZeroNumber) { if (own > 9) { throw new RangeError("own"); } this.own = own; } test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.own === price ? price : 1; } }
+export function f(): number { return new Shop(1).test(); }
+
+=== a comparison with a parameter that is a field
+export class Shop { constructor(readonly own: PositiveOrZeroNumber) {} test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.own === price ? price : 1; } }
+
+=== a comparison with a field that is set before the constructor calls the method
+class Shop { private readonly own: PositiveOrZeroNumber; readonly first: PositiveOrZeroNumber; constructor(price?: PositiveOrZeroNumber) { this.own = 1; this.first = this.test(price); } private test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.own === price ? price : 1; } }
+export function f(): number { return new Shop().first; }
+
+=== a comparison with a field behind a stored function
+export class Shop { readonly use = (): number => this.test(1); constructor(private readonly own: PositiveOrZeroNumber) {} test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.own === price ? price : 1; } }
+
+=== a comparison with a field of an error and of a class of the project below it
+export class Failure extends Error { constructor(message: string, readonly own: PositiveOrZeroNumber) { super(message); } test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.own === price ? price : 1; } }
+export class Further extends Failure { constructor(readonly more: PositiveOrZeroNumber) { super("more", 1); } check(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.more === price ? price : 1; } }
+
+=== a comparison with a field of an object literal
+interface Shop { own: PositiveOrZeroNumber; test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber }
+export const shop: Shop = { own: 1, test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.own === price ? price : 1; } };
+
+=== a comparison with a static field that a static field in front of it reaches
+want: Contract not proven for return value of Shop.test
+class Shop { static readonly first: PositiveOrZeroNumber = Shop.test(); static readonly own: PositiveOrZeroNumber = 1; static test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.own === price ? price : 1; } }
+export function f(): number { return Shop.first; }
+
+=== a comparison with a field that the constructor of the base class reaches
+want: Contract not proven for return value of Shop.test
+class Base { constructor() { this.test(); } test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return 1; } }
+export class Shop extends Base { constructor(private readonly own: PositiveOrZeroNumber) { super(); } override test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.own === price ? price : 1; } }
+
+=== a comparison with a field that a class below declares again
+want: Contract not proven for return value of Shop.test
+class Shop { constructor(readonly own: PositiveOrZeroNumber) {} test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.own === price ? price : 1; } }
+export class Further extends Shop { override readonly own: PositiveOrZeroNumber; constructor() { super(1); this.test(); this.own = 1; } }
+
+=== a comparison with a field in an arrow function that runs before the constructor sets it
+want: Contract not proven for
+export class Shop { private readonly own: PositiveOrZeroNumber; readonly first: PositiveOrZeroNumber; constructor(price?: PositiveOrZeroNumber) { const test = (): PositiveOrZeroNumber => this.own === price ? price : 1; this.first = test(); this.own = 1; } }
+
+=== a comparison with a field behind a stored function that runs before the constructor sets it
+want: Contract not proven for
+export class Shop { private readonly own: PositiveOrZeroNumber; readonly first: PositiveOrZeroNumber; readonly use = (price?: PositiveOrZeroNumber): PositiveOrZeroNumber => this.own === price ? price : 1; constructor() { const use = this.use; this.first = use(); this.own = 1; } }
+
+=== a comparison with a field where the constructor gives the object away first
+want: Contract not proven for return value of Shop.test
+function run(shop: { test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber }): number { return shop.test(); }
+export class Shop { private readonly own: PositiveOrZeroNumber; constructor() { run(this); this.own = 1; } test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.own === price ? price : 1; } }
+
+=== a comparison with a field that only an interface beside the class declares
+want: Contract not proven for return value of Shop.test
+export class Shop { test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.own === price ? price : 1; } }
+export interface Shop { own: PositiveOrZeroNumber }
+
+=== a comparison with a field that two branches set
+export class Shop { private readonly own: PositiveOrZeroNumber; constructor(isLarge: boolean) { if (isLarge) { this.own = 9; } else { this.own = 1; } } test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.own === price ? price : 1; } }
+
+=== a comparison with a field that is only declared
+want: Contract not proven for return value of Shop.test
+export class Shop { declare readonly own: PositiveOrZeroNumber; test(price?: PositiveOrZeroNumber): PositiveOrZeroNumber { return this.own === price ? price : 1; } }

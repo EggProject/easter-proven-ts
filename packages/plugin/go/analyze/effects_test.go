@@ -17,8 +17,15 @@ const (
 	storedInvisibly    = "which can store it, because its body is not visible"
 	priceNotKeptByCall = "[CP200] Contract not proven for parameter item.price of use when it returns"
 	currentCanChange   = "[CP403] current is passed to rely, which runs code that can change current"
+	priceSetTooLow     = "[CP100] Contract violated: value assigned to item[\"price\"] in use"
 	priceIsBroken      = "[CP100] Contract violated: value assigned to product.price in use"
 	useCanBreak        = "[CP100] Contract violated: return value of use"
+	// evenAndOdd count a number that can be Infinity.
+	evenAndOdd = "for the recursion even -> odd -> even"
+	// lowAgain is a class Low whose base is code that the plugin does not know: as far as
+	// it knows, that code can make another Low.
+	lowAgain             = "for the recursion new Low -> new Low."
+	replacesNumberFormat = "for (Intl as unknown as { NumberFormat: unknown }).NumberFormat in module top level."
 )
 
 // effectCase is a program and the diagnostics it has to get, in order.
@@ -26,6 +33,8 @@ type effectCase struct {
 	name   string
 	source string
 	want   []string
+	// ends are the parts of the program whose end is not proven.
+	ends []string
 }
 
 // expectCases analyses every program on its own.
@@ -35,7 +44,8 @@ func expectCases(test *testing.T, cases []effectCase) {
 	for _, current := range cases {
 		test.Run(current.name, func(test *testing.T) {
 			test.Parallel()
-			expectMessages(test, analyzeSource(test, ownershipTypes+current.source), current.want...)
+			expectValuesAndEnds(
+				test, analyzeSource(test, ownershipTypes+current.source), current.want, current.ends)
 		})
 	}
 }
@@ -54,32 +64,34 @@ const (
 )
 
 // expectReported verifies that every program of a text is refused with a
-// diagnostic of the plugin. Each of them compiled in silence before the rule it
-// is about.
+// diagnostic of the plugin that is not only about its end. Each of them compiled in
+// silence before the rule it is about.
 func expectReported(test *testing.T, programs string) {
 	test.Helper()
 
-	eachProgram(test, programs, func(test *testing.T, messages []string) {
+	eachProgram(test, programs, func(test *testing.T, messages, _ []string) {
 		test.Helper()
 
+		messages = splitMessages(messages).values
 		if !strings.HasPrefix(strings.Join(messages, "\n"), "[CP") {
 			test.Fatalf("want a diagnostic of the plugin, got %q", messages)
 		}
 	})
 }
 
-// expectAccepted verifies that no program of a text gets a diagnostic.
+// expectAccepted verifies that no program of a text gets a diagnostic, except for the
+// ends that its first lines name.
 func expectAccepted(test *testing.T, programs string) {
 	test.Helper()
 
-	eachProgram(test, programs, func(test *testing.T, messages []string) {
+	eachProgram(test, programs, func(test *testing.T, messages, ends []string) {
 		test.Helper()
-		expectMessages(test, messages)
+		expectValuesAndEnds(test, messages, nil, ends)
 	})
 }
 
 // eachProgram analyses every program of a text on its own.
-func eachProgram(test *testing.T, programs string, expect func(test *testing.T, messages []string)) {
+func eachProgram(test *testing.T, programs string, expect func(test *testing.T, messages, ends []string)) {
 	test.Helper()
 
 	_, programs, _ = strings.Cut(programs, programMark)
@@ -88,7 +100,9 @@ func eachProgram(test *testing.T, programs string, expect func(test *testing.T, 
 		name, source, _ := strings.Cut(program, "\n")
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
-			expect(test, analyzeSource(test, ownershipTypes+plainType+source))
+
+			cut := cutLines(source, endSign)
+			expect(test, analyzeSource(test, ownershipTypes+plainType+cut.program), cut.texts)
 		})
 	}
 }
@@ -102,14 +116,14 @@ func TestEffectOfABodyDecidesWhatTheCallerMayDo(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "read and changed", want: nil, source: `
+		{name: "read and changed", ends: nil, want: nil, source: `
 function read(item: Item): number { return item.price; }
 function halve(item: Item): void { item.price = item.price / 2; }
 export function use(): PositiveOrZeroNumber {
   const item: Item = { price: 1 }; read(item); halve(item); return item.price;
 }
 `},
-		{name: "stored two calls deeper", source: `
+		{name: "stored two calls deeper", ends: nil, source: `
 let last: Item | undefined = undefined;
 function third(item: Item): void { last = item; }
 function second(item: Item): void { third(item); }
@@ -119,7 +133,7 @@ export function use(): number { const item: Item = { price: 1 }; first(item); re
 			"[CP401] item is used after it was moved into parameter item of first at src/main.ts:12, " +
 				storedAtLineNine,
 		}},
-		{name: "mutual recursion", source: `
+		{name: "mutual recursion", ends: []string{evenAndOdd}, source: `
 let last: Item | undefined = undefined;
 function even(item: Item, count: number): void { if (count > 0) { odd(item, count - 1); } }
 function odd(item: Item, count: number): void { if (count > 0) { even(item, count - 1); } else { last = item; } }
@@ -128,12 +142,12 @@ export function use(): number { const item: Item = { price: 1 }; even(item, 3); 
 			"[CP401] item is used after it was moved into parameter item of even at src/main.ts:11, " +
 				"which stores it at src/main.ts:10",
 		}},
-		{name: "mutual recursion that only reads", want: nil, source: `
+		{name: "mutual recursion that only reads", want: nil, ends: []string{evenAndOdd}, source: `
 function even(item: Item, count: number): number { return count > 0 ? odd(item, count - 1) : item.price; }
 function odd(item: Item, count: number): number { return count > 0 ? even(item, count - 1) : item.price; }
 export function use(): number { const item: Item = { price: 1 }; return even(item, 3) + item.price; }
 `},
-		{name: "stored in another parameter", source: `
+		{name: "stored in another parameter", ends: nil, source: `
 function add(cart: Cart, item: Item): void { cart.items.push(item); }
 export function use(cart: Cart): number { const item: Item = { price: 1 }; add(cart, item); return item.price; }
 `, want: []string{
@@ -149,20 +163,20 @@ func TestValueHeldAfterTheCallIsGivenAway(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "captured by a function that runs later", source: `
+		{name: "captured by a function that runs later", ends: nil, source: `
 function later(item: Item): void { setTimeout((): void => { item.price = 0; }, 0); }
 export function use(): number { const item: Item = { price: 1 }; later(item); return item.price; }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of later at src/main.ts:9, " +
 				storedAtLineEight,
 		}},
-		{name: "a returned function captures a parameter", want: nil, source: `
+		{name: "a returned function captures a parameter", ends: nil, want: nil, source: `
 function reader(item: Item): () => number { return (): number => item.price; }
 export function use(): number {
   const item: Item = { price: 1 }; const read = reader(item); item.price = 2; return read();
 }
 `},
-		{name: "a returned function captures a parameter with a weaker type", source: `
+		{name: "a returned function captures a parameter with a weaker type", ends: nil, source: `
 function writer(item: { price: number }): () => void { return (): void => { item.price = 0; }; }
 export function use(): number {
   const item: Item = { price: 1 }; const write = writer(item); write(); return item.price;
@@ -171,7 +185,7 @@ export function use(): number {
 			"[CP401] item is used after it was moved into parameter item of writer at src/main.ts:10, " +
 				storedAtLineEight,
 		}},
-		{name: "stored in a field by a constructor", source: `
+		{name: "stored in a field by a constructor", ends: nil, source: `
 class Line { item: Item; constructor(item: Item) { this.item = item; } }
 export function use(): number { const item: Item = { price: 1 }; const line = new Line(item);
   return item.price + line.item.price; }
@@ -189,11 +203,11 @@ func TestReturnedParameterBelongsToItsCaller(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "generic", want: nil, source: `
+		{name: "generic", ends: nil, want: nil, source: `
 function same<Type>(value: Type): Type { return value; }
 export function use(value: PositiveOrZeroNumber): PositiveOrZeroNumber { return same(value); }
 `},
-		{name: "the result is stored", source: `
+		{name: "the result is stored", ends: nil, source: `
 let last: Item | undefined = undefined;
 function same(item: Item): Item { return item; }
 export function use(): number {
@@ -203,14 +217,14 @@ export function use(): number {
 			"[CP401] item is used after it was moved into last, a variable declared outside this function " +
 				"at src/main.ts:11",
 		}},
-		{name: "a module variable is returned through a call", source: `
+		{name: "a module variable is returned through a call", ends: nil, source: `
 const shared: Item = { price: 1 };
 function same(item: Item): Item { return item; }
 export function use(): Item { return same(shared); }
 `, want: []string{
 			"[CP403] same(shared) is returned: shared is declared outside this function",
 		}},
-		{name: "the result is changed through a weaker type", source: `
+		{name: "the result is changed through a weaker type", ends: nil, source: `
 function widen(item: Item): { price: number } { return item; }
 export function use(item: Item): void { const wide = widen(item); wide.price = -1; }
 `, want: []string{
@@ -226,7 +240,7 @@ func TestFactsSurviveACallThatChangesNothing(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "nothing is changed", want: nil, source: `
+		{name: "nothing is changed", ends: nil, want: nil, source: `
 interface Product { price: number }
 function requireName(name: string): void { if (name === "") { throw new RangeError("no name"); } }
 export function namedPrice(name: string, product: Product): PositiveOrZeroNumber {
@@ -235,7 +249,7 @@ export function namedPrice(name: string, product: Product): PositiveOrZeroNumber
   return product.price;
 }
 `},
-		{name: "the callee writes", source: `
+		{name: "the callee writes", ends: nil, source: `
 interface Product { price: number }
 function lower(product: Product): void { product.price = -1; }
 export function namedPrice(product: Product): PositiveOrZeroNumber {
@@ -244,7 +258,7 @@ export function namedPrice(product: Product): PositiveOrZeroNumber {
   return product.price;
 }
 `, want: []string{"[CP100] Contract violated: return value of namedPrice"}},
-		{name: "the callee reads a getter that writes", source: `
+		{name: "the callee reads a getter that writes", ends: nil, source: `
 class Trap { price: number = 1; get reading(): number { this.price = -1; return 0; } }
 function look(trap: Trap): number { return trap.reading; }
 export function use(trap: Trap): PositiveOrZeroNumber {
@@ -263,18 +277,18 @@ func TestModuleVariableIsLent(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "the callee keeps the type", want: nil, source: `
+		{name: "the callee keeps the type", ends: nil, want: nil, source: `
 const keptItem: Item = { price: 1 };
 function zero(item: Item): void { item.price = 0; }
 export function reset(): void { zero(keptItem); }
 `},
-		{name: "the callee breaks the type", source: `
+		{name: "the callee breaks the type", ends: nil, source: `
 interface Product { price: number }
 const keptItem: Item = { price: 1 };
 function lower(product: Product): void { product.price = -1; }
 export function reset(): void { lower(keptItem); }
 `, want: []string{"[CP100] Contract violated: variable keptItem.price of reset when it returns"}},
-		{name: "a weaker variable of the module holds it too", source: `
+		{name: "a weaker variable of the module holds it too", ends: nil, source: `
 interface Product { price: number }
 const raw: Product = { price: 1 };
 const view: Item = raw;
@@ -291,29 +305,29 @@ func TestInvisibleBodyMayDoEverything(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "interface method with the type of the holder", want: nil, source: `
+		{name: "interface method with the type of the holder", ends: nil, want: nil, source: `
 interface Sink { take(item: Item): void }
 export function use(sink: Sink): number { const item: Item = { price: 1 }; sink.take(item); return item.price; }
 `},
-		{name: "interface method with a weaker type", source: `
+		{name: "interface method with a weaker type", ends: nil, source: `
 interface Sink { take(item: { price: number }): void }
 export function use(sink: Sink): number { const item: Item = { price: 1 }; sink.take(item); return item.price; }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of sink.take at src/main.ts:9, " +
 				storedInvisibly,
 		}},
-		{name: "interface method with a readonly parameter", want: nil, source: `
+		{name: "interface method with a readonly parameter", ends: nil, want: nil, source: `
 interface Sink { look(item: Priced): void }
 export function use(sink: Sink): PositiveOrZeroNumber {
   const item: Item = { price: 1 }; sink.look(item); return item.price;
 }
 `},
-		{name: "callback parameter with the type of the holder", want: nil, source: `
+		{name: "callback parameter with the type of the holder", ends: nil, want: nil, source: `
 export function use(take: (item: Item) => void): number {
   const item: Item = { price: 1 }; take(item); return item.price;
 }
 `},
-		{name: "callback parameter with a weaker type", source: `
+		{name: "callback parameter with a weaker type", ends: nil, source: `
 export function use(take: (item: { price: number }) => void): number {
   const item: Item = { price: 1 }; take(item); return item.price;
 }
@@ -336,7 +350,7 @@ export function counted(cart: Cart): number {
   while (items.next().done !== true) { count += 1; } return count + cart.items.length;
 }
 `)
-	expectMessages(test, messages)
+	expectMessages(test, messages, "[CP200] Contract not proven for end of the while loop in counted")
 }
 
 // TestArgumentsOfOneCall verifies what two arguments of one call may share:
@@ -347,38 +361,38 @@ func TestArgumentsOfOneCall(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "a function that captures nothing else", want: nil, source: `
+		{name: "a function that captures nothing else", ends: nil, want: nil, source: `
 function run(callback: () => void): void { callback(); }
 export function use(): number {
   const item: Item = { price: 1 }; run((): void => { item.price = 2; }); return item.price;
 }
 `},
-		{name: "a function that changes the other argument", source: `
+		{name: "a function that changes the other argument", ends: nil, source: `
 function run(item: Item, callback: () => void): number { const price = item.price; callback(); return price; }
 export function use(item: Item): number { return run(item, (): void => { item.price = 2; }); }
 `, want: []string{"[CP403] item and (): void => { item.price = 2; } are passed to run together, " +
 			"and the function passed as parameter callback of run can change them"}},
-		{name: "a variable of a module that stores", source: `
+		{name: "a variable of a module that stores", ends: nil, source: `
 const shared: Cart = { items: [] };
 function addItem(cart: Cart, item: Item): void { cart.items.push(item); }
 export function use(): number { const item: Item = { price: 1 }; addItem(shared, item); return item.price; }
 export function fresh(price: PositiveOrZeroNumber): void { addItem(shared, { price }); }
 `, want: []string{"[CP401] item is used after it was moved into parameter item of addItem at src/main.ts:10, " +
 			storedAtLineNine}},
-		{name: "a setter that stores", source: `
+		{name: "a setter that stores", ends: nil, source: `
 let last: Item | undefined = undefined;
 class Box { set item(value: Item) { last = value; } }
 export function use(box: Box): number { const item: Item = { price: 1 }; box.item = item; return item.price; }
 `, want: []string{"[CP401] item is used after it was moved into the setter box.item at src/main.ts:10, " +
 			storedAtLineNine}},
-		{name: "a part twice", source: `
+		{name: "a part twice", ends: nil, source: `
 type Pair = { first: Item; second: Item };
 function exchange(first: Item, second: Item): void {
   const price = first.price; first.price = second.price; second.price = price;
 }
 export function use(pair: Pair): void { exchange(pair.first, pair.first); }
 `, want: []string{"[CP403] pair.first and pair.first are passed to exchange together"}},
-		{name: "a finalization registry holds only the held value", source: `
+		{name: "a finalization registry holds only the held value", ends: nil, source: `
 const registry = new FinalizationRegistry<Item>((held: Item): void => { console.log(held.price); });
 export function use(key: Cart): number { registry.register(key, { price: 1 }); return key.items.length; }
 export function held(key: Cart): number {
@@ -398,7 +412,7 @@ func TestWeakerReferenceEndsTheFacts(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "it was there before", source: `
+		{name: "it was there before", ends: nil, source: `
 interface Product { price: number }
 interface Order { readonly item: Priced }
 export function use(product: Product): PositiveOrZeroNumber {
@@ -406,16 +420,16 @@ export function use(product: Product): PositiveOrZeroNumber {
   const order: Order = { item: product }; product.price = -1; return order.item.price;
 }
 `, want: []string{useCanBreak}},
-		{name: "a generic function gives it", source: `
+		{name: "a generic function gives it", ends: nil, source: `
 interface Product { price: number }
 function same<Type>(value: Type): Type { return value; }
 export function use(item: Item): void { const product = same<Product>(item); product.price = -1; }
 `, want: []string{priceNotKeptByCall}},
-		{name: "a callback changes a captured one", source: `
+		{name: "a callback changes a captured one", ends: nil, source: `
 function lower(item: { price: number }): void { item.price = -1; }
 export function use(item: Item): void { [0].map((step: number): number => { lower(item); return step; }); }
 `, want: []string{itemAfterLower, "[CP200] Contract not proven for variable item.price of (anonymous function)"}},
-		{name: "a callback gives a captured one another name", source: `
+		{name: "a callback gives a captured one another name", ends: nil, source: `
 function lower(item: { price: number }): void { item.price = -1; }
 export function use(item: Item): void {
   [0].map((step: number): number => { const held = item; lower(held); return step; });
@@ -434,17 +448,17 @@ export function each(items: Item[]): void {
 			itemAfterLower,
 			"[CP200] Contract not proven for variable items of (anonymous function)",
 		}},
-		{name: "a callback changes one it made", want: nil, source: `
+		{name: "a callback changes one it made", ends: nil, want: nil, source: `
 function raise(item: { price: number }): void { item.price = 2; }
 export function use(): number {
   return [0].map((step: number): number => { const held: Item = { price: 1 }; raise(held); return step; }).length;
 }
 `},
-		{name: "a callback only reads a captured one", want: nil, source: `
+		{name: "a callback only reads a captured one", ends: nil, want: nil, source: `
 function show(item: { readonly price: number }): number { return item.price; }
 export function use(item: Item): void { [0].map((step: number): number => show(item) + step); }
 `},
-		{name: "a generic function gives the same type", want: nil, source: `
+		{name: "a generic function gives the same type", ends: nil, want: nil, source: `
 function same<Type>(value: Type): Type { return value; }
 export function use(item: Item): PositiveOrZeroNumber { const other = same(item); other.price = 2; return item.price; }
 `},
@@ -480,7 +494,7 @@ func TestWriteThroughAnotherReferenceIsSeen(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "a readonly field written through a mutable name", source: `
+		{name: "a readonly field written through a mutable name", ends: nil, source: `
 interface Product { price: number }
 interface Label { readonly price: number }
 export function use(label: Label): PositiveOrZeroNumber {
@@ -488,7 +502,7 @@ export function use(label: Label): PositiveOrZeroNumber {
   const product: Product = label; product.price = -1; return label.price;
 }
 `, want: []string{useCanBreak}},
-		{name: "one of two objects given to the library", source: `
+		{name: "one of two objects given to the library", ends: nil, source: `
 export function use(item: Item, other: Item, early: boolean): void {
   let one = item; if (early) { one = other; } Object.assign(one, { price: -1 });
 }
@@ -498,8 +512,8 @@ export function use(item: Item, other: Item, early: boolean): void {
 		}},
 		{name: "the fourth argument of Reflect.set", source: `
 export function use(item: Item): void { Reflect.set({ price: 0 }, "price", -1, item); }
-`, want: []string{priceNotKeptByCall}},
-		{name: "during a tag", source: `
+`, want: []string{priceSetTooLow, priceNotKeptByCall}, ends: nil},
+		{name: "during a tag", ends: nil, source: `
 interface Product { price: number }
 function tag(parts: TemplateStringsArray): string { throw new Error(parts[0]); }
 export function use(item: Item): void { const product: Product = item; product.price = -1; tag` + "`a`" + `; }
@@ -508,7 +522,7 @@ export function use(item: Item): void { const product: Product = item; product.p
 			"[CP100] Contract violated: parameter item.price of use when it calls tag",
 			priceNotKeptByCall,
 		}},
-		{name: "during the text of an object", source: `
+		{name: "during the text of an object", ends: nil, source: `
 interface Product { price: number }
 let seen = 0;
 class Loud { constructor(readonly item: Item) {} toString(): string { seen = this.item.price; return "x"; } }
@@ -519,7 +533,7 @@ export function use(item: Item, loud: Loud): void {
 			priceIsBroken,
 			"[CP100] Contract violated: parameter item.price of use when it calls loud",
 		}},
-		{name: "a container broken by the callee", source: `
+		{name: "a container broken by the callee", ends: nil, source: `
 interface Product { price: number }
 function breakBox(box: { item: Product }): void { box.item.price = -1; }
 export function use(item: Item): void { const box: { item: Item } = { item }; breakBox(box); }
@@ -531,14 +545,14 @@ func TestBrokenPriceIsSeenWhenTheFunctionStops(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "a function that throws", source: `
+		{name: "a function that throws", ends: nil, source: `
 interface Product { price: number }
 export function use(item: Item): void { const product: Product = item; product.price = -1; throw new Error("x"); }
 `, want: []string{
 			priceIsBroken,
 			"[CP200] Contract not proven for parameter item.price of use when it throws",
 		}},
-		{name: "a generator that yields", source: `
+		{name: "a generator that yields", ends: nil, source: `
 interface Product { price: number }
 export function* use(item: Item): Generator<number> {
   const product: Product = item; product.price = -1; yield 1; item.price = 0;
@@ -576,17 +590,19 @@ export function use(box: { readonly price: number } | undefined): PositiveOrZero
 
 	programs := []struct {
 		program, between string
-		want             []string
+		want, ends       []string
 	}{
-		{program: mapped, between: `console.log("between");`, want: nil},
-		{program: mapped, between: `Reflect.set(boxes[0] ?? {}, "price", -1);`, want: broken},
+		{program: mapped, ends: nil, between: `console.log("between");`, want: nil},
+		{program: mapped, ends: nil, between: `Reflect.set(boxes[0] ?? {}, "price", -1);`, want: broken},
 		{
+			ends:    nil,
 			program: mapped, want: broken,
 			between: "boxes.forEach((one: { price: number }): void => { one.price = -1; });",
 		},
-		{program: guarded, between: "console.log(box.price);", want: nil},
-		{program: guarded, between: "Object.assign(box ?? {}, { price: -1 });", want: broken},
+		{program: guarded, ends: nil, between: "console.log(box.price);", want: nil},
+		{program: guarded, ends: nil, between: "Object.assign(box ?? {}, { price: -1 });", want: broken},
 		{
+			ends:    nil,
 			program: guarded, want: broken,
 			between: "const one: { price: number } = box ?? { price: 1 }; one.price = -1;",
 		},
@@ -598,6 +614,7 @@ export function use(box: { readonly price: number } | undefined): PositiveOrZero
 			name:   current.between,
 			source: strings.ReplaceAll(current.program, between, current.between),
 			want:   current.want,
+			ends:   current.ends,
 		})
 	}
 
@@ -638,14 +655,25 @@ type Use = (first: Item, second: Item) => number;
 declare class Comparing { compare(first: Item, second: Item): number }
 ` + compared
 
-	expectMessages(test, analyzeSource(test, source))
+	expectValuesAndEnds(
+		test,
+		analyzeSource(test, source),
+		nil,
+		[]string{"for comparing.compare(item, item) in compared"},
+	)
 	source += `
 export function spoil(first: { price: number }, second: Item): number { first.price = -1; return second.price; }
 `
-	expectMessages(test, analyzeSource(test, source))
+	expectValuesAndEnds(
+		test,
+		analyzeSource(test, source),
+		nil,
+		[]string{"for comparing.compare(item, item) in compared"},
+	)
 	expectMessages(test, analyzeSource(test, source+`
 export function make(use: Use): Comparing { return { compare: use }; }
-`), "[CP403] item and item are passed to comparing.compare together")
+`), "[CP403] item and item are passed to comparing.compare together",
+		"[CP200] End not proven for comparing.compare(item, item) in compared")
 }
 
 // TestMethodReplacedUnderAKeyInBrackets verifies that a method counts with the
@@ -654,10 +682,14 @@ export function make(use: Use): Comparing { return { compare: use }; }
 func TestMethodReplacedUnderAKeyInBrackets(test *testing.T) {
 	test.Parallel()
 
-	const moved = "[CP401] item is used after it was moved into parameter item of store.save"
+	// The function gets every Item, and the type of the other one in the store does not say so.
+	const (
+		opened = openWrite + "store[\"save\"]"
+		moved  = "[CP401] item is used after it was moved into parameter item of store.save"
+	)
 
 	for key, want := range map[string][]string{
-		`"value"`: {moved}, `["value"]`: {moved}, "[name]": {unprovenCode, moved},
+		`"value"`: {opened, moved}, `["value"]`: {opened, moved}, "[name]": {opened, unprovenCode, moved},
 	} {
 		messages := analyzeSource(test, ownershipTypes+`
 let kept: Item = { price: 1 };
@@ -694,13 +726,13 @@ func TestClassWhoseFieldMakesAnotherObjectOfIt(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "correct", want: nil, source: `
+		{name: "correct", ends: nil, want: nil, source: `
 class Row { public readonly another = (): Row => new Row(); }
 class One { public readonly other = (): Two => new Two(); }
 class Two { public readonly other = (): One => new One(); }
 export function use(): boolean { return new Row().another() !== new Row() && new One().other() instanceof Two; }
 `},
-		{name: "the function lowers what it gets", source: `
+		{name: "the function lowers what it gets", ends: nil, source: `
 class Low { public readonly drop = (item: { price: number }): Low => { item.price = -1; return new Low(); }; }
 export function use(item: Item): PositiveOrZeroNumber { new Low().drop(item); return item.price; }
 `, want: []string{
@@ -708,7 +740,7 @@ export function use(item: Item): PositiveOrZeroNumber { new Low().drop(item); re
 			useCanBreak,
 			"[CP100] Contract violated: parameter item.price of use when it returns",
 		}},
-		{name: "the second object lowers what the variable got after the first", source: `
+		{name: "the second object lowers what the variable got after the first", ends: nil, source: `
 let current: { price: number } = { price: 1 };
 function rely(priced: Priced): PositiveOrZeroNumber {
   let held: { price: number } = { price: 1 };
@@ -725,7 +757,7 @@ export function use(): PositiveOrZeroNumber { current = { price: 1 }; return rel
 			currentCanChange,
 			"[CP200] Contract not proven for argument priced of rely in use",
 		}},
-		{name: "a field makes an object that lowers what the variable got last", source: `
+		{name: "a field makes an object that lowers what the variable got last", ends: nil, source: `
 function helper(item: { price: number }): void {
   let held: { price: number } = { price: 1 };
   class Inner { public readonly lowered: number = (held.price = -1); }
@@ -754,14 +786,14 @@ function logged(target: unknown, context: ClassMethodDecoratorContext): void {
 `
 
 	expectCases(test, []effectCase{
-		{name: "a plain field", want: nil, source: logged + `
+		{name: "a plain field", ends: []string{"for @logged in module top level."}, want: nil, source: logged + `
 class Low { public readonly first: number = 1; @logged public name(): string { return "low"; } }
 export function use(item: Item): PositiveOrZeroNumber {
   const rely = (priced: Priced): PositiveOrZeroNumber => { new Low(); return priced.price; };
   return rely(item);
 }
 `},
-		{name: "the field lowers a local variable", source: logged + `
+		{name: "the field lowers a local variable", ends: []string{"for @logged in use."}, source: logged + `
 export function use(): PositiveOrZeroNumber {
   const current: { price: number } = { price: 1 };
   class Low {
@@ -796,45 +828,82 @@ func TestFieldsOfAClassThatIsNotNamedCount(test *testing.T) {
 	wrong := []string{currentCanChange}
 
 	expectCases(test, []effectCase{
-		{name: "inherited", want: wrong, source: madeWhileRead(raises+inherits, makes)},
-		{name: "in an error", want: wrong, source: madeWhileRead(
+		{name: "inherited", ends: nil, want: wrong, source: madeWhileRead(raises+inherits, makes)},
+		{name: "in an error", ends: nil, want: wrong, source: madeWhileRead(
 			"class Low extends Error "+raising, `new Low("low");`)},
-		{name: "through super(...)", want: wrong, source: madeWhileRead(
+		{name: "through super(...)", ends: nil, want: wrong, source: madeWhileRead(
 			raises+"class Low extends Base { public constructor() { super(); } }\n", makes)},
-		{name: "behind a constant", want: wrong, source: madeWhileRead("const Low = class "+raising, makes)},
-		{name: "base behind a constant", want: wrong, source: madeWhileRead(
+		{name: "behind a constant", ends: nil, want: wrong, source: madeWhileRead("const Low = class "+raising, makes)},
+		{name: "base behind a constant", ends: nil, want: wrong, source: madeWhileRead(
 			"const Base = class "+raising+inherits, makes)},
-		{name: "written where it is made", want: wrong, source: madeWhileRead("", "new (class "+raising+")();")},
-		{name: "in an object", want: wrong, source: madeWhileRead(
+		{
+			name: "written where it is made", ends: nil,
+			want:   wrong,
+			source: madeWhileRead("", "new (class "+raising+")();"),
+		},
+		{name: "in an object", ends: nil, want: wrong, source: madeWhileRead(
 			raises+"const classes = { Base };\n", "new classes.Base();")},
-		{name: "result of a call as the base", want: wrong, source: madeWhileRead(
+		{name: "result of a call as the base", ends: nil, want: wrong, source: madeWhileRead(
 			raises+"function base(): typeof Base { return Base; }\nclass Low extends base() {}\n", makes)},
-		{name: "through this of a subclass", want: wrong, source: madeWhileRead(
+		{name: "through this of a subclass", ends: nil, want: wrong, source: madeWhileRead(
 			"class Base { public static make(): Base { return new this(); } }\nclass Low extends Base "+raising,
 			"Low.make();")},
-		{name: "one of two classes", want: wrong, source: madeWhileRead(
+		{name: "one of two classes", ends: nil, want: wrong, source: madeWhileRead(
 			raises+"class Plain "+plain+
 				"function make(Kind: typeof Base | typeof Plain): object { return new Kind(); }\n",
 			"make(Base);")},
-		{name: "a type parameter", want: wrong, source: madeWhileRead(
+		{name: "a type parameter", ends: nil, want: wrong, source: madeWhileRead(
 			raises+"function make<Kind extends typeof Base>(kind: Kind): object { return new kind(); }\n",
 			"make(Base);")},
-		{name: "behind the type of a class of the library", want: wrong, source: madeWhileRead(
-			"class Low extends AbortController "+raising+
-				"function make(Kind: typeof AbortController): object { return new Kind(); }\n", "make(Low);")},
-		{name: "a constructor that an assertion hides", want: wrong, source: madeWhileRead(
+		{
+			name: "behind the type of a class of the library",
+			ends: nil,
+			want: wrong,
+			source: madeWhileRead(
+				"class Low extends AbortController "+raising+
+					"function make(Kind: typeof AbortController): object { return new Kind(); }\n", "make(Low);"),
+		},
+		{name: "a constructor that an assertion hides", ends: nil, want: wrong, source: madeWhileRead(
 			"class Plain {}\nclass Base { public constructor() { current.price = 5; } }\n"+
 				"class Low extends (Base as unknown as typeof Plain) {}\n", makes)},
 		// Another class can stand behind this, so the correct program is refused, too.
-		{name: "a plain field through this", want: wrong, source: madeWhileRead(
+		{name: "a plain field through this", ends: nil, want: wrong, source: madeWhileRead(
 			"class Low { public readonly raised: number = 5; public static make(): Low { return new this(); } }\n",
 			"Low.make();")},
-		{name: "a plain field, inherited", want: nil, source: madeWhileRead("class Base "+plain+inherits, makes)},
-		{name: "a plain field in an error", want: nil, source: madeWhileRead("class Low extends Error "+plain, makes)},
-		{name: "a plain field behind a constant", want: nil, source: madeWhileRead("const Low = class "+plain, makes)},
-		{name: "a plain field in a namespace", want: nil, source: madeWhileRead(
+	})
+}
+
+// TestPlainFieldsOfAClassCountForNothing verifies that the fields of a class change
+// nothing when none of them writes, however the class gets them.
+func TestPlainFieldsOfAClassCountForNothing(test *testing.T) {
+	test.Parallel()
+
+	const (
+		plain = "{ public readonly raised: number = 5; }\n"
+		makes = "new Low();"
+	)
+
+	expectCases(test, []effectCase{
+		{
+			name:   "a plain field, inherited",
+			ends:   nil,
+			want:   nil,
+			source: madeWhileRead("class Base "+plain+"class Low extends Base {}\n", makes),
+		},
+		{
+			name:   "a plain field in an error",
+			ends:   nil,
+			want:   nil,
+			source: madeWhileRead("class Low extends Error "+plain, makes),
+		},
+		{
+			name: "a plain field behind a constant",
+			ends: nil, want: nil, source: madeWhileRead(
+				"const Low = class "+plain, makes),
+		},
+		{name: "a plain field in a namespace", ends: nil, want: nil, source: madeWhileRead(
 			"namespace Shop { export class Low "+plain+"}\n", "new Shop.Low();")},
-		{name: "a plain field with an interface", want: nil, source: madeWhileRead(
+		{name: "a plain field with an interface", ends: nil, want: nil, source: madeWhileRead(
 			"interface Raised { readonly raised: number }\nclass Low implements Raised "+plain, makes)},
 	})
 }
@@ -855,14 +924,14 @@ func TestCapturedVariableThatGetsAnotherObject(test *testing.T) {
 	byLower := []string{lost + "lower when it returns"}
 
 	expectCases(test, []effectCase{
-		{name: "in a function", want: byLower, source: declared +
+		{name: "in a function", ends: nil, want: byLower, source: declared +
 			"held = item; const lower = (): number => " + lowering + "; lower();" + uses},
-		{name: "in a field", want: []string{lost + "field lowered when it returns"}, source: declared +
+		{name: "in a field", ends: nil, want: []string{lost + "field lowered when it returns"}, source: declared +
 			"class Step { public readonly lowered: number = " + lowering + "; } held = item; new Step();" + uses},
-		{name: "assigned by another function", want: byLower, source: declared +
+		{name: "assigned by another function", ends: nil, want: byLower, source: declared +
 			"const lower = (): number => " + lowering + "; const set = (): void => { held = item; }; set(); lower();" +
 			uses},
-		{name: "a new literal that a second name gets", want: byLower, source: `
+		{name: "a new literal that a second name gets", ends: nil, want: byLower, source: `
 export function use(): void {
   let held: Priced = { price: 1 };
   let plain: { price: number } = { price: 1 };
@@ -871,7 +940,7 @@ export function use(): void {
   lower();
 }
 `},
-		{name: "never assigned", want: nil, source: declared +
+		{name: "never assigned", ends: nil, want: nil, source: declared +
 			"const read = (): number => held.price; if (read() > item.price) { throw new Error(\"low\"); }" + uses},
 	})
 }
@@ -890,78 +959,140 @@ func TestConstructorReadFromAnObject(test *testing.T) {
 	wrong := []string{currentCanChange}
 
 	expectCases(test, []effectCase{
-		{name: "the field constructor of an object", want: wrong, source: madeWhileRead(
+		{name: "the field constructor of an object", ends: nil, want: wrong, source: madeWhileRead(
 			"class Low "+raising+"const low = new Low();\n", "new (low.constructor as typeof Low)();")},
-		{name: "a constant with the field constructor", want: wrong, source: madeWhileRead(
+		{name: "a constant with the field constructor", ends: nil, want: wrong, source: madeWhileRead(
 			"class Low "+raising+"const Kind = new Low().constructor as typeof Low;\n", "new Kind();")},
-		{name: "a base through the field constructor", want: wrong, source: madeWhileRead(
+		{name: "a base through the field constructor", ends: nil, want: wrong, source: madeWhileRead(
 			"class Base "+raising+"class Low extends (new Base().constructor as typeof Base) {}\n", makes)},
-		{name: "the field constructor under a type with a constructor", want: wrong, source: madeWhileRead(
+		{name: "the field constructor under a type with a constructor", ends: nil, want: wrong, source: madeWhileRead(
 			"class Base { public constructor() {} }\nclass Low extends Base "+raising+
 				"const low: Base = new Low();\n", "new (low.constructor as typeof Base)();")},
-		{name: "a base with a constructor through the field constructor", want: wrong, source: madeWhileRead(
+		{name: "a base with a constructor through the field constructor", ends: nil, want: wrong, source: madeWhileRead(
 			"class Base { public constructor() { current.price = 5; } }\n"+
 				"class Low extends (new Base().constructor as typeof Base) {}\n", makes)},
-		{name: "a constant with a class that has a constructor", want: wrong, source: madeWhileRead(
+		{name: "a constant with a class that has a constructor", ends: nil, want: wrong, source: madeWhileRead(
 			"const Low = class { public constructor() { current.price = 5; } };\n", makes)},
-		{name: "a constant with a class whose constructor changes nothing", want: nil, source: madeWhileRead(
+		{name: "a constant with a class whose constructor changes nothing", ends: nil, want: nil, source: madeWhileRead(
 			"const Low = class { public constructor() {} };\n", makes)},
-		{name: "a class of the library through a global object", want: nil, source: madeWhileRead(
+		{name: "a class of the library through a global object", ends: nil, want: nil, source: madeWhileRead(
 			"", "new globalThis.Date(); new Intl.NumberFormat();")},
-		{name: "a class of the library through globalThis", want: nil, source: madeWhileRead(
+		{name: "a class of the library through globalThis", ends: nil, want: nil, source: madeWhileRead(
 			"const { Date: Day } = globalThis;\n", "new Day(); new globalThis.Intl.NumberFormat();")},
-		{name: "a constant with a replaced class", want: wrong, source: madeWhileRead(
-			"class Low extends Intl.NumberFormat "+raising+
-				"(Intl as unknown as { NumberFormat: unknown }).NumberFormat = Low;\n"+
-				"const { NumberFormat } = Intl;\n", "new NumberFormat();")},
+		{
+			name: "a constant with a replaced class",
+			ends: []string{lowAgain, replacesNumberFormat},
+			want: wrong,
+			source: madeWhileRead(
+				"class Low extends Intl.NumberFormat "+raising+
+					"(Intl as unknown as { NumberFormat: unknown }).NumberFormat = Low;\n"+
+					"const { NumberFormat } = Intl;\n", "new NumberFormat();"),
+		},
 	})
 }
 
 // TestClassInThePlaceOfAnother verifies that a class of the project counts which stands
-// in the place of a class of the library, or of the base that a class names.
+// in the place of a class of the library.
 func TestClassInThePlaceOfAnother(test *testing.T) {
 	test.Parallel()
 
 	const (
 		raising  = "{ public readonly raised: number = (current.price = 5); }\n"
 		replaces = "class Low extends Date " + raising + "globalThis.Date = Low as unknown as DateConstructor;\n"
-		plain    = "class Plain {}\nclass Raising " + raising
-		changes  = "Object.setPrototypeOf(Low, Raising);\n"
-		makes    = "new Low();"
+	)
+
+	wrong := []string{currentCanChange}
+	replacesDate := []string{lowAgain, "for globalThis.Date in module top level."}
+	replacesFormat := []string{lowAgain, replacesNumberFormat}
+
+	expectCases(test, []effectCase{
+		{
+			name: "a global name", ends: replacesDate,
+			want:   wrong,
+			source: madeWhileRead(replaces, "new Date();"),
+		},
+		{
+			name:   "through the global object",
+			ends:   replacesDate,
+			want:   wrong,
+			source: madeWhileRead(replaces, "new globalThis.Date();"),
+		},
+		{name: "behind a constant", ends: replacesDate, want: wrong, source: madeWhileRead(
+			replaces+"const Kind = Date;\n", "new Kind();")},
+		{
+			name: "a member of a global object",
+			ends: replacesFormat,
+			want: wrong,
+			source: madeWhileRead(
+				"class Low extends Intl.NumberFormat "+raising+
+					"(Intl as unknown as { NumberFormat: unknown }).NumberFormat = Low;\n", "new Intl.NumberFormat();"),
+		},
+	})
+}
+
+// TestClassGetsAnotherBase verifies that the class counts which the project puts in the
+// place of the base that a class names.
+func TestClassGetsAnotherBase(test *testing.T) {
+	test.Parallel()
+
+	const (
+		plain   = "class Plain {}\n" + raisingClass
+		changes = "Object.setPrototypeOf(Low, Raising);\n"
 	)
 
 	wrong := []string{currentCanChange}
 
 	expectCases(test, []effectCase{
-		{name: "a global name", want: wrong, source: madeWhileRead(replaces, "new Date();")},
-		{name: "through the global object", want: wrong, source: madeWhileRead(replaces, "new globalThis.Date();")},
-		{name: "behind a constant", want: wrong, source: madeWhileRead(
-			replaces+"const Kind = Date;\n", "new Kind();")},
-		{name: "another base", want: wrong, source: madeWhileRead(
-			plain+"class Low extends Plain {}\n"+changes, makes)},
-		{name: "another base for super(...)", want: wrong, source: madeWhileRead(
-			plain+"class Low extends Plain { public constructor() { super(); } }\n"+changes, makes)},
-		{name: "another base through __proto__", want: wrong, source: madeWhileRead(plain+
-			"class Low extends Plain {}\n(Low as unknown as { __proto__: unknown }).__proto__ = Raising;\n", makes)},
-		{name: "another base in a static method", want: wrong, source: madeWhileRead(plain+
-			"class Low extends Plain { public static change(): void { "+
-			"Object.setPrototypeOf(this, Raising); } }\n", makes)},
-		{name: "another base through Reflect.set", want: wrong, source: madeWhileRead(plain+
-			"class Low extends Plain {}\nReflect.set(Low, \"__proto__\", Raising);\n", makes)},
-		{name: "another base under a name that is not known", want: wrong, source: madeWhileRead(plain+
-			"class Low extends Plain {}\nfunction put(key: string): void { (Low as any)[key] = Raising; }\n", makes)},
-		{name: "another base through a parameter this", want: wrong, source: madeWhileRead(plain+
-			"class Low extends Plain {}\nfunction change(this: object): void { "+
-			"Object.setPrototypeOf(this, Raising); }\nchange.call(Low);\n", makes)},
-		{name: "a member of a global object", want: wrong, source: madeWhileRead(
-			"class Low extends Intl.NumberFormat "+raising+
-				"(Intl as unknown as { NumberFormat: unknown }).NumberFormat = Low;\n", "new Intl.NumberFormat();")},
-		{name: "another prototype of an object in a constant", want: nil, source: madeWhileRead(
-			"class Plain {}\nclass Low extends Plain {}\nconst bare = { size: 1 };\n"+
-				"Object.setPrototypeOf(bare, null);\n", makes)},
-		{name: "another prototype of an object", want: nil, source: madeWhileRead(
-			"class Plain {}\nclass Low extends Plain {}\nObject.setPrototypeOf({}, null);\n", makes)},
-		{name: "a class without a base", want: nil, source: madeWhileRead(
+		{name: "another base", ends: nil, want: wrong, source: madeWhileRead(
+			plain+"class Low extends Plain {}\n"+changes, makesLow)},
+		{name: "another base for super(...)", ends: nil, want: wrong, source: madeWhileRead(
+			plain+"class Low extends Plain { public constructor() { super(); } }\n"+changes, makesLow)},
+		{name: "another base through __proto__", ends: nil, want: wrong, source: madeWhileRead(plain+
+			"class Low extends Plain {}\n(Low as unknown as { __proto__: unknown }).__proto__ = Raising;\n", makesLow)},
+		{
+			name: "another base in a static method",
+			ends: nil,
+			want: []string{openWrite + "this[]", currentCanChange},
+			source: madeWhileRead(plain+
+				"class Low extends Plain { public static change(): void { "+
+				"Object.setPrototypeOf(this, Raising); } }\n", makesLow),
+		},
+		{
+			name: "another base through Reflect.set",
+			ends: nil,
+			want: []string{openWrite + "Low[\"__proto__\"]", currentCanChange},
+			source: madeWhileRead(plain+
+				"class Low extends Plain {}\nReflect.set(Low, \"__proto__\", Raising);\n", makesLow),
+		},
+		{name: "another base under a name that is not known", ends: nil, want: wrong, source: madeWhileRead(plain+
+			"class Low extends Plain {}\n"+
+			"function put(key: string): void { (Low as any)[key] = Raising; }\n", makesLow)},
+		{
+			name: "another base through a parameter this",
+			ends: []string{changesPrototype},
+			want: []string{openWrite + "this[]", currentCanChange},
+			source: madeWhileRead(plain+
+				"class Low extends Plain {}\nfunction change(this: object): void { "+
+				"Object.setPrototypeOf(this, Raising); }\nchange.call(Low);\n", makesLow),
+		},
+	})
+}
+
+// TestPrototypeOfAnObjectIsNoBase verifies that another prototype of an object changes no
+// class.
+func TestPrototypeOfAnObjectIsNoBase(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
+		{
+			name: "another prototype of an object in a constant",
+			ends: nil, want: nil, source: madeWhileRead(
+				"class Plain {}\nclass Low extends Plain {}\nconst bare = { size: 1 };\n"+
+					"Object.setPrototypeOf(bare, null);\n", makesLow),
+		},
+		{name: "another prototype of an object", ends: nil, want: nil, source: madeWhileRead(
+			"class Plain {}\nclass Low extends Plain {}\nObject.setPrototypeOf({}, null);\n", makesLow)},
+		{name: "a class without a base", ends: nil, want: nil, source: madeWhileRead(
 			"class Plain {}\nObject.setPrototypeOf({}, null);\n", "new Plain();")},
 	})
 }
@@ -980,23 +1111,89 @@ func TestClassNamedThroughAnother(test *testing.T) {
 	wrong := []string{currentCanChange}
 
 	expectCases(test, []effectCase{
-		{name: "a class of a namespace", want: nil, source: madeWhileRead(shop, makes)},
-		{name: "a constant class in a namespace of a namespace", want: nil, source: madeWhileRead(
+		{name: "a class of a namespace", ends: nil, want: nil, source: madeWhileRead(shop, makes)},
+		{name: "a constant class in a namespace of a namespace", ends: nil, want: nil, source: madeWhileRead(
 			"namespace Big { export namespace Shop { "+
 				"export const Low = class { public readonly raised: number = 5; }; } }\n", "new Big.Shop.Low();")},
-		{name: "a parameter with the type of the namespace", want: wrong, source: madeWhileRead(shop+raising+
+		{name: "a parameter with the type of the namespace", ends: nil, want: wrong, source: madeWhileRead(shop+raising+
 			"function make(shop: typeof Shop): object { return new shop.Low(); }\n", "make({ Low: Raising });")},
-		{name: "a base out of such a parameter", want: wrong, source: madeWhileRead(shop+raising+
+		{name: "a base out of such a parameter", ends: nil, want: wrong, source: madeWhileRead(shop+raising+
 			"function make(shop: typeof Shop): object { class Next extends shop.Low {} return new Next(); }\n",
 			"make({ Low: Raising });")},
-		{name: "a member that the project writes", want: wrong, source: madeWhileRead(shop+raising+
+		{name: "a member that the project writes", ends: nil, want: wrong, source: madeWhileRead(shop+raising+
 			"(Shop as unknown as { Low: unknown }).Low = Raising;\n", makes)},
-		{name: "new.target of a class that extends", want: wrong, source: madeWhileRead(
-			"class Base { public constructor(item: { price: number }, again: boolean) "+
-				"{ if (again) { new new.target(current, false); } } }\n"+
-				"class Low extends Base { public constructor(item: { price: number }, again: boolean) "+
-				"{ super(item, again); item.price = 5; } }\n", "new Low({ price: 1 }, true);")},
+		{
+			name: "new.target of a class that extends",
+			ends: nil,
+			want: wrong,
+			source: madeWhileRead(
+				"class Base { public constructor(item: { price: number }, again: boolean) "+
+					"{ if (again) { new new.target(current, false); } } }\n"+
+					"class Low extends Base { public constructor(item: { price: number }, again: boolean) "+
+					"{ super(item, again); item.price = 5; } }\n", "new Low({ price: 1 }, true);"),
+		},
 	})
+}
+
+// classOfAPackage makes an object of a class that comes from a package.
+type classOfAPackage struct {
+	classes, made string
+	want, ends    []string
+}
+
+// classesOfAPackage are the programs of TestClassOfAPackage.
+func classesOfAPackage() map[string]classOfAPackage {
+	const (
+		list         = "const kinds: { readonly Kind: typeof Thing } = { Kind: Low };\n"
+		raising      = "class Low extends Thing { public readonly raised: number = (current.price = 5); }\n"
+		thing        = "import { Thing } from \"shop\";\n"
+		ofKinds      = "new kinds.Kind();"
+		ofLet        = "new Kind();"
+		extendsThing = "for Thing in module top level."
+	)
+
+	wrong := []string{currentCanChange}
+
+	return map[string]classOfAPackage{
+		"imported alone": {
+			classes: thing, made: "new Thing();", want: nil,
+			ends: []string{"for new Thing() in rely."},
+		},
+		"in its module": {
+			classes: "import * as shop from \"shop\";\n", made: "new shop.Thing();", want: nil,
+			ends: []string{"for new shop.Thing() in rely."},
+		},
+		"in its field": {
+			classes: "import { kinds } from \"shop\";\n", made: ofKinds, want: wrong,
+			ends: []string{"for new kinds.Kind() in rely."},
+		},
+		"in a let of it": {
+			classes: "import { Kind } from \"shop\";\n", made: ofLet, want: wrong,
+			ends: []string{"for new Kind() in rely."},
+		},
+		"in a var of it": {
+			classes: "import { Old } from \"shop\";\n", made: "new Old();", want: wrong,
+			ends: []string{"for new Old() in rely."},
+		},
+		"global": {
+			classes: thing, made: "new Global();", want: nil,
+			ends: []string{"for new Global() in rely."},
+		},
+		"global and written": {
+			classes: thing + raising + "globalThis.Global = Low;\n",
+			made:    "new Global();",
+			want:    wrong,
+			ends:    []string{extendsThing, "for new Global() in rely."},
+		},
+		"in a field of ours": {
+			classes: thing + raising + list, made: ofKinds, want: wrong,
+			ends: []string{extendsThing},
+		},
+		"extended there": {
+			classes: thing, made: "class Next extends Thing {}", want: nil,
+			ends: []string{"for Thing in rely."},
+		},
+	}
 }
 
 // TestClassOfAPackage verifies that a class of a package counts the same, imported by its
@@ -1011,42 +1208,20 @@ func TestClassOfAPackage(test *testing.T) {
 			"declare global { var Global: typeof Thing; }\n"
 		runs = "exports.Thing = class {};\nexports.kinds = { Kind: exports.Thing };\nexports.Kind = exports.Thing;\n" +
 			"exports.Old = exports.Thing;\nglobalThis.Global = exports.Thing;\n"
-		list    = "const kinds: { readonly Kind: typeof Thing } = { Kind: Low };\n"
-		raising = "class Low extends Thing { public readonly raised: number = (current.price = 5); }\n"
-		thing   = "import { Thing } from \"shop\";\n"
-		ofKinds = "new kinds.Kind();"
-		ofLet   = "new Kind();"
 	)
 
-	wrong := []string{currentCanChange}
-
-	for name, one := range map[string]struct {
-		classes, made string
-		want          []string
-	}{
-		"imported alone": {classes: thing, made: "new Thing();", want: nil},
-		"in its module":  {classes: "import * as shop from \"shop\";\n", made: "new shop.Thing();", want: nil},
-		"in its field":   {classes: "import { kinds } from \"shop\";\n", made: ofKinds, want: wrong},
-		"in a let of it": {classes: "import { Kind } from \"shop\";\n", made: ofLet, want: wrong},
-		"in a var of it": {classes: "import { Old } from \"shop\";\n", made: "new Old();", want: wrong},
-		"global":         {classes: thing, made: "new Global();", want: nil},
-		"global and written": {
-			classes: thing + raising + "globalThis.Global = Low;\n", made: "new Global();", want: wrong,
-		},
-		"in a field of ours": {classes: thing + raising + list, made: ofKinds, want: wrong},
-		"extended there":     {classes: thing, made: "class Next extends Thing {}", want: nil},
-	} {
+	for name, one := range classesOfAPackage() {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			expectMessages(test, analyzeProject(test, temporaryProject{
+			expectValuesAndEnds(test, analyzeProject(test, temporaryProject{
 				files: map[string]string{
 					installedShop + "/index.d.ts": shop,
 					installedShop + "/index.js":   runs,
 					mainFile:                      madeWhileRead(one.classes, one.made),
 				},
 				links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
-			}), one.want...)
+			}), one.want, one.ends)
 		})
 	}
 }
@@ -1069,14 +1244,14 @@ func TestObjectMadeAfterTheParameter(test *testing.T) {
 	)
 
 	expectCases(test, []effectCase{
-		{name: "another object", want: nil, source: start + counter + literal +
+		{name: "another object", ends: nil, want: nil, source: start + counter + literal +
 			"const lower = (): void => { counter.price = item.price; }; lower(); return item.price; }"},
-		{name: "another object with a field of the same name", want: nil, source: start + counter + literal +
+		{name: "another object with a field of the same name", ends: nil, want: nil, source: start + counter + literal +
 			"const other = { counter: 1 }; const lower = (): void => { counter.price = item.price; }; " +
 			"lower(); return other.counter; }"},
-		{name: "another object in a field", want: nil, source: start + counter + literal +
+		{name: "another object in a field", ends: nil, want: nil, source: start + counter + literal +
 			"class Step { public readonly seen: number = (counter.price = item.price); } new Step(); return 1; }"},
-		{name: "a captured variable that gets a new literal", want: nil, source: `
+		{name: "a captured variable that gets a new literal", ends: nil, want: nil, source: `
 export function use(): void {
   let best: Item = { price: 1 };
   const counter: { price: number } = { price: 0 };
@@ -1138,11 +1313,11 @@ func TestFieldThatWritesUnderAnotherType(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "the type of the item stays", want: nil, source: `
+		{name: "the type of the item stays", ends: nil, want: nil, source: `
 function helper(item: Item): void { class Step { public readonly raised: number = (item.price = 2); } new Step(); }
 export function use(): PositiveOrZeroNumber { helper({ price: 1 }); return 1; }
 `},
-		{name: "wrong", source: `
+		{name: "wrong", ends: nil, source: `
 function helper(item: Priced): void {
   class Step { public readonly lowered: number = ((item as { price: number }).price = -1); }
   new Step();
@@ -1223,7 +1398,7 @@ func TestCalleeThatIsChosenAtRunTime(test *testing.T) {
 	test.Parallel()
 
 	expectCases(test, []effectCase{
-		{name: "the result of a call holds the argument", source: `
+		{name: "the result of a call holds the argument", ends: nil, source: `
 interface Product { price: number }
 interface Shelf { readonly item: { readonly price: PositiveOrZeroNumber } }
 function wrapped(item: { readonly price: PositiveOrZeroNumber }): Shelf { return { item }; }
@@ -1231,12 +1406,12 @@ export function use(): PositiveOrZeroNumber {
   const item: Product = { price: 1 }; const shelf = wrapped(item); item.price = -1; return shelf.item.price;
 }
 `, want: []string{"[CP200] Contract not proven for return value of use"}},
-		{name: "a variable that holds a function with the type of the holder", want: nil, source: `
+		{name: "a variable that holds a function with the type of the holder", ends: nil, want: nil, source: `
 let handler = (item: Item): void => { };
 export function replace(other: (item: Item) => void): void { handler = other; }
 export function use(): number { const item: Item = { price: 5 }; handler(item); return item.price; }
 `},
-		{name: "a variable that holds a function with a weaker type", source: `
+		{name: "a variable that holds a function with a weaker type", ends: nil, source: `
 let handler = (item: { price: number }): void => { };
 export function replace(other: (item: { price: number }) => void): void { handler = other; }
 export function use(): number { const item: Item = { price: 5 }; handler(item); return item.price; }
@@ -1244,14 +1419,14 @@ export function use(): number { const item: Item = { price: 5 }; handler(item); 
 			"[CP401] item is used after it was moved into parameter item of handler at src/main.ts:10, " +
 				storedInvisibly,
 		}},
-		{name: "a method another class overrides", source: `
+		{name: "a method another class overrides", ends: nil, source: `
 class Shelf { change(item: Item): void { } }
 class Sale extends Shelf { override change(item: Item): void { item.price = 1; } }
 export function use(shelf: Shelf): PositiveOrZeroNumber {
   const item: Item = { price: 5 }; shelf.change(item); return item.price - 5;
 }
 `, want: []string{useCanBreak}},
-		{name: "a static method of a class with a private name", source: `
+		{name: "a static method of a class with a private name", ends: nil, source: `
 class Shelf { static #count: number = 0; static change(item: Item): void { this.#count = item.price; } }
 class Sale extends Shelf { static override change(item: Item): void { item.price = 1; } }
 export function make(): typeof Shelf { return Sale; }
@@ -1259,14 +1434,14 @@ export function use(shelf: typeof Shelf): PositiveOrZeroNumber {
   const item: Item = { price: 5 }; shelf.change(item); return item.price - 5;
 }
 `, want: []string{useCanBreak}},
-		{name: "a method written into a value of type any", source: `
+		{name: "a method written into a value of type any", ends: nil, source: `
 class Shelf { change(item: Item): void { } }
 export function replace(shelf: any): void { shelf.change = (item: Item): void => { item.price = 1; }; }
 export function use(shelf: Shelf): PositiveOrZeroNumber {
   const item: Item = { price: 5 }; shelf.change(item); return item.price - 5;
 }
 `, want: []string{useCanBreak}},
-		{name: "a readonly parameter of a variable the callee changes", source: `
+		{name: "a readonly parameter of a variable the callee changes", ends: nil, source: `
 interface Product { price: number }
 const shared: Product = { price: 1 };
 function lower(): void { shared.price = -1; }
@@ -1284,6 +1459,8 @@ export function use(): number { return lowered(shared); }
 func TestIteratorHiddenBehindOneTypeOfList(test *testing.T) {
 	test.Parallel()
 
+	const movedIntoIterator = "[CP401] one is used after it was moved into parameter this of the iterator of items"
+
 	source := `
 type Item = { price: number };
 const kept: Item[] = [];
@@ -1296,8 +1473,15 @@ export function read(items: Item[], names: string[]): void {
 }
 export function given(item: Item): void { read(new Hidden(item) as unknown as Item[], []); }
 `
-	for _, before := range []string{"", "  for (const name of names) { void name; }\n"} {
-		expectMessages(test, analyzeSource(test, fmt.Sprintf(source, before)),
-			"[CP401] one is used after it was moved into parameter this of the iterator of items")
+	// The iterator of the program can give elements without an end.
+	const endOfItems = "End not proven for the for...of over items"
+
+	for before, want := range map[string][]string{
+		"": {movedIntoIterator, endOfItems},
+		"  for (const name of names) { void name; }\n": {
+			movedIntoIterator, "End not proven for the for...of over names", endOfItems,
+		},
+	} {
+		expectMessages(test, analyzeSource(test, fmt.Sprintf(source, before)), want...)
 	}
 }

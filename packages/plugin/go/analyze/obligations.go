@@ -148,6 +148,7 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 		return
 	}
 
+	where = prover.afterTest(stored, where)
 	inner, union := optionalInner(declared)
 	stored, where = prover.defined(declared, inner, stored,
 		where.at("", nil, union || where.optional || acceptsUndefined(inner)))
@@ -164,6 +165,18 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 	}
 
 	prover.obligateKnown(prover.analyzer.provenMember(inner, stored), stored, where)
+}
+
+// afterTest is the place of a value with the fact that a test in front of it has ruled out
+// undefined, as in typeof price === "number" ? sell(price) : 0. TypeScript follows every form of
+// such a test, and what it says counts only where typedValues finds no place that can deceive it.
+func (prover *prover) afterTest(stored value, where place) place {
+	if !stored.mayBeAbsent() || where.path != "" || where.node.Kind != shimast.KindIdentifier ||
+		!prover.analyzer.isPresentAt(where.node) {
+		return where
+	}
+
+	return where.at("", []smt.Term{smt.Not(absentTerm(stored))}, where.optional)
 }
 
 // obligateKnown is obligateParts for a type that has a condition, and a value that is there. A

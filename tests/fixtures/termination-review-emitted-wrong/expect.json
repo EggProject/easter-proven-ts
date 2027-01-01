@@ -1,0 +1,409 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/both-names-hidden.ts",
+        "line": 2,
+        "contains": ["Contract not proven for name globalThis in module top level."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/conditions.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: argument text of wantText in otherBranch can break NonEmptyString (value.length > 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/conditions.ts",
+        "line": 6,
+        "contains": [
+          "Contract violated: argument text of wantText in behind can break NonEmptyString (value.length > 0)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 7,
+        "contains": ["Contract not proven for argument text of wantText in optional."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/conditions.ts",
+        "line": 8,
+        "contains": [
+          "Contract violated: argument text of wantText in shorter can break NonEmptyString (value.length > 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/conditions.ts",
+        "line": 9,
+        "contains": [
+          "Contract violated: return value of least can break PositiveInteger (Number.isInteger(value) && value > 0 && value <= 9007199254740991)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/conditions.ts",
+        "line": 10,
+        "contains": [
+          "Contract violated: return value of plainly can break PositiveInteger (Number.isInteger(value) && value > 0 && value <= 9007199254740991)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/conditions.ts",
+        "line": 11,
+        "contains": [
+          "Contract violated: return value of made can break PositiveInteger (Number.isInteger(value) && value > 0 && value <= 9007199254740991)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of parsed."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/conditions.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of held"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 14,
+        "contains": ["Contract not proven for return value of negated."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conditions.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value of list."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/endless-iterator.ts",
+        "line": 4,
+        "contains": ["End not proven for the pattern [...a] in run."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/evaluated-parts.ts",
+        "line": 7,
+        "contains": [
+          "Contract violated: argument value of make in expression can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/evaluated-parts.ts",
+        "line": 8,
+        "contains": [
+          "Contract violated: argument value of make in declaration can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/evaluated-parts.ts",
+        "line": 9,
+        "contains": [
+          "Contract violated: argument value of make in given can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/evaluated-parts.ts",
+        "line": 10,
+        "contains": [
+          "Contract violated: argument value of index in method can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/evaluated-parts.ts",
+        "line": 11,
+        "contains": [
+          "Contract violated: argument value of index in made can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/evaluated-parts.ts",
+        "line": 12,
+        "contains": [
+          "Contract violated: argument value of index in tagged can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/evaluated-parts.ts",
+        "line": 13,
+        "contains": [
+          "Contract violated: argument value of index in optional can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/evaluated-parts.ts",
+        "line": 14,
+        "contains": [
+          "Contract violated: argument value of index in twice can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/evaluated-parts.ts",
+        "line": 15,
+        "contains": [
+          "Contract violated: argument value of index in inClass can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/evaluated-parts.ts",
+        "line": 16,
+        "contains": [
+          "Contract violated: return value of order can break PositiveInteger (Number.isInteger(value) && value > 0 && value <= 9007199254740991)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/evaluated-parts.ts",
+        "line": 17,
+        "contains": [
+          "Contract violated: argument value of steps[(at = 0)] in before can break PositiveInteger (Number.isInteger(value) && value > 0 && value <= 9007199254740991)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/evaluated-parts.ts",
+        "line": 18,
+        "contains": [
+          "Contract violated: argument value of index in yielded can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/evaluated-parts.ts",
+        "line": 18,
+        "contains": [
+          "Contract violated: argument value of index in yielded can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator-on-a-circle.ts",
+        "line": 13,
+        "contains": ["End not proven for the for...of over visit(odd) in read."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-again.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of shorthand."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-again.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of again."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-again.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of plain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/given-again.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of loop."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/key-in-a-loop.ts",
+        "line": 3,
+        "contains": ["Contract not proven for end of the while loop in runAll."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/key-values.ts",
+        "line": 3,
+        "contains": [
+          "Contract violated: argument value of pick in wrongArgument can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/key-values.ts",
+        "line": 7,
+        "contains": [
+          "Contract violated: return value of wrongReturn can break PositiveInteger (Number.isInteger(value) && value > 0 && value <= 9007199254740991)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths-of-fields.ts",
+        "line": 3,
+        "contains": [
+          "Contract not proven for asserted value new Own() as unknown as readonly number[] in own"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths-of-fields.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of Private.size."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths-of-fields.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of Asserted.size."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths-of-fields.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of Public.size."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths-of-fields.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of Base.size."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths-of-fields.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of ByKey.size."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths-of-fields.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of Pattern.size."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths-of-fields.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of Assigned.size."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths-of-fields.ts",
+        "line": 12,
+        "contains": ["Contract not proven for this.size of Assigned.set when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of asserted."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of direct."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of plain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of given."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of field."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of changed."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/lengths.ts",
+        "line": 14,
+        "contains": [
+          "Contract violated: return value of literal can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths.ts",
+        "line": 14,
+        "contains": [
+          "Contract not proven for asserted value { length: -1 } as unknown as readonly Item[] | string in literal"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value of noUnion."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of parsed."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lengths.ts",
+        "line": 17,
+        "contains": ["Contract not proven for return value of parsedPlain."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/limits.ts",
+        "line": 1,
+        "contains": ["Contract not proven for end of the for loop in negative."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/orders-of-patterns.ts",
+        "line": 3,
+        "contains": ["End not proven for the pattern [a, ...b] in read."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/orders-of-patterns.ts",
+        "line": 4,
+        "contains": ["End not proven for the pattern [a, ...b] in byInterface."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/orders-of-patterns.ts",
+        "line": 6,
+        "contains": ["End not proven for the pattern [a, ...b] in parameter."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/orders-of-patterns.ts",
+        "line": 8,
+        "contains": ["End not proven for the pattern [a, ...b] in iterator."]
+      }
+    ]
+  }
+}

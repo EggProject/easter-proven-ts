@@ -131,6 +131,7 @@ function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number
 export function use(): number { return f({ price: 1 }); }
 
 === self break fact in loop, harmless
+end not proven: the for...of over steps(order)
 function steps(order: Item): IterableIterator<number> { return { [Symbol.iterator](): IterableIterator<number> { return this; }, next(): IteratorResult<number> { return { done: false, value: 1 }; }, return(): IteratorResult<number> { return { done: true, value: 1 }; } }; }
 function f(order: Item): PositiveOrZeroNumber { for (const one of steps(order)) { void one; if (order.price >= 0 && Number.isFinite(order.price)) { break; } } return order.price >= 0 && Number.isFinite(order.price) ? 1 : 0; }
 export function use(): number { return f({ price: 1 }); }
@@ -346,6 +347,7 @@ function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number
 export function use(): number { return f({ price: 1 }); }
 
 === consumer, harmless
+end not proven: the for...of over all
 function* steps(order: Item): Generator<Item, void, unknown> { yield order; }function eat(all: Iterable<Item>): void { for (const one of all) { void one; } }
 function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } eat(steps(order)); return order.price; }
 export function use(): number { return f({ price: 1 }); }
@@ -357,6 +359,7 @@ function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number
 export function use(): number { return f({ price: 1 }); }
 
 === consumer holder, harmless
+end not proven: the for...of over all
 function* steps(order: Item): Generator<{ inner: Item }, void, unknown> { yield { inner: order }; }function eat(all: Iterable<{ inner: Item }>): void { for (const one of all) { void one.inner; } }
 function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const all = steps(order); eat(all); return order.price; }
 export function use(): number { return f({ price: 1 }); }
@@ -453,6 +456,7 @@ function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number
 export function use(): number { return f({ price: 1 }); }
 
 === consumer steps, harmless
+end not proven: the for...of over all
 function* steps(order: Item): Generator<number, void, unknown> { yield 1; void order; } function eat(all: Iterable<number>): void { for (const one of all) { void one; } }
 function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } const all = steps(order); eat(all); return order.price; }
 export function use(): number { return f({ price: 1 }); }
@@ -470,6 +474,7 @@ function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number
 export function use(): number { return f({ price: 1 }); }
 
 === wrapped maker, harmless
+end not proven: the for...of over make(order)
 function* steps(order: Item): Generator<number, void, unknown> { void order; yield 1; } function make(order: Item): Iterable<number> { return steps(order); }
 function f(order: Item): PositiveOrZeroNumber { if (!(order.price >= 0 && Number.isFinite(order.price))) { return 0; } for (const one of make(order)) { void one; } return order.price; }
 export function use(): number { return f({ price: 1 }); }
@@ -587,6 +592,7 @@ function first(left: Box, right: Box): number { const { low, list = [1] } = left
 export function f(): number { const box: { low: number } = { low: 1 }; return first(box, box); }
 
 === loop over a borrowed object with its own generator beside another one, harmless
+end not proven: the for...of over left
 function* fill(values: number[]): Generator<number, void, void> { values.pop(); yield 1; }
 export function used(): void { for (const one of fill([])) { void one; } }
 class Bag { constructor(readonly items: readonly number[]) {} *[Symbol.iterator](): Generator<number, void, unknown> { yield 1; } }

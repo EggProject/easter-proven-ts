@@ -1,0 +1,96 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "fields-of-elements.js",
+      "expression": "(() => { const baskets = [{ prices: [] }, { prices: ['1'] }]; module.addToAll(baskets, '2'); module.addByIndex(baskets, '3'); return JSON.stringify(baskets); })()",
+      "returns": "[{\"prices\":[\"2\",\"3\"]},{\"prices\":[\"1\",\"2\",\"3\"]}]"
+    },
+    {
+      "module": "fields-of-an-object.js",
+      "expression": "(() => { const open = new module.Open(); open.all.push({ name: 'a' }); open.addAll(open.all); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "fields-of-an-object.js",
+      "expression": "(() => { const closed = new module.Closed(); closed.all.push({ name: 'a' }); closed.addAll(closed.all); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "fields-of-an-object.js",
+      "expression": "(() => { const closed = new module.Closed(); closed.addAll([{ name: 'a' }, { name: 'b' }]); return closed.count(); })()",
+      "returns": 2
+    },
+    {
+      "module": "groups.js",
+      "expression": "(() => { const list = [{ key: 'a' }]; module.groupInParameter(list, new Map([['a', list]])); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "groups.js",
+      "expression": "JSON.stringify(module.groupInRecord([{ key: 'a' }, { key: 'b' }, { key: 'a' }]))",
+      "returns": "{\"a\":[{\"key\":\"a\"},{\"key\":\"a\"}],\"b\":[{\"key\":\"b\"}]}"
+    },
+    {
+      "module": "matrices.js",
+      "expression": "JSON.stringify(module.transpose([['a', 'b'], ['c', 'd']]))",
+      "returns": "[[\"a\",\"c\"],[\"b\",\"d\"]]"
+    },
+    {
+      "module": "trees.js",
+      "expression": "module.treeOf([{ id: 'a', parent: '' }, { id: 'b', parent: 'a' }, { id: 'c', parent: '' }])",
+      "returns": 2
+    },
+    {
+      "module": "given-by-another-program.js",
+      "expression": "(() => { const list = [1]; module.intoField(list, { list }); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "given-by-another-program.js",
+      "expression": "(() => { const list = [1]; module.functions.inObject(list, list); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "given-by-another-program.js",
+      "expression": "(() => { const list = [1]; module.runs[0](list, list); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "given-by-another-program.js",
+      "expression": "(() => { const members = new module.Members(); members.addAll(members.items); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "given-by-another-program.js",
+      "expression": "(() => { const list = [1]; new module.Members().copy(list, list); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "given-by-another-program.js",
+      "expression": "(() => { const list = [1]; module.readNext(list, { get next() { list.push(1); return 1; } }); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    },
+    {
+      "module": "given-by-another-program.js",
+      "expression": "(() => { const list = [1]; module.default(list, list); })()",
+      "throws": "ContractViolation",
+      "message": "other code changes its size while the loop runs"
+    }
+  ]
+}

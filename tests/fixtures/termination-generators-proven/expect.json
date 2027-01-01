@@ -1,0 +1,44 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/readers.ts",
+        "line": 102
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/readers.ts",
+        "line": 111
+      }
+    ]
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "read-outside.js",
+      "expression": "(() => { const list = [2]; let count = 0; for (const value of module.every(list)) { count += 1; if (count < 6) { list.push(value); } } return count; })()",
+      "returns": 6
+    },
+    {
+      "module": "read-outside.js",
+      "expression": "(() => { const list = [2]; let count = 0; for (const value of module.aboveOne(list)) { count += 1; if (count < 6) { list.push(value); } } return count; })()",
+      "returns": 6
+    },
+    {
+      "module": "read-outside.js",
+      "expression": "(() => { const list = [2]; let count = 0; for (const value of module.passedOn(list)) { count += 1; if (count < 6) { list.push(value); } } return count; })()",
+      "returns": 6
+    },
+    {
+      "module": "read-outside.js",
+      "expression": "(() => { const list = [2]; let count = 0; for (const value of module.other(list)) { count += 1; if (count < 6) { list.push(value); } } return count; })()",
+      "returns": 6
+    }
+  ]
+}

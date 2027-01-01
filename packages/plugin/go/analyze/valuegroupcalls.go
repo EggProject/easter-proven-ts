@@ -455,12 +455,11 @@ func isArrayOwner(owner string) bool { return owner == arrayTypeName || owner ==
 
 // readingConstructors make a new object that at most holds what they get.
 func readingConstructors() []string {
-	return []string{
-		arrayConstructor, "BooleanConstructor", dateConstructor, "ErrorConstructor", mapConstructor,
-		numberConstructor, objectConstructor, promiseConstructor, "RangeErrorConstructor",
-		"RegExpConstructor", "SetConstructor", "StringConstructor", "SyntaxErrorConstructor",
-		"TypeErrorConstructor", "WeakMapConstructor", "WeakSetConstructor", "WeakRefConstructor",
-	}
+	return append(nativeErrorConstructors(),
+		arrayConstructor, "BooleanConstructor", dateConstructor, errorConstructorName, mapConstructor,
+		numberConstructor, objectConstructor, promiseConstructor, "RegExpConstructor", "SetConstructor",
+		stringConstructorName, "WeakMapConstructor", "WeakSetConstructor", "WeakRefConstructor",
+	)
 }
 
 // isFieldReader reports whether a function is Reflect.get, which runs no other
@@ -471,15 +470,13 @@ func isFieldReader(function standardFunction) bool {
 
 // reflectReaders are the functions of Reflect that run no function they get.
 func reflectReaders() []string {
-	return []string{"getOwnPropertyDescriptor", getPrototypeMethod, "has", "isExtensible", "ownKeys"}
+	return []string{descriptorMethod, getPrototypeMethod, hasMethod, "isExtensible", "ownKeys"}
 }
 
 // runningOwners are the iterators: going on with one runs the code that
 // makes its values.
 func runningOwners() []string {
-	return []string{
-		asyncGeneratorTypeName, asyncIteratorInterface, generatorTypeName, iteratorInterface, iteratorTypeName,
-	}
+	return []string{asyncGeneratorTypeName, asyncIteratorTypeName, generatorTypeName, iteratorClass, iteratorTypeName}
 }
 
 // runsLater reports whether a function runs its callbacks after it returned.
@@ -738,7 +735,13 @@ func setOwners() []string { return []string{setTypeName, readonlySetTypeName} }
 // setMethods are the methods of a set that use another collection.
 func setMethods() []string {
 	return []string{
-		"union", "intersection", "difference", "symmetricDifference", "isSubsetOf", "isSupersetOf", "isDisjointFrom",
+		"union",
+		"intersection",
+		"difference",
+		"symmetricDifference",
+		isSubsetOfMethod,
+		isSupersetOfMethod,
+		isDisjointFromMethod,
 	}
 }
 
@@ -776,7 +779,7 @@ func (reader *groupReader) convertedPositions(call *groupCall) {
 func iterates(node *shimast.Node, function standardFunction) bool {
 	return node.Kind == shimast.KindNewExpression ||
 		slices.Contains([]string{
-			fromMethod, fromAsyncMethod, fromEntriesMethod, groupByMethod, "all", "allSettled", "any", "race",
+			fromMethod, fromAsyncMethod, fromEntriesMethod, groupByMethod, "all", allSettledMethod, "any", "race",
 			preciseSumMethod,
 		}, function.name) ||
 		calleeOf(node).Kind == shimast.KindSuperKeyword
@@ -952,7 +955,7 @@ func (analyzer *Analyzer) isNamespace(callee *shimast.Node) bool {
 // of the standard library that the project does not replace.
 func (analyzer *Analyzer) isLibraryName(node *shimast.Node) bool {
 	return node.Kind == shimast.KindIdentifier && inStandardLibrary(analyzer.valueSymbol(node)) &&
-		!analyzer.isPlacedOver(node.Text(), analyzer.globalObjectTypes())
+		!analyzer.replacesGlobal(node.Text())
 }
 
 // namesLibrary reports whether the callee of a call names the function itself

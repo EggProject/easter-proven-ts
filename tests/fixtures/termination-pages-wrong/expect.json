@@ -1,0 +1,203 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/after.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over node.children in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/child-nodes.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over node.childNodes in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/children-append.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over node.children in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/children-length-append.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-list.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over node.classList in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/define-clone.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion new Own -> new Own."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/document-body-member.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the recursion Own.connectedCallback -> Own.connectedCallback."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/document-body-member.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the recursion Own.connectedCallback -> Own.disconnectedCallback -> Own.connectedCallback."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-child-caught.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-child-insert.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-child-sometimes.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/first-child-stays.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/form-data.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over form in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/inner.ts",
+        "line": 2,
+        "contains": ["End not proven for the for...of over node.children in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/query-in-while.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the while loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/source-document.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> add -> (anonymous function)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/storage-event-raised.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the recursion (anonymous function) -> (anonymous function)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/storage-key.ts",
+        "line": 2,
+        "contains": ["Contract not proven for end of the for loop in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/text-content-title.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the recursion Own.disconnectedCallback -> Own.disconnectedCallback."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tree-fake-class.ts",
+        "line": 6,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tree-fake-list.ts",
+        "line": 5,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tree-fake.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tree-itself.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tree-parent.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walk-closest.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walk-missing.ts",
+        "line": 2,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walk-next-previous.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walk-own.ts",
+        "line": 10,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walk-same.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walk-start.ts",
+        "line": 4,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/walk-up-down.ts",
+        "line": 3,
+        "contains": ["End not proven for the recursion walk -> walk."]
+      }
+    ]
+  }
+}

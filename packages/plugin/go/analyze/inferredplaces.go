@@ -50,15 +50,15 @@ func (analyzer *Analyzer) checkAssigned(file *shimast.SourceFile, place, stored 
 	switch {
 	case written == nil || written.unresolved:
 		analyzer.checkInferred(file, analyzer.checker.GetTypeAtLocation(place), stored)
-	case analyzer.isWithoutAnnotation(skipOuter(place)) && analyzer.isKnownFunction(written):
+	case analyzer.isWithoutAnnotation(skipOuter(place)) && analyzer.holdsKnownFunctions(written):
 		analyzer.checkStored(file, written, stored)
 	default:
 	}
 }
 
-// isKnownFunction reports whether the values of a type are functions whose types name no type parameter:
+// holdsKnownFunctions reports whether the values of a type are functions whose types name no type parameter:
 // what one stands for is not known here. The members of an object are followed through its variable.
-func (analyzer *Analyzer) isKnownFunction(written *shape) bool {
+func (analyzer *Analyzer) holdsKnownFunctions(written *shape) bool {
 	functions := analyzer.calledFunctions(written)
 
 	return len(functions) > settings.EmptyLength && !slices.ContainsFunc(functions, func(function *shape) bool {
@@ -268,7 +268,7 @@ func (analyzer *Analyzer) describedValue(descriptor *shimast.Node) *shimast.Node
 		case !named:
 			return nil
 		case name == describedMember:
-			described = assignedValue(property)
+			described = valueOfProperty(property)
 		default:
 		}
 	}
@@ -286,12 +286,12 @@ func (analyzer *Analyzer) describesNoValue(descriptor *shimast.Node) bool {
 	return all(descriptor.Properties(), func(property *shimast.Node) bool {
 		name, named := analyzer.fieldName(property)
 
-		return named && name != describedMember && name != getMethod && name != "set"
+		return named && name != describedMember && name != getMethod && name != setMethod
 	})
 }
 
-// assignedValue is the value of a property that is written as name: value, or nil.
-func assignedValue(property *shimast.Node) *shimast.Node {
+// valueOfProperty is the value of a property that is written as name: value, or nil.
+func valueOfProperty(property *shimast.Node) *shimast.Node {
 	if property.Kind != shimast.KindPropertyAssignment {
 		return nil
 	}

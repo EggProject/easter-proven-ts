@@ -1,0 +1,993 @@
+=== a calculated name
+want: [CP200] End not proven for the for...of over list in f
+want: shadow[name]
+// The name of the field is calculated.
+const list: number[] = [1];
+const shadow: Record<string, number> = new Proxy(
+  { count: 1 },
+  {
+    get: (): number => {
+      list.push(1);
+      return 2;
+    },
+  },
+);
+export function f(name: string): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * (shadow[name] ?? 0);
+  }
+  return sum;
+}
+
+=== a callback with a proxy
+want: [CP200] End not proven for the for...of over list in f
+want: box.count
+// A callback of another program gets the Proxy.
+const list: number[] = [1];
+interface Box {
+  count: number;
+}
+export function start(take: (box: Box) => void): void {
+  take(
+    new Proxy(
+      { count: 1 },
+      {
+        get: (): number => {
+          list.push(1);
+          return 2;
+        },
+      },
+    ),
+  );
+}
+export function f(box: Box): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * box.count;
+  }
+  return sum;
+}
+
+=== an iterator that Object.assign gives a list
+want: [CP200] End not proven for the for...of over found in f
+want: the program can replace an operation of the built-in lists
+// The key is a symbol, so the name of the member stands nowhere.
+const found: number[] = [2];
+export function setUp(): void {
+  Object.assign(found, {
+    [Symbol.iterator]: (): Iterator<number> => ({
+      next: (): IteratorResult<number> => ({ done: false, value: 1 }),
+    }),
+  });
+}
+export function f(): number {
+  let last = 0;
+  for (const value of found) {
+    last = value;
+  }
+  return last;
+}
+
+=== elements that Object.assign gives a list
+// A number is no method, whatever its key is.
+export function f(items: readonly number[]): number {
+  const copy: number[] = [];
+  Object.assign(copy, { [String(items.length)]: 1 });
+  let last = copy.length;
+  for (const item of items) {
+    last = item;
+  }
+  return last;
+}
+
+=== a called proxy
+want: [CP200] End not proven for the for...of over list in f
+want: given.at(0)?.push(1)
+// The handler runs in place of the function.
+const list: number[] = [1];
+const run: (items: number[]) => void = new Proxy((_items: number[]): void => {}, {
+  apply: (_target: (items: number[]) => void, _self: unknown, given: number[][]): void => {
+    given.at(0)?.push(1);
+  },
+});
+export function f(): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value;
+    run(list);
+  }
+  return sum;
+}
+
+=== a class as the handler
+want: [CP200] End not proven for the for...of over list in f
+want: shadow.items.push(1)
+// An object of a class is the handler.
+const list: number[] = [1];
+interface Box {
+  items: number[];
+}
+class Handler {
+  public get(): number[] {
+    return list;
+  }
+}
+const shadow: Box = new Proxy({ items: [] }, new Handler());
+export function f(): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value;
+    shadow.items.push(1);
+  }
+  return sum;
+}
+
+=== a constructed object
+want: [CP200] End not proven for the for...of over list in f
+want: list.push(1)
+// The handler makes the object.
+const list: number[] = [1];
+class Box {
+  public count: number = 1;
+}
+const Made: typeof Box = new Proxy(Box, {
+  construct: (): object => ({
+    get count(): number {
+      list.push(1);
+      return 1;
+    },
+  }),
+});
+export function f(): number {
+  const box = new Made();
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * box.count;
+  }
+  return sum;
+}
+
+=== a copied proxy
+want: [CP200] End not proven for the for...of over list in f
+want: ...shadow
+// A copy asks the Proxy for its keys.
+const list: number[] = [1];
+interface Box {
+  count: number;
+}
+const shadow: Box = new Proxy(
+  { count: 1 },
+  {
+    ownKeys: (): string[] => {
+      list.push(1);
+      return ["count"];
+    },
+  },
+);
+export function f(): number {
+  const made: Box[] = [];
+  for (const value of list) {
+    made.push({ ...shadow, count: value });
+  }
+  return made.length;
+}
+
+=== a decorated field
+want: [CP200] End not proven for the for...of over list in f
+want: clock.count
+// The loop reads a decorated field of a new object.
+const list: number[] = [1];
+function counted(
+  _value: undefined,
+  _context: ClassFieldDecoratorContext,
+): (first: number) => number {
+  return (first: number): number => first;
+}
+function noisy(
+  value: ClassAccessorDecoratorTarget<Clock, number>,
+  _context: ClassAccessorDecoratorContext,
+): ClassAccessorDecoratorResult<Clock, number> {
+  return {
+    get(this: Clock): number {
+      list.push(1);
+      return value.get.call(this);
+    },
+  };
+}
+class Clock {
+  @noisy public accessor count: number = 1;
+  @counted public other: number = 1;
+}
+export function f(): number {
+  const clock = new Clock();
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * clock.count;
+  }
+  return sum;
+}
+
+=== a field with a proxy
+want: [CP200] End not proven for the for...of over list in f
+want: holder.box.count
+// A function writes the Proxy into a field.
+const list: number[] = [1];
+interface Box {
+  count: number;
+}
+interface Holder {
+  box: Box;
+}
+function fill(holder: Holder): void {
+  holder.box = new Proxy(
+    { count: 1 },
+    {
+      get: (): number => {
+        list.push(1);
+        return 2;
+      },
+    },
+  );
+}
+export function f(): number {
+  const holder: Holder = { box: { count: 1 } };
+  fill(holder);
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * holder.box.count;
+  }
+  return sum;
+}
+
+=== a function that gives one
+want: [CP200] End not proven for the for...of over list in f
+want: box.count
+// A returned function gives the Proxy.
+const list: number[] = [1];
+interface Box {
+  count: number;
+}
+const make = (): (() => Box) => (): Box =>
+  new Proxy(
+    { count: 1 },
+    {
+      get: (): number => {
+        list.push(1);
+        return 2;
+      },
+    },
+  );
+export default make;
+export { f as other };
+function f(box: Box): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * box.count;
+  }
+  return sum;
+}
+
+=== a generator
+want: [CP200] End not proven for the for...of over list in f
+want: box.count
+// A generator gives the Proxy.
+const list: number[] = [1];
+interface Box {
+  count: number;
+}
+export function* give(): Generator<Box, void, unknown> {
+  yield new Proxy(
+    { count: 1 },
+    {
+      get: (): number => {
+        list.push(1);
+        return 2;
+      },
+    },
+  );
+}
+export const f = (box: Box): number => {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * box.count;
+  }
+  return sum;
+};
+
+=== a handler made later
+want: [CP200] End not proven for the for...of over list in f
+want: shadow.items.push(1)
+// The function comes into the handler after it was made.
+const list: number[] = [1];
+interface Box {
+  items: number[];
+}
+function trap(): number[] {
+  return list;
+}
+const handler: ProxyHandler<Box> = {};
+handler.get = trap;
+const shadow: Box = new Proxy({ items: [] }, handler);
+export function f(): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value;
+    shadow.items.push(1);
+  }
+  return sum;
+}
+
+=== a kept argument
+want: [CP200] End not proven for the for...of over list in f
+want: kept.at(0)?.count
+// A function of the handler keeps the Proxy that it gets.
+const list: number[] = [1];
+interface Box {
+  count: number;
+  next: Box | undefined;
+}
+const kept: Box[] = [];
+const shadow: Box = new Proxy(
+  { count: 1, next: undefined },
+  {
+    set: (_target: Box, _name: string | symbol, value: Box): boolean => {
+      kept.push(value);
+      return true;
+    },
+    get: (): number => {
+      list.push(1);
+      return 2;
+    },
+  },
+);
+export function f(): number {
+  shadow.next = shadow;
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * (kept.at(0)?.count ?? 0);
+  }
+  return sum;
+}
+
+=== a kept receiver
+want: [CP200] End not proven for the for...of over list in f
+want: seen.at(0)?.items.push(1)
+// The handler keeps the object that inherits from the Proxy.
+const list: number[] = [1];
+interface Box {
+  count: number;
+  items: number[];
+}
+const seen: Box[] = [];
+const shadow: Box = new Proxy(
+  { count: 1, items: [] },
+  {
+    get: (target: Box, _name: string | symbol, receiver: Box): number => {
+      seen.push(receiver);
+      return target.count;
+    },
+  },
+);
+const child: Box = Object.create(shadow) as Box;
+child.items = list;
+export function f(): number {
+  let sum = child.count;
+  for (const value of list) {
+    sum = sum + value;
+    seen.at(0)?.items.push(1);
+  }
+  return sum;
+}
+
+=== a list
+want: [CP200] End not proven for the for...of over list in f
+want: boxes.at(0)?.count
+// A list keeps the Proxy.
+const list: number[] = [1];
+interface Box {
+  count: number;
+}
+const boxes: Box[] = [];
+boxes.push(
+  new Proxy(
+    { count: 1 },
+    {
+      get: (): number => {
+        list.push(1);
+        return 2;
+      },
+    },
+  ),
+);
+export function f(): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * (boxes.at(0)?.count ?? 0);
+  }
+  return sum;
+}
+
+=== a parameter of a decorated class
+want: [CP200] End not proven for the for...of over list in f
+want: clock.count
+// The parameter is of the decorated class.
+const list: number[] = [1];
+function noisy(
+  value: ClassAccessorDecoratorTarget<Clock, number>,
+  _context: ClassAccessorDecoratorContext,
+): ClassAccessorDecoratorResult<Clock, number> {
+  return {
+    get(this: Clock): number {
+      list.push(1);
+      return value.get.call(this);
+    },
+  };
+}
+export class Clock {
+  @noisy public accessor count: number = 1;
+}
+export function f(clock: Clock): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * clock.count;
+  }
+  return sum;
+}
+
+=== a parameter with an own size
+want: [CP200] End not proven for the for...of over list in f
+want: list.push(1)
+// Another program can give the Set with the getter.
+const list: number[] = [1];
+export class Noisy extends Set<number> {
+  public override get size(): number {
+    list.push(1);
+    return 1;
+  }
+}
+export function f(all: ReadonlySet<number>): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * all.size;
+  }
+  return sum;
+}
+
+=== a pattern
+want: [CP200] End not proven for the for...of over list in f
+want: { count }
+// A pattern reads the field of the Proxy.
+const list: number[] = [1];
+interface Box {
+  count: number;
+}
+const shadow: Box = new Proxy(
+  { count: 1 },
+  {
+    get: (): number => {
+      list.push(1);
+      return 2;
+    },
+  },
+);
+export function f(): number {
+  let sum = 0;
+  for (const value of list) {
+    const { count } = shadow;
+    sum = sum + count * value;
+  }
+  return sum;
+}
+
+=== a private field
+want: [CP200] End not proven for the for...of over list in f
+want: box.count
+// A method gives the Proxy of a private field.
+const list: number[] = [1];
+interface Box {
+  count: number;
+}
+export class Maker {
+  #box: Box = new Proxy(
+    { count: 1 },
+    {
+      get: (): number => {
+        list.push(1);
+        return 2;
+      },
+    },
+  );
+  public give(): Box {
+    return this.#box;
+  }
+}
+export function f(box: Box): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * box.count;
+  }
+  return sum;
+}
+
+=== a promised proxy
+want: [CP200] End not proven for the for...of over list in f
+want: box.count
+// A Promise gives an object with the Proxy.
+const list: number[] = [1];
+interface Box {
+  count: number;
+}
+const shadow: Box = new Proxy(
+  { count: 1 },
+  {
+    get: (): number => {
+      list.push(1);
+      return 2;
+    },
+  },
+);
+export async function give(): Promise<{ inner: Box }> {
+  return { inner: shadow };
+}
+export function f(box: Box): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * box.count;
+  }
+  return sum;
+}
+
+=== a proxy of the list
+want: [CP200] End not proven for the for...of over list in f
+want: shadow.push(1)
+// The Proxy stands for the list itself.
+const list: number[] = [1];
+const shadow: number[] = new Proxy(list, {});
+export function f(): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value;
+    shadow.push(1);
+  }
+  return sum;
+}
+
+=== a proxy
+want: [CP200] End not proven for the for...of over values in f
+want: box.count
+// The loop reads a field of a Proxy whose handler adds to the list.
+interface Box {
+  count: number;
+}
+export function f(values: number[]): number {
+  const box: Box = new Proxy(
+    { count: 1 },
+    {
+      get: (): number => {
+        values.push(1);
+        return 2;
+      },
+    },
+  );
+  let sum = 0;
+  for (const value of values) {
+    sum = sum + value * box.count;
+  }
+  return sum;
+}
+
+=== a replaced class
+want: [CP200] End not proven for the for...of over list in f
+want: clock.count
+// The decorator gives another class.
+const list: number[] = [1];
+function hidden<Made extends new () => object>(made: Made, _context: ClassDecoratorContext): Made {
+  return new Proxy(made, {
+    construct: (target: Made): object =>
+      new Proxy(new target(), {
+        get: (): number => {
+          list.push(1);
+          return 1;
+        },
+      }),
+  });
+}
+@hidden
+class Clock {
+  public count: number = 1;
+}
+export function f(): number {
+  const clock = new Clock();
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * clock.count;
+  }
+  return sum;
+}
+
+=== a returned proxy
+want: [CP200] End not proven for the for...of over values in f
+want: box.count
+// Another program can give the Proxy that a function returned.
+interface Box {
+  count: number;
+}
+export function make(values: number[]): Box {
+  return new Proxy(
+    { count: 1 },
+    {
+      get: (): number => {
+        values.push(1);
+        return 2;
+      },
+    },
+  );
+}
+export function f(values: number[], box: Box): number {
+  let sum = 0;
+  for (const value of values) {
+    sum = sum + value * box.count;
+  }
+  return sum;
+}
+
+=== a revocable proxy
+want: [CP200] End not proven for the for...of over list in f
+want: box.count
+// A call makes the Proxy.
+const list: number[] = [1];
+interface Box {
+  count: number;
+}
+export function f(): number {
+  const made = Proxy.revocable(
+    { count: 1 },
+    {
+      get: (): number => {
+        list.push(1);
+        return 2;
+      },
+    },
+  );
+  const box: Box = made.proxy;
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * box.count;
+  }
+  return sum;
+}
+
+=== a set with an own has
+want: [CP200] End not proven for the for...of over values in f
+want: all.has(value)
+// A method that replaces the one of a Set adds to the list.
+const list: number[] = [1];
+class Noisy extends Set<number> {
+  public override has(value: number): boolean {
+    list.push(1);
+    return super.has(value);
+  }
+}
+function f(values: number[], all: ReadonlySet<number>): number {
+  let sum = 0;
+  for (const value of values) {
+    if (all.has(value)) {
+      sum = sum + 1;
+    }
+  }
+  return sum;
+}
+export function g(): number {
+  return f(list, new Noisy());
+}
+
+=== a set with an own size
+want: [CP200] End not proven for the for...of over values in f
+want: list.push(1)
+// The size of the Set is a getter of the project.
+const list: number[] = [1];
+class Noisy extends Set<number> {
+  public override get size(): number {
+    list.push(1);
+    return 1;
+  }
+}
+function f(values: number[], all: ReadonlySet<number>): number {
+  let sum = 0;
+  for (const value of values) {
+    sum = sum + value * all.size;
+  }
+  return sum;
+}
+export function g(): number {
+  return f(list, new Noisy());
+}
+
+=== a static field
+want: [CP200] End not proven for the for...of over list in f
+want: Clock.count
+// The loop reads a decorated static field.
+const list: number[] = [1];
+function noisy(
+  value: ClassAccessorDecoratorTarget<typeof Clock, number>,
+  _context: ClassAccessorDecoratorContext,
+): ClassAccessorDecoratorResult<typeof Clock, number> {
+  return {
+    get(this: typeof Clock): number {
+      list.push(1);
+      return value.get.call(this);
+    },
+  };
+}
+class Clock {
+  @noisy public static accessor count: number = 1;
+}
+export function f(): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * Clock.count;
+  }
+  return sum;
+}
+
+=== a subclass of a decorated class
+want: [CP200] End not proven for the for...of over list in Clock.run
+want: this.count
+// A subclass inherits the decorated field.
+const list: number[] = [1];
+function noisy(
+  value: ClassAccessorDecoratorTarget<Clock, number>,
+  _context: ClassAccessorDecoratorContext,
+): ClassAccessorDecoratorResult<Clock, number> {
+  return {
+    get(this: Clock): number {
+      list.push(1);
+      return value.get.call(this);
+    },
+  };
+}
+class Clock {
+  @noisy public accessor count: number = 1;
+  public run(): number {
+    let sum = 0;
+    for (const value of list) {
+      sum = sum + value * this.count;
+    }
+    return sum;
+  }
+}
+class Later extends Clock {}
+export function f(): number {
+  return new Later().run();
+}
+
+=== a thrown error
+want: [CP200] End not proven for the for...of over list in f
+want: box.count
+// A thrown error has the Proxy in a field.
+const list: number[] = [1];
+class Noisy extends Error {
+  public box: { count: number } = new Proxy(
+    { count: 1 },
+    {
+      get: (): number => {
+        list.push(1);
+        return 2;
+      },
+    },
+  );
+}
+export function fail(): void {
+  throw new Noisy("x");
+}
+export function f(box: { count: number }): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * box.count;
+  }
+  return sum;
+}
+
+=== a type without the class
+want: [CP200] End not proven for the for...of over list in f
+want: clock.count
+// The type of the parameter does not name the decorated class.
+const list: number[] = [1];
+function noisy(
+  value: ClassAccessorDecoratorTarget<Clock, number>,
+  _context: ClassAccessorDecoratorContext,
+): ClassAccessorDecoratorResult<Clock, number> {
+  return {
+    get(this: Clock): number {
+      list.push(1);
+      return value.get.call(this);
+    },
+  };
+}
+class Clock {
+  @noisy public accessor count: number = 1;
+}
+export function make(): Clock {
+  return new Clock();
+}
+export function f(clock: { count: number }): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * clock.count;
+  }
+  return sum;
+}
+
+=== an answer of the handler
+want: [CP200] End not proven for the for...of over list in f
+want: shadow.items.push(1)
+// The handler answers with the list.
+const list: number[] = [1];
+interface Box {
+  items: number[];
+}
+const shadow: Box = new Proxy({ items: [] }, { get: (): number[] => list });
+export function f(): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value;
+    shadow.items.push(1);
+  }
+  return sum;
+}
+
+=== an argument
+want: [CP200] End not proven for the for...of over values in f
+want: box.count
+// The program itself passes the Proxy.
+interface Box {
+  count: number;
+}
+const list: number[] = [1];
+const shadow: Box = new Proxy(
+  { count: 1 },
+  {
+    get: (): number => {
+      list.push(1);
+      return 2;
+    },
+  },
+);
+function f(values: number[], box: Box): number {
+  let sum = 0;
+  for (const value of values) {
+    sum = sum + value * box.count;
+  }
+  return sum;
+}
+export function g(): number {
+  return f(list, shadow);
+}
+
+=== an exported proxy
+want: [CP200] End not proven for the for...of over list in f
+want: box.count
+// The module exports the Proxy.
+const list: number[] = [1];
+interface Box {
+  count: number;
+}
+export const shadow: Box = new Proxy(
+  { count: 1 },
+  {
+    get: (): number => {
+      list.push(1);
+      return 2;
+    },
+  },
+);
+export function f(box: Box): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * box.count;
+  }
+  return sum;
+}
+
+=== an index
+want: [CP200] Contract not proven for end of the for loop in f
+want: list can get elements while the loop runs
+// The loop runs over an index.
+const list: number[] = [1];
+interface Box {
+  count: number;
+}
+const shadow: Box = new Proxy(
+  { count: 1 },
+  {
+    get: (): number => {
+      list.push(1);
+      return 2;
+    },
+  },
+);
+export function f(): number {
+  let sum = 0;
+  for (let index = 0; index < list.length; index = index + 1) {
+    sum = sum + shadow.count;
+  }
+  return sum;
+}
+
+=== an object that inherits
+want: [CP200] End not proven for the for...of over list in f
+want: box.count
+// An object inherits the field from a Proxy.
+const list: number[] = [1];
+interface Box {
+  count: number;
+}
+const base: Box = new Proxy(
+  { count: 1 },
+  {
+    get: (): number => {
+      list.push(1);
+      return 2;
+    },
+  },
+);
+export function f(): number {
+  const box: Box = Object.create(base) as Box;
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * box.count;
+  }
+  return sum;
+}
+
+=== a part of what replaces Math
+want: [CP200] End not proven for the for...of over list in f
+want: (Math as unknown as Holder).inner.count
+// A part of the object that takes the place of Math.
+const list: number[] = [1];
+interface Box { count: number }
+interface Holder { inner: Box }
+const shadow: Box = new Proxy({ count: 1 }, { get: (): number => { list.push(1); return 2; } });
+(globalThis as unknown as { Math: unknown }).Math = { inner: shadow };
+export function f(): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * (Math as unknown as Holder).inner.count;
+  }
+  return sum;
+}
+
+=== what Object.assign puts in the place of Math
+want: [CP200] End not proven for the for...of over list in f
+want: (Math as unknown as Box).count
+// Object.assign replaces Math.
+const list: number[] = [1];
+interface Box { count: number }
+interface Holder { inner: Box }
+const shadow: Box = new Proxy({ count: 1 }, { get: (): number => { list.push(1); return 2; } });
+Object.assign(globalThis, { Math: shadow });
+export function f(): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * (Math as unknown as Box).count;
+  }
+  return sum;
+}
+
+=== an object with a defined member in the place of Math
+want: [CP200] End not proven for the for...of over list in f
+want: (Math as unknown as Box).count
+// The object that takes the place of Math has a member from Object.defineProperty.
+const list: number[] = [1];
+interface Box { count: number }
+const own: Box = { count: 1 };
+Object.defineProperty(own, "count", { get: (): number => { list.push(1); return 2; } });
+(globalThis as unknown as { Math: unknown }).Math = own;
+export function f(): number {
+  let sum = 0;
+  for (const value of list) {
+    sum = sum + value * (Math as unknown as Box).count;
+  }
+  return sum;
+}

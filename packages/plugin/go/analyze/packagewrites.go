@@ -19,8 +19,8 @@ import (
 // also a method of Map, so it counts only behind Reflect.
 func writersByCall() []string {
 	return []string{
-		assignMethod, definePropertyMethod, definePropertiesMethod, deletePropertyMethod, "__defineGetter__",
-		"__defineSetter__",
+		assignMethod, definePropertyMethod, definePropertiesMethod, deletePropertyMethod, getterOfLegacy,
+		setterOfLegacy,
 	}
 }
 
@@ -147,7 +147,7 @@ func (analyzer *Analyzer) handsOnMember(access *shimast.Node) bool {
 		return analyzer.isOpenMember(access) && analyzer.leaves(access)
 	case constructorMember:
 		return !analyzer.keepsPrototype(access)
-	case "__lookupGetter__", "__lookupSetter__":
+	case getterFinder, setterFinder:
 		// The function that they give reads or changes the prototype of what it is called on.
 		return true
 	case readingTrap:
@@ -186,7 +186,7 @@ func (analyzer *Analyzer) isMemberOfBuiltIn(access *shimast.Node) bool {
 }
 
 // canWriteBuiltIn reports whether a use such as Math[method] can write a member.
-// Math["__defineGetter__"]("abs", ...) gets two arguments, Math[method](price) one. Without an
+// Math[getterOfLegacy]("abs", ...) gets two arguments, Math[method](price) one. Without an
 // argument, Math[method]() can give Math itself.
 func (analyzer *Analyzer) canWriteBuiltIn(access *shimast.Node) bool {
 	parent := uncastPlace(access).parent
@@ -232,7 +232,7 @@ func (analyzer *Analyzer) namesOfBuiltIns() map[string]bool {
 		return analyzer.common.builtIns
 	}
 
-	names := map[string]bool{prototypeMember: true, matchMethod: true, reflectNamespace: true}
+	names := map[string]bool{prototypeMember: true, execMethod: true, reflectNamespace: true}
 	analyzer.common.builtIns = names
 
 	for _, name := range provenBuiltIns() {

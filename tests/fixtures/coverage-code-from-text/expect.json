@@ -1,0 +1,45 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/direct-eval.ts",
+        "line": 5,
+        "contains": ["End not proven for eval(\"count = -1\") in computed."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/code-from-text.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for new Function(\"globalThis.original = Math.max; Math.max = () => -1\") in storedAfterText."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/code-from-text.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for new Function(\"globalThis.original = Math.max; Math.max = () => -1\")() in storedAfterText."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/code-from-text.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for new Function(\"Math.max = globalThis.original; delete globalThis.original\") in storedAfterText."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/code-from-text.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for new Function(\"Math.max = globalThis.original; delete globalThis.original\")() in storedAfterText."
+        ]
+      }
+    ]
+  }
+}

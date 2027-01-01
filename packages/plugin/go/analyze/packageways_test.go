@@ -104,7 +104,7 @@ func TestChangedHelpersAreNotProven(test *testing.T) {
 	})
 
 	// esbuild writes this statement for Node.js, and it never runs.
-	expectMessages(test, analyzeProject(test, commonPackage(
+	expectMessages(test, analyzePackages(test, commonPackage(
 		clamp+"module.exports = { priceOf };\n0 && (module.exports = { priceOf });\n", "")))
 }
 
@@ -129,7 +129,7 @@ func TestUnknownWaysToOtherFilesAreNotProven(test *testing.T) {
 		"the function that makes functions": rightPrices + "(() => 0).constructor(\"return process\")().mainModule;\n",
 	})
 
-	expectMessages(test, analyzeProject(test, commonPackage(
+	expectMessages(test, analyzePackages(test, commonPackage(
 		rightPrices+"exports.numberOf = (amount) => amount.valueOf();\n"+
 			"exports.isClass = (constructor) => constructor.prototype?.constructor === constructor && "+
 			"new constructor();\n",
@@ -195,7 +195,7 @@ func TestChangedFunctionsOfJavaScriptAreNotProven(test *testing.T) {
 		})
 	}
 
-	expectMessages(test, analyzeProject(test, packageOfPrices(declaredClamp,
+	expectMessages(test, analyzePackages(test, packageOfPrices(declaredClamp,
 		"globalThis.prices = {};\nconst text = String(Object.keys({}).filter(Boolean));\n"+
 			"export const rounded = (method) => Math[method](1);\n"+rightClamp,
 		usedClamp)))

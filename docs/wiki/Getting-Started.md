@@ -26,10 +26,10 @@ npx ttsc check            # TypeScript and the proofs, writes nothing
 npx ttsc build --emit     # also writes JavaScript with the runtime checks
 ```
 
-| Exit code | Meaning                                                         |
-| --------- | --------------------------------------------------------------- |
-| 0         | no TypeScript error and no `CP` error                           |
-| 2         | at least one error; after a `CP` error no JavaScript is written |
+| Exit code | Meaning                                                                   |
+| --------- | ------------------------------------------------------------------------- |
+| 0         | no TypeScript error and no `CP` error; the warning `CP201` can be printed |
+| 2         | at least one error; after a `CP` error no JavaScript is written           |
 
 ttsc checks one project at a time. The `tsconfig.json` of [the Vite template for React](https://github.com/vitejs/vite/blob/main/packages/create-vite/template-react-ts/tsconfig.json) names no source, only two projects under `references`, so checking it is [CP900](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#cp900). Write the entry into both of these projects and check each one:
 

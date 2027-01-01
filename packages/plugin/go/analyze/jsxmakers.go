@@ -20,9 +20,6 @@ import (
 // no comment names another one (https://www.typescriptlang.org/tsconfig/#jsxFactory).
 const createElementName = "createElement"
 
-// memberSeparator stands between the names in the name of a function, as in React.createElement.
-const memberSeparator = "."
-
 // jsxPragma is the comment of a file that names this function.
 const jsxPragma = "jsx"
 
@@ -30,6 +27,8 @@ const jsxPragma = "jsx"
 type elementMaker struct {
 	made *shimchecker.Type
 	name string
+	// names are what the parts of its name stand for: of own.make the namespace own, and its member make.
+	names []*shimast.Symbol
 	// isReported says that checkCreateElement reports the module of the function.
 	isReported bool
 }
@@ -106,10 +105,9 @@ func (analyzer *Analyzer) makerOf(file *shimast.SourceFile, element *shimast.Nod
 
 // makerIn is the function of a module with a name.
 func (analyzer *Analyzer) makerIn(found foundModule, name string) elementMaker {
-	maker := elementMaker{name: name + " of " + found.specifier, made: nil, isReported: false}
+	maker := elementMaker{name: name + " of " + found.specifier, made: nil, names: nil, isReported: false}
 	if found.file != nil {
-		maker.made = analyzer.typeOfNamed(
-			analyzer.checker.TryGetMemberInModuleExports(name, found.file.AsNode().Symbol()))
+		maker.addName(analyzer, analyzer.checker.TryGetMemberInModuleExports(name, found.file.AsNode().Symbol()))
 	}
 
 	return maker
@@ -134,21 +132,23 @@ func (analyzer *Analyzer) factoryOf(file *shimast.SourceFile, element *shimast.N
 		analyzer.checker.GetJsxNamespace(element)+memberSeparator+createElementName)
 	first, members, _ := strings.Cut(named, memberSeparator)
 
-	made := analyzer.typeOfNamed(analyzer.checker.ResolveName(first, element, shimast.SymbolFlagsValue, false))
-	for made != nil && members != "" {
+	maker := elementMaker{name: named, made: nil, names: nil, isReported: false}
+	maker.addName(analyzer, analyzer.checker.ResolveName(first, element, shimast.SymbolFlagsValue, false))
+
+	for maker.made != nil && members != "" {
 		first, members, _ = strings.Cut(members, memberSeparator)
-		made = analyzer.typeOfNamed(analyzer.checker.GetPropertyOfType(made, first))
+		maker.addName(analyzer, analyzer.checker.GetPropertyOfType(maker.made, first))
 	}
 
-	return elementMaker{name: named, made: made, isReported: false}
+	return maker
 }
 
-// typeOfNamed is the type of what a name stands for, or nil for no name.
-func (analyzer *Analyzer) typeOfNamed(symbol *shimast.Symbol) *shimchecker.Type {
-	named := analyzer.withoutAlias(symbol)
-	if named == nil {
-		return nil
-	}
+// addName takes the next part of the name of the function. Its type is nil when the part names nothing.
+func (maker *elementMaker) addName(analyzer *Analyzer, symbol *shimast.Symbol) {
+	maker.made = nil
 
-	return shimchecker.Checker_getTypeOfSymbol(analyzer.checker, named)
+	if named := analyzer.withoutAlias(symbol); named != nil {
+		maker.names = append(maker.names, named)
+		maker.made = shimchecker.Checker_getTypeOfSymbol(analyzer.checker, named)
+	}
 }

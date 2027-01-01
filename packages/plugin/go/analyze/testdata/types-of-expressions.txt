@@ -12,6 +12,8 @@ declare function lists(): PositiveOrZeroNumber[];
 export function f(): void { const [, first] = [[], strict(), plain()]; first.value = -1; }
 
 === correct
+end not proven: strict() in f.
+end not proven: plain() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -36,6 +38,8 @@ declare function lists(): PositiveOrZeroNumber[];
 export function right(held: [Strict, Loose]): void { const at = 1; held[at].price = -1; }
 
 === constant key
+end not proven: strict() in f.
+end not proven: strict() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -60,6 +64,8 @@ declare function lists(): PositiveOrZeroNumber[];
 export function right(): void { const pair = [1, 2] as [PositiveOrZeroNumber, number]; pair[1] = -1; }
 
 === new Map typed
+end not proven: new Map<string, Box<number>>() in f.
+end not proven: plain() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -72,6 +78,7 @@ declare function lists(): PositiveOrZeroNumber[];
 export function f(): void { const all = new Map<string, Box<number>>(); all.set("a", plain()); all.get("a")!.value = -1; }
 
 === new Array typed
+end not proven: plain() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -84,6 +91,7 @@ declare function lists(): PositiveOrZeroNumber[];
 export function f(): void { const all = new Array<Box<number>>(); all.push(plain()); all[0]!.value = -1; }
 
 === evolving array
+end not proven: plain() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -96,6 +104,7 @@ declare function lists(): PositiveOrZeroNumber[];
 export function f(): void { const all = []; all.push(plain()); all[0]!.value = -1; }
 
 === initializer field
+end not proven: plain() in new Shop.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -108,6 +117,7 @@ declare function lists(): PositiveOrZeroNumber[];
 export class Shop { private readonly one = plain(); change(): void { this.one.value = -1; } }
 
 === narrowed element
+end not proven: kinds() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -123,6 +133,8 @@ declare function kinds(): (Kind1 | Kind2)[];
 export function f(): void { const rows = kinds(); if (rows[0]!.kind === "b") { rows[0]!.price = -1; } }
 
 === branches
+end not proven: wide() in f.
+end not proven: tight() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -135,6 +147,7 @@ declare function lists(): PositiveOrZeroNumber[];
 export function f(flag: boolean): void { let one; if (flag) { one = wide(); one.price = -1; } else { one = tight(); one.price = 1; } }
 
 === and
+end not proven: plain() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -147,6 +160,7 @@ declare function lists(): PositiveOrZeroNumber[];
 export function f(flag: boolean): void { const one = flag && plain(); if (one) { one.value = -1; } }
 
 === nullish assign
+end not proven: plain() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -159,6 +173,7 @@ declare function lists(): PositiveOrZeroNumber[];
 export function f(one: Box<number> | undefined): void { (one ??= plain()).value = -1; }
 
 === comma
+end not proven: plain() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -183,6 +198,9 @@ declare function lists(): PositiveOrZeroNumber[];
 export function f(all: Set<Box<number>>): void { for (const one of all.keys()) { one.value = 1; } }
 
 === entries
+end not proven: [at, one] in f.
+end not proven: plains() in f.
+end not proven: one.value in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -195,6 +213,7 @@ declare function lists(): PositiveOrZeroNumber[];
 export function f(): void { for (const [at, one] of plains().entries()) { one.value = at; } }
 
 === reduce
+end not proven: plains() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -219,6 +238,8 @@ declare function lists(): PositiveOrZeroNumber[];
 export function f(all: WeakMap<object, Box<number>>, key: object): void { all.get(key)!.value = -1; }
 
 === pattern assign
+end not proven: plain() in f.
+end not proven: plain() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -231,6 +252,7 @@ declare function lists(): PositiveOrZeroNumber[];
 export function f(): void { let one = plain(); let two = plain(); [one, two] = [two, one]; one.value = -1; }
 
 === for of assign
+end not proven: plains() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -243,6 +265,7 @@ declare function lists(): PositiveOrZeroNumber[];
 export function f(): void { let two; for (two of plains()) { two.value = 1; } }
 
 === tagged template
+end not proven: make`x` in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -256,6 +279,7 @@ declare function make(texts: TemplateStringsArray): Box<number>;
 export function f(): void { make`x`.value = -1; }
 
 === Record computed key
+end not proven: rates() in right.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -283,6 +307,8 @@ declare function rates(): Record<number, PositiveOrZeroNumber>;
 export function wrong(): void { const held = rates(); held[5] = -1; }
 
 === spread push
+end not proven: lists() in right.
+end not proven: lists() in right.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -295,6 +321,7 @@ declare function lists(): PositiveOrZeroNumber[];
 export function right(): void { const all = lists(); const more = lists(); all.push(...more); }
 
 === null first
+end not proven: plain() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -307,6 +334,7 @@ declare function lists(): PositiveOrZeroNumber[];
 export function f(): void { let two = null; two = plain(); two.value = -1; }
 
 === this in object literal
+end not proven: plain() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -319,6 +347,7 @@ declare function lists(): PositiveOrZeroNumber[];
 export function f(): void { const held = { box: plain(), change(): void { this.box.value = -1; } }; held.change(); }
 
 === inherited constructor
+end not proven: plain() in f.
 interface Box<Type> { value: Type }
 declare function plain(): Box<number>;
 declare function strict(): Box<PositiveOrZeroNumber>;
@@ -414,6 +443,7 @@ const sample = (function (): Goods { return { price: 1 }; })();
 export function f(): typeof sample { return { price: -1 }; }
 
 === one with one without
+end not proven: item() in f.
 interface Goods { price: PositiveOrZeroNumber }
 interface Box<T> { value: T }
 declare function strong(): Box<PositiveOrZeroNumber>;

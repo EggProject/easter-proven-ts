@@ -1,0 +1,76 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/bound-bytes-in-object.ts",
+        "line": 2,
+        "contains": [
+          "Contract not proven for end of the for loop in boundOfBytes.",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound-list-in-object-index.ts",
+        "line": 2,
+        "contains": [
+          "Contract not proven for end of the for loop in boundInObject.",
+          "list can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound-list-in-object-index.ts",
+        "line": 2,
+        "contains": [
+          "list is used after it was moved into parameter argument 1 of list.push.bind at src/bound-list-in-object-index.ts:2, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound-set-in-list.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the for...of over all in boundInList.",
+          "tools[0](value + 1) at src/bound-set-in-list.ts:2 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound-set-in-list.ts",
+        "line": 2,
+        "contains": [
+          "all is used after it was moved into parameter argument 1 of all.add.bind at src/bound-set-in-list.ts:2, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound-set-interface-extends.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over all in boundInterface.",
+          "tools.add(value + 1) at src/bound-set-interface-extends.ts:3 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bound-set-picked.ts",
+        "line": 2,
+        "contains": [
+          "End not proven for the for...of over all in boundPicked.",
+          "tools.add(value + 1) at src/bound-set-picked.ts:2 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound-set-picked.ts",
+        "line": 2,
+        "contains": [
+          "all is used after it was moved into parameter argument 1 of all.add.bind at src/bound-set-picked.ts:2, which can store it, because its body is not visible."
+        ]
+      }
+    ]
+  }
+}

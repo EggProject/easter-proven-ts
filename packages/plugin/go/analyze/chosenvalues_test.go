@@ -25,7 +25,8 @@ interface Item { price: number }
 
 // expectPrograms analyses every program of a file in testdata on its own and
 // looks for each text it wants among all its messages. A program that wants
-// none gets no message. One whose name begins with Jsx is a file with JSX.
+// none gets no message, except for the ends that it names. One whose name begins with Jsx is a
+// file with JSX.
 func expectPrograms(test *testing.T, file string) {
 	test.Helper()
 
@@ -74,21 +75,17 @@ func runProgram(test *testing.T, program string) {
 func expectProgram(test *testing.T, module, source string) {
 	test.Helper()
 
-	var wanted []string
+	wanted := cutLines(source, wantSign)
+	cut := cutLines(wanted.program, endSign)
 
-	for strings.HasPrefix(source, wantSign) {
-		line, rest, _ := strings.Cut(source, lineEnd)
-		wanted, source = append(wanted, strings.TrimPrefix(line, wantSign)), rest
-	}
-
-	messages := projectMessages(test, []moduleFile{{name: module, text: libraryImport + chosenTypes + source}})
-	if len(wanted) == settings.EmptyLength {
-		expectMessages(test, messages)
+	messages := projectMessages(test, []moduleFile{{name: module, text: libraryImport + chosenTypes + cut.program}})
+	if len(wanted.texts) == settings.EmptyLength {
+		expectValuesAndEnds(test, messages, nil, cut.texts)
 	}
 
 	found := strings.Join(messages, lineEnd)
 
-	for _, want := range wanted {
+	for _, want := range wanted.texts {
 		if !strings.Contains(found, want) {
 			test.Errorf("%q is not found: %s", want, found)
 		}
@@ -431,6 +428,42 @@ func TestConstantsAndIndexSignatures(test *testing.T) {
 func TestMethodsOfTexts(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "methods-of-texts.txt")
+}
+
+// TestCallsThatOnlyRead verifies that Number(text), JSON.parse(text), void and typeof end no fact when
+// they can change no object, and that code which one of them can run does.
+func TestCallsThatOnlyRead(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "calls-that-only-read.txt")
+}
+
+// Code of the program that stands in the place of an element runs in every method of the library,
+// and is no other method.
+func TestAccessorsInAList(test *testing.T) {
+	test.Parallel()
+
+	expectPrograms(test, "accessors-in-a-list.txt")
+}
+
+// Nothing shows that a function of a package ends, also where the library calls it and not the program.
+func TestFunctionsOfPackagesGivenToTheLibrary(test *testing.T) {
+	test.Parallel()
+
+	expectPrograms(test, "functions-of-packages-given-to-the-library.txt")
+}
+
+// TestConstantsOutsideOfAFunction verifies that a constant has the number or the text that the program
+// writes for it, and that no other name outside of a function has one.
+func TestConstantsOutsideOfAFunction(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "constants-outside-of-a-function.txt")
+}
+
+// TestListsWithOtherMethods verifies that a list gets shorter only when the program gave neither it nor the
+// list that it was copied from another method, a fixed length or a fixed element.
+func TestListsWithOtherMethods(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "lists-with-other-methods.txt")
 }
 
 // TestOptionsWithGetters verifies that a function of the library which reads its options, a copy and

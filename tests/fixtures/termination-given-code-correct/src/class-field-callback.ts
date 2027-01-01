@@ -1,0 +1,1 @@
+export class Bus { private readonly listeners: (() => void)[]; constructor(listeners: (() => void)[]) { this.listeners = listeners; } fire(): void { for (const listener of this.listeners) { listener(); } } }

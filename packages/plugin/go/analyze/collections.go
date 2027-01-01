@@ -10,9 +10,6 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// weakSetTypeName is the collection of objects that holds them only weakly.
-const weakSetTypeName = "WeakSet"
-
 // contentsOf are the types of what a collection of the standard library holds, the key and
 // the value of a Map or the element of a Set, for each collection that a type allows.
 func contentsOf(collection *shape) [][]*shape {

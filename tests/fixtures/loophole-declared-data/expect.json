@@ -9,6 +9,15 @@
         "contains": [
           "[CP200] Contract not proven for import of \"./lowest.data\" in module top level.\n  at:          src/price.ts:2\n  function:    module top level\n  obligation:  import of \"./lowest.data\"\n  condition:   the JavaScript does what src/lowest.d.data.ts declares"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/price.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for lowest() in price",
+          "no analysis of the package shows that lowest ends"
+        ]
       }
     ]
   },

@@ -1,0 +1,1 @@
+interface Kept { run(value: number): number } const kept = new Set<Kept>(); export function f(value: number): number { kept.add({ run: f }); let sum = 0; for (const one of kept.values()) { sum += one.run(value); } return sum; }

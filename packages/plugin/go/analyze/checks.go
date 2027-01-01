@@ -93,9 +93,11 @@ func (edits *fileEdits) checkerName(current *shape) string {
 	return name
 }
 
-// uniqueName returns base, or base with a number when another shape or a
-// shared helper already has that name. A name that is taken stays taken, so the
-// search goes on behind the number that the last shape with this base got.
+// uniqueName returns base, or base with a number when another shape already has that name,
+// or when base begins with an underscore. Every other generated name begins with one behind
+// the prefix and ends with no digit, so no name of a type is one of them. A name that is
+// taken stays taken, so the search goes on behind the number that the last shape with this
+// base got.
 func (edits *fileEdits) uniqueName(base string) string {
 	// The first name with a base has no number.
 	const numberOfTheFirst = 1
@@ -103,6 +105,10 @@ func (edits *fileEdits) uniqueName(base string) string {
 	if strings.HasPrefix(base, partsPrefix) {
 		// _partsOfTree would be the second helper of a recursive type Tree.
 		base = sharedHelper + base
+	}
+
+	if strings.HasPrefix(base, "_") {
+		edits.lastNumbers[base] = max(edits.lastNumbers[base], numberOfTheFirst)
 	}
 
 	for {
@@ -113,23 +119,10 @@ func (edits *fileEdits) uniqueName(base string) string {
 			name += strconv.Itoa(number)
 		}
 
-		if _, taken := edits.helpers[name]; !taken && !isSharedHelper(name) {
+		if edits.helpers[name] == nil {
 			return name
 		}
 	}
-}
-
-func isSharedHelper(name string) bool {
-	name = strings.TrimSuffix(name, keptSuffix)
-	class, isReader := strings.CutPrefix(name, readerPrefix)
-
-	return isReader && readersOfClasses()[class] != "" || slices.Contains([]string{
-		checkHelper, failureHelper, describeHelper, isArrayHelper, hasOwnHelper, resolvedHelper, patternHelper,
-		standsAtHelper,
-		bigIntegerHelper, changeHelper, upperHelper, lowerHelper, readableHelper, applyHelper, newMapHelper,
-		mapGetHelper, mapSetHelper, startHelper,
-		laterHelper, findHelper, markHelper, fitsHelper, solveHelper,
-	}, name)
 }
 
 // helperBaseName names the helper of a shape after its type: the contract or
@@ -173,7 +166,7 @@ func helperBaseNames() map[shapeKind]func(current *shape) string {
 		},
 		shapeSet:          func(current *shape) string { return "SetOf" + helperBaseName(current.element()) },
 		shapeFunction:     fixed(functionTypeName),
-		shapeNonPrimitive: fixed("Object"),
+		shapeNonPrimitive: fixed(objectTypeName),
 		shapeNonNullish:   fixed("NonNullable"),
 		shapeNever:        fixed("Never"),
 		shapeInstance:     func(current *shape) string { return current.literal },
@@ -363,6 +356,10 @@ func (edits *fileEdits) checkBodies() map[shapeKind]func(current *shape) string 
 	return map[shapeKind]func(current *shape) string{
 		shapeScalar: condition(scalarCondition),
 		shapeLiteral: condition(func(current *shape) string {
+			if current.literal == undefinedText {
+				return "checked === " + edits.missing() + orCombined(current)
+			}
+
 			return "checked === " + current.literal + orCombined(current)
 		}),
 		shapeTypeof: condition(func(current *shape) string {
@@ -458,8 +455,13 @@ func (edits *fileEdits) memberChecks(members []*shape, valueText, pathText strin
 type structure struct {
 	condition string
 	loop      string
-	checks    []string
+	// size is how many rounds the loop has when it begins.
+	size   string
+	checks []string
 }
+
+// sizeOfCollection is how many entries a Map or a Set has.
+const sizeOfCollection = "checked.size"
 
 // structures generates the checks of each kind of shape with parts.
 func (edits *fileEdits) structures() map[shapeKind]func(current *shape) structure {
@@ -483,9 +485,19 @@ func (edits *fileEdits) structureCheckBody(name string, current *shape, parts st
 	case parts.loop == "":
 		return start + edits.firstFailure(checks)
 	default:
-		return start + parts.loop + "{ const failure = " + strings.Join(checks, orElse) + returnFirstFailure +
+		return start + "let rounds = " + parts.size + endStatement + parts.loop + "{ " +
+			edits.stopsWhenLarger(current) + strings.Join(checks, orElse) + returnFirstFailure +
 			noViolation
 	}
+}
+
+// stopsWhenLarger starts a round of the check of a value, and ends it when the value got
+// elements while it is checked: the check reads fields, and a getter of another program can
+// add an element each time. A size that is no number, or larger than any there is, breaks
+// the type as well.
+func (edits *fileEdits) stopsWhenLarger(current *shape) string {
+	return "if (!(--rounds >= 0 && rounds < " + strconv.Itoa(longestArray) + ")) { return " +
+		edits.fail(current) + "; } const failure = "
 }
 
 func (edits *fileEdits) objectStructure(current *shape) structure {
@@ -500,7 +512,7 @@ func (edits *fileEdits) objectStructure(current *shape) structure {
 		}
 
 		if member.optional {
-			check = "(" + valueText + " === undefined ? \"\" : " + check + ")"
+			check = "(" + valueText + " === " + edits.missing() + " ? \"\" : " + check + ")"
 		}
 
 		if member.computed {
@@ -510,7 +522,7 @@ func (edits *fileEdits) objectStructure(current *shape) structure {
 		checks = append(checks, check)
 	}
 
-	return structure{condition: edits.hasMembersCondition(current), loop: "", checks: checks}
+	return structure{condition: edits.hasMembersCondition(current), loop: "", size: "", checks: checks}
 }
 
 func (edits *fileEdits) arrayStructure(current *shape) structure {
@@ -519,6 +531,7 @@ func (edits *fileEdits) arrayStructure(current *shape) structure {
 	return structure{
 		condition: edits.isArrayCondition(),
 		loop:      "for (let index = 0; index < checked.length; index++) ",
+		size:      "checked.length",
 		checks:    withoutEmpty(check),
 	}
 }
@@ -536,6 +549,7 @@ func (edits *fileEdits) tupleStructure(current *shape) structure {
 		condition: settings.OpenParenthesis + edits.isArrayCondition() + " && checked.length === " +
 			strconv.Itoa(len(current.members)) + settings.CloseParenthesis,
 		loop:   "",
+		size:   "",
 		checks: withoutEmpty(checks...),
 	}
 }
@@ -577,6 +591,7 @@ func (edits *fileEdits) mapStructure(current *shape) structure {
 		condition: "(typeof checked === \"object\" && checked !== null && typeof checked.get === \"function\" && " +
 			"typeof checked.entries === \"function\")",
 		loop:   "for (const entry of checked.entries()) ",
+		size:   sizeOfCollection,
 		checks: withoutEmpty(key, entryValue),
 	}
 }
@@ -586,6 +601,7 @@ func (edits *fileEdits) setStructure(current *shape) structure {
 		condition: "(typeof checked === \"object\" && checked !== null && typeof checked.has === \"function\" && " +
 			"typeof checked.values === \"function\")",
 		loop:   "for (const element of checked.values()) ",
+		size:   sizeOfCollection,
 		checks: withoutEmpty(edits.part(current.element(), "element", edits.pathTo(current, "\" element\""))),
 	}
 }

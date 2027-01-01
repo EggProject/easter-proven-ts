@@ -1,0 +1,181 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "exec.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "generic-inside.js",
+      "expression": "module.probe()",
+      "returns": []
+    },
+    {
+      "module": "generic.js",
+      "expression": "module.probe()",
+      "returns": 0
+    },
+    {
+      "module": "get-or-empty.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "inside-list.js",
+      "expression": "module.probe()",
+      "returns": ["x"]
+    },
+    {
+      "module": "length-minus.js",
+      "expression": "module.probe()",
+      "returns": 0
+    },
+    {
+      "module": "length-of-tuples.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "length.js",
+      "expression": "module.probe()",
+      "returns": 0
+    },
+    {
+      "module": "list-or-set.js",
+      "expression": "module.probe()",
+      "returns": ["b", "b"]
+    },
+    {
+      "module": "list-or-text.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "match-inside.js",
+      "expression": "module.probe()",
+      "returns": ["b", "b"]
+    },
+    {
+      "module": "match.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "non-null.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "optional.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "own-set.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "parameter-field.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "parameter-list.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "pattern-assignment.js",
+      "expression": "module.probe()",
+      "returns": 0
+    },
+    {
+      "module": "pattern.js",
+      "expression": "module.probe()",
+      "returns": 0
+    },
+    {
+      "module": "pop.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "readonly.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "shift-condition.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "shift-old.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "skip-item.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "slice.js",
+      "expression": "module.probe()",
+      "returns": 0
+    },
+    {
+      "module": "splice-chunk.js",
+      "expression": "module.probe()",
+      "returns": "a"
+    },
+    {
+      "module": "splice-from-index.js",
+      "expression": "module.probe()",
+      "returns": 0
+    },
+    {
+      "module": "splice.js",
+      "expression": "module.probe()",
+      "returns": 0
+    },
+    {
+      "module": "taken-in-condition.js",
+      "expression": "module.probe()",
+      "returns": true
+    },
+    {
+      "module": "taken-variable.js",
+      "expression": "module.probe()",
+      "returns": true
+    },
+    {
+      "module": "template.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "tuple.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "write-behind.js",
+      "expression": "module.probe()",
+      "returns": 1
+    },
+    {
+      "module": "write-own.js",
+      "expression": "module.probe()",
+      "returns": 1
+    }
+  ]
+}

@@ -90,7 +90,10 @@ func (prover *prover) awaitExpression(node *shimast.Node) value {
 // generator runs while it waits: it can write everything its types allow,
 // also what the generator has as readonly.
 func (prover *prover) yieldExpression(node *shimast.Node) value {
-	prover.walk(node)
+	if operand := node.Expression(); operand != nil {
+		prover.value(operand)
+	}
+
 	prover.obligateBorrowedAt(node, diagnostic.WhenItYields)
 	prover.runsElsewhere(unseenRun())
 	prover.resumed = prover.epoch

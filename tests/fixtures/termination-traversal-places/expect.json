@@ -1,0 +1,160 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over known in module top level",
+          "known.add(value + 1) at src/places.ts:4 can add an element to known during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over all in inFunction",
+          "all.add(value + 1) at src/places.ts:10 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 16,
+        "contains": [
+          "End not proven for the for...of over all in inArrow",
+          "all.add(value + 1) at src/places.ts:17 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 24,
+        "contains": [
+          "End not proven for the for...of over all in (anonymous function)",
+          "all.add(value + 1) at src/places.ts:25 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 35,
+        "contains": [
+          "End not proven for the for...of over all in (anonymous function)",
+          "all.add(value + 1) at src/places.ts:36 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 45,
+        "contains": [
+          "End not proven for the for...of over all in inOtherLoops",
+          "all.add(value + 1) at src/places.ts:46 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 58,
+        "contains": [
+          "End not proven for the for...of over all in besideBreak",
+          "all.add(value + 1) at src/places.ts:59 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 66,
+        "contains": [
+          "End not proven for the for...of over all in inGenerator",
+          "all.add(value + 1) at src/places.ts:67 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 74,
+        "contains": [
+          "End not proven for the for...of over all in withRareYield",
+          "all.add(value + 1) at src/places.ts:75 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 84,
+        "contains": [
+          "End not proven for the for...of over all in inAsynchronousFunction",
+          "all.add(value + 1) at src/places.ts:85 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 94,
+        "contains": [
+          "End not proven for the for...of over all in inField",
+          "all.add(value + 1) at src/places.ts:95 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 101,
+        "contains": [
+          "End not proven for the for...of over all in Places.constructor",
+          "all.add(value + 1) at src/places.ts:102 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 108,
+        "contains": [
+          "End not proven for the for...of over all in Places.inGetter",
+          "all.add(value + 1) at src/places.ts:109 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 117,
+        "contains": [
+          "End not proven for the for...of over all in Places.inMethod",
+          "all.add(value + 1) at src/places.ts:118 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 128,
+        "contains": [
+          "End not proven for the for...of over all in behindReturn",
+          "all.add(value + 1) at src/places.ts:129 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 138,
+        "contains": [
+          "End not proven for the for...of over all in inCatch",
+          "all.add(value + 1) at src/places.ts:139 can add an element to all during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/places.ts",
+        "line": 146,
+        "contains": [
+          "End not proven for the call all.forEach(...) in byForEach",
+          "all.add(value + 1) at src/places.ts:147 can add an element to all during the traversal, and every added element is read too"
+        ]
+      }
+    ]
+  }
+}

@@ -3,6 +3,7 @@ package smt
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"math"
@@ -42,6 +43,9 @@ const (
 	mantissaPart       = 3
 )
 
+// floatingPointLiteral begins a number that is written as its bits.
+const floatingPointLiteral = "fp"
+
 // unknownAnswer is the answer of z3 when it decides nothing.
 const unknownAnswer = "unknown"
 
@@ -69,10 +73,18 @@ const memoryReason = "memory limit exhausted"
 // nothing and answers every query with an UnavailableError.
 type Solver struct {
 	// open gives the path at the first query, or is nil (OpenAtFirstQuery).
-	open   func() (string, error)
-	Path   string
-	Rlimit uint64
+	open func() (string, error)
+	// answers are the outputs of z3 by the scripts that it got. A script names neither a
+	// place of the source nor a variable of it, so functions of the same shape ask the same.
+	// z3 is a new process for each script, with a limit of steps and not of time, so it
+	// would give the same answer again.
+	answers map[scriptDigest]string
+	Path    string
+	Rlimit  uint64
 }
+
+// scriptDigest stands for the text of a script, which can have megabytes.
+type scriptDigest = [sha256.Size]byte
 
 // OpenAtFirstQuery makes the solver ask for its path when it gets its first
 // query, once: a program without a question needs no copy of z3.
@@ -190,6 +202,10 @@ func (solver *Solver) Script(query *Query) string {
 
 // Check decides query.
 func (solver *Solver) Check(query *Query) (Result, error) {
+	if Evident(query, []Term{query.Goal})[settings.FirstElement] {
+		return Result{Reason: "", Model: nil, Status: Proved}, nil
+	}
+
 	output, runError := solver.run(solver.Script(query))
 	if runError != nil {
 		return Result{Reason: "", Model: nil, Status: Unknown}, runError
@@ -198,19 +214,41 @@ func (solver *Solver) Check(query *Query) (Result, error) {
 	return parseOutput(output, query)
 }
 
-// WithLimit is the same z3 with a limit of its steps that is never above its own.
+// WithLimit is the same z3 with a limit of its steps that is never above its own. Both know the
+// answers of each other, because a script names its limit.
 func (solver *Solver) WithLimit(limit uint64) *Solver {
-	return &Solver{open: solver.opened, Path: "", Rlimit: min(limit, solver.Rlimit)}
+	return &Solver{open: solver.opened, answers: solver.known(), Path: "", Rlimit: min(limit, solver.Rlimit)}
 }
 
-// run runs z3 on a script.
+// known are the answers that z3 has given so far.
+func (solver *Solver) known() map[scriptDigest]string {
+	if solver.answers == nil {
+		solver.answers = map[scriptDigest]string{}
+	}
+
+	return solver.answers
+}
+
+// run gives the output of z3 for a script. It asks z3 about each script once.
 func (solver *Solver) run(script string) (string, error) {
 	path, openError := solver.opened()
 	if openError != nil {
 		return "", &UnavailableError{Cause: openError}
 	}
 
-	return runScript(path, script)
+	digest, answers := sha256.Sum256([]byte(script)), solver.known()
+	if known, found := answers[digest]; found {
+		return known, nil
+	}
+
+	output, runError := runScript(path, script)
+	if runError != nil {
+		return "", runError
+	}
+
+	answers[digest] = output
+
+	return output, nil
 }
 
 // opened is the path of z3, which the first query asks for.
@@ -544,7 +582,7 @@ func floatingPointValue(parsed symbolicExpression) (float64, bool) {
 		number, found := specialFloatingPointValues()[items[specialName].atom]
 
 		return number, found
-	case "fp":
+	case floatingPointLiteral:
 		sign, signFound := bitsOf(items[signPart].atom)
 		exponent, exponentFound := bitsOf(items[exponentPart].atom)
 		mantissa, mantissaFound := bitsOf(items[mantissaPart].atom)

@@ -57,7 +57,7 @@ export {};
 
 	var written []*shimast.Node
 
-	for _, statement := range mainFile(program, directory).Statements.Nodes {
+	for _, statement := range singleSource(program, directory).Statements.Nodes {
 		if statement.Kind == shimast.KindTypeAliasDeclaration {
 			written = append(written, statement.Type())
 		}
@@ -120,7 +120,7 @@ func programOf(test *testing.T, directory, source string) *driver.Program {
 	return program
 }
 
-func mainFile(program *driver.Program, directory string) *shimast.SourceFile {
+func singleSource(program *driver.Program, directory string) *shimast.SourceFile {
 	return program.SourceFile(filepath.Join(directory, singleFile))
 }
 
@@ -139,7 +139,7 @@ export {};
 	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
 	analyzer := New(program, directory, configuration.Options{Exclude: nil}, solver)
 
-	statements := mainFile(program, directory).Statements.Nodes
+	statements := singleSource(program, directory).Statements.Nodes
 	both := statements[slices.IndexFunc(statements, isTypeAlias)].Type()
 
 	members := analyzer.resolveShape(both).members

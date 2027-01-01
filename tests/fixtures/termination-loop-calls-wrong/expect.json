@@ -1,0 +1,1332 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP403",
+        "file": "src/error-cause-getter.ts",
+        "line": 17,
+        "contains": ["items is passed to errorCauseGetter, which runs code that can change items"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/assign-getter.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over items in assignGetter.",
+          "items.push(items[0]!) at src/assign-getter.ts:13 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/assign-getter.ts",
+        "line": 11,
+        "contains": [
+          "items is used after it was captured by the function at src/assign-getter.ts:12, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/assign-getter.ts",
+        "line": 17,
+        "contains": [
+          "items is passed to assignGetter, which runs code that can change items, and parameter items of assignGetter has a readonly field: items is not owned by this function."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/assign-getter.ts",
+        "line": 17,
+        "contains": [
+          "items is used after it was captured by the function at src/assign-getter.ts:12, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/assign-setter.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the for...of over items in assignSetter.",
+          "Object.assign(item, { price: n }) at src/assign-setter.ts:13 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/assign-setter.ts",
+        "line": 13,
+        "contains": ["End not proven for Object.assign(item, { price: n }) in assignSetter."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/assign-to-list.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in assignToList.",
+          "Object.assign(items, { [items.length]: item }) at src/assign-to-list.ts:4 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/async-method.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over tool.items in asyncMethod.",
+          "tool.step(item) at src/async-method.ts:10 can add an element to tool.items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/callback-field.ts",
+        "line": 16,
+        "contains": [
+          "items is used after it was captured by the function at src/callback-field.ts:16, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-field.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the recursion Tool.step -> Node1.walk -> Tool.step.",
+          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-parameter.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over waiting in runForTwo.",
+          "waiting.push(\"b\") at src/callback-parameter.ts:33 can add an element to waiting during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-by-name.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the for...of over items in classByName.",
+          "new kind() at src/class-by-name.ts:8 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/clone-getter.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over items in cloneGetter.",
+          "items.push(items[0]!) at src/clone-getter.ts:13 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/clone-getter.ts",
+        "line": 11,
+        "contains": [
+          "items is used after it was captured by the function at src/clone-getter.ts:12, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/clone-getter.ts",
+        "line": 17,
+        "contains": [
+          "items is passed to cloneGetter, which runs code that can change items, and parameter items of cloneGetter has a readonly field: items is not owned by this function."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/clone-getter.ts",
+        "line": 17,
+        "contains": [
+          "items is used after it was captured by the function at src/clone-getter.ts:12, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/computed.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in computed.",
+          "items.push(items[0]!) at src/computed.ts:11 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/computed.ts",
+        "line": 9,
+        "contains": [
+          "items is used after it was captured by the function at src/computed.ts:10, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/computed.ts",
+        "line": 15,
+        "contains": [
+          "items is used after it was captured by the function at src/computed.ts:10, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/console-table.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in consoleTable.",
+          "items.push(items[0]!) at src/console-table.ts:11 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/console-table.ts",
+        "line": 9,
+        "contains": [
+          "items is used after it was captured by the function at src/console-table.ts:10, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/console-table.ts",
+        "line": 15,
+        "contains": [
+          "items is used after it was captured by the function at src/console-table.ts:10, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/date-value-of.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in dateValueOf.",
+          "items.push(items[0]!) at src/date-value-of.ts:12 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/date-value-of.ts",
+        "line": 10,
+        "contains": [
+          "items is used after it was captured by the function at src/date-value-of.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/date-value-of.ts",
+        "line": 16,
+        "contains": [
+          "items is used after it was captured by the function at src/date-value-of.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/entries-getter.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over items in entriesGetter.",
+          "items.push(items[0]!) at src/entries-getter.ts:13 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/entries-getter.ts",
+        "line": 11,
+        "contains": [
+          "items is used after it was captured by the function at src/entries-getter.ts:12, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/entries-getter.ts",
+        "line": 17,
+        "contains": [
+          "items is used after it was captured by the function at src/entries-getter.ts:12, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/entries-getter.ts",
+        "line": 17,
+        "contains": ["items is passed to entriesGetter, which runs code that can change items"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/error-cause-getter.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over items in errorCauseGetter.",
+          "items.push(items[0]!) at src/error-cause-getter.ts:13 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/error-cause-getter.ts",
+        "line": 11,
+        "contains": [
+          "items is used after it was captured by the function at src/error-cause-getter.ts:12, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/error-cause-getter.ts",
+        "line": 17,
+        "contains": [
+          "items is used after it was captured by the function at src/error-cause-getter.ts:12, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/error-message-to-string.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in errorMessageToString.",
+          "items.push(items[0]!) at src/error-message-to-string.ts:12 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/error-message-to-string.ts",
+        "line": 10,
+        "contains": [
+          "items is used after it was captured by the function at src/error-message-to-string.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/error-message-to-string.ts",
+        "line": 16,
+        "contains": [
+          "items is used after it was captured by the function at src/error-message-to-string.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/for-each-as-class.ts",
+        "line": 8,
+        "contains": [
+          "items is used after it was captured by the function at src/for-each-as-class.ts:7, which can run after forEachAsClass returns, in an earlier iteration of the loop."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/from-callback.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in fromCallback.",
+          "items.push(item) at src/from-callback.ts:4 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/from-iterable.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over items in fromIterable.",
+          "Array.from(more(items)) at src/from-iterable.ts:8 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/from-stored-generator.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over items in fromStoredGenerator.",
+          "steps.next() at src/from-stored-generator.ts:12 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator-adds-at-end.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over items in generatorAddsAtEnd.",
+          "items.push(\"b\") at src/generator-adds-at-end.ts:5 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator-method.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over tool.items in generatorMethod.",
+          "for (const one of tool.step(item)) {"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator-method.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for the for...of over tool.step(item) in generatorMethod.",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-of-class.ts",
+        "line": 12,
+        "contains": ["End not proven for the for...of over tool.items in getterOfClass."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/group-by-callback.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in groupByCallback.",
+          "items.push(text) at src/group-by-callback.ts:6 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/instance-of.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over items in instanceOf.",
+          "Kind.all.push({}) at src/instance-of.ts:4 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/items-put-in.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over items in itemsPutIn.",
+          "list.push(item) at src/items-put-in.ts:8 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/join-to-string.ts",
+        "line": 10,
+        "contains": [
+          "items is used after it was captured by the function at src/join-to-string.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/join-to-string.ts",
+        "line": 16,
+        "contains": [
+          "items is used after it was captured by the function at src/join-to-string.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/join-to-string.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over items in joinToString."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/key.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in key.",
+          "table[item as unknown as string] at src/key.ts:4 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/key.ts",
+        "line": 9,
+        "contains": [
+          "items is used after it was captured by the function at src/key.ts:10, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/key.ts",
+        "line": 15,
+        "contains": [
+          "items is used after it was captured by the function at src/key.ts:10, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/list-as-class.ts",
+        "line": 15,
+        "contains": [
+          "items and items are passed to listAsClass together, and parameter adder of listAsClass can change them."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/local-variable-of-earlier-call.ts",
+        "line": 12,
+        "contains": [
+          "items is used after it was captured by the function at src/local-variable-of-earlier-call.ts:11, which can run after localVariableOfEarlierCall returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/local-variable-of-earlier-call.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for the for...of over mine in localVariableOfEarlierCall.",
+          "mine.push(value) at src/local-variable-of-earlier-call.ts:11 can add an element to mine during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-with-push.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in mapWithPush.",
+          "[item].map(items.push as (value: number) => number, items) at src/map-with-push.ts:4 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/map-with-push.ts",
+        "line": 4,
+        "contains": [
+          "items is used after it was moved into the function [item].map runs at src/map-with-push.ts:4 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/map-with-push.ts",
+        "line": 4,
+        "contains": [
+          "items is used after it was moved into the function [item].map runs at src/map-with-push.ts:4 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/matches-of-own-pattern.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for the for...of over items in matchesOfOwnPattern.",
+          "for (const found of item.matchAll(pattern)) {"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/matches-of-own-pattern.ts",
+        "line": 19,
+        "contains": [
+          "Contract not proven for return value of matchesOfOwnPattern.",
+          "no loop invariant proves it: the for...of loop at src/matches-of-own-pattern.ts:14 changes last; Houdini kept [] and dropped [last is defined, last is NegativeInteger (Number.isInteger(last) && last < 0 && last >= -9007199254740991), Number.isInteger(last) (part of NegativeInteger), last < 0 (part of NegativeInteger), last >= -9007199254740991 (part of NegativeInteger), last is NegativeNumber (Number.isFinite(last) && last < 0), Number.isFinite(last) (part of NegativeNumber), last is NegativeOrZeroInteger (Number.isInteger(last) && last <= 0 && last >= -9007199254740991), last <= 0 (part of NegativeOrZeroInteger), last is NegativeOrZeroNumber (Number.isFinite(last) && last <= 0), last is Percent (last >= 0 && last <= 100), last >= 0 (part of Percent), last <= 100 (part of Percent), last is PositiveInteger (Number.isInteger(last) && last > 0 && last <= 9007199254740991), last > 0 (part of PositiveInteger), last <= 9007199254740991 (part of PositiveInteger), last is PositiveNumber (Number.isFinite(last) && last > 0), last is PositiveOrZeroInteger (Number.isInteger(last) && last >= 0 && last <= 9007199254740991), last is PositiveOrZeroNumber (Number.isFinite(last) && last >= 0)]; Spacer over the boolean abstraction of these candidates (rlimit 65000000) derived false: no invariant over these candidates and the boolean state proves it; bounded unrolling is not used: the loop contains another loop"
+        ]
+      },
+      {
+        "code": "CP002",
+        "file": "src/matches-of-own-pattern.ts",
+        "line": 22,
+        "contains": ["(anonymous function) needs an explicit return type annotation."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/matches-of-own-pattern.ts",
+        "line": 24,
+        "contains": [
+          "all is used after it was moved into parameter all of Loud at src/matches-of-own-pattern.ts:24, which stores it at src/matches-of-own-pattern.ts:5."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/matches-of-own-pattern.ts",
+        "line": 15,
+        "contains": [
+          "End not proven for the for...of over item.matchAll(pattern) in matchesOfOwnPattern."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/max-value-of.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in maxValueOf.",
+          "items.push(items[0]!) at src/max-value-of.ts:12 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/max-value-of.ts",
+        "line": 10,
+        "contains": [
+          "items is used after it was captured by the function at src/max-value-of.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/max-value-of.ts",
+        "line": 16,
+        "contains": [
+          "items is used after it was captured by the function at src/max-value-of.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/method-assigned.ts",
+        "line": 16,
+        "contains": [
+          "tool is used after it was captured by the function at src/method-assigned.ts:16, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/method-assigned.ts",
+        "line": 17,
+        "contains": [
+          "tool is used after it was captured by the function at src/method-assigned.ts:16, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-assigned.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over tool.items in methodAssigned."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-of-new.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over items in methodOfNew.",
+          "this.all.push(1) at src/method-of-new.ts:4 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/method-of-new.ts",
+        "line": 10,
+        "contains": [
+          "items is used after it was moved into parameter all of Line at src/method-of-new.ts:10 in an earlier iteration of the loop, which stores it at src/method-of-new.ts:2."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/method-of-subclass.ts",
+        "line": 14,
+        "contains": [
+          "items is used after it was moved into parameter all of tool.add at src/method-of-subclass.ts:14 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-of-subclass.ts",
+        "line": 13,
+        "contains": ["End not proven for the for...of over items in methodOfSubclass."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-pushes-argument.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over items in methodPushesArgument.",
+          "all.push(value) at src/method-pushes-argument.ts:3 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/method-pushes-argument.ts",
+        "line": 10,
+        "contains": [
+          "items is used after it was moved into parameter all of tool.add at src/method-pushes-argument.ts:10 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-pushes-field-of-argument.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over box.items in methodPushesFieldOfArgument.",
+          "box.items.push(value) at src/method-pushes-field-of-argument.ts:4 can add an element to box.items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/method-pushes-field-of-argument.ts",
+        "line": 11,
+        "contains": [
+          "box is used after it was moved into parameter box of tool.add at src/method-pushes-field-of-argument.ts:11 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/method-pushes.ts",
+        "line": 9,
+        "contains": ["End not proven for the for...of over queue.items in methodPushes."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/microtask.ts",
+        "line": 5,
+        "contains": [
+          "items is used after it was captured by the function at src/microtask.ts:4, which can run after microtask returns, in an earlier iteration of the loop."
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/microtask.ts",
+        "line": 7,
+        "contains": [
+          "Not proven that microtask goes on after this await.",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "code": "CP201",
+        "file": "src/next-turn-of-the-method.ts",
+        "line": 11,
+        "contains": ["Not proven that Ticker.tick goes on after this await."],
+        "severity": "warning"
+      },
+      {
+        "code": "CP200",
+        "file": "src/next-turn-of-the-method.ts",
+        "line": 13,
+        "contains": ["Contract not proven for end of the for loop in Ticker.tick."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/other-list-behind-get.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over items in otherListBehindGet.",
+          "item.name at src/other-list-behind-get.ts:7 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/pattern-key.ts",
+        "line": 10,
+        "contains": [
+          "items is used after it was captured by the function at src/pattern-key.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/pattern-key.ts",
+        "line": 16,
+        "contains": [
+          "items is used after it was captured by the function at src/pattern-key.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-key.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over items in patternKey."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy-keys.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over items in proxyKeys.",
+          "items.push(items[0]!) at src/proxy-keys.ts:16 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/proxy-keys.ts",
+        "line": 11,
+        "contains": [
+          "items is used after it was captured by the function at src/proxy-keys.ts:15, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy-keys.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for new Proxy(...) in probe.",
+          "ProxyConstructor.new is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/proxy-keys.ts",
+        "line": 22,
+        "contains": [
+          "items is used after it was captured by the function at src/proxy-keys.ts:15, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/push-call.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in pushCall.",
+          "Array.prototype.push.call(items, item) at src/push-call.ts:4 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/push-call.ts",
+        "line": 4,
+        "contains": [
+          "items is used after it was moved into parameter argument 1 of Array.prototype.push.call at src/push-call.ts:4 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursive-method.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for the for...of over this.children in Node1.walk.",
+          "child.children at src/recursive-method.ts:6 can add an element to this.children during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/recursive-method.ts",
+        "line": 7,
+        "contains": [
+          "this and this are passed to this.grow together, and parameter node of this.grow can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-apply.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in reflectApply.",
+          "Reflect.apply(items.push, items, [item]) at src/reflect-apply.ts:4 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/reflect-apply.ts",
+        "line": 4,
+        "contains": [
+          "items is used after it was moved into parameter argument 2 of Reflect.apply at src/reflect-apply.ts:4 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/reflect-apply.ts",
+        "line": 4,
+        "contains": [
+          "items is used after it was moved into parameter argument 2 of Reflect.apply at src/reflect-apply.ts:4 in an earlier iteration of the loop, which can store it, because its body is not visible."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-set.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in reflectSet.",
+          "Reflect.set(items, items.length, item) at src/reflect-set.ts:4 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-set.ts",
+        "line": 4,
+        "contains": ["Contract not proven for value assigned to items[items.length] in reflectSet."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replace-callback-name.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over items in replaceCallbackName.",
+          "item.replace(/a/gu, add) at src/replace-callback-name.ts:8 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/replace-callback-name.ts",
+        "line": 7,
+        "contains": [
+          "items is used after it was captured by the function at src/replace-callback-name.ts:2, which can run after replaceCallbackName returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replace-symbol.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for [Symbol.replace](text: string, by: string): string { in module top level.",
+          "the library runs [Symbol.replace] where the call graph does not follow it"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replace-symbol.ts",
+        "line": 10,
+        "contains": [
+          "End not proven for the for...of over items in replaceSymbol.",
+          "item.replace(pattern, \"b\") at src/replace-symbol.ts:11 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/replace-symbol.ts",
+        "line": 17,
+        "contains": [
+          "items is used after it was moved into parameter all of Pattern at src/replace-symbol.ts:17, which stores it at src/replace-symbol.ts:2."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-as-any.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in setAsAny.",
+          "adder.add(item + 1) at src/set-as-any.ts:4 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/set-as-class.ts",
+        "line": 15,
+        "contains": [
+          "items and items as unknown as Adder are passed to setAsClass together, and parameter adder of setAsClass can change them."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/set-as-interface.ts",
+        "line": 13,
+        "contains": [
+          "items and items are passed to setAsInterface together, and parameter adder of setAsInterface can change them."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-of-generator.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over items in setOfGenerator.",
+          "items.push(1) at src/set-of-generator.ts:2 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sort-callback-name.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the for...of over items in sortCallbackName.",
+          "items.push(1) at src/sort-callback-name.ts:3 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/sort-callback-name.ts",
+        "line": 7,
+        "contains": [
+          "items is used after it was captured by the function at src/sort-callback-name.ts:2, which can run after sortCallbackName returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/static-list.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over items in staticList.",
+          "Tool.all.push(value) at src/static-list.ts:4 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/static-method.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over items in staticMethod.",
+          "all.push(value) at src/static-method.ts:3 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-to-primitive.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in stringToPrimitive.",
+          "items.push(items[0]!) at src/string-to-primitive.ts:12 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/string-to-primitive.ts",
+        "line": 10,
+        "contains": [
+          "items is used after it was captured by the function at src/string-to-primitive.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/string-to-primitive.ts",
+        "line": 16,
+        "contains": [
+          "items is used after it was captured by the function at src/string-to-primitive.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/template-to-string.ts",
+        "line": 11,
+        "contains": [
+          "items is used after it was captured by the function at src/template-to-string.ts:12, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/template-to-string.ts",
+        "line": 17,
+        "contains": [
+          "items is used after it was captured by the function at src/template-to-string.ts:12, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/template-to-string.ts",
+        "line": 4,
+        "contains": ["End not proven for the for...of over items in templateToString."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/template.ts",
+        "line": 9,
+        "contains": [
+          "items is used after it was captured by the function at src/template.ts:10, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/template.ts",
+        "line": 15,
+        "contains": [
+          "items is used after it was captured by the function at src/template.ts:10, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/template.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over items in template."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/test-to-string.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in testToString.",
+          "items.push(items[0]!) at src/test-to-string.ts:12 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/test-to-string.ts",
+        "line": 10,
+        "contains": [
+          "items is used after it was captured by the function at src/test-to-string.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/test-to-string.ts",
+        "line": 16,
+        "contains": [
+          "items is used after it was captured by the function at src/test-to-string.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-method-of-subclass.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over this.items in Tool.run.",
+          "this.items.push(value) at src/this-method-of-subclass.ts:16 can add an element to this.items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/to-json-any.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in toJsonAny.",
+          "JSON.stringify(item) at src/to-json-any.ts:4 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/to-json-any.ts",
+        "line": 10,
+        "contains": [
+          "items is used after it was captured by the function at src/to-json-any.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/to-json-any.ts",
+        "line": 16,
+        "contains": [
+          "items is used after it was captured by the function at src/to-json-any.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/to-json-nested.ts",
+        "line": 16,
+        "contains": [
+          "items is used after it was captured by the function at src/to-json-nested.ts:10, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/to-json-nested.ts",
+        "line": 17,
+        "contains": [
+          "items is used after it was captured by the function at src/to-json-nested.ts:11, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/to-json-nested.ts",
+        "line": 3,
+        "contains": ["End not proven for the for...of over items in toJsonNested."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/to-json.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for the for...of over items in toJson.",
+          "JSON.stringify(item) at src/to-json.ts:5 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/to-json.ts",
+        "line": 11,
+        "contains": [
+          "items is used after it was captured by the function at src/to-json.ts:12, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/to-json.ts",
+        "line": 17,
+        "contains": [
+          "items is used after it was captured by the function at src/to-json.ts:12, which can run after probe returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/union-keys.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the for...of over items in unionKeys.",
+          "one.union(other) at src/union-keys.ts:13 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/union-keys.ts",
+        "line": 12,
+        "contains": [
+          "items is used after it was captured by the function at src/union-keys.ts:6, which can run after unionKeys returns."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/union-keys.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for the call one.union(...) in unionKeys.",
+          "the code that gives its elements is not known, so it may never say that it is done"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/values-getter-class.ts",
+        "line": 3,
+        "contains": [
+          "Contract not proven for value assigned to this[\"price\"] in Item.constructor."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/values-getter-class.ts",
+        "line": 6,
+        "contains": [
+          "this cannot be moved into the function at src/values-getter-class.ts:5, which can run after Item.constructor returns: this is the object the constructor makes, and the caller of the constructor gets it."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/values-getter-class.ts",
+        "line": 6,
+        "contains": ["this is stored in all: this is not owned by this function."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/values-getter-class.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for the for...of over items in valuesGetterClass.",
+          "all.push(this) at src/values-getter-class.ts:6 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/values-getter-class.ts",
+        "line": 21,
+        "contains": [
+          "items is used after it was moved into parameter all of Item at src/values-getter-class.ts:21, which stores it at src/values-getter-class.ts:2."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/values-getter-class.ts",
+        "line": 22,
+        "contains": [
+          "items is used after it was moved into parameter all of Item at src/values-getter-class.ts:21, which stores it at src/values-getter-class.ts:2."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/accessor-field-method.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over tool.items in accessorFieldMethod.",
+          "this.items.push(value) at src/accessor-field-method.ts:4 can add an element to tool.items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-field.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for the for...of over items in callbackField.",
+          "items.push(value) at src/callback-field.ts:16 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/for-each-as-class.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over items in forEachAsClass.",
+          "this.children at src/recursive-method.ts:5 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/list-as-class.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over items in listAsClass.",
+          "this.children at src/recursive-method.ts:5 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/microtask.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over items in microtask.",
+          "items.push(1) at src/microtask.ts:5 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-as-class.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the for...of over items in setAsClass.",
+          "this.children at src/recursive-method.ts:5 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-as-interface.ts",
+        "line": 6,
+        "contains": [
+          "End not proven for the for...of over items in setAsInterface.",
+          "this.items at src/method-pushes.ts:4 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/recursive-method.ts",
+        "line": 7,
+        "contains": ["End not proven for the recursion Node1.walk -> Node1.walk."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-through-the-module.ts",
+        "line": 18,
+        "contains": ["End not proven for the for...of over list in callsByName."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-through-the-module.ts",
+        "line": 24,
+        "contains": ["End not proven for the for...of over list in callsByAssignment."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-through-the-module.ts",
+        "line": 30,
+        "contains": ["End not proven for the for...of over list in callsByDefinition."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-through-the-module.ts",
+        "line": 36,
+        "contains": ["End not proven for the for...of over list in callsByCopy."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-under-a-key.ts",
+        "line": 10,
+        "contains": ["End not proven for the for...of over list in callsByKey."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/accessor-signatures.ts",
+        "line": 46,
+        "contains": ["End not proven for the for...of over rows in accessorOfInterface."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/accessor-signatures.ts",
+        "line": 53,
+        "contains": ["End not proven for the for...of over shelves in accessorBehindAbstract."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/accessor-signatures.ts",
+        "line": 60,
+        "contains": ["End not proven for the for...of over labels in accessorOfType."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-with-push.ts",
+        "line": 4,
+        "contains": ["Contract not proven for argument callbackfn of [item].map in mapWithPush."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-with-push.ts",
+        "line": 4,
+        "contains": [
+          "Contract not proven for asserted value items.push as (value: number) => number in mapWithPush."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-apply.ts",
+        "line": 4,
+        "contains": ["Contract not proven for argument target of Reflect.apply in reflectApply."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-as-class.ts",
+        "line": 15,
+        "contains": ["Contract not proven for argument adder of setAsClass in probe."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-as-class.ts",
+        "line": 15,
+        "contains": ["Contract not proven for asserted value items as unknown as Adder in probe."]
+      }
+    ]
+  }
+}

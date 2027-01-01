@@ -414,15 +414,43 @@ func (current *identity) isTrustedIn(epoch int) bool {
 }
 
 // doubtful is the field after code that can have changed it, when nobody knows whether that code
-// runs at all.
+// runs at all: neither its value nor whether it is there decides a disproof.
 func (reading *fieldReading) doubtful(epoch int) value {
 	read, label := reading.standard(epoch), reading.object.label+"."+reading.name
-	if !read.isScalar() {
+	if read.absent != nil && !isAlwaysAbsent(&read) {
+		isAbsent := reading.prover.equalUnknown(scalarValue(*read.absent),
+			label+" is undefined (other code, or another name, can have changed it)",
+			label+": whether this code left a value")
+		read.absent = &isAbsent.term
+	}
+
+	switch {
+	case read.array != nil:
+		return arrayOf(reading.prover.doubtedArray(read.array, label))
+	case !read.isScalar():
 		return reading.prover.unordered(read, label)
+	default:
 	}
 
 	return reading.prover.equalUnknown(read, label+" (other code, or another name, can have changed it)",
 		label+": the value that this code left")
+}
+
+// doubtedArray is an array of the same type as another one that nobody knows to be the same.
+func (prover *prover) doubtedArray(held *arrayHandle, label string) *arrayHandle {
+	unknown := prover.unknownArray(label)
+	unknown.mutable = held.mutable
+	// Whoever can write the one can write the other.
+	unknown.identity.origins = []*identity{held.identity}
+	unknown.identity.parentObject, unknown.identity.parentArray = held.identity.parentObject, held.identity.parentArray
+
+	if !held.isExposed(prover.epoch) {
+		unknown.element = held.element
+	}
+
+	unknown.snapshot = prover.doubtedSnapshot(unknown)
+
+	return unknown
 }
 
 // standard is what the prover knows of the field in an epoch from the type of the object.

@@ -1,0 +1,378 @@
+=== create
+export function show(names: readonly string[]): void { for (const name of names) { document.createElement("li"); console.log(name); } }
+
+=== id
+export function show(names: readonly string[], node: Element): void { for (const name of names) { node.id = name; } }
+
+=== text
+export function show(names: readonly string[], node: Element): void { for (const name of names) { node.textContent = name; } }
+
+=== index text
+export function show(names: readonly string[], node: Element): void { for (let index = 0; index < names.length; index += 1) { node.textContent = "a"; } }
+
+=== index id
+export function show(names: readonly string[], node: Element): void { for (let index = 0; index < names.length; index += 1) { node.id = "a"; } }
+
+=== index append
+export function show(names: readonly string[], node: Element): void { for (let index = 0; index < names.length; index += 1) { node.append("a"); } }
+
+=== index own
+export function show(names: readonly string[], node: { id: string }): void { for (let index = 0; index < names.length; index += 1) { node.id = "a"; } }
+
+=== abort circle
+const one = new AbortController();
+const two = new AbortController();
+one.signal.addEventListener("abort", (): void => { two.abort(); });
+two.signal.addEventListener("abort", (): void => { one.abort(); });
+export function f(): void { one.abort(); }
+
+=== abort
+export async function load(url: string): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout((): void => { controller.abort(); }, 1000);
+  try { const answer = await fetch(url, { signal: controller.signal }); return await answer.text(); } finally { clearTimeout(timer); }
+}
+
+=== attribute helper
+function make(tag: string, title: string): HTMLElement { const made = document.createElement(tag); made.setAttribute("title", title); return made; }
+export function f(): void { document.querySelector("button")?.addEventListener("click", (): void => { document.body.append(make("li", "one"), make("p", "two")); }); }
+
+=== create text
+export function show(names: readonly string[]): void { for (const name of names) { const item = document.createElement("li"); item.textContent = name; } }
+
+=== blur removes
+export function f(cell: HTMLElement): void { const input = document.createElement("input"); cell.replaceChildren(input); input.addEventListener("blur", (): void => { cell.textContent = input.value; input.remove(); }); input.focus(); }
+
+=== button
+export function start(): void {
+  const button = document.createElement("button");
+  button.textContent = "Add";
+  button.addEventListener("click", (): void => { button.classList.add("used"); });
+  document.body.appendChild(button);
+}
+
+=== append
+export function show(names: readonly string[], list: Element): void { for (const name of names) { list.append(name); } }
+
+=== hidden
+export function show(nodes: readonly HTMLElement[]): void { for (const node of nodes) { node.hidden = true; } }
+
+=== style
+export function show(nodes: readonly HTMLElement[]): void { for (const node of nodes) { node.style.color = "red"; } }
+
+=== data
+export function show(nodes: readonly HTMLElement[]): void { for (const node of nodes) { node.dataset["a"] = "b"; } }
+
+=== chain
+export function call0(): void { console.log(0); }
+const link1 = document.createElement("a"); link1.onclick = (): void => { call0(); };
+export function call1(): void { document.body.append(link1); link1.click(); }
+const link2 = document.createElement("a"); link2.onclick = (): void => { call1(); };
+export function call2(): void { document.body.append(link2); link2.click(); }
+
+=== chain events
+const target = new EventTarget();
+export function call0(): void { console.log(0); }
+target.addEventListener("event1", (): void => { call0(); });
+export function call1(): void { target.dispatchEvent(new Event("event1")); }
+target.addEventListener("event2", (): void => { call1(); });
+export function call2(): void { target.dispatchEvent(new Event("event2")); }
+
+=== change renders
+export function f(select: HTMLSelectElement, list: HTMLElement): void { select.addEventListener("change", (): void => { const item = document.createElement("li"); item.textContent = select.value; list.replaceChildren(item); }); }
+
+=== click download
+export function f(url: string): void { const link = document.createElement("a"); link.href = url; link.download = "a.txt"; document.body.appendChild(link); link.click(); link.remove(); }
+
+=== click upload
+const button = document.querySelector<HTMLButtonElement>("#upload");
+const input = document.querySelector<HTMLInputElement>("#file");
+button?.addEventListener("click", (): void => { input?.click(); });
+
+=== click upload in function
+export function f(): void { const input = document.createElement("input"); const button = document.createElement("button"); button.addEventListener("click", (): void => { input.click(); }); document.body.append(button, input); }
+
+=== append item
+export function show(names: readonly string[], list: Element): void { for (const name of names) { console.log(name); list.append(document.createElement("li")); } }
+
+=== tab count while
+export function show(node: HTMLInputElement): void { for (let index = 0; index < 5; index += 1) { node.tabIndex = index; } }
+
+=== dispatch chain
+export function f(target: EventTarget): void { target.addEventListener("one", (): void => { target.dispatchEvent(new Event("two")); }); target.addEventListener("two", (): void => { console.log("two"); }); target.dispatchEvent(new Event("one")); }
+
+=== dispatch
+export function tell(target: EventTarget): void { target.dispatchEvent(new CustomEvent("done")); }
+
+=== dispatch in traversal
+const list: number[] = [1];
+const target = new EventTarget();
+export function f(): void { target.addEventListener("one", (): void => { console.log(1); }); for (const value of list) { target.dispatchEvent(new CustomEvent("one", { detail: value })); } }
+
+=== append child
+export function show(names: readonly string[], list: Element): void { for (const name of names) { console.log(name); list.appendChild(document.createElement("li")); } }
+
+=== record
+export function show(names: readonly string[], record: Record<string, string>): void { for (const name of names) { record[name] = name; } }
+
+=== html insert
+export function show(names: readonly string[]): void { for (const name of names) { document.body.insertAdjacentHTML("beforeend", "<p></p>" + name); } }
+
+=== each
+function render(name: string): HTMLElement { const item = document.createElement("li"); item.setAttribute("title", name); return item; }
+export function show(names: readonly string[]): void { names.forEach((name: string): void => { document.body.append(render(name)); }); }
+
+=== set attribute
+export function show(names: readonly string[], list: Element): void { for (const name of names) { list.setAttribute("title", name); } }
+
+=== focus self
+export function f(input: HTMLInputElement): void { document.querySelector("button")?.addEventListener("click", (): void => { input.focus(); }); }
+
+=== class
+export function show(names: readonly string[], list: Element): void { for (const name of names) { list.classList.add(name); } }
+
+=== remove
+export function show(names: readonly Element[]): void { for (const name of names) { name.remove(); } }
+
+=== handler builds
+export function start(): void {
+  const list = document.querySelector("ul");
+  const button = document.querySelector("button");
+  button?.addEventListener("click", (): void => { const item = document.createElement("li"); item.textContent = "one"; list?.appendChild(item); });
+}
+
+=== headers of
+export function f(names: readonly string[], headers: Headers): void { for (const name of names) { headers.append(name, "1"); } }
+
+=== text again
+export function show(names: readonly Element[]): void { for (const name of names) { name.textContent = "one"; } }
+
+=== image load
+export function f(url: string): void { const image = document.createElement("img"); image.src = url; image.addEventListener("load", (): void => { document.body.append(image); image.classList.add("ready"); }, { once: true }); }
+
+=== item
+export function show(names: readonly string[]): void { for (const name of names) { const item = document.createElement("li"); item.setAttribute("title", name); } }
+
+=== listener
+export function show(names: readonly Element[]): void { for (const name of names) { name.addEventListener("click", (): void => { console.log(1); }); } }
+
+=== list
+export function show(names: readonly string[]): void {
+  const list = document.createElement("ul");
+  for (const name of names) { const item = document.createElement("li"); item.textContent = name; list.append(item); }
+  document.body.append(list);
+}
+
+=== log tree writable
+interface Item { name: string; children: Item[] }
+export function render(item: Item): void { console.log(item.name); for (const child of item.children) { render(child); } }
+
+=== map headers
+export function show(map: ReadonlyMap<string, string>): Headers { const headers = new Headers(); for (const [name, value] of map) { headers.set(name, value); } return headers; }
+
+=== map headers given
+export function show(map: Map<string, string>, headers: Headers): void { for (const [name, value] of map) { headers.set(name, value); } }
+
+=== set classes
+export function show(names: Set<string>, node: Element): void { for (const name of names) { node.classList.add(name); } }
+
+=== onclick
+export function f(node: HTMLElement): void { node.onclick = (): void => { node.textContent = "one"; }; node.hidden = true; }
+
+=== script source
+export function f(url: string): void { const made = document.createElement("script"); made.src = url; document.head.append(made); }
+
+=== storage each
+export function f(names: readonly string[]): void { names.forEach((name: string): void => { localStorage.setItem(name, "1"); }); }
+
+=== storage for
+export function f(names: readonly string[]): void { for (let index = 0; index < names.length; index += 1) { localStorage.setItem(String(index), "1"); } }
+
+=== storage for of
+export function f(names: readonly string[]): void { for (const name of names) { localStorage.setItem(name, "1"); } }
+
+=== storage tree
+interface Item { readonly name: string; readonly children: readonly Item[] }
+export function render(item: Item): void { localStorage.setItem(item.name, "1"); for (const child of item.children) { render(child); } }
+
+=== storage tree writable
+interface Item { name: string; children: Item[] }
+export function render(item: Item): void { localStorage.setItem(item.name, "1"); for (const child of item.children) { render(child); } }
+
+=== store
+class Store extends EventTarget { #count = 0; public add(): void { this.#count = 1; this.dispatchEvent(new Event("change")); } public get count(): number { return this.#count; } }
+export function f(): void { const store = new Store(); store.addEventListener("change", (): void => { console.log("changed"); }); store.add(); }
+
+=== top
+const button = document.createElement("button");
+button.id = "go";
+document.body.append(button);
+
+=== tree
+interface Item { name: string; children: Item[] }
+export function render(item: Item): HTMLElement { const node = document.createElement("li"); node.textContent = item.name; for (const child of item.children) { node.append(render(child)); } return node; }
+
+=== index text again
+export function show(names: readonly string[], node: Element): void { for (let index = 0; index < names.length; index += 1) { const item = document.createElement("li"); item.textContent = names[index] ?? ""; item.className = "a"; node.append(item); } }
+
+=== html
+export function show(names: readonly string[], node: Element): void { for (const name of names) { node.innerHTML = name; } }
+
+=== window load
+window.addEventListener("load", (): void => { const item = document.createElement("p"); item.textContent = "one"; document.body.append(item); });
+
+=== style again
+export function show(nodes: readonly HTMLElement[]): void { for (const node of nodes) { node.style.color = "red"; node.hidden = true; node.dataset["a"] = "b"; } }
+
+=== load text of a picture
+export function show(root: HTMLElement): void { root.innerHTML = '<img src="a.png" onload="done()">'; root.append("y"); }
+
+=== load attribute of a picture
+export function show(root: HTMLElement): void { const picture = document.createElement("img"); picture.setAttribute("onload", "done()"); root.append(picture); }
+
+=== click text and append
+export function show(root: HTMLElement): void { root.innerHTML = '<button onclick="run()">x</button>'; root.append("y"); }
+
+=== load as a word
+export function show(root: HTMLElement): void { root.insertAdjacentHTML("beforeend", "<p>the onload event</p>"); }
+
+=== each append
+export function f(node: Element): void { node.childNodes.forEach((child: ChildNode): void => { node.append(child.nodeName); }); }
+
+=== query all
+export function f(node: Element): void { for (const item of node.querySelectorAll("li")) { item.classList.add("a"); } }
+
+=== query all appended
+export function f(node: Element): void { for (const item of node.querySelectorAll("li")) { item.after(document.createElement("li")); } }
+
+=== children read
+export function f(node: Element): string[] { return [...node.children].map((child: Element): string => child.tagName); }
+
+=== files
+export function f(files: FileList): number { let sum = 0; for (const file of files) { sum += file.size; } return sum; }
+
+=== form data
+export function f(data: FormData): string[] { const all: string[] = []; for (const [name] of data) { all.push(name); } return all; }
+
+=== headers
+export function f(headers: Headers): string[] { return [...headers.keys()]; }
+
+=== parameters each
+export function f(parameters: URLSearchParams): void { parameters.forEach((value: string, name: string): void => { console.log(name, value); }); }
+
+=== index over a query
+export function f(node: Element): void { const items = node.querySelectorAll("li"); for (let index = 0; index < items.length; index += 1) { items[index]?.remove(); } }
+
+=== index over a storage
+export function f(): string[] { const all: string[] = []; for (let index = 0; index < localStorage.length; index += 1) { all.push(localStorage.key(index) ?? ""); } return all; }
+
+=== first child
+export function f(node: Element): void { while (node.firstChild) { node.firstChild.remove(); } }
+
+=== first child removed
+export function f(node: Element): void { while (node.firstChild !== null) { node.removeChild(node.firstChild); } }
+
+=== last child in a chain
+export function f(node: Element): void { while (node.hasChildNodes()) { node.lastChild?.remove(); } }
+
+=== children moved
+export function f(node: Element, target: Element): void { while (node.firstChild) { target.append(node.firstChild); } }
+
+=== children length
+export function f(node: Element): void { while (node.children.length > 0) { node.children[0]?.remove(); } }
+
+=== first child assigned
+export function f(node: Element): void { let child: ChildNode | null; while ((child = node.firstChild) !== null) { child.remove(); } }
+
+=== options
+export function f(select: HTMLSelectElement): void { while (select.options.length > 0) { select.remove(0); } }
+
+=== rows
+export function f(table: HTMLTableElement): void { while (table.rows.length > 1) { table.deleteRow(1); } }
+
+=== parents
+export function f(node: Element): string[] { const path: string[] = []; let current: Element | null = node; while (current !== null) { path.push(current.tagName); current = current.parentElement; } return path; }
+
+=== siblings
+export function f(node: Element): number { let count = 0; for (let current = node.nextElementSibling; current !== null; current = current.nextElementSibling) { count += 1; } return count; }
+
+=== siblings removed
+export function f(node: Element): void { let current = node.nextSibling; while (current) { const next = current.nextSibling; current.remove(); current = next; } }
+
+=== hash circle in a task
+export function f(): void { window.addEventListener("hashchange", (): void => { location.hash = "a"; }); location.hash = "b"; }
+
+=== title
+export function f(): void { window.addEventListener("hashchange", (): void => { document.title = location.hash; }); }
+
+=== history in popstate
+export function f(): void { window.addEventListener("popstate", (): void => { history.replaceState(null, "", "/a"); }); history.pushState(null, "", "/b"); }
+
+=== dialog
+export function f(dialog: HTMLDialogElement, open: HTMLButtonElement): void { open.addEventListener("click", (): void => { dialog.showModal(); }); dialog.addEventListener("click", (): void => { dialog.close(); }); }
+
+=== form values
+export function f(form: HTMLFormElement): void { form.addEventListener("submit", (event: SubmitEvent): void => { event.preventDefault(); console.log(new FormData(form).get("a")); form.reset(); }); }
+
+=== selection
+export function f(input: HTMLInputElement): void { input.addEventListener("focus", (): void => { input.select(); }); input.focus(); }
+
+=== request
+export function f(): void { const request = new XMLHttpRequest(); request.addEventListener("load", (): void => { console.log(request.responseText); }); request.open("GET", "/a", true); request.send(); }
+
+=== walker
+export function f(root: Node): string[] { const all: string[] = []; const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); while (walker.nextNode() !== null) { all.push(walker.currentNode.nodeValue ?? ""); } return all; }
+
+=== style
+export function f(node: HTMLElement): void { node.style.color = "red"; node.style.setProperty("--a", "b"); node.dataset["a"] = "b"; node.ariaLabel = "a"; node.hidden = true; Object.assign(node.style, { color: "red" }); }
+
+=== dictionary
+export function f(): RequestInit { const options: RequestInit = {}; options.method = "POST"; return options; }
+
+=== element behind a map
+export function f(tag: "li" | "p", root: Element): void { root.append(document.createElement(tag)); }
+
+=== text with a name in a tag
+export function f(name: string, root: Element): void { root.innerHTML = `<p data-a="based on ${name}" ${name}="b">on ${name}</p>`; }
+
+=== options with a calculated name
+export function f(node: Element, key: "once" | "passive"): void { node.addEventListener("click", (): void => { console.log("a"); }, { [key]: true }); }
+
+=== attribute copied and line appended
+export function first(from: Element, to: Element): void { for (const attribute of from.attributes) { to.setAttribute(attribute.name, attribute.value); } }
+export function second(list: Element, line: Element): void { list.append(line); }
+
+=== lines made while a page node moves
+export function render(list: Element, names: readonly string[]): void { const fragment = document.createDocumentFragment(); for (const name of names) { const line = document.createElement("li"); line.append(name); fragment.append(line); } list.replaceChildren(fragment); }
+export function link(node: Node): void { if (node.nodeType === Node.TEXT_NODE) { const mark = document.createElement("mark"); mark.textContent = node.textContent; node.parentNode?.replaceChild(mark, node); return; } for (const child of [...node.childNodes]) { link(child); } }
+
+=== template filled while page nodes move
+export function render(template: HTMLTemplateElement, list: Element, names: readonly string[]): void { for (const name of names) { const made = document.importNode(template.content, true); const title = made.querySelector("h2"); if (title !== null) { title.textContent = name; } list.append(made); } }
+export function link(node: Node): void { if (node.nodeType === Node.TEXT_NODE) { const mark = document.createElement("mark"); mark.textContent = node.textContent; node.parentNode?.replaceChild(mark, node); return; } for (const child of [...node.childNodes]) { link(child); } }
+export const badge = (node: Element): void => node.childNodes.forEach((child: Node): void => { if (child instanceof Element) { child.append(document.createTextNode("!")); badge(child); } });
+
+=== tag made other
+export function f(): void { for (const item of document.getElementsByTagName("h2")) { console.log(item.id); document.body.append(document.createElement("li")); } }
+
+=== tag markup other
+export function f(): void { const found = document.getElementsByTagName("p"); for (let index = 0; index < found.length; index += 1) { document.body.innerHTML += "<pre></pre>"; } }
+
+=== picture of a new document
+function run(): void { const made: Node = document.implementation.createDocument("http://www.w3.org/2000/svg", "svg", null).documentElement; made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }
+
+=== copy of a paragraph of the page
+function run(): void { const made: Node = document.querySelector("p")!.cloneNode(); made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }
+
+=== own element of a new document
+function run(): void { const made: Node = document.implementation.createDocument(null, "root").documentElement; made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }
+
+=== new document without an element
+function run(): void { const made: Node = document.implementation.createDocument(null, null).createElement("p"); made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }
+
+=== new page
+function run(): void { const made: Node = document.implementation.createHTMLDocument("script").body; made.textContent = 'window.dispatchEvent(new Event("go"))'; document.body.append(made); }
+export function f(): void { window.addEventListener('go', run); run(); }

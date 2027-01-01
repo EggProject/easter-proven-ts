@@ -3,6 +3,16 @@
     "exit": 2,
     "diagnostics": [
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 14,
+        "contains": [
+          "Not proven that addLater goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/main.ts",
         "line": 23,
@@ -19,11 +29,27 @@
         ]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 31
+      },
+      {
         "code": "CP401",
         "file": "src/main.ts",
         "line": 39,
         "contains": [
           "basket is used after it was moved into parameter this of basket.addLater at src/main.ts:38, which uses it after its await at src/main.ts:31"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 45,
+        "contains": [
+          "Not proven that addEach goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
         ]
       },
       {
@@ -35,6 +61,12 @@
         ]
       },
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 57
+      },
+      {
         "code": "CP403",
         "file": "src/main.ts",
         "line": 57,
@@ -43,11 +75,31 @@
         ]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 65,
+        "contains": [
+          "Not proven that (anonymous function) goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP403",
         "file": "src/main.ts",
         "line": 68,
         "contains": [
           "cart is used after it was captured by the function at src/main.ts:64, which can run after startedHere returns"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 72,
+        "contains": [
+          "Not proven that addAndReturn goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
         ]
       },
       {

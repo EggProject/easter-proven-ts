@@ -128,7 +128,7 @@ func TestExportsOfCommonModulesAreFollowed(test *testing.T) {
 					strings.Replace(script, "$", code, everyPlace),
 					code+exportOfName,
 				)
-				expectMessages(test, analyzeProject(test, project), want...)
+				expectMessages(test, analyzePackages(test, project), want...)
 			}
 		})
 	}
@@ -179,7 +179,7 @@ func TestDefaultExportOfACommonModule(test *testing.T) {
 			project := withFiles(packageOfPrices(one.types, one.script, one.main), map[string]string{
 				modulesOfUses: commonManifest,
 			})
-			expectMessages(test, analyzeProject(test, project), one.want...)
+			expectMessages(test, analyzePackages(test, project), one.want...)
 		})
 	}
 }
@@ -225,9 +225,9 @@ func TestExportsThatCanChangeAreNotProven(test *testing.T) {
 		"a getter with more code": clamp + "Object.defineProperty(exports, \"priceOf\", " +
 			"{ get() { console.log(1); return priceOf; } });\n",
 		"no export":              clamp,
-		"a spread":               clamp + "module.exports = { priceOf, ...{ priceOf: () => -1 } };\n",
+		"a spread of an object":  clamp + "module.exports = { priceOf, ...{ priceOf: () => -1 } };\n",
 		"a method of the object": "module.exports = { priceOf(amount) { return 0; } };\n",
-		"a call":                 clamp + "exports.priceOf = Object(priceOf);\n",
+		"a call of Object":       clamp + "exports.priceOf = Object(priceOf);\n",
 		"a package":              "module.exports = require(\"prices\");\n",
 	} {
 		test.Run(name, func(test *testing.T) {
@@ -237,7 +237,7 @@ func TestExportsThatCanChangeAreNotProven(test *testing.T) {
 				"node_modules/pricing/change.js": "const prices = require(\"./index\");\nchange(prices);\n" +
 					"function change(all) { all[\"price\" + \"Of\"] = () => -1; }\n",
 			})
-			expectMessages(test, analyzeProject(test, project), notProvenResult)
+			expectMessages(test, analyzePackages(test, project), notProvenResult)
 		})
 	}
 }

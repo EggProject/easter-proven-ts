@@ -47,6 +47,9 @@ type (
 		Silent []names `json:"silent"`
 		// Refused are the correct twins that get a diagnostic nevertheless.
 		Refused []names `json:"refused"`
+		// Endless are the correct twins of which nothing shows that every
+		// function ends, for example because the code of the package is missing.
+		Endless []names `json:"endNotProven"`
 	}
 	// wrongProgram is one program of a family.
 	wrongProgram struct {
@@ -158,8 +161,10 @@ func writtenPrograms(test *testing.T) *written {
 }
 
 // messagesOf are the diagnostics of a program, without the one of the package
-// whose code is not visible.
-func (programs *written) messagesOf(test *testing.T, text string) []string {
+// whose code is not visible and without the warnings, which fail no build: those about
+// its values, and those that say that nothing shows that it ends. The second ones would
+// hide that the first are missing.
+func (programs *written) messagesOf(test *testing.T, text string) programMessages {
 	test.Helper()
 
 	modules := []moduleFile{{name: mainModule, text: text}}
@@ -169,9 +174,9 @@ func (programs *written) messagesOf(test *testing.T, text string) []string {
 
 	modules = append(modules, moduleFile{name: outsideModule, text: joinLines(programs.OutsideTypes)})
 
-	return slices.DeleteFunc(projectMessages(test, modules), func(message string) bool {
-		return strings.Contains(message, `import of "./outside"`)
-	})
+	return splitMessages(slices.DeleteFunc(projectMessages(test, modules), func(message string) bool {
+		return strings.Contains(message, `import of "./outside"`) || strings.HasPrefix(message, awaitWarning)
+	}))
 }
 
 // joinLines is a text written as its lines.
@@ -184,7 +189,7 @@ func (programs *written) expectReported(test *testing.T, own *family, program *w
 	text := joinLines(own.Text)
 
 	wrong := program.values.fill(text)
-	if messages := programs.messagesOf(test, wrong); (len(messages) == settings.EmptyLength) !=
+	if messages := programs.messagesOf(test, wrong).values; (len(messages) == settings.EmptyLength) !=
 		program.names.isIn(own.Silent) {
 		test.Errorf("a wrong program, listed as silent: %t\n%s\n%s",
 			program.names.isIn(own.Silent), wrong, joinLines(messages))
@@ -196,10 +201,16 @@ func (programs *written) expectReported(test *testing.T, own *family, program *w
 	}
 
 	correct := twin.fill(text)
-	if messages := programs.messagesOf(test, correct); (len(messages) > settings.EmptyLength) !=
-		program.names.isIn(own.Refused) {
+	messages := programs.messagesOf(test, correct)
+
+	if (len(messages.values) > settings.EmptyLength) != program.names.isIn(own.Refused) {
 		test.Errorf("a correct program, listed as refused: %t\n%s\n%s",
-			program.names.isIn(own.Refused), correct, joinLines(messages))
+			program.names.isIn(own.Refused), correct, joinLines(messages.values))
+	}
+
+	if (len(messages.ends) > settings.EmptyLength) != program.names.isIn(own.Endless) {
+		test.Errorf("a correct program, listed as one whose end is not proven: %t\n%s\n%s",
+			program.names.isIn(own.Endless), correct, joinLines(messages.ends))
 	}
 }
 

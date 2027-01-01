@@ -42,6 +42,8 @@ type prover struct {
 	groups *groupReader
 	// spreads are the values of the spread arguments evaluated so far.
 	spreads map[*shimast.Node]value
+	// noted are the sizes that matter for the end of a recursion.
+	noted *notedSizes
 	// exposedSources are the unknown values stored so far, for sourceExposed.
 	exposedSources []exposedSource
 	// exposing are the unknown values that the exposure at work has met, or nil
@@ -91,28 +93,36 @@ type prover struct {
 	lendingSources map[*shimast.Node]bool
 	// exposures are the objects in the order they were exposed in, with what
 	// was so before.
-	exposures      []exposure
-	name           string
-	opaque         []opaqueValue
-	observe        []smt.Observed
-	hypothesisText []string
-	hypotheses     []smt.Term
+	exposures []exposure
 	// awaited are the results of calls whose conditions nobody has asked for yet.
 	awaited []awaitedConditions
 	// definitions are the positions of the hypotheses that cost z3 many steps
 	// (textLength).
 	definitions map[int]bool
-	// guarded are the values read from a text that can be undefined, in order.
-	guarded []guardedValue
-	// lengths are the lengths of texts read so far, in order.
-	lengths []*textLength
 	// results are the results of operations read so far, by operation and
 	// operands: the same operation on the same operands has one result.
 	results map[string]value
 	// assigned are the names of the variables the scope assigns anywhere.
 	assigned map[string]bool
 	// bigIntegers are the parameters of the type bigint that nothing assigns.
-	bigIntegers  map[*shimast.Symbol]string
+	bigIntegers map[*shimast.Symbol]string
+	// judged are the loops of the scope whose end is decided.
+	judged map[*shimast.Node]bool
+	// endings are the loops whose end is not proven, reported when the scope is done.
+	endings []unprovenLoop
+	// iterated are the values whose elements the loops take.
+	iterated map[*shimast.Node]value
+	// code is the function that is executed, or the class for its constructor.
+	code           *shimast.Node
+	name           string
+	opaque         []opaqueValue
+	observe        []smt.Observed
+	hypothesisText []string
+	hypotheses     []smt.Term
+	// guarded are the values read from a text that can be undefined, in order.
+	guarded []guardedValue
+	// lengths are the lengths of texts read so far, in order.
+	lengths      []*textLength
 	path         []smt.Term
 	obligations  []obligation
 	declarations []smt.Declaration
@@ -133,7 +143,15 @@ type prover struct {
 	followed []*followedName
 	// chainStops are the ?. at which the optional chain being evaluated can stop.
 	chainStops []chainStop
-	fresh      int
+	// parts are the parts of the scope that are run, which can be nil.
+	parts []*shimast.Node
+	// rounds are the rounds that are being run, the innermost at the end.
+	rounds []*loopRound
+	// running are the loops whose round runs now, the outermost one first.
+	running []*loop
+	// reads are the values of the fields, elements and calls read so far.
+	reads []readValue
+	fresh int
 	// carryingLoops is the number of loops around the current place that need an invariant.
 	carryingLoops int
 	// epoch counts the calls and writes so far: a mutable field or array read
@@ -147,6 +165,9 @@ type prover struct {
 	// unrolledPosition is the iteration bounded unrolling executes, or
 	// notUnrolling.
 	unrolledPosition int
+	// The constants of the parameters stand from inputsStart up to inputsEnd. Those of the fields
+	// of this stand in front of them: a field does not have to hold any value of its type.
+	inputsStart, inputsEnd int
 	// loosenings counts the walks of loosen.
 	loosenings int
 	// resumed is the epoch in which the code that runs through a generator
@@ -163,12 +184,19 @@ type prover struct {
 	// exposingUnanalysed is set while values are exposed to code the prover
 	// does not analyse.
 	exposingUnanalysed bool
+	// unjudged says that the loops that run now are judged by another run.
+	unjudged bool
 	// passingToLibrary is set while a function of the library gets its arguments.
 	passingToLibrary bool
 	// resolves marks a function whose declared return type is Promise<Type>:
 	// returnShape is Type, and a returned expression is proven by the value
 	// it resolves to.
 	resolves bool
+	// asksRanges says that the candidates are decided by the ranges of the numbers alone. z3
+	// can need minutes for a number that is divided and rounded.
+	asksRanges bool
+	// asksMeasures says that z3 is asked whether a measure of a loop moves, which has a small limit.
+	asksMeasures bool
 }
 
 // newProver makes the prover of a scope, which runs code, whose nodes can be nil.
@@ -189,12 +217,7 @@ func (analyzer *Analyzer) newProver(
 		unstable:    names.unstable,
 		escaping:    names.escaping,
 		targets:     map[*shimast.Node]value{},
-		returnShape: anythingShape(), resolves: false,
-		declarations:   nil,
-		obligations:    nil,
-		opaque:         nil,
-		observe:        nil,
-		hypothesisText: nil, hypotheses: nil,
+		returnShape: anythingShape(),
 		definitions: map[int]bool{},
 		guarded:     nil,
 		lengths:     nil,
@@ -205,31 +228,36 @@ func (analyzer *Analyzer) newProver(
 		fresh:       noVariables,
 		epoch:       firstEpoch,
 		newestEpoch: firstEpoch,
+		past:        false,
+		present:     firstEpoch,
 		changes:     map[int]*epochChange{},
 		madeNames:   map[*shimast.Symbol]bool{},
 		localNames:  map[holderName]bool{},
-		past:        false,
-		present:     firstEpoch,
 		obligating:  map[obligatedObject]bool{},
 		expressions: nil,
 		statements:  nil,
-		loops:       nil, promise: nil, truths: map[*shimast.Symbol]smt.Term{},
-		errorNames: map[*shimast.Symbol]smt.Term{}, chosenErrors: map[*shimast.Node]smt.Term{},
-		borrowed: nil, followed: nil,
-		lending: nil, lendingSources: nil,
-		exposures:  nil,
-		chainStops: nil,
+		loops:       nil, borrowed: nil, lendingSources: nil, exposures: nil, chainStops: nil,
+		resolves: false, declarations: nil, obligations: nil,
+		promise: nil, truths: map[*shimast.Symbol]smt.Term{}, errorNames: map[*shimast.Symbol]smt.Term{},
+		chosenErrors: map[*shimast.Node]smt.Term{},
 
 		passingToLibrary: false, exposedAround: nil, exposedSources: nil, exposing: nil, exposedObjects: nil,
 		given: nil, exposingUnanalysed: false, disturbed: false, resumed: firstEpoch, loosenings: notLoosened,
-		readByIndex: false, inferredField: nil, groups: nil, awaited: nil, carryingLoops: settings.EmptyLength,
+		readByIndex: false, inferredField: nil, groups: nil, asksRanges: false, asksMeasures: false, awaited: nil,
+		carryingLoops: settings.EmptyLength,
 
 		objectTypes: map[*shimast.Node]*shape{}, resolving: nil, readConstants: map[*shimast.Symbol]bool{},
 		variables: newAssignedVariables(), undecidedSnapshots: map[undecidedSnapshot]*arraySnapshot{},
 
 		unrolledPosition: notUnrolling,
+
+		followed: nil, lending: nil, opaque: nil, observe: nil, hypothesisText: nil, hypotheses: nil,
+
+		parts: code, endings: nil, judged: map[*shimast.Node]bool{}, iterated: map[*shimast.Node]value{},
+		rounds: nil, reads: nil, inputsStart: noVariables, inputsEnd: noVariables, unjudged: false, running: nil,
+		code: nil, noted: newNotedSizes(),
 	}
-	prover.expressions = prover.expressionEvaluators()
+	prover.expressions = prover.recordingReads(prover.expressionEvaluators())
 	prover.statements = prover.statementExecutors()
 
 	return prover
@@ -321,15 +349,23 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 	code := append(parameterCode(function), function.Body())
 	prover := analyzer.newProver(file, functionName(function), function, code...)
 
+	entries := make([]sizedValue, settings.EmptyLength, len(function.Parameters()))
+
 	prover.returnShape, prover.resolves = returns.shape, returns.resolves
 	prover.promise = analyzer.promiseOf(function)
 	// The default value of a parameter can give this to a weaker type.
 	prover.followFields(code)
+	prover.inputsStart = len(prover.declarations)
 
 	for _, parameter := range function.Parameters() {
 		prover.bindParameter(parameter)
 		prover.followParameter(parameter)
+		// The default of a later parameter can change this one.
+		entries = append(entries, prover.entryOf(function, parameter))
 	}
+
+	prover.inputsEnd = len(prover.declarations)
+	prover.startCode(function, entries)
 
 	body := function.Body()
 	if body.Kind != shimast.KindBlock {
@@ -345,6 +381,7 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 		prover.obligateBorrowedAtExit(end)
 	}
 
+	prover.judgeSkippedLoops()
 	analyzer.finish(prover)
 }
 
@@ -361,6 +398,7 @@ func (analyzer *Analyzer) proveStatements(
 		prover.obligateBorrowedAtExit(statements[len(statements)-singleArgument])
 	}
 
+	prover.judgeSkippedLoops()
 	analyzer.finish(prover)
 }
 
@@ -387,6 +425,7 @@ func (analyzer *Analyzer) proveInitializer(file *shimast.SourceFile, property *s
 	}
 
 	prover.obligateBorrowedAtExit(property.Initializer())
+	prover.judgeSkippedLoops()
 	analyzer.finish(prover)
 }
 
@@ -422,7 +461,8 @@ func (prover *prover) bindNamedParameter(parameter, name *shimast.Node) {
 	prover.obligateDefault(declaration.Initializer, received, "parameter "+name.Text())
 
 	if declaration.QuestionToken != nil {
-		return
+		declared = optionalShape(declared)
+		received = declared
 	}
 
 	prover.declared[symbol] = declared

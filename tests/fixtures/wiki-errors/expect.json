@@ -3,6 +3,12 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/after-await.ts",
+        "line": 2
+      },
+      {
         "code": "CP401",
         "file": "src/after-await.ts",
         "line": 11,
@@ -36,11 +42,54 @@
       },
       {
         "code": "CP200",
-        "file": "src/chosen-list.ts",
-        "line": 6,
+        "file": "src/category-level.ts",
+        "line": 11,
         "contains": [
-          "[CP200] Contract not proven for return value of chosenPrices.\n  at:          src/chosen-list.ts:6\n  function:    chosenPrices\n  obligation:  return value\n  condition:   Prices\n  hypotheses:  first.length: the length of an array\n  reason:      the proof depends on values the prover does not analyse: takeFirst ? first : [1] (an array the prover does not analyse)\n  candidate:   first.length = 4294967295, takeFirst = false\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+          "[CP200] End not proven for the recursion levelOf -> levelOf.\n  at:          src/category-level.ts:11\n  function:    levelOf\n  reason:      no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls\n  structure:   the calls walk along the parts of a value, but category.parent at src/category-level.ts:7 writes a part of an object that was already made\n  suggestion:  let a parameter fall in every call and stop below a limit, for example count - 1 with count: PositiveOrZeroInteger; work that is endless on purpose is written with runForever of @easter-proven-ts/types"
         ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/endless-recursion.ts",
+        "line": 2,
+        "contains": [
+          "[CP100] Endless recursion: countDown -> countDown calls itself again with the same arguments.\n  at:              src/endless-recursion.ts:2\n  function:        countDown\n  counterexample:  count = NaN\n  suggestion:      let an argument fall in every call and stop below a limit; work that is endless on purpose is written with runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/endless-service.ts",
+        "line": 14,
+        "contains": [
+          "[CP200] Contract not proven for end of the for loop in takeOrders.\n  at:          src/endless-service.ts:14\n  function:    takeOrders\n  obligation:  end of the for loop\n  condition:   that every run of the loop ends\n  hypotheses:  (none)\n  reason:      every round waits for something outside the loop, and nothing shows that it comes: the input can be endless\n  suggestion:  limit the rounds, for example: for (let parts = 0; parts < 1000; parts++) { ... } throw new Error(\"The work did not end within 1000 parts.\"); work that is endless on purpose is written with runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/endless-service.ts",
+        "line": 15
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/endless-service.ts",
+        "line": 15
+      },
+      {
+        "code": "CP200",
+        "file": "src/endless-service.ts",
+        "line": 21,
+        "contains": [
+          "Contract not proven for end of the for loop in readOrder",
+          "every round waits for something outside the loop, and nothing shows that it comes: the input can be endless"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/endless-service.ts",
+        "line": 22
       },
       {
         "code": "CP100",
@@ -57,6 +106,15 @@
         "contains": [
           "Contract not proven for return value of lowest",
           "no loop invariant proves it: the reduceRight loop"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-set.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over found in reachable",
+          "found.add(next) at src/growing-set.ts:5 can add an element to found during the traversal, and every added element is read too"
         ]
       },
       {
@@ -124,14 +182,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/loop.ts",
-        "line": 14,
-        "contains": [
-          "[CP200] Contract not proven for return value of firstAbove.\n  at:          src/loop.ts:14\n  function:    firstAbove\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  prices.length: the length of an array; limit: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0); price: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: found (assigned in a loop with break, continue or a label, which the prover does not analyse)\n  candidate:   prices.length = 7, limit = 0 => returns -1.4916681462400413e-154\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
-        ]
-      },
-      {
         "code": "CP401",
         "file": "src/lost-sight.ts",
         "line": 17,
@@ -181,10 +231,10 @@
       },
       {
         "code": "CP200",
-        "file": "src/outer-constant.ts",
-        "line": 6,
+        "file": "src/outer-variable.ts",
+        "line": 10,
         "contains": [
-          "[CP200] Contract not proven for return value of feeOf.\n  at:          src/outer-constant.ts:6\n  function:    feeOf\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  amount: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: minimumFee (declared outside this function)\n  candidate:   amount = 0 => returns -2.090694862362246e+42\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+          "[CP200] Contract not proven for return value of feeOf.\n  at:          src/outer-variable.ts:10\n  function:    feeOf\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  amount: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: minimumFee (declared outside this function)\n  candidate:   amount = 0 => returns -2.090694862362246e+42\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
         ]
       },
       {
@@ -204,6 +254,15 @@
         ]
       },
       {
+        "code": "CP100",
+        "file": "src/page-count.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: end of the for loop in pageCount can break that every run of the loop ends",
+          "size = 0, pages = 0, row = 0 => the loop never ends"
+        ]
+      },
+      {
         "code": "CP001",
         "file": "src/parameter-type.ts",
         "line": 1,
@@ -217,6 +276,15 @@
         "line": 13,
         "contains": [
           "[CP403] pair.first and pair.second are passed to swap together, and parameter first of swap can change them.\n  at:          src/passed-together.ts:13\n  function:    swapPair\n  suggestion:  pass values that do not contain each other"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/price-steps.ts",
+        "line": 3,
+        "contains": [
+          "Contract not proven for end of the for loop in priceSteps",
+          "no number and no text of the loop is proven to rise or to fall in every round"
         ]
       },
       {
@@ -286,6 +354,20 @@
         "contains": ["[CP403] shared is returned: shared is declared outside this function."]
       },
       {
+        "code": "CP200",
+        "file": "src/silent-round.ts",
+        "line": 7,
+        "contains": [
+          "[CP200] Wait not proven: a round of runForever in closeWhenAsked may let no other code run.\n  at:          src/silent-round.ts:7\n  function:    closeWhenAsked\n  reason:      a path through the round ends without an await that can wait for something from outside, so between two rounds no timer and no request gets its turn\n  suggestion:  await something from outside on every path of the round, such as the next request or a timer"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-round.ts",
+        "line": 9
+      },
+      {
         "code": "CP403",
         "file": "src/stored-borrow.ts",
         "line": 9,
@@ -315,14 +397,6 @@
         "line": 12,
         "contains": [
           "[CP200] Contract not proven for return value of priceOf.\n  at:          src/switch-assignment.ts:12\n  function:    priceOf\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: price (assigned in a loop or another statement the prover does not analyse)\n  candidate:   kind = \"\" => returns NaN\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/truthiness.ts",
-        "line": 5,
-        "contains": [
-          "[CP200] Contract not proven for return value of titleOf.\n  at:          src/truthiness.ts:5\n  function:    titleOf\n  obligation:  return value\n  condition:   NonEmptyString (value.length > 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: truthiness of text\n  candidate:   text = \"\" => returns \"\"\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
         ]
       },
       {
@@ -357,6 +431,22 @@
         "line": 16,
         "contains": [
           "[CP200] Contract not proven for value assigned to shelf.box.value in raise.\n  at:          src/unknown-object.ts:16\n  function:    raise\n  obligation:  value assigned to shelf.box.value\n  condition:   the type of shelf.box.value\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: value assigned to shelf.box.value (the prover does not know the type of shelf.box.value; write the type of the variable that holds the object)\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/chosen-list.ts",
+        "line": 6,
+        "contains": [
+          "[CP200] Contract not proven for return value of chosenPrices.\n  at:          src/chosen-list.ts:6\n  function:    chosenPrices\n  obligation:  return value\n  condition:   Prices\n  hypotheses:  first.length: the length of an array\n  reason:      the proof depends on values the prover does not analyse: takeFirst ? first : [1] (an array the prover does not analyse)\n  candidate:   first.length = 4294967295, takeFirst = false\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop.ts",
+        "line": 14,
+        "contains": [
+          "[CP200] Contract not proven for return value of firstAbove.\n  at:          src/loop.ts:14\n  function:    firstAbove\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  prices.length: the length of an array; limit: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0); price: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: found (assigned in a loop with break, continue or a label, which the prover does not analyse)\n  candidate:   prices.length = 1, limit = 0 => returns -2.781342323134e-309\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
         ]
       }
     ]

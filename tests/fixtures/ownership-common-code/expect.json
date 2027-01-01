@@ -47,6 +47,15 @@
       {
         "code": "CP200",
         "file": "src/overriding-methods.ts",
+        "line": 23,
+        "contains": [
+          "End not proven for the for...of over items in Lowering.lowerEach",
+          "item.price at src/overriding-methods.ts:24 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/overriding-methods.ts",
         "line": 51,
         "contains": ["Contract not proven for return value of loweredAny"]
       },
@@ -55,6 +64,16 @@
         "file": "src/recursive-types.ts",
         "line": 46,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/results-of-unseen-functions.ts",
+        "line": 25,
+        "contains": [
+          "Not proven that statusLater goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
       },
       {
         "code": "CP401",
@@ -71,11 +90,61 @@
         "contains": ["Contract not proven for return value of resultRead"]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/services-called-together.ts",
+        "line": 20,
+        "contains": [
+          "Not proven that both goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/services-called-together.ts",
+        "line": 33,
+        "contains": [
+          "Not proven that Shop.prices goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/services-called-together.ts",
+        "line": 45,
+        "contains": [
+          "Not proven that Shop.copy goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/services-called-together.ts",
+        "line": 51,
+        "contains": [
+          "Not proven that counted goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP403",
         "file": "src/services-called-together.ts",
         "line": 51,
         "contains": [
           "counting and counting are passed to Promise.all together, and parameter this of counting.next can change them"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/services-called-together.ts",
+        "line": 83,
+        "contains": [
+          "Not proven that viewed goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
         ]
       },
       {
@@ -95,11 +164,61 @@
         ]
       },
       {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/services-called-together.ts",
+        "line": 102,
+        "contains": [
+          "Not proven that loaded goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/services-called-together.ts",
+        "line": 123,
+        "contains": [
+          "Not proven that Page.everything goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/services-called-together.ts",
+        "line": 130,
+        "contains": [
+          "Not proven that ofKind goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/services-called-together.ts",
+        "line": 141,
+        "contains": [
+          "Not proven that loweredTwice goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      },
+      {
         "code": "CP403",
         "file": "src/services-called-together.ts",
         "line": 141,
         "contains": [
           "view and view are passed to Promise.all together, and parameter view of lowered can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/services-called-together.ts",
+        "line": 147,
+        "contains": [
+          "Not proven that picked goes on after this await",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
         ]
       },
       {
@@ -116,6 +235,15 @@
         "line": 179,
         "contains": [
           "item and item are passed to throughArguments together, and parameter first of throughArguments can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/services-called-together.ts",
+        "line": 193,
+        "contains": [
+          "End not proven for @logged in module top level",
+          "a decorator is not analysed"
         ]
       },
       {
@@ -145,6 +273,33 @@
       {
         "code": "CP200",
         "file": "src/weaker-names-in-loops.ts",
+        "line": 12,
+        "contains": [
+          "End not proven for the for...of over items in lastOf",
+          "plain.price at src/weaker-names-in-loops.ts:14 can add an element to items during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-names-in-loops.ts",
+        "line": 33,
+        "contains": [
+          "End not proven for the for...of over names in repeated",
+          "(item as { price: number }).price at src/weaker-names-in-loops.ts:34 can add an element to names during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-names-in-loops.ts",
+        "line": 44,
+        "contains": [
+          "End not proven for the for...of over names in lastPrice",
+          "item.price at src/weaker-names-in-loops.ts:45 can add an element to names during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-names-in-loops.ts",
         "line": 45,
         "contains": ["Contract not proven for value assigned to last in lastPrice"]
       },
@@ -168,17 +323,17 @@
       },
       {
         "code": "CP200",
+        "contains": ["Contract not proven for member lowerAny in class Lowering"],
         "file": "src/overriding-methods.ts",
-        "line": 27,
-        "contains": ["Contract not proven for member lowerAny in class Lowering"]
+        "line": 27
       },
       {
         "code": "CP200",
-        "file": "src/overriding-methods.ts",
-        "line": 32,
         "contains": [
           "Contract not proven for initial value of variable keepings in module top level"
-        ]
+        ],
+        "file": "src/overriding-methods.ts",
+        "line": 32
       }
     ]
   }

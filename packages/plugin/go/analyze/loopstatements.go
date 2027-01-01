@@ -63,11 +63,19 @@ func hasJump(node *shimast.Node) bool {
 // is not analysed: what it assigns is unknown.
 func (prover *prover) executeLoopStatement(statement *shimast.Node) bool {
 	if hasJump(statement) || isForAwait(statement) {
-		prover.executeUnknownBecause(statement, jumpReason)
+		prover.judgeApart(statement)
+		prover.withoutJudging(func() { prover.executeUnknownBecause(statement, jumpReason) })
 
 		return false
 	}
 
+	prover.runLoopStatement(statement)
+
+	return false
+}
+
+// runLoopStatement runs a for, while, do...while or for...of statement as a loop.
+func (prover *prover) runLoopStatement(statement *shimast.Node) {
 	switch statement.Kind {
 	case shimast.KindForStatement:
 		prover.executeFor(statement)
@@ -82,8 +90,6 @@ func (prover *prover) executeLoopStatement(statement *shimast.Node) bool {
 	default:
 		prover.executeForOf(statement)
 	}
-
-	return false
 }
 
 // isAwaitUsing reports whether a node is the list of an await using declaration,
@@ -105,7 +111,7 @@ func (prover *prover) statementLoop(
 	guard, body *shimast.Node,
 ) *loopSpecification {
 	return &loopSpecification{
-		iteration:       func() bool { return prover.executeStatement(body) },
+		iteration:       func() bool { return prover.runRound(statement, body) },
 		iterationLength: nil, node: statement, guard: guard, kind: kind, unrollReason: "",
 		carried: prover.carriedBy(statement), guardAfterBody: false, changes: false, entered: noEpoch, run: unseenRun(),
 	}
@@ -119,13 +125,14 @@ func (prover *prover) executeFor(statement *shimast.Node) {
 	case loop.Initializer == nil:
 	case loop.Initializer.Kind == shimast.KindVariableDeclarationList:
 		prover.declare(loop.Initializer)
+		prover.recordPatterns(loop.Initializer)
 	default:
 		prover.value(loop.Initializer)
 	}
 
 	specification := prover.statementLoop(statement, "for loop", loop.Condition, loop.Statement)
 	specification.iteration = func() bool {
-		if prover.executeStatement(loop.Statement) {
+		if prover.runRound(statement, loop.Statement) {
 			return true
 		}
 
@@ -145,8 +152,9 @@ func (prover *prover) executeForOf(statement *shimast.Node) {
 
 	iterable := prover.value(loop.Expression)
 	prover.implicitRun(statement)
+	prover.iterated[statement] = iterable
 
-	if prover.analyzer.methodOverridden(iteratorSymbol) {
+	if isForAwait(statement) || prover.analyzer.methodOverridden(iteratorSymbol) {
 		// Its iterator can give other values than its elements.
 		iterable = unknownValue()
 	}
@@ -157,7 +165,7 @@ func (prover *prover) executeForOf(statement *shimast.Node) {
 	prover.iterate(specification, iterable)
 	specification.iteration = func() bool {
 		prover.bindIteration(loop.Initializer, iterable, label)
-		stopped := prover.executeStatement(loop.Statement)
+		stopped := prover.runRound(statement, loop.Statement)
 
 		if loop.Initializer.Kind == shimast.KindVariableDeclarationList {
 			prover.disposeList(loop.Initializer)
@@ -170,6 +178,8 @@ func (prover *prover) executeForOf(statement *shimast.Node) {
 
 // bindIteration gives the target of a for...of loop its next element.
 func (prover *prover) bindIteration(target *shimast.Node, iterable value, label string) {
+	defer prover.recordTargets(target)
+
 	name := loopVariable(target)
 	if name == nil {
 		prover.bindLoopTarget(target, iterable, label)
@@ -291,10 +301,7 @@ func isPlainFunction(function *shimast.Node) bool {
 // inlined forEach: its body is analysed as the body of a loop of the
 // enclosing function, not as a function of its own.
 func (analyzer *Analyzer) isInlinedForEachCallback(function *shimast.Node) bool {
-	parent := function.Parent
-	for parent != nil && parent.Kind == shimast.KindParenthesizedExpression {
-		parent = parent.Parent
-	}
+	parent := withOuter(function).Parent
 
 	return parent != nil && parent.Kind == shimast.KindCallExpression && len(parent.Arguments()) == singleArgument &&
 		skipOuter(parent.Arguments()[settings.FirstElement]) == function && analyzer.isInlinedForEach(parent)
@@ -337,6 +344,7 @@ func (prover *prover) forEachLoop(node, callee *shimast.Node, receiver value) va
 		carried: prover.carriedBy(callback), guardAfterBody: false, changes: false, entered: noEpoch, run: unseenRun(),
 	}
 	prover.iterate(specification, receiver)
+	prover.iterated[node] = receiver
 	prover.runLoop(specification)
 
 	return absentValue()

@@ -1,0 +1,1 @@
+export function f(values: readonly number[], up: boolean): number { let sum = 0; const list: number[] = [...values]; for (const value of values) { list[up ? "pop" : "shift"](); sum += value; } return sum + list.length; }

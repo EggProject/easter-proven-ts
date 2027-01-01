@@ -1,0 +1,2 @@
+export function distances(graph: ReadonlyMap<string, readonly string[]>, start: string): number { const distance = new Map<string, number>([[start, 0]]); const open: string[] = [start]; while (open.length > 0) { const id = open.shift(); if (id === undefined) { break; } const known = distance.get(id) ?? 0; for (const next of graph.get(id) ?? []) { if (!distance.has(next)) { distance.set(next, known + 1); open.push(next); } } } return distance.size; }
+export function run(): number { return distances(new Map<string, readonly string[]>([["a", ["b"]], ["b", ["a"]]]), "a"); }

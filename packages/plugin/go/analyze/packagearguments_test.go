@@ -45,11 +45,16 @@ func TestValuesOfAnotherTypeProveNothing(test *testing.T) {
 
 			project := packageOfPrices(declaredLength, givesLength, importedLength+
 				"export function size(raw: string): PositiveOrZeroNumber { return lengthOf("+given+"); }\n")
+
+			wants := []string{want}
 			if want == "" {
-				expectMessages(test, analyzeProject(test, project))
-			} else {
-				expectMessages(test, analyzeProject(test, project), want)
+				wants = nil
+			} else if strings.HasPrefix(given, "...") {
+				// The code that gives the elements of what JSON.parse gives is not known either.
+				wants = append(wants, "End not proven for the spread of")
 			}
+
+			expectMessages(test, analyzePackages(test, project), wants...)
 		})
 	}
 }
@@ -101,7 +106,7 @@ func TestConstantsOfOtherFilesAreRead(test *testing.T) {
 			test.Parallel()
 
 			project := withFiles(packageOfPrices(declaredClamp, rightClamp, usedClamp), one.files)
-			expectMessages(test, analyzeProject(test, project), one.want...)
+			expectMessages(test, analyzePackages(test, project), one.want...)
 		})
 	}
 }

@@ -7,6 +7,7 @@ import {
   TTSC_PATH,
 } from "#scripts/settings.mjs";
 import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { originalDiagnostics, wholeWord } from "./renamed-diagnostics.mjs";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
@@ -19,20 +20,11 @@ import { test } from "node:test";
  */
 
 /**
- * Matches a whole identifier.
- * @param {string} name - The identifier.
- * @returns {RegExp} A global expression that matches it as a whole word.
- */
-const wholeWord = (name) => new RegExp(String.raw`\b${name}\b`, "gu");
-
-// The lines of a diagnostic: its header ("src/main.ts:8:10 - error TS200: [CP200] ...") and its detail lines ("  reason:      ..."). The source excerpt below them is left out, because the underline is as long as the renamed code.
-const diagnosticLine = /^(?:\S+:\d+:\d+ - error | {2}[a-z]+: )/u;
-
-/**
  * Writes a copy of the fixture in which the renamed identifier has another name.
  * @param {RenamingCase} renaming - The fixture and the renamed identifier.
  * @param {string} name - The name the identifier gets.
  * @param {string} copy - The directory of the copy.
+ * @returns {Promise<string>} The source with the other name.
  */
 const writeRenamedCopy = async (renaming, name, copy) => {
   const fixture = path.join(FIXTURES_PATH, renaming.fixture);
@@ -44,28 +36,30 @@ const writeRenamedCopy = async (renaming, name, copy) => {
     writeFile(path.join(copy, "src", "main.ts"), renamed),
     symlink(NODE_MODULES_PATH, path.join(copy, "node_modules"), "dir"),
   ]);
+  return renamed;
 };
 
 /**
  * Checks a copy of the fixture in which the renamed identifier has another name.
  * @param {RenamingCase} renaming - The fixture and the renamed identifier.
  * @param {string} name - The name the identifier gets.
- * @returns {Promise<{ status: number, diagnostics: string[] }>} The exit status and the lines of the diagnostics without terminal colors, with the name written back as the original identifier.
+ * @returns {Promise<{ status: number, diagnostics: string[] }>} The exit status and the lines of the diagnostics without terminal colors, with the original identifier and the columns it gives.
  */
 const checkRenamed = async (renaming, name) => {
   const copy = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-rename-${name}-`));
   try {
-    await writeRenamedCopy(renaming, name, copy);
+    const source = await writeRenamedCopy(renaming, name, copy);
     const result = await runCaptured(process.execPath, [TTSC_PATH, "check", "--cwd", copy], {
       directory: copy,
       environment: process.env,
     });
     // oxlint-disable-next-line eslint/no-control-regex -- the escape character starts the terminal color codes this removes
-    const lines = result.output.replaceAll(/\u{1B}\[[\d;]*m/gu, "").split("\n");
-    const diagnostics = lines
-      .filter((line) => diagnosticLine.test(line))
-      .map((line) => line.replaceAll(wholeWord(name), () => renaming.renamedIdentifier));
-    return { diagnostics, status: result.status };
+    const output = result.output.replaceAll(/\u{1B}\[[\d;]*m/gu, "");
+    const { renamedIdentifier } = renaming;
+    return {
+      diagnostics: originalDiagnostics(output, { name, renamedIdentifier, source }),
+      status: result.status,
+    };
   } finally {
     await rm(copy, { force: true, recursive: true });
   }

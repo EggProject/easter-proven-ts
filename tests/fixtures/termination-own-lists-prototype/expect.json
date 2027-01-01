@@ -1,0 +1,55 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/another-base-class-for-a-traversal.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for the for...of over all in read",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/another-base-class-for-a-traversal.ts",
+        "line": 18,
+        "contains": [
+          "kept is passed to read, which runs code that can change kept, and parameter all of read has a readonly field"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/another-base-class-for-an-index.ts",
+        "line": 17,
+        "contains": ["end of the for loop in read.", "runForever of @easter-proven-ts/types"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/another-base-class-for-an-index.ts",
+        "line": 22,
+        "contains": [
+          "kept is passed to read, which runs code that can change kept, and parameter all of read has a readonly field"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/another-base-class-through-a-field.ts",
+        "line": 13,
+        "contains": [
+          "End not proven for the for...of over all in read",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/another-base-class-through-a-field.ts",
+        "line": 18,
+        "contains": [
+          "kept is passed to read, which runs code that can change kept, and parameter all of read has a readonly field"
+        ]
+      }
+    ]
+  }
+}

@@ -12,6 +12,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/callback-of-a-hidden-object.ts",
+        "line": 25,
+        "contains": ["Contract not proven for end of the forEach loop in keep"]
+      },
+      {
+        "code": "CP200",
         "file": "src/object-behind-a-number.ts",
         "line": 15,
         "contains": [
@@ -31,6 +37,18 @@
         "file": "src/object-behind-a-number.ts",
         "line": 30,
         "contains": ["Contract not proven for asserted value value as unknown as Loose in lowered"]
+      },
+      {
+        "code": "CP403",
+        "contains": ["own is used after it was captured by the function"],
+        "file": "src/types-that-can-be-written.ts",
+        "line": 16
+      },
+      {
+        "code": "CP403",
+        "contains": ["own is used after it was captured by the function"],
+        "file": "src/types-that-can-be-written.ts",
+        "line": 23
       }
     ]
   }

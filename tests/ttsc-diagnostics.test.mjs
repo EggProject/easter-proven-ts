@@ -29,6 +29,6 @@ await test("a crash is expected only when expect.json names it", () => {
 
 await test("an error without a file is a diagnostic", () => {
   assert.deepEqual(parseDiagnostics(REPORT), [
-    { code: "TS18003", file: "", line: NO_LINE, text: NO_INPUTS },
+    { code: "TS18003", file: "", line: NO_LINE, severity: "error", text: NO_INPUTS },
   ]);
 });

@@ -1,0 +1,59 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/custom-event.ts",
+        "line": 1,
+        "contains": [
+          "Contract not proven for asserted value { toString: (): string => \"a\" } as unknown as string in step"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/headers-append.ts",
+        "line": 1,
+        "contains": [
+          "Contract not proven for asserted value { toString: (): string => \"a\" } as unknown as string in step"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/promise-resolve-function.ts",
+        "line": 2
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/response-parameter.ts",
+        "line": 1
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/stack-defer-await-using.ts",
+        "line": 2
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/stack-defer-await-using.ts",
+        "line": 3
+      },
+      {
+        "code": "CP200",
+        "file": "src/value-this-define.ts",
+        "line": 5,
+        "contains": ["Contract not proven for this.cost of Shop.run when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/apply-j-array-method.ts",
+        "line": 1,
+        "contains": ["Contract not proven for argument target of Reflect.apply in run."]
+      }
+    ]
+  }
+}

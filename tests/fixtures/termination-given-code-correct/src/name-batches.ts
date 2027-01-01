@@ -1,0 +1,1 @@
+export function f(items: readonly string[], send: (item: string) => void): number { let n = 0; for (let index = 0; index < items.length; index += 2) { items.slice(index, index + 2).forEach(send); n += 1; } return n; }
