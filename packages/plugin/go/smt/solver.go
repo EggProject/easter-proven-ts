@@ -159,9 +159,10 @@ func (solver *Solver) Script(query *Query) string {
 		fmt.Fprintf(&builder, "(declare-const %s %s)\n", declaration.Name, declaration.Sort.SMT())
 	}
 
-	// The products come first: the facts about them, and then the formulas with their constants.
-	formulas = append(products.facts, formulas...)
-	goalIndex := len(products.facts) + len(query.Hypotheses)
+	// The facts come first, and then the formulas with the constants of the products.
+	facts := slices.Concat(products.facts, sumFacts(formulas, mentioned))
+	formulas = slices.Concat(facts, formulas)
+	goalIndex := len(facts) + len(query.Hypotheses)
 
 	texts, fit := writtenWithin(formulas, settings.LongestScriptWithoutNames)
 	if !fit {

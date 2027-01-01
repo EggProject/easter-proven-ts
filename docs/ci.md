@@ -55,6 +55,27 @@ A file that a task reads and does not state would bring back an old green result
 
 A defect in these programs could leave out its own test, and every job would be green without a test. The job `format` therefore runs their tests and those of the workflows for every pull request with `node --test`, without Turborepo.
 
+## Brittle proofs
+
+The test of each fixture, unless its check ends with a crash, and of each example also runs [tests/brittleness.mjs](../tests/brittleness.mjs): a program asks z3 every proof of the project again in several variants, and the test fails when a variant finds no proof or a proof comes too near to its limit. [Inside the solver](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Solver#brittle-proofs) has the rule and its reasons. So a change runs it only for the fixtures and the examples that it affects, and a result that Turborepo stored counts here too: it stands for the same files, and z3 takes the same steps for them on every computer.
+
+```mermaid
+flowchart TD
+  A["The task of a fixture or an example runs"] --> B["Its check, its build and its calls"]
+  A --> C["The program analyses the project and keeps every question to z3"]
+  C --> D["z3 answers each proof again with other seeds, another order and other names"]
+  D --> E{"Does every variant find the proof, far enough below the limit?"}
+  E -->|yes| F(["Green"])
+  E -->|no| G(["Red: the output has the reason and the query"])
+```
+
+On the computer, build the program once and give it the folder of any project that has the plugin installed. It prints the processor time and the peak memory of our own code and of z3 apart, and the questions and steps of each limit:
+
+```sh
+npx turbo run build:brittleness build:z3
+.cache/brittleness/brittleness tests/fixtures/loops-proven
+```
+
 ## The cache on the server
 
 The results are also stored on a server of the owner, a [DuckTors cache server](https://ducktors.github.io/turborepo-remote-cache/). Everything stands there: the output of the tests and the linters, and the built plugin. Only the z3 packages do not: their programs download them from PyPI, check their digests and keep every file that is in place. The server took 56 seconds for them in a run of the CI, and Turborepo would write a stored z3 over the one that other tasks are running.

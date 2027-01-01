@@ -10,25 +10,38 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// factors are two factors and their product.
-type factors struct{ left, right, product Term }
-
 // TestProductFactsHoldForEveryProduct asks z3 for two numbers that break a fact about
 // their product, among all numbers of half precision. For doubles z3 finds no answer in
 // a minute; the facts do not depend on the precision (productFacts).
 func TestProductFactsHoldForEveryProduct(test *testing.T) {
 	test.Parallel()
 
-	both := factors{
-		left: Variable("left", Float), right: Variable("right", Float), product: Variable("result", Float),
-	}
+	expectFactInHalfPrecision(test, times, func(product, left, right Term) Term {
+		return And(productFacts(product, left, right)...)
+	})
+}
+
+// TestSumFactHoldsForEverySum does the same for sums and differences.
+func TestSumFactHoldsForEverySum(test *testing.T) {
+	test.Parallel()
+
+	expectFactInHalfPrecision(test, "+", sumFact)
+	expectFactInHalfPrecision(test, settings.Subtraction, sumFact)
+}
+
+// expectFactInHalfPrecision fails when two numbers of half precision break a fact about the
+// result of an operator.
+func expectFactInHalfPrecision(test *testing.T, operator string, fact func(result, left, right Term) Term) {
+	test.Helper()
+
+	left, right, result := Variable("left", Float), Variable("right", Float), Variable("result", Float)
 	inHalfPrecision := strings.NewReplacer(
 		Float.SMT(), "(_ FloatingPoint 5 11)",
 		Number(largestShrinkingFactor).Text, "(fp #b0 #b01111 #b0000000000)",
 	)
 	script := "(declare-const left " + Float.SMT() + ")(declare-const right " + Float.SMT() + ")" +
-		"(define-const result " + Float.SMT() + " " + Arithmetic(times, both.left, both.right).Text + ")" +
-		"(assert (not " + written(And(productFacts(both.product, both.left, both.right)...)) + "))(check-sat)"
+		"(define-const result " + Float.SMT() + " " + Arithmetic(operator, left, right).Text + ")" +
+		"(assert (not " + written(fact(result, left, right)) + "))(check-sat)"
 
 	output, runError := runScript(testenvironment.Z3(test), inHalfPrecision.Replace(script))
 	if runError != nil {
@@ -36,12 +49,12 @@ func TestProductFactsHoldForEveryProduct(test *testing.T) {
 	}
 
 	if strings.TrimSpace(output) != "unsat" {
-		test.Errorf("a product breaks a fact: %s", output)
+		test.Errorf("a result of %s breaks a fact: %s", operator, output)
 	}
 }
 
-// TestProductFactsHoldForDoubles checks the facts for the doubles at the edges.
-func TestProductFactsHoldForDoubles(test *testing.T) {
+// TestFactsHoldForDoubles checks the facts for the doubles at the edges.
+func TestFactsHoldForDoubles(test *testing.T) {
 	test.Parallel()
 
 	magnitudes := []float64{
@@ -55,6 +68,8 @@ func TestProductFactsHoldForDoubles(test *testing.T) {
 	for _, left := range numbers {
 		for _, right := range numbers {
 			facts = append(facts, productFacts(Number(left*right), Number(left), Number(right))...)
+			facts = append(facts, sumFact(Number(left+right), Number(left), Number(right)),
+				sumFact(Number(left-right), Number(left), Number(right)))
 		}
 	}
 
@@ -64,7 +79,7 @@ func TestProductFactsHoldForDoubles(test *testing.T) {
 		Declarations: nil, Hypotheses: nil, Goal: And(facts...), Observe: nil,
 	})
 	if checkError != nil || result.Status != Proved {
-		test.Errorf("a product breaks a fact: %+v %v", result, checkError)
+		test.Errorf("a result breaks a fact: %+v %v", result, checkError)
 	}
 }
 
@@ -136,5 +151,54 @@ func TestAPriceWithADiscountIsCheap(test *testing.T) {
 	})
 	if checkError != nil || result.Status != Proved {
 		test.Errorf("not proven in %d steps: %+v %v", limit, result, checkError)
+	}
+}
+
+// TestTheDistanceOfIntegersIsCheap verifies that the difference of two safe integers,
+// whichever is larger, is proven to be one in few steps. Without the fact about sums it took
+// 76,000,000, and more than 80,000,000 with the same assertions in another order.
+func TestTheDistanceOfIntegersIsCheap(test *testing.T) {
+	test.Parallel()
+
+	const limit = 30_000_000
+
+	first, second := Variable("first", Float), Variable("second", Float)
+	least := Number(settings.Zero)
+	distance := IfThenElse(
+		Compare(settings.GreaterThan, first, second),
+		Arithmetic(settings.Subtraction, first, second), Arithmetic(settings.Subtraction, second, first),
+	)
+	solver := Solver{Path: testenvironment.Z3(test), Rlimit: limit, open: nil}
+
+	result, checkError := solver.Check(&Query{
+		Declarations: []Declaration{{Name: first.Text, Sort: Float}, {Name: second.Text, Sort: Float}},
+		Hypotheses: []Term{
+			IsSafeInteger(first), Compare(settings.GreaterOrEqual, first, least),
+			IsSafeInteger(second), Compare(settings.GreaterOrEqual, second, least),
+		},
+		Goal:    And(IsSafeInteger(distance), Compare(settings.GreaterOrEqual, distance, least)),
+		Observe: nil,
+	})
+	if checkError != nil || result.Status != Proved {
+		test.Errorf("not proven in %d steps: %+v %v", limit, result, checkError)
+	}
+}
+
+// TestOnlyASumInsideOfARoundingHasAFact verifies that a sum gets its fact once, and only where
+// the query asks whether it is an integer, also inside a part with a name.
+func TestOnlyASumInsideOfARoundingHasAFact(test *testing.T) {
+	test.Parallel()
+
+	first, second := Variable("first", Float), Variable("second", Float)
+	rounded, other := Arithmetic(settings.Subtraction, first, second), Arithmetic(settings.Subtraction, second, first)
+
+	long := And(IsInteger(rounded), Equal(other, first))
+	for long.uses == nil {
+		long = Or(long, And(IsInteger(rounded), Equal(other, second)))
+	}
+
+	facts := sumFacts([]Term{long, IsInteger(rounded)}, symbolsOf([]Term{long}))
+	if len(facts) != singleTerm || written(facts[settings.FirstElement]) != written(sumFact(rounded, first, second)) {
+		test.Errorf("other facts than the one about %s: %v", rounded.Text, facts)
 	}
 }

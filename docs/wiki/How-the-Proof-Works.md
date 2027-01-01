@@ -84,7 +84,7 @@ The plugin looks for an invariant, a fact that is true before the loop and stays
 
 ## The same answer on every run
 
-A query has two fixed limits: the solver steps, 70,000,000, and the memory of z3, 512 megabytes. Neither is a time, and no option raises them. Names of variables do not reach the solver. Renaming a variable or running again does not change its answer. A new version of the plugin can bring a new z3 and with it other answers.
+A query has two fixed limits: the solver steps, 70,000,000, or fewer for some questions about a loop, and the memory of z3, 512 megabytes. Neither is a time, and no option raises them. Names of variables do not reach the solver. Renaming a variable or running again does not change its answer. A new version of the plugin can bring a new z3 and with it other answers.
 
 ## The checks at run time
 

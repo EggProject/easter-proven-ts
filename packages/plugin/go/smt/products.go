@@ -17,11 +17,11 @@ const times = "*"
 // largestShrinkingFactor is the largest factor that makes no number larger.
 const largestShrinkingFactor = 1
 
-// The places in the list of a product: (fp.mul RNE left right).
+// The places in the list of an operation on two doubles: (fp.mul RNE left right).
 const (
-	productLeft   = 2
-	productRight  = 3
-	productLength = 4
+	leftOperand     = 2
+	rightOperand    = 3
+	operationLength = 4
 )
 
 // products gives every product of a query a constant of its own, with facts about it. To
@@ -74,8 +74,8 @@ func (naming *products) apply(original Term) Term {
 	}
 
 	text := settings.OpenParenthesis + strings.Join(parts, settings.Space) + settings.CloseParenthesis
-	if parts[settings.FirstElement] == multiplication && len(parts) == productLength {
-		left, right := termWith(parts[productLeft], Float, uses), termWith(parts[productRight], Float, uses)
+	if parts[settings.FirstElement] == multiplication && len(parts) == operationLength {
+		left, right := termWith(parts[leftOperand], Float, uses), termWith(parts[rightOperand], Float, uses)
 
 		return naming.constant(text, left, right)
 	}
