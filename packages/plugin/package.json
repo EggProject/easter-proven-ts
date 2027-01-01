@@ -12,7 +12,7 @@
   "scripts": {
     "prepack": "node -e \"fs.copyFileSync('../../LICENSE', 'LICENSE')\"",
     "build": "node ../../scripts/run-task.mjs node ../../scripts/build-plugin.mjs",
-    "build:brittleness": "node ../../scripts/run-task.mjs go -C go build -trimpath -o ../../../.cache/brittleness/brittleness ./internal/brittleness",
+    "build:brittleness": "node ../../scripts/run-task.mjs go -C go build -trimpath -buildvcs=false -o ../../../.cache/brittleness/brittleness ./internal/brittleness",
     "build:z3": "node ../../scripts/run-task.mjs node ../../scripts/build-solver-packages.mjs current",
     "build:z3-packages": "node ../../scripts/run-task.mjs node ../../scripts/build-solver-packages.mjs",
     "check:lint-go": "node ../../scripts/run-task.mjs node ../../scripts/lint-go.mjs",
