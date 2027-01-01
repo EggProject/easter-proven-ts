@@ -26,10 +26,11 @@ const LISTING_CALL = "getdents64";
 const MOVING_CALLS = new Set(["chdir", "fchdir"]);
 // It sets up a ring, through which a program can read files without a call that strace sees. It fails here, as it does in a container of Docker, and programs then use the ordinary calls.
 const UNSEEN_CALL = "io_uring_setup";
-// One file for each process, so that no other process splits a line, and the folder of each relative path resolved.
+// One file for each process, so that no other process splits a line, and the folder of each relative path resolved. Linux gives the number of an ended process to a later one (pid_max), whose file has the same name: without the append mode it replaces the first one, and the task looks as if it had not read what that process read.
 const STRACE = [
   "--follow-forks",
   "--output-separately",
+  "--output-append-mode",
   "--seccomp-bpf",
   "--decode-fds=path",
   "--signal=none",
