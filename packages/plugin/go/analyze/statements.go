@@ -68,14 +68,8 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 
 			return true
 		},
-		shimast.KindThrowStatement: func(statement *shimast.Node) bool {
-			thrown := statement.AsThrowStatement().Expression
-			prover.obligateError(thrown, prover.value(thrown), "thrown value", "throws")
-			prover.obligateBorrowedAt(statement, diagnostic.WhenItThrows)
-
-			return true
-		},
-		shimast.KindBlock: prover.executeBlock,
+		shimast.KindThrowStatement: prover.executeThrow,
+		shimast.KindBlock:          prover.executeBlock,
 		shimast.KindIfStatement: func(statement *shimast.Node) bool {
 			return prover.executeIf(statement.AsIfStatement())
 		},
@@ -98,6 +92,15 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 		shimast.KindWhileStatement: prover.executeLoopStatement,
 		shimast.KindDoStatement:    prover.executeLoopStatement,
 	}
+}
+
+// executeThrow executes a throw statement: what it throws has to be an Error.
+func (prover *prover) executeThrow(statement *shimast.Node) bool {
+	thrown := statement.AsThrowStatement().Expression
+	prover.obligateError(thrown, prover.value(thrown), "thrown value", "throws")
+	prover.obligateBorrowedAt(statement, diagnostic.WhenItThrows)
+
+	return true
 }
 
 // executeBlock executes the statements of a block, and what its using

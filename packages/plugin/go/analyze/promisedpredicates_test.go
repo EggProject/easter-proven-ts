@@ -191,6 +191,7 @@ func TestTypePredicatesAreProven(test *testing.T) {
 
 // TestNothingAfterAnAssertionIsDisproved verifies that the code after the call of an assertion
 // function whose promise is not proven is undecided: it runs only when the function returned.
+// Nobody knows either whether a function without a body ends.
 func TestNothingAfterAnAssertionIsDisproved(test *testing.T) {
 	test.Parallel()
 
@@ -200,7 +201,7 @@ export function f(value: number): PositiveOrZeroNumber {
   assertPrice(value);
   return value;
 }
-`), "assertPrice(...) returns")
+`), "assertPrice(...) returns", "End not proven for assertPrice(value) in f")
 }
 
 // TestOnlyTheTypeOfACallResultIsKnown verifies that nothing is disproved from the parts of an
