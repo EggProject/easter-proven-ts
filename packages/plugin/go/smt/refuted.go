@@ -153,9 +153,6 @@ func (current *localSearch) openGoal(refuted []bool) int {
 // again. From values with which all hypotheses hold, every step is kept, because another
 // part of the values can refute the goal.
 func (current *localSearch) next(goal *triedCondition) {
-	// One of so many steps that make more hypotheses fail stays.
-	const keptWhenWorse = 6
-
 	change := current.change(goal)
 	if change == nil {
 		return
@@ -178,7 +175,7 @@ func (current *localSearch) next(goal *triedCondition) {
 	}
 
 	isWorse := len(failing) > len(current.failing) && len(current.failing) > settings.EmptyLength
-	if isWorse && current.random.IntN(keptWhenWorse) != settings.FirstElement {
+	if isWorse && current.random.IntN(settings.WorseStepsForOneKept) != settings.FirstElement {
 		current.constants[change.name] = before
 
 		return
@@ -282,10 +279,8 @@ func (current *localSearch) repairComparison(sides []string) *changedConstant {
 // isRather reports whether a constant is changed rather than another one: mostly the one
 // that fewer hypotheses mention, because its change makes fewer of them fail.
 func (current *localSearch) isRather(name, other string) bool {
-	const sometimes = 6
-
 	return (len(current.users[name]) < len(current.users[other])) !=
-		(current.random.IntN(sometimes) == settings.FirstElement)
+		(current.random.IntN(settings.ChangesForOneOfTheOther) == settings.FirstElement)
 }
 
 // near is a value, or for a number also one of those that are 1 away.

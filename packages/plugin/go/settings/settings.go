@@ -154,6 +154,11 @@ const (
 	// all 214 such questions that z3 refuted in a tokenizer and four other slow programs.
 	RefutingTries              = 400
 	RefutingTriesOfAHypothesis = 10
+	// WorseStepsForOneKept is how many steps of this search that make more hypotheses fail there are
+	// for each one that stays, and ChangesForOneOfTheOther how many changes of the constant that fewer
+	// hypotheses mention for each one of the other constant of a comparison.
+	WorseStepsForOneKept    = 6
+	ChangesForOneOfTheOther = 6
 	// SizeChangeLimit is how many compositions of size changes the proof that a
 	// recursion ends keeps: a part of the call graph that needs more is undecided.
 	SizeChangeLimit = 2000
@@ -214,6 +219,9 @@ const (
 	// StateQuestionLimit is how many expressions the search for the values of a parameter at one call
 	// looks at. Behind them a value can be each one.
 	StateQuestionLimit = 1000
+	// SearchedCallsLimit is the number of calls with different values for which the search for what a
+	// traversal adds reads the code of one function. Behind it the parameters can stand for every value.
+	SearchedCallsLimit = 8
 	// GivenStepLimit is how many members deep the search for two holders of one list
 	// tells the values apart that code outside of the program gives. Behind them every
 	// value can be each other one.

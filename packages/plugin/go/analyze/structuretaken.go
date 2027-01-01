@@ -653,9 +653,9 @@ func isWholeStep(step *shimast.Node) bool {
 		return false
 	}
 
-	number, failure := strconv.Atoi(step.Text())
+	number, parseError := strconv.Atoi(step.Text())
 
-	return failure == nil && number > settings.Zero
+	return parseError == nil && number > settings.Zero
 }
 
 // runsInPlace reports whether a place runs in the same call of the function as a loop: it

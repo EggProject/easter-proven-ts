@@ -12,10 +12,6 @@ import (
 // is none about a call that gives other values. growthSearch keeps the answers by the function
 // and by what the parameters stand for (https://arxiv.org/pdf/1403.3996).
 
-// contextLimit is the number of calls with different values for which the code of one function is
-// searched. Behind it the parameters can stand for every value.
-const contextLimit = 8
-
 // contextArgument is what a parameter stands for in one call.
 type contextArgument struct {
 	// value is the expression of the argument, or nil when it is not known or a primitive value
@@ -169,7 +165,7 @@ func (growth *growthSearch) entersWith(code *shimast.Node, arguments []contextAr
 // that calls itself gets further values with every call, so a parameter is known there only when
 // it hands on what it has got.
 func (growth *growthSearch) lentTo(call, function *shimast.Node) ([]parameterMeaning, []contextArgument) {
-	isFull := len(growth.functions[function])+len(growth.hidden[function]) >= contextLimit
+	isFull := len(growth.functions[function])+len(growth.hidden[function]) >= settings.SearchedCallsLimit
 
 	meanings := make([]parameterMeaning, settings.EmptyLength, len(function.Parameters()))
 	arguments := make([]contextArgument, settings.EmptyLength, len(function.Parameters()))
