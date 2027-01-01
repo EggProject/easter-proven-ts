@@ -5,7 +5,7 @@ export function rethrown(run: () => PositiveOrZeroNumber): PositiveOrZeroNumber 
   try {
     found = run();
   } catch (error: unknown) {
-    throw error;
+    throw error instanceof Error ? error : new Error("unexpected value", { cause: error });
   }
   return found;
 }
@@ -16,6 +16,6 @@ export function rethrownWrong(run: () => PositiveOrZeroNumber, isKnown: boolean)
     if (isKnown) {
       return -1;
     }
-    throw error;
+    throw error instanceof Error ? error : new Error("unexpected value", { cause: error });
   }
 }

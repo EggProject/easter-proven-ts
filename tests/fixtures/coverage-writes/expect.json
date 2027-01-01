@@ -311,8 +311,8 @@
         "line": 83
       },
       {
-        "code": "CP100",
-        "contains": ["Contract violated: return value of filteredByFieldWrong"],
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of filteredByFieldWrong"],
         "file": "src/copy-after-change.ts",
         "line": 94
       },
@@ -1565,10 +1565,8 @@
         "line": 38
       },
       {
-        "code": "CP100",
-        "contains": [
-          "Contract violated: value assigned to one.value in replacedWrong can break PositiveOrZeroNumber"
-        ],
+        "code": "CP200",
+        "contains": ["Contract not proven for value assigned to one.value in replacedWrong"],
         "file": "src/write-into-a-generic-object.ts",
         "line": 51
       },

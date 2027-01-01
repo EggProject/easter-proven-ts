@@ -90,6 +90,7 @@ func (prover *prover) bindVariable(declaration *shimast.Node, symbol *shimast.Sy
 
 	prover.escape(name.Text(), initial)
 	prover.state.set(symbol, initial)
+	prover.keepError(declaration, symbol, initial)
 }
 
 // caughtUnder is the variable of the catch clause around a var declaration that has the same

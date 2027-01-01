@@ -274,6 +274,10 @@ type Analyzer struct {
 	nameUses map[*shimast.SourceFile]*nameUses
 	// believedEnds has for each file what ends the code before it only by a type (endsByType).
 	believedEnds map[*shimast.SourceFile][]*shimast.Node
+	// errorMakers remembers which expressions always give an Error (makesError).
+	errorMakers map[*shimast.Node]bool
+	// errorFunctions remembers which functions return only errors that are made there.
+	errorFunctions map[*shimast.Node]bool
 	// symbols are the answers of valueSymbol.
 	symbols map[*shimast.Node]*shimast.Symbol
 	// noVariables is the empty set that the sets of written variables come from
@@ -367,8 +371,8 @@ func New(
 		objectNames:    map[objectName]bool{},
 		leavingBlocks:  map[*shimast.Node]bool{},
 		trusted:        map[*shimast.Symbol]bool{},
-		variableUses:   nil, common: nil,
-		unchanged:      map[*shimast.Symbol]bool{},
+		variableUses:   nil, common: nil, unchanged: map[*shimast.Symbol]bool{},
+		errorMakers: map[*shimast.Node]bool{}, errorFunctions: map[*shimast.Node]bool{},
 		reportedPlaces: map[*shimast.Node]map[*shimast.Node]bool{},
 		ownership:      true,
 		runtimeChecks:  true, asksInSetters: false,
@@ -785,6 +789,10 @@ func (analyzer *Analyzer) returnContracts(
 ) returnTypeContracts {
 	node := functionNode.Type()
 	if node == nil {
+		return returnTypeContracts{shape: anythingShape(), resolves: false}
+	}
+
+	if analyzer.promiseOf(functionNode) != nil {
 		return returnTypeContracts{shape: anythingShape(), resolves: false}
 	}
 

@@ -369,7 +369,7 @@ func (prover *prover) unknownSnapshot(label string) *arraySnapshot {
 // unknownSnapshotBecause is unknownSnapshot whose length and elements are
 // described by the reasons given.
 func (prover *prover) unknownSnapshotBecause(label, lengthReason, elementReason string) *arraySnapshot {
-	length := prover.opaqueValue(smt.Float, label+".length"+lengthReason).term
+	length := prover.opaqueValue(smt.Float, label+lengthSuffix+lengthReason).term
 
 	return &arraySnapshot{
 		length: length,

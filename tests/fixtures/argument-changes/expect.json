@@ -1369,6 +1369,12 @@
       {
         "code": "CP200",
         "file": "src/constant-throw.ts",
+        "line": 14,
+        "contains": ["Contract not proven for thrown value in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-throw.ts",
         "line": 23,
         "contains": ["Contract not proven for return value of use"]
       },
@@ -1391,10 +1397,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/converted-in-callee.ts",
         "line": 23,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -2167,10 +2173,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/iterated-in-callee.ts",
         "line": 27,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -4059,10 +4065,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/spread-in-callee.ts",
         "line": 27,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -4425,10 +4431,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/unnamed-in-callee.ts",
         "line": 23,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -4957,6 +4963,24 @@
         "file": "src/never-type.ts",
         "line": 9,
         "contains": ["Contract not proven for asserted value item as never in f"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/throw-in-finally.ts",
+        "line": 12,
+        "contains": ["Contract not proven for thrown value in f"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/thrown-by-call.ts",
+        "line": 9,
+        "contains": ["Contract not proven for thrown value in t"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/thrown-value.ts",
+        "line": 10,
+        "contains": ["Contract not proven for thrown value in f"]
       }
     ]
   }

@@ -10,3 +10,8 @@ export function asserted(value: number): PositiveOrZeroNumber {
   assertPositiveOrZeroNumber(value);
   return value;
 }
+export function assertWrong(value: number): asserts value is PositiveOrZeroNumber {
+  if (value < -10) {
+    throw new RangeError("negative");
+  }
+}

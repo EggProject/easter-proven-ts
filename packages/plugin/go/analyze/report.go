@@ -80,7 +80,7 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 			unproven(
 				"the proof depends on values the prover does not analyse: "+strings.Join(descriptions(unknown), ", "),
 				renderModel(result.Model, current.shows),
-				"guard the value before using it, for example with a comparison that throws or falls back",
+				suggestionForUnanalysed(current),
 			)
 
 			return
@@ -89,6 +89,16 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 		analyzer.reportDisproved(prover, current, model)
 	default:
 	}
+}
+
+// suggestionForUnanalysed is how the code can show what the prover does not know.
+func suggestionForUnanalysed(current *obligation) string {
+	if current.condition == errorCondition {
+		return "make the error where it is thrown, or test the value there: " +
+			`throw error instanceof Error ? error : new Error("unexpected value", { cause: error })`
+	}
+
+	return "guard the value before using it, for example with a comparison that throws or falls back"
 }
 
 // reportSolverFailure reports an obligation for which the solver gave no answer at all.

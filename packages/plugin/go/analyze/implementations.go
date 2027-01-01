@@ -317,6 +317,11 @@ type memberIndex struct {
 	// moves is set when the project gives an object the members of another one,
 	// as its own or through the prototype (collectMove).
 	moves bool
+	// unmakesErrors is set when an object that can be an Error can get a prototype that is not
+	// one of an Error: no name holds an Error for certain then. unmakesClasses is set when it can
+	// be the prototype of a class, or the object that a constructor makes: new makes none then.
+	unmakesErrors  bool
+	unmakesClasses bool
 }
 
 // calledEffects is what a call of a function of the project does. The
@@ -777,7 +782,7 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		declared: map[*shimast.Node]map[memberKey]*shimast.Node{}, names: nil,
 		runs: map[memberKey][]memberFunction{}, inheriting: nil, holders: map[*shimast.Node]bool{},
 		disguised: false, generators: nil, stepped: nil, testers: nil, runners: nil, iterators: nil,
-		hidesRunners: false, moves: false,
+		hidesRunners: false, moves: false, unmakesErrors: false, unmakesClasses: false,
 		transfers: nil, reached: sync.OnceValue(analyzer.collectReached),
 		fillsLibrary: sync.OnceValue(analyzer.fillsLibrary),
 		concealed:    nil, taking: map[*shimast.Node]bool{}, concealedFor: map[concealedRun]bool{},
@@ -813,6 +818,7 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		}
 	}
 
+	analyzer.resolveAssertedParameters()
 	analyzer.collectConcealed()
 	analyzer.givenErrors()
 	analyzer.collectTypedCalls()

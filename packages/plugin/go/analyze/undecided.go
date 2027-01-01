@@ -26,8 +26,8 @@ func (prover *prover) undecided(current value, label, reason string) value {
 	}
 
 	if current.mayBeAbsent() {
-		missing := prover.equalUnknown(scalarValue(*current.absent), label+" is undefined"+reason,
-			label+" is undefined"+reason)
+		missing := prover.equalUnknown(scalarValue(*current.absent), label+absentSuffix+reason,
+			label+absentSuffix+reason)
 		current.absent = &missing.term
 	}
 
@@ -55,7 +55,7 @@ func (prover *prover) undecidedArray(known *arrayHandle, label, reason string) *
 
 // undecidedParts are the length and the elements of an array as undecided values.
 func (prover *prover) undecidedParts(known *arraySnapshot, array, reason string) *arraySnapshot {
-	length := array + ".length" + reason
+	length := array + lengthSuffix + reason
 
 	return &arraySnapshot{
 		length: prover.equalUnknown(scalarValue(known.length), length, length).term,
@@ -103,4 +103,49 @@ func (prover *prover) undecidedResult(declared *shape, label string, callback *s
 	result, facts := prover.freshValue(declared, label, callback)
 
 	return prover.undecided(result, label, notInlined), facts
+}
+
+const (
+	// lengthSuffix and absentSuffix follow a name in the text about a value.
+	lengthSuffix = ".length"
+	absentSuffix = " is undefined"
+)
+
+// returnedResult is a value of the declared type that a call gives. A number, a text or a boolean
+// keeps its condition as all that the caller can use; the parts of an object and of an array are
+// onlyDeclared.
+func (prover *prover) returnedResult(declared *shape, label string, call *shimast.Node) value {
+	result := prover.assumeFresh(declared, label, call)
+	if result.object != nil || result.array != nil {
+		prover.onlyDeclared(result, label)
+	}
+
+	return result
+}
+
+// onlyDeclared marks a value of which only the declared type is known, because a call made it:
+// what its body puts there, such as the length of an array or the number in a field, is
+// not known, so a disproof must not rely on it.
+func (prover *prover) onlyDeclared(current value, label string) {
+	if current.isScalar() {
+		prover.unanalysed(current.term, label+onlyDeclaredReason)
+	}
+
+	if current.mayBeAbsent() {
+		prover.unanalysed(*current.absent, label+absentSuffix+onlyDeclaredReason)
+	}
+
+	if current.object != nil {
+		current.object.identity.returned = true
+	}
+
+	if current.array != nil {
+		current.array.identity.returned = true
+		prover.unanalysed(current.array.snapshot.length, label+lengthSuffix+onlyDeclaredReason)
+	}
+}
+
+// unanalysed marks a constant as a value that the prover does not analyse.
+func (prover *prover) unanalysed(constant smt.Term, what string) {
+	prover.opaque = append(prover.opaque, opaqueValue{name: constant.Text, what: what, witness: nil})
 }

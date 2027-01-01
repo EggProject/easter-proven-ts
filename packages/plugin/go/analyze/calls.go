@@ -66,8 +66,8 @@ func (prover *prover) plainCall(
 		return result
 	}
 
-	argumentNodes, arguments := node.Arguments(), prover.values(node.Arguments())
-	calleeName := nodeText(prover.file, callee)
+	argumentNodes, calleeName := node.Arguments(), nodeText(prover.file, callee)
+	arguments := prover.values(argumentNodes)
 
 	resolved := prover.analysedCallee(node, calleeName)
 	if resolved.declaration == nil {
@@ -86,7 +86,6 @@ func (prover *prover) plainCall(
 
 	prover.obligateCollected(node, callee, arguments)
 	prover.exposeSpreadElements(node, declaration, effects)
-
 	lent := prover.lendingOf(node, declaration, effects, arguments)
 
 	prover.obligateLent(lent, declaration, calleeName, argumentNodes,
@@ -106,7 +105,6 @@ func (prover *prover) plainCall(
 	prover.exposeAddedArguments(node, callee, receiver, arguments)
 	prover.followCollection(node, callee, declaration, arguments)
 	prover.obligateSettled(then)
-
 	result := prover.resultByDeclaration(node, callee, receiver, func() (value, bool) {
 		return resultOf(declaration, arguments)
 	})
@@ -116,8 +114,16 @@ func (prover *prover) plainCall(
 	}
 
 	prover.aliasSettled(then, result)
+	prover.followMeaning(node, callee, declaration, arguments, result)
 
 	return result
+}
+
+// followMeaning takes from a call what its declaration says beside the types: what a type
+// predicate promises, and that the argument is thrown.
+func (prover *prover) followMeaning(node, callee, declaration *shimast.Node, arguments []value, result value) {
+	prover.believePromise(node, declaration, arguments, result)
+	prover.obligateRejection(node, callee, declaration, arguments, result)
 }
 
 // resultByDeclaration is what a call gives back by its declaration, or a value that nobody knows.
@@ -768,7 +774,7 @@ func (prover *prover) callResult(
 
 	declared := prover.returnedShape(node, returnType)
 	if prover.analyzer.showsFacts(declared) {
-		return prover.assumeFresh(declared, calleeName+"(...)", node), true
+		return prover.returnedResult(declared, calleeName+"(...)", node), true
 	}
 
 	return unknownValue(), false

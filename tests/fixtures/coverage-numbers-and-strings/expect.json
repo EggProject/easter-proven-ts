@@ -1267,6 +1267,12 @@
         "contains": ["Contract not proven for return value of labelOfSharedWrong"]
       },
       {
+        "code": "CP200",
+        "file": "src/intl-supported-values.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of supported"]
+      },
+      {
         "code": "CP100",
         "file": "src/math-log.ts",
         "line": 9,
@@ -1385,6 +1391,12 @@
         "file": "src/loop-with-independent-parts.ts",
         "line": 58,
         "contains": ["return value of gapAfterLoopWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-split.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of split"]
       },
       {
         "code": "CP100",
@@ -1609,22 +1621,22 @@
         "contains": ["Contract not proven for return value of secondWordWrong"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/string-split-pattern.ts",
         "line": 22,
-        "contains": ["Contract violated: return value of replacedMethodWrong"]
+        "contains": ["Contract not proven for return value of replacedMethodWrong"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/string-split-pattern.ts",
         "line": 27,
-        "contains": ["Contract violated: return value of groupOfParameterWrong"]
+        "contains": ["Contract not proven for return value of groupOfParameterWrong"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/string-split-pattern.ts",
         "line": 36,
-        "contains": ["Contract violated: return value of groupOfUnionWrong"]
+        "contains": ["Contract not proven for return value of groupOfUnionWrong"]
       },
       {
         "code": "CP200",

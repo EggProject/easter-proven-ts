@@ -71,6 +71,8 @@ type identity struct {
 	// isLocal is set when only variables of the function name the object, and no other
 	// function names them (isLocalName).
 	isLocal bool
+	// returned is set when a call made the object: only its declared type is known (onlyDeclared).
+	returned bool
 }
 
 // lentContract is the type that a call guarantees for an object it borrowed. call names it.
@@ -90,7 +92,7 @@ func newIdentity() *identity {
 		parentObject: nil, parentArray: nil, origins: nil, elementOrigins: nil, holders: nil, held: nil,
 		contracts: map[int]lentContract{}, exposedSince: notExposed, loosenedIn: notLoosened,
 		aliasedSince: notExposed, loose: false, captured: false, outer: false, made: false, isLocal: false,
-		trustedIn: noEpoch,
+		returned: false, trustedIn: noEpoch,
 		snapshots: map[int]*arraySnapshot{},
 	}
 }

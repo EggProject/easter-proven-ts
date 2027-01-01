@@ -286,14 +286,23 @@ func (search *hiddenFunctionSearch) writesFunction(call *shimast.Node) bool {
 // text, which is never a function, although its type is any. The names decide
 // here without callable, because callable waits for the answer of this search.
 func (analyzer *Analyzer) parsesText(node *shimast.Node) bool {
+	return analyzer.callsParse(node) && !analyzer.isParseReplaced(analyzer.memberIndex().reachesLibrary)
+}
+
+// callsParse is parsesText as long as nothing of the project stands in the place of JSON.parse.
+func (analyzer *Analyzer) callsParse(node *shimast.Node) bool {
 	if node.Kind != shimast.KindCallExpression || len(node.Arguments()) != singleArgument ||
 		!isMemberAccess(skipOuter(calleeOf(node))) || !analyzer.namesLibrary(calleeOf(node)) {
 		return false
 	}
 
-	index := analyzer.memberIndex()
 	function := standardFunctionOf(analyzer.checker.GetResolvedSignature(node).Declaration())
 
-	return function.owner == jsonObject && function.name == parseMethod &&
-		!slices.ContainsFunc(index.under(memberKey{name: parseMethod, kind: calledMember}), index.reachesLibrary)
+	return function.owner == jsonObject && function.name == parseMethod
+}
+
+// isParseReplaced reports whether a function of the project can stand in the place of JSON.parse.
+func (analyzer *Analyzer) isParseReplaced(reachesLibrary func(member memberFunction) bool) bool {
+	return slices.ContainsFunc(
+		analyzer.memberIndex().under(memberKey{name: parseMethod, kind: calledMember}), reachesLibrary)
 }

@@ -37,10 +37,14 @@ func (prover *prover) shapedArray(declared *shape, label string) *arrayHandle {
 func (prover *prover) shapedSnapshot(handle *arrayHandle, elementShape *shape) *arraySnapshot {
 	length := prover.freshVariable(smt.Float)
 	if handle.undecided != "" {
-		length = prover.opaqueValue(smt.Float, handle.label+".length"+handle.undecided).term
+		length = prover.opaqueValue(smt.Float, handle.label+lengthSuffix+handle.undecided).term
 	}
 
-	prover.observe = append(prover.observe, smt.Observed{Label: handle.label + ".length", Term: length})
+	if handle.identity.returned {
+		prover.unanalysed(length, handle.label+lengthSuffix+onlyDeclaredReason)
+	}
+
+	prover.observe = append(prover.observe, smt.Observed{Label: handle.label + lengthSuffix, Term: length})
 	prover.assume([]smt.Term{lengthFact(length)}, handle.label+".length: the length of an array")
 
 	return &arraySnapshot{
@@ -49,6 +53,10 @@ func (prover *prover) shapedSnapshot(handle *arrayHandle, elementShape *shape) *
 			element, facts := prover.freshValue(elementShape, label, node)
 			if handle.undecided != "" {
 				element = prover.undecided(element, label, handle.undecided)
+			}
+
+			if handle.identity.returned {
+				prover.onlyDeclared(element, label)
 			}
 
 			adopt(element, nil, handle)
