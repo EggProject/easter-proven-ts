@@ -504,7 +504,7 @@ export function given(shelf: Shelf, numbered: Numbered): Numbered { console.log(
 === a field that asserts a condition its value does not have
 want: Contract violated: initial value of field held.price in field held
 want: Contract violated: initial value of field listed.price in field listed
-want: Contract violated: initial value of field given.price in field given
+want: Contract not proven for initial value of field given.price in field given
 function item(): Item { return { price: -1 }; }
 class Shelf { held = { price: -1 } as Good; listed = [{ price: -1 } as Good]; given = item() as Good; }
 export function read(shelf: Shelf): PositiveOrZeroNumber { return shelf.held.price; }

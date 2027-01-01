@@ -359,10 +359,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/getter-closure.ts",
         "line": 14,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",

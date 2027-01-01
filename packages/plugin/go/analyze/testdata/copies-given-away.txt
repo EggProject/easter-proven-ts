@@ -351,7 +351,7 @@ function add(numbers: number[]): void { numbers.push(-1); }
 export function use(prices: PositiveOrZeroNumber[]): PositiveOrZeroNumber { add(prices.reverse()); return prices[0] ?? 0; }
 
 === wrong lists
-want: Contract violated: argument numbers of add in use
+want: Contract not proven for argument numbers of add in use
 want: Contract not proven for parameter prices[] of use when it returns
 function add(numbers: number[]): void { numbers.push(-1); }
 export function use(prices: PositiveOrZeroNumber[][]): void { add(prices.filter((one: PositiveOrZeroNumber[]): boolean => one.length > 0)[0]!); }

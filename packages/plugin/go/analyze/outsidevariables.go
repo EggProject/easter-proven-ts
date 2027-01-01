@@ -66,7 +66,7 @@ func (prover *prover) outsideScalar(identifier *shimast.Node) value {
 	present := smt.BooleanLiteral(true)
 
 	if canBeAbsent {
-		absent := prover.opaqueValue(smt.Boolean, what+" is undefined").term
+		absent := prover.opaqueValue(smt.Boolean, what+absentSuffix).term
 		read, present = read.withAbsent(absent), smt.Not(absent)
 	}
 

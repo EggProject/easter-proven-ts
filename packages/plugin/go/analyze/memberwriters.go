@@ -136,12 +136,14 @@ func (analyzer *Analyzer) rebases(object, value *shimast.Node) {
 }
 
 // rebasesByMember records the same for a write of a member of the object: __proto__, or a
-// name that is not known on a class.
+// name that is not known on a class or on an Error, which no number or text gives a prototype.
 func (analyzer *Analyzer) rebasesByMember(object *shimast.Node, name string, value *shimast.Node) {
 	switch {
 	case name == prototypeName:
 		analyzer.effects.members.moves = true
 		analyzer.collectNewPrototype(object, value)
+		analyzer.rebases(object, value)
+	case name == anyName && analyzer.canShowError(object) && (value == nil || analyzer.isReference(value)):
 		analyzer.rebases(object, value)
 	case name == anyName && analyzer.isClassValue(object):
 		analyzer.whenRun(value, name, func() { analyzer.rebases(object, value) })
@@ -163,6 +165,8 @@ func (analyzer *Analyzer) collectRebased() {
 	index := analyzer.effects.members
 
 	for _, current := range index.rebasings {
+		analyzer.unmakesError(current)
+
 		if (current.value == nil || analyzer.canBeConstructor(current.value)) &&
 			analyzer.canBeConstructor(current.object) && !analyzer.isOtherFunction(current.object) {
 			index.rebased[analyzer.projectClass(current.object)] = true

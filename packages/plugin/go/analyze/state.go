@@ -77,7 +77,7 @@ func (prover *prover) valueAfterChange(symbol *shimast.Symbol, before value, wha
 		return changed
 	}
 
-	return changed.withAbsent(prover.opaqueValue(smt.Boolean, what+" is undefined").term)
+	return changed.withAbsent(prover.opaqueValue(smt.Boolean, what+absentSuffix).term)
 }
 
 // inDeclarationOrder returns the bindings of a map in the order of their

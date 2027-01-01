@@ -96,7 +96,7 @@ func (prover *prover) split(call *textCallee) value {
 
 	length := prover.opaqueValue(smt.Float, label+".length (known only by its facts)").term
 	unknownLength := &prover.opaque[len(prover.opaque)-singleArgument]
-	prover.observe = append(prover.observe, smt.Observed{Label: label + ".length", Term: length})
+	prover.observe = append(prover.observe, smt.Observed{Label: label + lengthSuffix, Term: length})
 
 	facts := []smt.Term{lengthFact(length)}
 
@@ -440,7 +440,7 @@ func holdsGroups(current value) bool {
 // partsWithGroups is an array about which only this is known, that a part of it
 // can be a group and so undefined.
 func (prover *prover) partsWithGroups(label string) value {
-	length := prover.opaqueValue(smt.Float, label+".length").term
+	length := prover.opaqueValue(smt.Float, label+lengthSuffix).term
 	prover.assume([]smt.Term{lengthFact(length)}, label+".length: the length of an array")
 
 	return prover.arrayOfParts(label, length, &splitResult{hasGroup: true}, nil)

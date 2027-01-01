@@ -357,7 +357,7 @@ export function wrong(values: readonly number[]): PositiveOrZeroNumber {
   return kept.length > 0 ? kept[0] : 0;
 }
 `)
-	expectMessages(test, messages, "[CP100] Contract violated: return value of wrong")
+	expectMessages(test, messages, "[CP200] Contract not proven for return value of wrong")
 }
 
 // TestUndefinedIsAValueOfTheTypesThatAcceptIt is the regression test of a

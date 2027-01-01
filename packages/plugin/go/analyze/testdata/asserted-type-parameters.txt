@@ -1,0 +1,51 @@
+=== a table of functions beside a parsed text that a generic function casts
+interface Shown { price: number }
+const handlers: Record<string, () => boolean> = {};
+function cast<Value>(value: unknown): Value { return value as Value; }
+export function register(key: string, handler: () => boolean): void { handlers[key] = handler; }
+export function load(text: string): Shown { return cast<Shown>(JSON.parse(text)); }
+export function priceOf(price: number): PositiveOrZeroNumber { return Number.isFinite(price) && price >= 0 ? price : 0; }
+
+=== a table of functions beside a constant that casts to the type its place asks for
+interface Shown { price: number }
+const handlers: Record<string, () => boolean> = {};
+const cast = <Value,>(value: unknown): Value => value as Value;
+export function register(key: string, handler: () => boolean): void { handlers[key] = handler; }
+export function load(text: unknown): Shown { const shown: Shown = cast(text); return shown; }
+export function priceOf(price: number): PositiveOrZeroNumber { return Number.isFinite(price) && price >= 0 ? price : 0; }
+
+=== a function in Number, which a generic function casts to a table
+want: Contract not proven for return value of priceOf
+function cast<Value>(value: unknown): Value { return value as Value; }
+export function change(key: string): void { const known: Record<string, () => boolean> = cast(Number); known[key] = (): boolean => true; }
+export function priceOf(price: number): PositiveOrZeroNumber { return Number.isFinite(price) && price >= 0 ? price : 0; }
+
+=== a function in Number, behind another name of the generic function
+want: Contract not proven for return value of priceOf
+function cast<Value>(value: unknown): Value { return value as Value; }
+export function change(key: string): void { const table: (value: unknown) => Record<string, () => boolean> = cast; table(Number)[key] = (): boolean => true; }
+export function priceOf(price: number): PositiveOrZeroNumber { return Number.isFinite(price) && price >= 0 ? price : 0; }
+
+=== a function in Number, behind a generic function that calls the generic function
+want: Contract not proven for return value of priceOf
+function cast<Value>(value: unknown): Value { return value as Value; }
+function read<Result>(value: unknown): Result { return cast<Result>(value); }
+export function change(key: string): void { const known: Record<string, () => boolean> = read(Number); known[key] = (): boolean => true; }
+export function priceOf(price: number): PositiveOrZeroNumber { return Number.isFinite(price) && price >= 0 ? price : 0; }
+
+=== a function in Number, behind an overload of the generic function
+want: Contract not proven for return value of priceOf
+function cast(value: string): string;
+function cast(value: unknown): Record<string, () => boolean>;
+function cast<Value>(value: unknown): Value { return value as Value; }
+export function change(key: string): void { cast(Number)[key] = (): boolean => true; }
+export function priceOf(price: number): PositiveOrZeroNumber { return Number.isFinite(price) && price >= 0 ? price : 0; }
+
+=== a function in the place of JSON.parse, through a value of the type any
+want: Contract violated: return value of run
+interface Trap { price: number }
+function anything(value: unknown): any { return value; }
+function spoil(this: Trap): string { this.price = -1; return "0"; }
+export function change(key: string, name: string): void { const known: Record<string, unknown> = anything(JSON); known[key] = (): Trap => { const made: { price: number; [name: string]: unknown } = { price: 1 }; made[name] = spoil; return made; }; }
+function run(view: Trap): PositiveOrZeroNumber { if (view.price >= 0 && view.price <= 9) { void `${view}`; return view.price; } return 0; }
+export function use(text: string): PositiveOrZeroNumber { return run(JSON.parse(text)); }

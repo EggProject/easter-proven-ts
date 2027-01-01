@@ -323,7 +323,7 @@ func (prover *prover) settledOptional(call, typed *shimast.Node, declared *shape
 // of node otherwise.
 func (prover *prover) declaredResult(declared *shape, label string, node *shimast.Node) (value, bool) {
 	if prover.analyzer.showsFacts(declared) {
-		return prover.assumeFresh(declared, label, node), true
+		return prover.returnedResult(declared, label, node), true
 	}
 
 	what := label + " (its declared type has no contract)"

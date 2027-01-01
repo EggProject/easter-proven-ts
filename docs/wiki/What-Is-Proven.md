@@ -4,11 +4,13 @@ What a green build shows, what it does not show, and where the known defects are
 
 For every function, callback, field initializer and the top level of every module, no input of the declared types makes one of these values break its condition: a returned value, an argument, a value stored in a variable, a field or an element whose type has a condition.
 
+Every value that is thrown is an `Error` or an object of a class that extends it, see [Throw only an Error](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#throw-only-an-error). A function with a type predicate, `value is PositiveNumber` or `asserts value is PositiveNumber`, returns only when its body has proven what it promises.
+
 It does not show:
 
 - that the condition is the one you need. A function that returns `0` for every input is a proven `PositiveOrZeroNumber`. Tests stay necessary.
 - that a function ends. The condition of a value after an endless loop counts as proven.
-- which values are thrown. A path that throws only ends.
+- which `Error` is thrown, and by which call. A path that throws only ends.
 - a change of an object by code the plugin does not see: a package, plain JavaScript that kept a reference, or a variable of the module that holds the same object. The next check at run time finds a broken value.
 - the values of JSX attributes, see [Use it in your project](https://github.com/EggProject/easter-proven-ts/wiki/Use-It-in-Your-Project#code-that-the-frameworks-ask-for).
 - that a declaration file of an installed package is right. The plugin compares only [a number, a text or a boolean that a function gives](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#the-javascript-of-a-package) with the JavaScript, and refuses the ones that it cannot decide. It believes the rest, such as an object that a function gives, also for a folder that somebody wrote into `node_modules`.

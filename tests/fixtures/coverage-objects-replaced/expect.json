@@ -1,0 +1,25 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/replaced-built-in.ts",
+        "line": 9,
+        "contains": [
+          "Contract not proven for value assigned to item.price in byItsResult",
+          "Math.max(first, second)"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced-built-in.ts",
+        "line": 16,
+        "contains": [
+          "Contract not proven for value assigned to item.price in byItsAnswer",
+          "Number.isFinite(price)"
+        ]
+      }
+    ]
+  }
+}
