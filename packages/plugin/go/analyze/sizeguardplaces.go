@@ -23,6 +23,9 @@ type stepGuard struct {
 	// isCopied says that nothing runs between two elements, so that the emitted code can
 	// read them all at once, which costs less than an iterator of its own.
 	isCopied bool
+	// isIndexed says that the reader takes a value without an iterator by its length and its indexes, as
+	// Array.from does.
+	isIndexed bool
 	// added is the number of elements that code outside of the program may add meanwhile.
 	added int
 	// least is the number of elements that the program itself can give a shorter list.
@@ -75,7 +78,7 @@ func (search *traversalSearch) countsView(held *shimast.Node, limit string) bool
 
 	return search.countsAt(search.analyzer.viewAround(collection), stepGuard{
 		held: collection, limit: limit, lead: settings.EmptyLength, isCopied: false, least: search.longest,
-		added: settings.Zero,
+		added: settings.Zero, isIndexed: false,
 	})
 }
 
@@ -97,7 +100,7 @@ func (search *traversalSearch) countsAdded(held *shimast.Node) bool {
 
 	return search.countsAt(search.analyzer.viewAround(collection), stepGuard{
 		held: collection, limit: "", lead: settings.EmptyLength, isCopied: false, least: settings.Zero,
-		added: settings.AddedRoundsLimit,
+		added: settings.AddedRoundsLimit, isIndexed: false,
 	})
 }
 
@@ -134,7 +137,7 @@ func (search *traversalSearch) countsReader() bool {
 
 	return search.countsAt(reader, stepGuard{
 		held: reader, limit: search.analyzer.limitOfIterator(search.reader), lead: settings.EmptyLength,
-		isCopied: false, least: search.longest, added: settings.Zero,
+		isCopied: false, least: search.longest, added: settings.Zero, isIndexed: false,
 	})
 }
 
@@ -287,6 +290,7 @@ func noteCount(checks map[*shimast.Node]stepGuard, place *shimast.Node, guard st
 		}
 
 		guard.isCopied = guard.isCopied && known.isCopied
+		guard.isIndexed = guard.isIndexed || known.isIndexed
 		guard.least = max(guard.least, known.least)
 		guard.added = max(guard.added, known.added)
 	}
@@ -321,25 +325,36 @@ func (search *traversalSearch) countsArgument(argument, read *shimast.Node, guar
 		return false
 	}
 
-	callee := skipOuter(call.Expression())
-	name := accessedName(callee)
-
 	if analyzer.readsKeys(call, position) {
 		analyzer.guards.comparisons[argument] = true
 
 		return true
 	}
 
-	if analyzer.readsByLength(call, name, position) {
+	// Such a function takes the iterator of the value first, whatever the chosen form says.
+	guard.isIndexed = analyzer.takesArrayLike(call, position)
+	if guard.isIndexed {
+		return search.countsGiven(call, read, guard)
+	}
+
+	if analyzer.readsByLength(call, accessedName(skipOuter(call.Expression())), position) {
 		return search.runsNothing()
 	}
 
+	return analyzer.canTakeIterable(call, position) && search.countsGiven(call, read, guard)
+}
+
+// countsGiven notes the check for an iterable whose elements a call reads with its iterator.
+func (search *traversalSearch) countsGiven(call, read *shimast.Node, guard stepGuard) bool {
+	analyzer := search.analyzer
+	callee := skipOuter(call.Expression())
+
 	// Only a function of the library itself, and none of a class that extends it, is known
 	// to run nothing of the program between two elements.
-	guard.isCopied = search.runsNothing() && !analyzer.isLazyCall(call, name) &&
+	guard.isCopied = search.runsNothing() && !analyzer.isLazyCall(call, accessedName(callee)) &&
 		(call.Kind == shimast.KindCallExpression || analyzer.isGlobalLibrary(callee))
 
-	return analyzer.canTakeIterable(call, position) && noteCount(analyzer.guards.steps, read, guard)
+	return noteCount(analyzer.guards.steps, read, guard)
 }
 
 // countsListed notes the check for an iterable in the list that apply or Reflect.apply hands on, as in

@@ -1492,14 +1492,8 @@ func (analyzer *Analyzer) givenMember(node *shimast.Node) (string, memberAccess)
 	const everyAccess = readAccess | writeAccess
 
 	switch node.Kind {
-	case shimast.KindGetAccessor:
-		if !statesMemberOnly(node) {
-			return nameOfAccessor(node), readAccess
-		}
-	case shimast.KindSetAccessor:
-		if !statesMemberOnly(node) {
-			return nameOfAccessor(node), writeAccess
-		}
+	case shimast.KindGetAccessor, shimast.KindSetAccessor:
+		return givenAccessor(node)
 	case shimast.KindDecorator:
 		return calculatedName, everyAccess
 	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
@@ -1518,6 +1512,18 @@ func (analyzer *Analyzer) givenMember(node *shimast.Node) (string, memberAccess)
 	}
 
 	return calculatedName, noAccess
+}
+
+// givenAccessor is givenMember for a getter or a setter.
+func givenAccessor(accessor *shimast.Node) (string, memberAccess) {
+	switch {
+	case statesMemberOnly(accessor):
+		return calculatedName, noAccess
+	case accessor.Kind == shimast.KindGetAccessor:
+		return nameOfAccessor(accessor), readAccess
+	default:
+		return nameOfAccessor(accessor), writeAccess
+	}
 }
 
 // statesMemberOnly reports whether a getter or a setter only says that an object has a member, as in an

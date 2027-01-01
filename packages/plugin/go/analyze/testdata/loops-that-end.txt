@@ -1237,3 +1237,29 @@ export function f(batches: readonly (readonly string[])[], sink: { readonly send
 
 === functions of the library by their names for each list of a list
 export function f(rows: readonly (readonly string[])[]): number { let count = 0; for (const row of rows) { count += row.map(Number).filter(Boolean).length; } return count; }
+
+=== steps of two to a limit that is compared by !==
+export function f(): number { let n = 0; while (n !== 10) { n += 2; } return n; }
+
+=== steps of two behind a limit that is compared by !==
+export function f(): number { let n = 10; while (n !== 0) { n -= 2; } return n; }
+
+=== steps of two in front of a limit that is compared by ===
+export function f(): number { let n = 0; for (;;) { n += 2; if (n === 10) { return n; } } }
+
+=== steps of two behind a limit that is compared by ===
+export function f(): number { let n = 0; while (true) { if (n === 10) { break; } n += 2; } return n; }
+
+=== steps of two to a negated limit
+export function f(): number { let n = 0; while (!(n === 10)) { n = n + 2; } return n; }
+
+=== steps of a constant to a constant
+const STEP = 3;
+const LIMIT = 3001;
+export function f(): number { let n = 1; while (LIMIT !== n) { n += STEP; } return n; }
+
+=== two steps in a round to a limit
+export function f(): number { let n = 0; do { n += 1; n += 2; } while (n !== 9); return n; }
+
+=== steps of two from a counter that is known in front of the loop
+export function f(): number { let n = 2; n = n * 3; let sum = 0; for (; n !== 1000; n += 2) { sum += n; } return sum; }

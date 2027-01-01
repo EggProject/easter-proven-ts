@@ -946,6 +946,105 @@
       "module": "checked-behind-the-pattern.js",
       "expression": "module.arrow([1, 2], 3)",
       "returns": 2
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "module.list({ length: 2, 0: 4, 1: 5 }).join()",
+      "returns": "4,5"
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "module.list([4, 5, 6]).join()",
+      "returns": "4,5,6"
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "module.list(new Uint8Array([4, 5])).join()",
+      "returns": "4,5"
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "module.list({ length: 0 }).length",
+      "returns": 0
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "module.list({ length: 2.5, 0: 4, 1: 5, 2: 6 }).join()",
+      "returns": "4,5"
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "(() => { let asked = 0; const found = module.list({ get length() { asked++; return asked + 1; }, 0: 4, 1: 5, 2: 6 }); return `${found.join()} ${asked}`; })()",
+      "returns": "4,5 1"
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "(() => { const steps = []; const found = module.mapped({ length: 2, 0: 4, 1: 5 }, steps); return `${found.join()} ${steps.join()}`; })()",
+      "returns": "8,10 0,1"
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "(() => { const steps = []; const found = module.mapped([4, 5], steps); return `${found.join()} ${steps.join()}`; })()",
+      "returns": "8,10 0,1"
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "module.either({ length: 1, 0: 4 }).join()",
+      "returns": "4"
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "module.either(undefined).length",
+      "returns": 0
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "module.bytes({ length: 2, 0: 4, 1: 5 })",
+      "returns": 2
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.list({ length: 2, 0: 4, 1: 5, [Symbol.iterator]: endless }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/array-likes.ts:3) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.list(new Proxy({ length: 2 }, { get: (target, key) => key === Symbol.iterator ? endless : Reflect.get(target, key) })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/array-likes.ts:3) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "module.list({ length: Infinity })",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/array-likes.ts:3) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.mapped({ length: 2, 0: 4, 1: 5, [Symbol.iterator]: endless }, []); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/array-likes.ts:7) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.either({ length: 2, [Symbol.iterator]: endless }); })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.bytes({ length: 2, [Symbol.iterator]: endless }); })()",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "module.bytesOfList([4, 5])",
+      "returns": 2
+    },
+    {
+      "module": "array-likes.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.bytesOfList(Object.assign([1, 2], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation"
     }
   ]
 }

@@ -234,8 +234,6 @@ func (analyzer *Analyzer) hasMethod(current *shimchecker.Type, name string) bool
 // hidesIterator reports whether an argument can have an iterator that its type does not say:
 // any, unknown and ArrayLike. A written object has the type of its members.
 func (analyzer *Analyzer) hidesIterator(argument *shimast.Node) bool {
-	const arrayLikeName = "ArrayLike"
-
 	if argument.Kind == shimast.KindSpreadElement {
 		return false
 	}
@@ -243,10 +241,51 @@ func (analyzer *Analyzer) hidesIterator(argument *shimast.Node) bool {
 	current := analyzer.checker.GetTypeAtLocation(argument)
 
 	return current == nil || slices.ContainsFunc(unionMembers(current), func(member *shimchecker.Type) bool {
-		return member.Flags()&shimchecker.TypeFlagsAnyOrUnknown != noFlags || member.Symbol() != nil &&
-			member.Symbol().Name() == arrayLikeName && len(member.Symbol().Declarations()) > settings.EmptyLength &&
-			isStandardLibraryFile(sourceFileOf(member.Symbol().Declarations()[settings.FirstElement]))
+		return member.Flags()&shimchecker.TypeFlagsAnyOrUnknown != noFlags || isArrayLikeOfLibrary(member)
 	})
+}
+
+// isArrayLikeOfLibrary reports whether a type is ArrayLike, which says that a value has a length and
+// elements, and nothing about an iterator.
+func isArrayLikeOfLibrary(current *shimchecker.Type) bool {
+	const arrayLikeName = "ArrayLike"
+
+	symbol := current.Symbol()
+
+	return symbol != nil && symbol.Name() == arrayLikeName && len(symbol.Declarations()) > settings.EmptyLength &&
+		isStandardLibraryFile(sourceFileOf(symbol.Declarations()[settings.FirstElement]))
+}
+
+// givesArrayLike reports whether a call that reads a value by its length when it has no iterator gets
+// one whose type is ArrayLike, or ArrayLike and lists.
+func (analyzer *Analyzer) givesArrayLike(value *shimast.Node, current *shimchecker.Type) bool {
+	place := wholeChoice(value)
+	if place.Parent.Kind != shimast.KindCallExpression ||
+		!analyzer.takesArrayLike(place.Parent, slices.Index(place.Parent.Arguments(), place)) {
+		return false
+	}
+
+	parts := analyzer.constituentsOf(current)
+
+	return parts != nil && !slices.ContainsFunc(parts, func(part *shimchecker.Type) bool {
+		return !isArrayLikeOfLibrary(part) && analyzer.collectionOf(part) == noCollection
+	})
+}
+
+// takesArrayLike reports whether a call is Array.from, or the same function of a typed array, and the
+// argument is the one whose elements it takes: by the iterator, or without one by the length, which it
+// reads once (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.from).
+func (analyzer *Analyzer) takesArrayLike(call *shimast.Node, position int) bool {
+	callee := skipOuter(call.Expression())
+	if position != settings.FirstArgument || call.Kind != shimast.KindCallExpression ||
+		analyzer.standardMethod(call) != fromMethod {
+		return false
+	}
+
+	object := skipOuter(callee.Expression())
+
+	return object.Kind == shimast.KindIdentifier && analyzer.isGlobalLibrary(object) &&
+		slices.Contains(append(typedArrays(), arrayTypeName), object.Text())
 }
 
 // isUndecidedCall reports whether the proof that calls end reports a call already,

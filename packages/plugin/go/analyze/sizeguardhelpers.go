@@ -52,6 +52,7 @@ func (edits *fileEdits) guardHelpersSource() string {
 		{edits.targetSource, edits.checksTargets},
 		{edits.stepsSource, edits.checksSteps || edits.checksMapped || edits.checksComparisons},
 		{edits.elementsSource, edits.copiesSteps},
+		{edits.indexedSource, edits.readsIndexes},
 		{edits.callbackSource, edits.checksCallbacks},
 		{edits.limitSource, edits.checksLimits},
 		{edits.mostSource, edits.checksMost},
@@ -207,6 +208,21 @@ func (edits *fileEdits) elementsSource() string {
 		"} elements[index] = held[index]; } return elements; } " +
 		"for (const element of source) { if (--rounds < 0) { " + edits.stops() +
 		"} elements[elements.length] = element; } return elements; } "
+}
+
+// indexedSource is the helper for a reader such as Array.from, which takes the elements of a value
+// without an iterator by their indexes. It reads the length once, as the function of the library does
+// (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.from), so what the value says
+// later about its length, or about an iterator, makes the reading no longer.
+func (edits *fileEdits) indexedSource() string {
+	return functionKeyword + edits.prefix + indexedHelper + "(counting: any" + resultStart +
+		"return (held: any, read: any, " + violationPlace + ", limit?: any): any => { " + edits.givesMissing() +
+		"const iterator = held[" + edits.prefix + iteratorKey + "()]; " +
+		"return iterator === " + edits.missing() + " || iterator === null ? " + edits.prefix + byLengthHelper +
+		"(held, name, location) : counting(held, read, name, location, limit); }; } " +
+		functionKeyword + "* " + edits.prefix + byLengthHelper + heldParameter + violationPlace + resultStart +
+		"const length = +held.length; if (length > " + strconv.Itoa(longestArray) + ") { " + edits.stops() + "} " +
+		"for (let index = 0; index + 1 <= length; index++) { yield held[index]; } } "
 }
 
 func (edits *fileEdits) callbackSource() string {

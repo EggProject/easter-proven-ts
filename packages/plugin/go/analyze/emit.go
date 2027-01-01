@@ -84,8 +84,10 @@ type fileEdits struct {
 	// checksPlaces is set for a loop whose rounds a written number limits. The others are
 	// set for the checks of the iterators that a spread, a pattern or a method of the
 	// library reads.
-	checksPlaces      bool
-	copiesSteps       bool
+	checksPlaces bool
+	copiesSteps  bool
+	// readsIndexes is set for a reader that also takes a value without an iterator.
+	readsIndexes      bool
 	checksTargets     bool
 	checksMapped      bool
 	checksComparisons bool
@@ -134,6 +136,7 @@ func newFileEdits(analyzer *Analyzer, file *shimast.SourceFile) *fileEdits {
 		checksFound:       false,
 		checksPlaces:      false,
 		copiesSteps:       false,
+		readsIndexes:      false,
 		countsPairs:       false,
 		checksWalks:       false,
 		checksTargets:     false,
@@ -500,9 +503,14 @@ func (edits *fileEdits) captureLibrary() {
 		captures += edits.cycleCaptures()
 	}
 
+	if edits.copiesSteps || edits.readsIndexes {
+		captures += edits.capture(iteratorKey, anyType, globalObject+"Symbol.iterator")
+	}
+
 	if edits.copiesSteps {
-		captures += edits.capture(iteratorKey, anyType, globalObject+"Symbol.iterator") +
-			edits.capture(listIterator, anyType, globalObject+"Array.prototype["+globalObject+"Symbol.iterator]")
+		captures += edits.capture(
+			listIterator, anyType, globalObject+"Array.prototype["+globalObject+"Symbol.iterator]",
+		)
 	}
 
 	if edits.readsOwn {
