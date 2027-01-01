@@ -128,6 +128,7 @@ const copies = [
     "SpacerLimit",
     "StrongerInvariantLimit",
     "UnrolledLimit",
+    "WithoutSumsLimit",
   ].map((name) => {
     const column = `\`${name}\``.padEnd("`StrongerInvariantLimit`".length);
     return {

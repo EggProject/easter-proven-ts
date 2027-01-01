@@ -56,11 +56,11 @@ const (
 	// lower limit would save nothing there and could lose the proof of a larger loop.
 	InvariantLimit = 70_000_000
 	// StrongerInvariantLimit is for the same question in the search for more candidates. The
-	// most that a proof of tests/fixtures/loops-proven needs is 24,700,000, and with a limit of
-	// 20,000,000 two of them are lost.
+	// most is 7,500,000. None of these questions of the fixtures stays undecided, so a lower
+	// limit would save nothing there.
 	StrongerInvariantLimit = 35_000_000
 	// WithoutSumsLimit is for a question in which constants stand for the sums. It is asked
-	// before the question with the sums, and only a proof of it counts.
+	// before the question with the sums, and only a proof of it counts. The most is 12,400,000.
 	WithoutSumsLimit = 20_000_000
 	// MaximumUndecidedCandidates is how many of these questions of one function can stay
 	// undecided before the search gives up. Each costs the whole limit, and loops in each other
