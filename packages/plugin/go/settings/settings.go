@@ -60,8 +60,9 @@ const (
 	// limit would save nothing there.
 	StrongerInvariantLimit = 35_000_000
 	// WithoutSumsLimit is for a question in which constants stand for the sums. It is asked
-	// before the question with the sums, and only a proof of it counts. The most is 3,500,000.
-	WithoutSumsLimit = 5_000_000
+	// before the question with the sums, and only a proof of it counts. The most is 3,500,000,
+	// and a proof whose variants differ much needs the rest (LargestVariation).
+	WithoutSumsLimit = 10_000_000
 	// MaximumUndecidedCandidates is how many of these questions of one function can stay
 	// undecided before the search gives up. Each costs the whole limit, and loops in each other
 	// ask them again in every round. The fixtures need three.

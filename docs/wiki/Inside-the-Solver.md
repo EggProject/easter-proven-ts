@@ -49,7 +49,7 @@ Each kind of question has a fixed limit of its own in [settings.go](https://gith
 | the same question in [the search for more candidates](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#loops)  | `StrongerInvariantLimit` | 35,000,000 |
 | the search for an invariant ([Spacer](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#loops))                 | `SpacerLimit`            | 65,000,000 |
 | the search for a counterexample in the first iterations of a loop                                                                   | `UnrolledLimit`          | 30,000,000 |
-| any of these questions, asked first with constants for its sums ([below](#how-a-value-is-written))                                  | `WithoutSumsLimit`       | 5,000,000  |
+| any of these questions, asked first with constants for its sums ([below](#how-a-value-is-written))                                  | `WithoutSumsLimit`       | 10,000,000 |
 
 It is a count of solver steps (`rlimit`) and no time, so the load of the machine does not change the answer. It is a constant, because a project must not choose it. Each limit leaves a fifth above the most steps that a decided question of the fixtures takes, so that an unrelated change of a program does not lose a proof ([Brittle proofs](#brittle-proofs)). A changed limit or solver version can change proofs and counterexamples; [docs/performance.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/performance.md) has the measurements of each change. The questions about conditions that the types of a package do not state have a smaller limit, `UnstatedConditionLimit` ([why](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#the-javascript-of-packages)).
 
