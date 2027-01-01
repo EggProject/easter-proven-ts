@@ -566,7 +566,7 @@ func givesOnlyData(descriptor *shimast.Node) bool {
 		!slices.ContainsFunc(descriptor.Properties(), func(property *shimast.Node) bool {
 			name, isKnown := propertyName(property)
 
-			return !isKnown || name == ancestorMember || name == "get" || name == "set"
+			return !isKnown || name == ancestorMember || name == getMethod || name == setMethod
 		})
 }
 

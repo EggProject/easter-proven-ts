@@ -5,5 +5,10 @@ function Price(properties: { readonly price: PositiveOrZeroNumber }): JSX.Elemen
   return <span>{properties.price}</span>;
 }
 export function page(): JSX.Element {
-  return <Price price={-1} />;
+  const properties = { price: -1 } as const;
+  return <Price {...properties} price={1} />;
+}
+export function pageWrong(): JSX.Element {
+  const properties = { price: -1 } as const;
+  return <Price {...properties} />;
 }

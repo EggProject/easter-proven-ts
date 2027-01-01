@@ -16,6 +16,10 @@ const (
 	errorConstructorName   = "ErrorConstructor"
 	asyncIteratorTypeName  = "AsyncIterator"
 	iteratorClass          = "Iterator"
+
+	asyncIterableName         = "AsyncIterable"
+	iterableIteratorName      = "IterableIterator"
+	asyncIterableIteratorName = "AsyncIterableIterator"
 )
 
 // The names of the methods of the library that several rules read.
@@ -39,5 +43,6 @@ const (
 	isDisjointFromMethod      = "isDisjointFrom"
 )
 
-// memberSeparator stands between the name of a type and the one of its member.
+// memberSeparator stands between the name of a type and the one of its member, and between the names
+// in the name of a function, as in React.createElement.
 const memberSeparator = "."

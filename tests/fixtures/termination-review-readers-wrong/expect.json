@@ -1167,6 +1167,14 @@
         "file": "src/yie-01-growing-while-yielding.ts",
         "line": 7,
         "contains": ["End not proven for the spread of f([1]) in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typ-13-any-that-pushes.ts",
+        "line": 2,
+        "contains": [
+          "Contract not proven for asserted value other as { push(value: number): void } in f."
+        ]
       }
     ]
   }

@@ -248,8 +248,6 @@ func (analyzer *Analyzer) hidesIterator(argument *shimast.Node) bool {
 // isArrayLikeOfLibrary reports whether a type is ArrayLike, which says that a value has a length and
 // elements, and nothing about an iterator.
 func isArrayLikeOfLibrary(current *shimchecker.Type) bool {
-	const arrayLikeName = "ArrayLike"
-
 	symbol := current.Symbol()
 
 	return symbol != nil && symbol.Name() == arrayLikeName && len(symbol.Declarations()) > settings.EmptyLength &&

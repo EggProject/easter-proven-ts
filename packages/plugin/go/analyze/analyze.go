@@ -228,6 +228,7 @@ type Analyzer struct {
 	strangerAnswers
 	objectAnswers
 	concealedAnswers
+	functionAnswers
 	occurrenceAnswers
 	resolvedTypes
 
@@ -345,6 +346,7 @@ func New(
 		strangerAnswers:   newStrangerAnswers(),
 		objectAnswers:     newObjectAnswers(),
 		concealedAnswers:  newConcealedAnswers(),
+		functionAnswers:   newFunctionAnswers(),
 		occurrenceAnswers: newOccurrenceAnswers(),
 		resolvedTypes:     newResolvedTypes(),
 		program:           program,
@@ -384,8 +386,7 @@ func New(
 		reportedPlaces: map[*shimast.Node]map[*shimast.Node]bool{},
 		endAnswers:     newEndAnswers(),
 		ownership:      true, runtimeChecks: true, asksInSetters: false,
-		library:     nil,
-		packages:    newPackageCode(),
+		library: nil, packages: newPackageCode(),
 		diagnostics: nil,
 		proved:      noneProved,
 		depth:       settings.EmptyLength,
@@ -570,6 +571,7 @@ func (analyzer *Analyzer) writeRewritten(result *Result, changes []*fileEdits) {
 func (analyzer *Analyzer) visit(edits *fileEdits, file *shimast.SourceFile, node *shimast.Node) {
 	analyzer.checkForm(file, node)
 	analyzer.checkEnumNumber(file, node)
+	analyzer.checkInferredPlaces(file, node)
 
 	switch {
 	case shimast.IsFunctionLike(node) && node.Body() != nil || isRuleFunction(node):
@@ -581,6 +583,7 @@ func (analyzer *Analyzer) visit(edits *fileEdits, file *shimast.SourceFile, node
 		analyzer.proveInitializer(file, node)
 	case isClass(node):
 		analyzer.checkFieldOwnership(file, node)
+		analyzer.proveHeritage(file, node)
 	default:
 	}
 
@@ -730,6 +733,7 @@ func (analyzer *Analyzer) function(edits *fileEdits, file *shimast.SourceFile, f
 
 	if validSignature {
 		analyzer.proveFunction(file, functionNode, returns)
+		analyzer.proveOverloads(file, functionNode)
 	}
 
 	if analyzer.runtimeChecks {

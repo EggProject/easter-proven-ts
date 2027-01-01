@@ -207,7 +207,7 @@ export function wrong(box: Box<PositiveNumber>): void { const { set } = box; set
 declare function setter<Type>(): (value: Type) => void;
 export function wrong(): void { setter<PositiveNumber>()(-1); }
 `},
-		"an argument of an interface with a call signature": {want: isUndecided(), source: `
+		"an argument of an interface with a call signature": {want: isViolated(), source: `
 interface Setter<Type> { (value: Type): void }
 export function wrong(set: Setter<PositiveNumber>): void { set(-1); }
 `},

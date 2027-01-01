@@ -780,6 +780,12 @@
           "found.push(name) at src/the-variable-gets-the-list-on-one-path.ts:9 can add an element to names during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-class-that-extends-set-whose-constructor-runs-add.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of Loud.add."]
       }
     ]
   }

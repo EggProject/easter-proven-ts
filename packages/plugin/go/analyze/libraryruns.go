@@ -432,8 +432,8 @@ func (analyzer *Analyzer) isLibraryObject(current *shimchecker.Type) bool {
 // the project are meant to have.
 func sharedInterfaces() []string {
 	return append(runningOwners(),
-		iterableName, "IterableIterator", "AsyncIterable", "AsyncIterableIterator", "AsyncIteratorObject", "ArrayLike",
-		promiseLikeName, "ReadonlySetLike", objectTypeName)
+		iterableName, iterableIteratorName, asyncIterableName, asyncIterableIteratorName, "AsyncIteratorObject",
+		arrayLikeName, promiseLikeName, "ReadonlySetLike", objectTypeName)
 }
 
 // inStandardLibrary reports whether a symbol is declared only in the standard

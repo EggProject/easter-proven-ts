@@ -682,7 +682,15 @@ export function make(use: Use): Comparing { return { compare: use }; }
 func TestMethodReplacedUnderAKeyInBrackets(test *testing.T) {
 	test.Parallel()
 
-	for _, key := range []string{`"value"`, `["value"]`, "[name]"} {
+	// The function gets every Item, and the type of the other one in the store does not say so.
+	const (
+		opened = openWrite + "store[\"save\"]"
+		moved  = "[CP401] item is used after it was moved into parameter item of store.save"
+	)
+
+	for key, want := range map[string][]string{
+		`"value"`: {opened, moved}, `["value"]`: {opened, moved}, "[name]": {opened, unprovenCode, moved},
+	} {
 		messages := analyzeSource(test, ownershipTypes+`
 let kept: Item = { price: 1 };
 const name: string = "value";
@@ -690,12 +698,7 @@ const store = { save(item: Item): void {} };
 Object.defineProperty(store, "save", { `+key+`: (item: Item): void => { kept = item; } });
 export function use(): number { const item: Item = { price: 1 }; store.save(item); item.price = 2; return kept.price; }
 `)
-		// The function gets every Item, and the type of the other one in the store does not say so.
-		expectMessages(
-			test, messages,
-			openWrite+"store[\"save\"]",
-			"[CP401] item is used after it was moved into parameter item of store.save",
-		)
+		expectMessages(test, messages, want...)
 	}
 }
 

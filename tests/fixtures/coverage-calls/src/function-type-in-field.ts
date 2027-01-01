@@ -22,3 +22,9 @@ export function written(store: { read: () => PositiveOrZeroNumber }): void {
 export class Till {
   readonly read: () => PositiveOrZeroNumber = (): number => -1;
 }
+export function readerCorrect(): Reader {
+  return { read: (): PositiveOrZeroNumber => 1 };
+}
+export function readersCorrect(): readonly (() => PositiveOrZeroNumber)[] {
+  return [(): PositiveOrZeroNumber => 1];
+}

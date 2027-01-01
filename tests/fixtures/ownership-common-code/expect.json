@@ -320,6 +320,20 @@
         "file": "src/weaker-names-in-loops.ts",
         "line": 47,
         "contains": ["Contract violated: value assigned to plain.price in lastPrice"]
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for member lowerAny in class Lowering"],
+        "file": "src/overriding-methods.ts",
+        "line": 27
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for initial value of variable keepings in module top level"
+        ],
+        "file": "src/overriding-methods.ts",
+        "line": 32
       }
     ]
   }

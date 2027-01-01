@@ -116,12 +116,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/jsx-callback-attribute.tsx",
-        "line": 8,
-        "contains": ["End not proven for <Price read={(): number => -1} /> in page."]
-      },
-      {
-        "code": "CP200",
         "file": "src/jsx-class-component.tsx",
         "line": 5,
         "contains": [
@@ -133,18 +127,6 @@
         "file": "src/jsx-class-component.tsx",
         "line": 7,
         "contains": ["End not proven for <span>{this.props.price}</span> in Price.render."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/jsx-class-component.tsx",
-        "line": 11,
-        "contains": ["End not proven for <Price price={-1} /> in page."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/jsx-component-as-value.tsx",
-        "line": 8,
-        "contains": ["End not proven for <Price price={-1} /> in page."]
       },
       {
         "code": "CP200",
@@ -240,12 +222,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/react-context-value.tsx",
-        "line": 7,
-        "contains": ["End not proven for <PriceContext value={-1}>text</PriceContext> in Page."]
-      },
-      {
-        "code": "CP200",
         "file": "src/react-context.tsx",
         "line": 5,
         "contains": [
@@ -267,12 +243,6 @@
       {
         "code": "CP200",
         "file": "src/react-context.tsx",
-        "line": 7,
-        "contains": ["Contract not proven for result of useContext"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/react-context.tsx",
         "line": 8,
         "contains": ["End not proven for <span>{price}</span> in Price."]
       },
@@ -286,49 +256,13 @@
         "code": "CP200",
         "file": "src/react-use-ref.tsx",
         "line": 6,
-        "contains": ["Contract not proven for initial value of variable last in Price"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/react-use-ref.tsx",
-        "line": 6,
         "contains": ["End not proven for useRef<PositiveOrZeroNumber>(properties.price) in Price."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/react-use-ref.tsx",
-        "line": 7,
-        "contains": ["Contract not proven for value assigned to last.current in Price."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/react-use-ref.tsx",
-        "line": 8,
-        "contains": [
-          "Contract not proven for parameter properties.price of Price when it returns",
-          "the proof depends on values the prover does not analyse: properties.price (may have been changed through a reference whose type has no contract)"
-        ]
       },
       {
         "code": "CP200",
         "file": "src/react-use-ref.tsx",
         "line": 8,
         "contains": ["End not proven for <span>{last.current}</span> in Price."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/react-use-ref.tsx",
-        "line": 8,
-        "contains": [
-          "Contract not proven for parameter properties.price of Price when it calls last.current",
-          "the proof depends on values the prover does not analyse: properties.price (may have been changed through a reference whose type has no contract)"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/react-use-ref.tsx",
-        "line": 11,
-        "contains": ["Contract not proven for initial value of variable last in PriceWrong"]
       },
       {
         "code": "CP200",
@@ -341,32 +275,8 @@
       {
         "code": "CP200",
         "file": "src/react-use-ref.tsx",
-        "line": 12,
-        "contains": ["Contract not proven for value assigned to last.current in PriceWrong."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/react-use-ref.tsx",
-        "line": 13,
-        "contains": [
-          "Contract not proven for parameter properties.price of PriceWrong when it returns",
-          "the proof depends on values the prover does not analyse: properties.price (may have been changed through a reference whose type has no contract)"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/react-use-ref.tsx",
         "line": 13,
         "contains": ["End not proven for <span>{last.current}</span> in PriceWrong."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/react-use-ref.tsx",
-        "line": 13,
-        "contains": [
-          "Contract not proven for parameter properties.price of PriceWrong when it calls last.current",
-          "the proof depends on values the prover does not analyse: properties.price (may have been changed through a reference whose type has no contract)"
-        ]
       },
       {
         "code": "CP200",
@@ -381,18 +291,6 @@
         "file": "src/package-result.ts",
         "line": 9,
         "contains": ["return value of sizeWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/jsx-component-as-value.tsx",
-        "line": 7,
-        "contains": ["Contract not proven for parameter Price in page"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/jsx-component-of-function-type.tsx",
-        "line": 8,
-        "contains": ["End not proven for <Price price={-1} /> in page."]
       },
       {
         "code": "CP200",
@@ -465,6 +363,300 @@
         "file": "src/package-under-own-type.ts",
         "line": 7,
         "contains": ["End not proven for all.countOf(name) in next."]
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of price"],
+        "file": "src/effect-declared-value.ts",
+        "line": 5
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of price"],
+        "file": "src/effect-generator.ts",
+        "line": 5
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument properties.price of Price in pageWrong"],
+        "file": "src/jsx-attribute.tsx",
+        "line": 13
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument properties of Price in pageWrong"],
+        "file": "src/jsx-callback-attribute.tsx",
+        "line": 11
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument properties.children of List in pageWrong"],
+        "file": "src/jsx-children.tsx",
+        "line": 22
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument properties.children[1] of Table in tableWrong"],
+        "file": "src/jsx-children.tsx",
+        "line": 26
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument props.price of Price in pageWrong"],
+        "file": "src/jsx-class-component.tsx",
+        "line": 14
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: props.price of Price in pageWrong"],
+        "file": "src/jsx-class-component.tsx",
+        "line": 14
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument props.price of Price in pageWrong"],
+        "file": "src/jsx-component-as-value.tsx",
+        "line": 11
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument properties.price of Price in pageWrong"],
+        "file": "src/jsx-component-of-function-type.tsx",
+        "line": 14
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument props.price of Price in pageOfReactWrong"],
+        "file": "src/jsx-component-of-function-type.tsx",
+        "line": 17
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for result of <p /> in size"],
+        "file": "src/jsx-element-maker.tsx",
+        "line": 16
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument properties.item of List in pageWrong"],
+        "file": "src/jsx-generic-component.tsx",
+        "line": 18
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument properties.price of Price in pageWrong"],
+        "file": "src/jsx-spread-attribute.tsx",
+        "line": 13
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument props.value of PriceContext in PageWrong"],
+        "file": "src/react-context-value.tsx",
+        "line": 10
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: argument props.value of PriceContext.Provider in ProviderWrong"
+        ],
+        "file": "src/react-context-value.tsx",
+        "line": 13
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for result of useContext(PriceContext) in Price"],
+        "file": "src/react-context.tsx",
+        "line": 7
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for initial value of variable last.current in PriceWrong"
+        ],
+        "file": "src/react-use-ref.tsx",
+        "line": 11
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: value assigned to last.current in PriceWrong"],
+        "file": "src/react-use-ref.tsx",
+        "line": 12
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable last.current in Price"],
+        "file": "src/react-use-ref.tsx",
+        "line": 6
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-attribute.tsx",
+        "line": 7,
+        "contains": ["End not proven for <span>{kept}</span> in Price."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-attribute.tsx",
+        "line": 10,
+        "contains": ["End not proven for <Price price={1} /> in page."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-attribute.tsx",
+        "line": 13,
+        "contains": ["End not proven for <Price price={-1} /> in pageWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-callback-attribute.tsx",
+        "line": 8,
+        "contains": ["End not proven for <Price read={(): PositiveOrZeroNumber => 1} /> in page."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-callback-attribute.tsx",
+        "line": 11,
+        "contains": ["End not proven for <Price read={(): number => -1} /> in pageWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-children.tsx",
+        "line": 5,
+        "contains": ["End not proven for <span>{properties.children}</span> in List."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-children.tsx",
+        "line": 8,
+        "contains": ["End not proven for <span>{properties.children[0]}</span> in Table."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-children.tsx",
+        "line": 12,
+        "contains": ["End not proven for <div> in page."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-children.tsx",
+        "line": 22,
+        "contains": ["End not proven for <List>{-1}</List> in pageWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-children.tsx",
+        "line": 26,
+        "contains": ["End not proven for <Table> in tableWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-class-component.tsx",
+        "line": 11,
+        "contains": ["End not proven for <Price price={1} /> in page."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-class-component.tsx",
+        "line": 14,
+        "contains": ["End not proven for <Price price={-1} /> in pageWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-component-as-value.tsx",
+        "line": 8,
+        "contains": ["End not proven for <Price price={1} /> in page."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-component-as-value.tsx",
+        "line": 11,
+        "contains": ["End not proven for <Price price={-1} /> in pageWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-component-of-function-type.tsx",
+        "line": 8,
+        "contains": ["End not proven for <Price price={1} /> in page."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-component-of-function-type.tsx",
+        "line": 11,
+        "contains": ["End not proven for <Price price={1} /> in pageOfReact."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-component-of-function-type.tsx",
+        "line": 14,
+        "contains": ["End not proven for <Price price={-1} /> in pageWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-component-of-function-type.tsx",
+        "line": 17,
+        "contains": ["End not proven for <Price price={-1} /> in pageOfReactWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-generic-component.tsx",
+        "line": 9,
+        "contains": ["End not proven for <span>{properties.check(properties.item)}</span> in List."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-generic-component.tsx",
+        "line": 15,
+        "contains": [
+          "End not proven for <List<PositiveOrZeroNumber> item={1} check={need} /> in page."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-generic-component.tsx",
+        "line": 18,
+        "contains": [
+          "End not proven for <List<PositiveOrZeroNumber> item={-1} check={need} /> in pageWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-spread-attribute.tsx",
+        "line": 5,
+        "contains": ["End not proven for <span>{properties.price}</span> in Price."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-spread-attribute.tsx",
+        "line": 9,
+        "contains": ["End not proven for <Price {...properties} price={1} /> in page."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-spread-attribute.tsx",
+        "line": 13,
+        "contains": ["End not proven for <Price {...properties} /> in pageWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/react-context-value.tsx",
+        "line": 7,
+        "contains": ["End not proven for <PriceContext value={1}>text</PriceContext> in Page."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/react-context-value.tsx",
+        "line": 10,
+        "contains": [
+          "End not proven for <PriceContext value={-1}>text</PriceContext> in PageWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/react-context-value.tsx",
+        "line": 13,
+        "contains": [
+          "End not proven for <PriceContext.Provider value={-1}>text</PriceContext.Provider> in ProviderWrong."
+        ]
       }
     ]
   },

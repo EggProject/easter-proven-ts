@@ -301,9 +301,7 @@ func (analyzer *Analyzer) inferredCollection(
 	return builder.shape(analyzer.checker.TypeToString(inferred), shapesOfEach(arguments[:builder.arguments], partOf))
 }
 
-func shapesOfEach(
-	parts []*shimchecker.Type, partOf func(part *shimchecker.Type) *shape,
-) []*shape {
+func shapesOfEach[Part any](parts []Part, partOf func(part Part) *shape) []*shape {
 	shapes := make([]*shape, settings.EmptyLength, len(parts))
 	for _, part := range parts {
 		shapes = append(shapes, partOf(part))

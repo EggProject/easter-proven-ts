@@ -7,3 +7,6 @@ export function price(): PositiveOrZeroNumber {
   const lowest = (): number => -1;
   return read(lowest);
 }
+export function priceCorrect(): PositiveOrZeroNumber {
+  return read((): PositiveOrZeroNumber => 1);
+}

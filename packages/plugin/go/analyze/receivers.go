@@ -421,7 +421,9 @@ func (prover *prover) calleeType(callee *shimast.Node) *shape {
 // calledMember is the type of a method: an argument has to be of the parameter types of
 // all that it can be.
 func (prover *prover) calledMember(object *shimast.Node, name string) *shape {
-	return prover.joinedMember(prover.objectType(object), name, prover.analyzer.intersectionOf)
+	structure := prover.analyzer.structureOf(prover.objectType(object))
+
+	return prover.joinedMember(structure, name, prover.analyzer.intersectionOf)
 }
 
 // methodScopes are what the type parameters around a callee stand for at a call
@@ -435,7 +437,7 @@ func (prover *prover) methodScopes(call, callee *shimast.Node) []*typeScope {
 
 	var scopes []*typeScope
 
-	for _, function := range functionsIn(method) {
+	for _, function := range prover.analyzer.calledFunctions(method) {
 		if function.signature == callee {
 			scopes = append(scopes, function.scope)
 		}
@@ -745,8 +747,8 @@ func (prover *prover) readType(expression *shimast.Node) *shape {
 		return prover.eitherType(either.WhenTrue, either.WhenFalse)
 	case shimast.KindBinaryExpression:
 		return prover.operationType(expression.AsBinaryExpression())
-	case shimast.KindObjectLiteralExpression:
-		return prover.literalType(expression)
+	case shimast.KindObjectLiteralExpression, shimast.KindJsxAttributes:
+		return prover.attributesType(expression)
 	case shimast.KindArrayLiteralExpression:
 		return prover.listType(expression)
 	case shimast.KindArrowFunction, shimast.KindFunctionExpression:
@@ -1168,7 +1170,7 @@ func holdsConstant(declaration *shimast.Node) bool {
 // passed can be what the call returns, and a default can be taken.
 func (prover *prover) tellsTypeArguments(call, callee *shimast.Node) bool {
 	return prover.analyzer.writesTypeArguments(call) ||
-		!slices.ContainsFunc(call.Arguments(), prover.mayPassConditions) &&
+		!slices.ContainsFunc(argumentsOf(call), prover.mayPassConditions) &&
 			!slices.ContainsFunc(callee.TypeParameters(), func(parameter *shimast.Node) bool {
 				fallback := parameter.AsTypeParameterDeclaration().DefaultType
 
@@ -1285,6 +1287,10 @@ func mayBeObject(current *shimchecker.Type) bool {
 func (prover *prover) returnedType(call *shimast.Node) *shape {
 	if taken := prover.takenByMethod(call); taken != nil {
 		return taken
+	}
+
+	if bound := prover.typeOfBound(call); bound != nil {
+		return bound
 	}
 
 	returned := prover.returnAnnotation(call)

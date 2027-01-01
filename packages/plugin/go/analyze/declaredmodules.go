@@ -30,6 +30,12 @@ func (analyzer *Analyzer) checkImports(file *shimast.SourceFile) {
 	analyzer.checkOtherRuntimes(file)
 }
 
+// isUnreadMaker reports whether the prover cannot read the module of createElement.
+func (analyzer *Analyzer) isUnreadMaker(file *shimast.SourceFile, found foundModule) bool {
+	return found.name == "" || analyzer.unreadPlace(file, found) != nil ||
+		analyzer.projectFiles.isOwnModule(found) && !analyzer.isProjectFile(found.file)
+}
+
 // checkCreateElement reports the import of createElement that TypeScript adds
 // for a key after a spread (findCreateElement), unless its module is of an
 // installed or an excluded package or a source the plugin analyses. Because
@@ -37,8 +43,7 @@ func (analyzer *Analyzer) checkImports(file *shimast.SourceFile) {
 // for it nor reports that it finds none.
 func (analyzer *Analyzer) checkCreateElement(file *shimast.SourceFile) {
 	element, found := findCreateElement(analyzer.program, file)
-	if element == nil || found.name != "" && analyzer.unreadPlace(file, found) == nil &&
-		(!analyzer.projectFiles.isOwnModule(found) || analyzer.isProjectFile(found.file)) {
+	if element == nil || !analyzer.isUnreadMaker(file, found) {
 		return
 	}
 
@@ -137,9 +142,13 @@ func (analyzer *Analyzer) runtimeOf(file *shimast.SourceFile) (foundModule, bool
 	return known, known.name == "" || inPackage
 }
 
+// developmentRuntime is the end of the name of the module that makes the elements of a build for the
+// development.
+const developmentRuntime = "/jsx-dev-runtime"
+
 // runtimesOf returns the names of the modules that a tool can import for JSX in a file.
 func (analyzer *Analyzer) runtimesOf(file *shimast.SourceFile, known string) []string {
-	const ownRuntime, developmentRuntime = "/jsx-runtime", "/jsx-dev-runtime"
+	const ownRuntime = "/jsx-runtime"
 
 	sources := []string{"react"}
 	if known != "" {

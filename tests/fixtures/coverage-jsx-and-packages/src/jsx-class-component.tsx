@@ -8,5 +8,8 @@ class Price extends Component<{ readonly price: PositiveOrZeroNumber }> {
   }
 }
 export function page(): JSX.Element {
+  return <Price price={1} />;
+}
+export function pageWrong(): JSX.Element {
   return <Price price={-1} />;
 }

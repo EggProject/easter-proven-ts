@@ -35,3 +35,6 @@ function read(reader: Reader): number {
 export function readByFunction(): number {
   return read((): number => -1);
 }
+export function madeCorrectly(source: Counted | { make(): PositiveOrZeroNumber }): PositiveOrZeroNumber {
+  return source.make();
+}

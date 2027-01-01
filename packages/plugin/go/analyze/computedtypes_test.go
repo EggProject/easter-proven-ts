@@ -95,7 +95,7 @@ export function wrong(): PositiveNumber { return same<number>(-1); }
 class Shop {
   price(of: string): PositiveNumber;
   price(of: number): PositiveNumber;
-  price(of: unknown): number { return of === 1 ? 1 : 2; }
+  price(of: unknown): PositiveNumber { return of === 1 ? 1 : 2; }
 }
 export function wrong(): ReturnType<Shop["price"]> { return -1; }
 `},

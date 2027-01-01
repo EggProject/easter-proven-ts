@@ -443,8 +443,8 @@ export function probe(): unknown {
 }
 
 === reflect
-function count(left: PositiveOrZeroInteger): number {
-  return left === 0 ? 0 : 1 + Reflect.apply(count, undefined, [left - 1]);
+function count(left: number): number {
+  return left > 0 && left < 9 ? 1 + Reflect.apply(count, undefined, [left - 1]) : 0;
 }
 export function probe(): unknown {
   return count(3);

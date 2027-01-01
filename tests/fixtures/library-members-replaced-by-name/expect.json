@@ -24,6 +24,20 @@
         "file": "src/wrong-the-functions-of-math.ts",
         "line": 12,
         "contains": ["Contract not proven for return value of most."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wrong-the-functions-of-math.ts",
+        "line": 10,
+        "contains": ["Contract not proven for argument table of put in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wrong-the-functions-of-math.ts",
+        "line": 10,
+        "contains": [
+          "Contract not proven for asserted value Math as unknown as Record<string, (...values: number[]) => number> in module top level."
+        ]
       }
     ]
   }

@@ -90,6 +90,12 @@
           "End not proven for the for...of over values in everyElement",
           "the program can replace an operation of the built-in lists at src/main.ts:4, so values can have elements without an end"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-setters.ts",
+        "line": 58,
+        "contains": ["Contract not proven for return value of Loud.add."]
       }
     ]
   }

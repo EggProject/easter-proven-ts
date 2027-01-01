@@ -137,12 +137,6 @@
       {
         "code": "CP200",
         "file": "src/class-of-result-by-signature.ts",
-        "line": 13,
-        "contains": ["Contract not proven for return value of returnedByASignature"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/class-of-result-by-signature.ts",
         "line": 14,
         "contains": ["Contract not proven for return value of returnedByASignature"]
       },
@@ -861,6 +855,218 @@
         "file": "src/written-type-argument.ts",
         "line": 16,
         "contains": ["End not proven for send(-1) in sentWrong."]
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable item.price in made"],
+        "file": "src/call-through-union.ts",
+        "line": 20
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable item.price in read"],
+        "file": "src/call-through-union.ts",
+        "line": 31
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable maker in module top level"],
+        "file": "src/class-of-result.ts",
+        "line": 9
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of returned"],
+        "file": "src/class-of-result.ts",
+        "line": 12
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of returnedExpression"],
+        "file": "src/class-of-result.ts",
+        "line": 16
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument make of priceBy in passed"],
+        "file": "src/class-of-result.ts",
+        "line": 26
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for member lowest in class Shop"],
+        "file": "src/merged-interface.ts",
+        "line": 4
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for function in Object.assign(Shop.prototype, { lowest: (): number => -1 }) in module top level"
+        ],
+        "file": "src/merged-interface.ts",
+        "line": 10
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument reader of read in price"],
+        "file": "src/function-type-of-argument.ts",
+        "line": 8
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for overload of amount in amount"],
+        "file": "src/overload-implementation.ts",
+        "line": 3
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for overload of amount in amount"],
+        "file": "src/overload-implementation.ts",
+        "line": 4
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of reader"],
+        "file": "src/function-type-in-field.ts",
+        "line": 7
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of readers"],
+        "file": "src/function-type-in-field.ts",
+        "line": 11
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of readersByName"],
+        "file": "src/function-type-in-field.ts",
+        "line": 15
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for value assigned to store.read in written"],
+        "file": "src/function-type-in-field.ts",
+        "line": 19
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for initial value of field read in field read"],
+        "file": "src/function-type-in-field.ts",
+        "line": 23
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for initial value of variable callback in module top level"
+        ],
+        "file": "src/function-type-of-result.ts",
+        "line": 3
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of returned"],
+        "file": "src/function-type-of-result.ts",
+        "line": 7
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of returnedDeclaration"],
+        "file": "src/function-type-of-result.ts",
+        "line": 14
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of returnedBuiltIn"],
+        "file": "src/function-type-of-result.ts",
+        "line": 18
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for value assigned to read in assignedLater"],
+        "file": "src/function-type-of-result.ts",
+        "line": 23
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument read of readBy in passed"],
+        "file": "src/function-type-of-result.ts",
+        "line": 32
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for default value of parameter read in passedByDefault"],
+        "file": "src/function-type-of-result.ts",
+        "line": 35
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of returnedAsync"],
+        "file": "src/function-type-of-result.ts",
+        "line": 40
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of parsed"],
+        "file": "src/function-type-from-any.ts",
+        "line": 10
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of weaker"],
+        "file": "src/function-type-from-any.ts",
+        "line": 13
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable shop in module top level"],
+        "file": "src/function-type-from-any.ts",
+        "line": 8
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument price of the forEach callback in visited"],
+        "file": "src/function-type-of-parameter.ts",
+        "line": 10
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for asserted value kept as (price: number) => number in asserted"
+        ],
+        "file": "src/function-type-of-parameter.ts",
+        "line": 14
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: argument { cell: { price } }.cell.price of the forEach callback in visitedInAPattern"
+        ],
+        "file": "src/function-type-of-parameter.ts",
+        "line": 21
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable store in module top level"],
+        "file": "src/function-type-of-parameter.ts",
+        "line": 3
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of keeperOf"],
+        "file": "src/function-type-of-parameter.ts",
+        "line": 33
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of keeperClass"],
+        "file": "src/function-type-of-parameter.ts",
+        "line": 41
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument kept of the then callback in settled"],
+        "file": "src/function-type-of-result.ts",
+        "line": 49
       }
     ]
   }

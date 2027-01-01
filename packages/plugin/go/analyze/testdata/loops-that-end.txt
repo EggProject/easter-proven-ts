@@ -1045,7 +1045,8 @@ export function sum(list: number[]): number { let n = 0; let i = 0; while (i < l
 === chosen classes
 export function total(values: readonly number[], weak: boolean): number {
   let sum = 0;
-  for (const value of values) { new (weak ? WeakSet : Set)(); sum += 1; }
+  const made: new () => object = weak ? WeakSet : Set;
+  for (const value of values) { new made(); sum += 1; }
   return sum;
 }
 

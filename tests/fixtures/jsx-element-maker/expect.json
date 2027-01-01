@@ -1,0 +1,5 @@
+{
+  "check": { "exit": 0, "diagnostics": [] },
+  "build": { "exit": 0 },
+  "runtime": [{ "module": "element.js", "expression": "module.size()", "returns": 1 }]
+}

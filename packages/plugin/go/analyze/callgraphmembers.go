@@ -449,9 +449,15 @@ func (use *memberUse) leavesOpen(held *entity) bool {
 		held.kind == libraryEntity && !use.hidden)
 }
 
+// readsPrimitive reports whether a place reads a number, a text or a boolean. An element reads the
+// function that makes it, also where the element itself is a text.
+func (flow *programFlow) readsPrimitive(use *memberUse) bool {
+	return flow.graph.analyzer.isPrimitive(use.site) && !isJSX(use.site)
+}
+
 // readOutside gives a member of a value from outside or of a package.
 func (flow *programFlow) readOutside(held *entity, use *memberUse) {
-	if !use.platform && (held.kind == outsideEntity || !flow.graph.analyzer.isPrimitive(use.site)) {
+	if !use.platform && (held.kind == outsideEntity || !flow.readsPrimitive(use)) {
 		flow.put(use.into, flow.partOf(held, use.memberName()))
 	}
 }
@@ -824,7 +830,7 @@ func (flow *programFlow) readDeclared(symbol *shimast.Symbol, declaration *shima
 		if flow.isWritable(declaration) || declaration.ModifierFlags()&shimast.ModifierFlagsAbstract != noFlags {
 			flow.put(use.into, flow.outside)
 		}
-	case !flow.graph.analyzer.isPrimitive(use.site):
+	case !flow.readsPrimitive(use):
 		flow.put(use.into, flow.foreign(declaration))
 	default:
 	}

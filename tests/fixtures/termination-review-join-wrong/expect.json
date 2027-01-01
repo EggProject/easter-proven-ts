@@ -165,6 +165,24 @@
         "file": "src/stringify-nested-member.ts",
         "line": 2,
         "contains": ["End not proven for the recursion Loud.toJSON -> text -> Loud.toJSON."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-adds-itself.ts",
+        "line": 1,
+        "contains": ["Contract not proven for return value of Names.add."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-adds-itself.ts",
+        "line": 2,
+        "contains": ["Contract not proven for return value of Runner.add."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/collection-adds-itself.ts",
+        "line": 3,
+        "contains": ["Contract not proven for return value of Pairs.set."]
       }
     ]
   },

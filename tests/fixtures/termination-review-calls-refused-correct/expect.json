@@ -47,6 +47,12 @@
         "file": "src/value-this-define.ts",
         "line": 5,
         "contains": ["Contract not proven for this.cost of Shop.run when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/apply-j-array-method.ts",
+        "line": 1,
+        "contains": ["Contract not proven for argument target of Reflect.apply in run."]
       }
     ]
   }

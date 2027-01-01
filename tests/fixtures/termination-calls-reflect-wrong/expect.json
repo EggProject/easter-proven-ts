@@ -126,6 +126,12 @@
           "End not proven for the recursion apply -> shadow -> apply.",
           "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect.ts",
+        "line": 52,
+        "contains": ["Contract not proven for argument target of Reflect.apply in nested."]
       }
     ]
   }

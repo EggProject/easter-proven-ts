@@ -12,3 +12,12 @@ export function read(): PositiveOrZeroNumber {
   const item: Priced = new Item();
   return item.price();
 }
+class Fair implements Priced {
+  price(): PositiveOrZeroNumber {
+    return 1;
+  }
+}
+export function readCorrectly(): PositiveOrZeroNumber {
+  const item: Priced = new Fair();
+  return item.price();
+}

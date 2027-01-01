@@ -31,7 +31,7 @@ export function runEach(steps: readonly ((value: number) => number)[], value: nu
 // Another way to call gives the same arguments.
 export function byCall(left: PositiveOrZeroInteger): number { return left === 0 ? 0 : 1 + byCall.call(undefined, left - 1); }
 export function byApply(left: PositiveOrZeroInteger): number { return left === 0 ? 0 : 1 + byApply.apply(undefined, [left - 1]); }
-export function byReflect(left: PositiveOrZeroInteger): number { return left === 0 ? 0 : 1 + Reflect.apply(byReflect, undefined, [left - 1]); }
+export function byReflect(left: number): number { return left > 0 && left < 9 ? 1 + Reflect.apply(byReflect, undefined, [left - 1]) : 0; }
 export function byBind(left: PositiveOrZeroInteger): number { return left === 0 ? 0 : 1 + byBind.bind(undefined, left - 1)(); }
 export function byTemplate(parts: TemplateStringsArray, left: PositiveOrZeroInteger): number { return left === 0 ? parts.length : byTemplate`${left - 1}`; }
 export function byRest(...values: readonly number[]): number { return values.length === 0 ? 0 : 1 + byRest(...values.slice(1)); }

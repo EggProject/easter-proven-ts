@@ -63,7 +63,7 @@ func runProgram(test *testing.T, program string) {
 
 		module := mainModule
 		if strings.HasPrefix(name, "Jsx") {
-			module = "main.tsx"
+			module = mainWithElements
 		}
 
 		expectProgram(test, module, source)

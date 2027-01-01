@@ -4434,6 +4434,34 @@
         "contains": [
           "all cannot be moved into parameter list of add, which stores it at src/round-inner-forever-behind-method.ts:13: all is declared outside this function."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-library-function-in-a-value-called-right.ts",
+        "line": 7,
+        "contains": ["Contract not proven for asserted value Iterator.from as unknown as ("]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-library-function-in-a-value-called-right.ts",
+        "line": 7,
+        "contains": [
+          "Contract not proven for initial value of variable collect in module top level."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-library-function-in-a-value-called-right.ts",
+        "line": 10,
+        "contains": ["Contract not proven for initial value of variable from in module top level."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls-library-function-in-a-value.ts",
+        "line": 6,
+        "contains": [
+          "Contract not proven for initial value of variable collect in module top level."
+        ]
       }
     ]
   }

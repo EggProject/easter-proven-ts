@@ -10,18 +10,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/function-constructor.ts",
-        "line": 4,
-        "contains": ["End not proven for new Function(\"return -1\") in computed."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/function-constructor.ts",
-        "line": 5,
-        "contains": ["End not proven for compute() in computed."]
-      },
-      {
-        "code": "CP200",
         "file": "src/code-from-text.ts",
         "line": 11,
         "contains": [

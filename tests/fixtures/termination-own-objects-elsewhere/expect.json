@@ -46,6 +46,12 @@
           "End not proven for new Proxy({ count: 1 }, { get: (): number => 2 }) in module top level.",
           "ProxyConstructor.new is not in the list of the functions that end"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-set-with-an-own-add.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of Counted.add."]
       }
     ]
   }

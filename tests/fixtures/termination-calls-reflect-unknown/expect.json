@@ -50,6 +50,14 @@
           "End not proven for Reflect.apply in module top level.",
           "it changes an object of the library or of a package"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/replaced.ts",
+        "line": 8,
+        "contains": [
+          "Contract not proven for function in (): number => replaced() in module top level."
+        ]
       }
     ]
   }

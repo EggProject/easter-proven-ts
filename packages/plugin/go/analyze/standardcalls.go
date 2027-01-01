@@ -31,6 +31,7 @@ func firstArgumentWriters() map[string][]string {
 const (
 	asyncGeneratorTypeName = "AsyncGenerator"
 	iterableName           = "Iterable"
+	arrayLikeName          = "ArrayLike"
 	generatorTypeName      = "Generator"
 	iteratorTypeName       = "IteratorObject"
 	iteratorConstructor    = "IteratorConstructor"

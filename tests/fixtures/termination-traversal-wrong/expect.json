@@ -332,6 +332,26 @@
           "End not proven for the for...of over values in callsHook.",
           "all.set(key + 1, 1) at src/holders.ts:46 can add an element to values during the traversal, and every added element is read too"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-collections.ts",
+        "line": 70,
+        "contains": [
+          "Contract not proven for argument target of Reflect.apply in growingArrayByReflection."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/narrow-types.ts",
+        "line": 48,
+        "contains": ["Contract not proven for argument to of copyTo in copiesToItself."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/narrow-types.ts",
+        "line": 56,
+        "contains": ["Contract not proven for argument to of putTo in putsToItself."]
       }
     ]
   }

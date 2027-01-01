@@ -9,6 +9,7 @@ class Basket { values: number[] = []; from: number = 0; map: Map<string, number>
 export function f(basket: Basket): number { const list = Array.from([1, 2]); while (list.length > 0) { list.pop(); } return basket.sum(); }
 
 === replaced elsewhere
+want: [CP200] Contract not proven for function in (): number[] => [2] in f
 export function f(): void { const other: number[] = [1]; const source: number[] = [1]; other.slice = (): number[] => [2]; const queue: number[] = source.slice(); while (queue.length > 0) { queue.pop(); } }
 
 === element fixed

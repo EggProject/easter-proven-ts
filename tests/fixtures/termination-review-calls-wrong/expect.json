@@ -735,6 +735,30 @@
         "file": "src/yield-star-throw.ts",
         "line": 10,
         "contains": ["Contract not proven for argument of steps.throw in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-constructor-set.ts",
+        "line": 1,
+        "contains": ["Contract not proven for return value of Own.set."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-entries.ts",
+        "line": 1,
+        "contains": ["Contract not proven for return value of Own.set."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/short-arguments.ts",
+        "line": 5,
+        "contains": ["Contract not proven for initial value of variable steps in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/short-arguments.ts",
+        "line": 5,
+        "contains": ["Contract not proven for asserted value box.arguments[0] as Step in run."]
       }
     ]
   }

@@ -14,37 +14,7 @@
         "code": "CP200",
         "file": "src/after.tsx",
         "line": 4,
-        "contains": [
-          "End not proven for <p {...title} key=\"b\" /> in module top level",
-          "a package creates and renders the element"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/before.tsx",
-        "line": 5,
-        "contains": [
-          "End not proven for <p key=\"b\" {...title} /> in module top level",
-          "a package creates and renders the element"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/before.tsx",
-        "line": 6,
-        "contains": [
-          "End not proven for <p key={key} {...unkeyed} /> in module top level",
-          "a package creates and renders the element"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/before.tsx",
-        "line": 7,
-        "contains": [
-          "End not proven for <p {...{ title: \"a\" }} key=\"b\" /> in module top level",
-          "a package creates and renders the element"
-        ]
+        "contains": ["End not proven for <p {...title} key=\"b\" /> in module top level."]
       }
     ]
   },

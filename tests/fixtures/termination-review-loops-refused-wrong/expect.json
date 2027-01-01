@@ -2507,6 +2507,52 @@
         "file": "src/waiting.ts",
         "line": 34,
         "contains": ["Not proven that fLimitRisesWrong goes on after this await"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls.ts",
+        "line": 11,
+        "contains": [
+          "Contract not proven for argument callbackfn of [1].forEach in runMapCallbackOfUnknownWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls.ts",
+        "line": 11,
+        "contains": [
+          "Contract not proven for asserted value growing as (one: number) => void in runMapCallbackOfUnknownWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls.ts",
+        "line": 28,
+        "contains": [
+          "Contract not proven for argument callbackfn of list.reduce in runReduceGivesListWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/calls.ts",
+        "line": 28,
+        "contains": [
+          "Contract not proven for asserted value grow as (total: number, one: number) => number in runReduceGivesListWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 1,
+        "contains": [
+          "Contract not proven for argument target of Reflect.apply in fApplyIndexWrong."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/objects.ts",
+        "line": 3,
+        "contains": ["Contract not proven for argument target of Reflect.apply in fApplyOfWrong."]
       }
     ]
   }

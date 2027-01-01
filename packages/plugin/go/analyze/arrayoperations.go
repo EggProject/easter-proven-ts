@@ -271,8 +271,17 @@ func (prover *prover) obligateCallbackParameter(operation *arrayOperation) {
 		return
 	}
 
-	parameter := parameters[settings.FirstElement]
+	prover.obligateGivenElement(
+		parameters[settings.FirstElement], operation.argument, operation.source, operation.elementsEpoch,
+		operation.method,
+	)
+}
 
+// obligateGivenElement records that every element of an array, as it is in an epoch, has the type of
+// the parameter of a callback that gets it.
+func (prover *prover) obligateGivenElement(
+	parameter, argument *shimast.Node, source *arrayHandle, epoch int, method string,
+) {
 	declared := prover.analyzer.shapeOf(parameter.Type())
 	if !prover.analyzer.hasConditions(declared) {
 		return
@@ -280,13 +289,11 @@ func (prover *prover) obligateCallbackParameter(operation *arrayOperation) {
 
 	name := declarationName(parameter)
 	element, facts := prover.elementAsOf(
-		operation.elementsEpoch, operation.source, parameter.Name(), operation.source.label+anyElementPath,
-		smt.BooleanLiteral(true),
-	)
+		epoch, source, parameter.Name(), source.label+anyElementPath, smt.BooleanLiteral(true))
 	element, given := withoutDefault(parameter, element)
-	prover.obligateShape(declared, element, place{
-		node:      operation.argument,
-		target:    target(argumentPrefix+name, " of the "+operation.method+" callback", passesPrefix+name, equalsText),
+	prover.obligateContents(declared, element, place{
+		node:      argument,
+		target:    target(argumentPrefix+name, " of the "+method+" callback", passesPrefix+name, equalsText),
 		path:      "",
 		condition: append(facts, given...),
 		optional:  false,

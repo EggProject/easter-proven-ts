@@ -679,8 +679,13 @@ func (walker *ownershipWalker) lentThrough(argument, parameter *shimast.Node, ef
 }
 
 // argumentsOf are the arguments of a call. The first one of a tagged template
-// is nil: it gets the texts between the values, a new array.
+// is nil: it gets the texts between the values, a new array. The one of an
+// element are its attributes.
 func argumentsOf(node *shimast.Node) []*shimast.Node {
+	if isOpening(node) {
+		return []*shimast.Node{node.Attributes()}
+	}
+
 	if node.Kind != shimast.KindTaggedTemplateExpression {
 		return node.Arguments()
 	}

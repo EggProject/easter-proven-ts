@@ -5,5 +5,8 @@ function Price(properties: { readonly read: () => PositiveOrZeroNumber }): JSX.E
   return <span>{properties.read()}</span>;
 }
 export function page(): JSX.Element {
+  return <Price read={(): PositiveOrZeroNumber => 1} />;
+}
+export function pageWrong(): JSX.Element {
   return <Price read={(): number => -1} />;
 }

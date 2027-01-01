@@ -2196,6 +2196,64 @@
         "contains": ["Contract violated: entries[0][1] of WeakMap in storedAtFirst"],
         "file": "src/weak-map-set.ts",
         "line": 11
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument target of Reflect.apply in byReflect"],
+        "file": "src/array-changed-by-reflect-apply.ts",
+        "line": 4
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: argument sum.total of the reduceRight callback in totalFromTheEnd"
+        ],
+        "file": "src/array-reduce-start.ts",
+        "line": 12
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument list[0] of the reduce callback in listed"],
+        "file": "src/array-reduce-start.ts",
+        "line": 16
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument sum of the reduce callback in indexed"],
+        "file": "src/array-reduce-start.ts",
+        "line": 20
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument sum.total of the reduce callback in total"],
+        "file": "src/array-reduce-start.ts",
+        "line": 8
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument target of Reflect.apply in applied"],
+        "file": "src/reflect-apply-argument.ts",
+        "line": 7
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument target of Reflect.apply in applied"],
+        "file": "src/reflect-calls.ts",
+        "line": 7
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument target of Reflect.construct in made"],
+        "file": "src/reflect-construct-argument.ts",
+        "line": 10
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for argument callback of prices.getOrInsertComputed in known"
+        ],
+        "file": "src/weak-map-contents.ts",
+        "line": 10
       }
     ]
   }

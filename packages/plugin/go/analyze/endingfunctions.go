@@ -376,8 +376,8 @@ func listFunctions() []endingGroup {
 		{arrayConstructorName, arrayClauses, "isArray", reads},
 		{arrayConstructorName, arrayClauses, "of", gives},
 		{iteratorConstructor, "sec-iterator.", "concat from zip zipKeyed", steps.converting()},
-		{"Generator", "sec-generator.prototype.", iteratorSteps, stores},
-		{"AsyncGenerator", "sec-asyncgenerator-prototype-", iteratorSteps, stores},
+		{generatorTypeName, "sec-generator.prototype.", iteratorSteps, stores},
+		{asyncGeneratorTypeName, "sec-asyncgenerator-prototype-", iteratorSteps, stores},
 	}
 }
 
@@ -866,14 +866,14 @@ func plainFunctions() []endingGroup {
 // outside.
 func protocols() map[string]bool {
 	return map[string]bool{
-		iteratorClass:           true,
-		asyncIteratorTypeName:   true,
-		iterableName:            true,
-		"AsyncIterable":         true,
-		"IterableIterator":      true,
-		"AsyncIterableIterator": true,
-		"Disposable":            true,
-		"AsyncDisposable":       true,
+		iteratorClass:             true,
+		asyncIteratorTypeName:     true,
+		iterableName:              true,
+		asyncIterableName:         true,
+		iterableIteratorName:      true,
+		asyncIterableIteratorName: true,
+		"Disposable":              true,
+		"AsyncDisposable":         true,
 	}
 }
 

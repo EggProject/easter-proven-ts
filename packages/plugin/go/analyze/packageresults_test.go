@@ -365,7 +365,7 @@ func TestOwnFunctionUnderATypeOfAPackage(test *testing.T) {
 		"a condition that the function breaks": {
 			"const own: Priced = (amount: number): number => -1;\n" +
 				"export function used(amount: number): PositiveOrZeroNumber { return own(amount); }\n",
-			[]string{notProvenReturn},
+			[]string{"[CP200] Contract not proven for initial value of variable own", notProvenReturn},
 		},
 		"a function of an unknown origin": {
 			"export function used(own: Compute): number { return own(1) > 5 ? 0 : 1; }\n", []string{notProvenResult},

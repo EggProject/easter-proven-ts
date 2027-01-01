@@ -96,25 +96,10 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/library-reads-object.ts",
-        "line": 25,
-        "contains": ["End not proven for the recursion get -> Counter.raise -> get."]
-      },
-      {
         "code": "CP100",
         "file": "src/proxy-forwards.ts",
         "line": 3,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/proxy-forwards.ts",
-        "line": 12,
-        "contains": [
-          "End not proven for this.amount += 1 in Counter.raise",
-          "it runs code that is not known"
-        ]
       },
       {
         "code": "CP200",
@@ -143,32 +128,11 @@
       {
         "code": "CP200",
         "file": "src/proxy-forwards.ts",
-        "line": 31,
-        "contains": [
-          "End not proven for counter.raise() in watched",
-          "the function that it calls is not known"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/proxy-forwards.ts",
         "line": 33,
         "contains": [
           "End not proven for counter.amount + counter.steps in watched",
           "it runs code that is not known"
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/proxy-forwards.ts",
-        "line": 12,
-        "contains": ["End not proven for the recursion Counter.raise -> Counter.raise."]
-      },
-      {
-        "code": "CP200",
-        "file": "src/proxy-forwards.ts",
-        "line": 24,
-        "contains": ["Contract not proven for value assigned to target[key] in set"]
       },
       {
         "code": "CP200",
@@ -196,6 +160,12 @@
           "End not proven for this.price += one in (anonymous function)",
           "it runs code that is not known"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy-forwards.ts",
+        "line": 13,
+        "contains": ["End not proven for counter.amount += 1 in raise."]
       }
     ]
   }

@@ -1293,7 +1293,9 @@ func (analyzer *Analyzer) runsProjectCode(call, callee *shimast.Node) bool {
 func runsGenerator(name string) bool {
 	owner, _, _ := strings.Cut(name, memberSeparator)
 
-	return slices.Contains([]string{"Generator", "AsyncGenerator", iteratorTypeName, iteratorConstructor}, owner)
+	return slices.Contains([]string{
+		generatorTypeName, asyncGeneratorTypeName, iteratorTypeName, iteratorConstructor,
+	}, owner)
 }
 
 // inGrowing judges a method that adds an element: to add the one that is read

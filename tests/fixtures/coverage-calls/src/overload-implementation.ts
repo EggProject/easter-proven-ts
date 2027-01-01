@@ -9,3 +9,11 @@ export function milkPrice(): number {
   const price: PositiveOrZeroNumber = amount("milk");
   return price;
 }
+function count(kind: "tea"): PositiveOrZeroNumber;
+function count(kind: "milk"): number;
+function count(kind: "tea" | "milk"): PositiveOrZeroNumber {
+  return kind === "tea" ? 1 : 2;
+}
+export function teaCount(): PositiveOrZeroNumber {
+  return count("tea");
+}

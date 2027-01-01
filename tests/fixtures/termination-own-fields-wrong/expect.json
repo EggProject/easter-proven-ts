@@ -446,6 +446,18 @@
           "this.items.add(value + 1) at src/the-private-set-of-another-this.ts:6 can add an element to values during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-private-set-of-another-this.ts",
+        "line": 13,
+        "contains": ["Contract not proven for asserted value other as Basket in f."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/the-private-set-of-another-this.ts",
+        "line": 13,
+        "contains": ["Contract not proven for function in other as Basket in f."]
       }
     ]
   }

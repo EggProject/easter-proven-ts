@@ -743,6 +743,12 @@
         "contains": [
           "node and node are passed to node.take together, and parameter this of node.take can change them."
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-runs-push.ts",
+        "line": 5,
+        "contains": ["Contract not proven for argument target of Reflect.apply in run."]
       }
     ]
   }

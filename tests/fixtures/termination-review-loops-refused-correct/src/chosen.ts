@@ -1,6 +1,7 @@
 export function totalClassesCorrect(values: readonly number[], weak: boolean): number {
+  const made: new () => object = weak ? WeakSet : Set;
   let sum = 0;
-  for (const value of values) { new (weak ? WeakSet : Set)(); sum += 1; }
+  for (const value of values) { new made(); sum += 1; }
   return sum;
 }
 

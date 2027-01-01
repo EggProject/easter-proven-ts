@@ -43,71 +43,6 @@
       "returns": "impossible"
     },
     {
-      "module": "function-type-in-field.js",
-      "expression": "module.reader().read()",
-      "returns": -1
-    },
-    {
-      "module": "function-type-in-field.js",
-      "expression": "module.readers()[0]()",
-      "returns": -1
-    },
-    {
-      "module": "function-type-in-field.js",
-      "expression": "module.readersByName().get(\"tea\")()",
-      "returns": -1
-    },
-    {
-      "module": "function-type-in-field.js",
-      "expression": "((store) => { module.written(store); return store.read(); })({ read: () => 1 })",
-      "returns": -1
-    },
-    {
-      "module": "function-type-in-field.js",
-      "expression": "new module.Till().read()",
-      "returns": -1
-    },
-    {
-      "module": "function-type-of-result.js",
-      "expression": "module.callback()",
-      "returns": -1
-    },
-    {
-      "module": "function-type-of-result.js",
-      "expression": "module.returned()()",
-      "returns": -1
-    },
-    {
-      "module": "function-type-of-result.js",
-      "expression": "module.returnedDeclaration()()",
-      "returns": -1
-    },
-    {
-      "module": "function-type-of-result.js",
-      "expression": "module.returnedBuiltIn()(\"-1\")",
-      "returns": -1
-    },
-    {
-      "module": "function-type-of-result.js",
-      "expression": "module.assignedLater()",
-      "returns": -1
-    },
-    {
-      "module": "function-type-of-result.js",
-      "expression": "module.passed()",
-      "returns": -1
-    },
-    {
-      "module": "function-type-of-result.js",
-      "expression": "module.passedByDefault()",
-      "returns": -1
-    },
-    {
-      "module": "function-type-of-result.js",
-      "expression": "module.returnedAsync()()",
-      "resolves": -1
-    },
-    {
       "module": "standard-library-argument.js",
       "expression": "module.settled()",
       "resolves": -1
@@ -125,46 +60,6 @@
     {
       "module": "function-from-outside.js",
       "expression": "module.ofAMethod({ read: () => -1 })",
-      "returns": -1
-    },
-    {
-      "module": "overload-implementation.js",
-      "expression": "module.milkPrice()",
-      "returns": -1
-    },
-    {
-      "module": "class-of-result.js",
-      "expression": "new module.maker().price",
-      "returns": -1
-    },
-    {
-      "module": "class-of-result.js",
-      "expression": "new (module.returned())().price",
-      "returns": -1
-    },
-    {
-      "module": "class-of-result.js",
-      "expression": "new (module.returnedExpression())().price",
-      "returns": -1
-    },
-    {
-      "module": "class-of-result.js",
-      "expression": "module.passed()",
-      "returns": -1
-    },
-    {
-      "module": "merged-interface.js",
-      "expression": "module.ofShop()",
-      "returns": -1
-    },
-    {
-      "module": "call-through-union.js",
-      "expression": "module.madeByMethod()",
-      "returns": -1
-    },
-    {
-      "module": "call-through-union.js",
-      "expression": "module.readByFunction()",
       "returns": -1
     }
   ]

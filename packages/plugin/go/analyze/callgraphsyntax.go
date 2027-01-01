@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-	shimscanner "github.com/microsoft/typescript-go/shim/scanner"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -554,48 +553,6 @@ func (flow *programFlow) yield(node *shimast.Node, into *valueCell) {
 	default:
 		flow.move(flow.of(operand), made.yields)
 	}
-}
-
-// jsx is an element: a package creates it and runs the component. The elements
-// inside of an element belong to its report.
-func (flow *programFlow) jsx(node *shimast.Node, into *valueCell) {
-	flow.put(into, flow.foreign(node))
-
-	if !isInsideElement(node) {
-		flow.undecideOnce(node, true, "a package creates and renders the element")
-	}
-
-	tag := node
-	if node.Kind == shimast.KindJsxElement {
-		tag = node.AsJsxElement().OpeningElement
-	}
-
-	if tag.Kind == shimast.KindJsxFragment {
-		return
-	}
-
-	component := tag.TagName()
-	if component.Kind != shimast.KindPropertyAccessExpression &&
-		(component.Kind != shimast.KindIdentifier || shimscanner.IsIntrinsicJsxName(component.Text())) {
-		return
-	}
-
-	flow.each(flow.of(component), func(target *entity) {
-		flow.runHidden(node, target, newCell(), []*valueCell{flow.only(flow.attributes())}, flow.ignored)
-	})
-}
-
-// isInsideElement reports whether an element is a part of another element, and no
-// function stands between them.
-func isInsideElement(node *shimast.Node) bool {
-	for parent := node.Parent; parent != nil && !isCode(parent); parent = parent.Parent {
-		if parent.Kind == shimast.KindJsxElement || parent.Kind == shimast.KindJsxSelfClosingElement ||
-			parent.Kind == shimast.KindJsxFragment {
-			return true
-		}
-	}
-
-	return false
 }
 
 // visit follows a node and everything in it. Types and declarations of what

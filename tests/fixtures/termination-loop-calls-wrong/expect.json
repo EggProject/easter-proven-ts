@@ -1294,6 +1294,38 @@
         "file": "src/accessor-signatures.ts",
         "line": 60,
         "contains": ["End not proven for the for...of over labels in accessorOfType."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-with-push.ts",
+        "line": 4,
+        "contains": ["Contract not proven for argument callbackfn of [item].map in mapWithPush."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-with-push.ts",
+        "line": 4,
+        "contains": [
+          "Contract not proven for asserted value items.push as (value: number) => number in mapWithPush."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-apply.ts",
+        "line": 4,
+        "contains": ["Contract not proven for argument target of Reflect.apply in reflectApply."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-as-class.ts",
+        "line": 15,
+        "contains": ["Contract not proven for argument adder of setAsClass in probe."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-as-class.ts",
+        "line": 15,
+        "contains": ["Contract not proven for asserted value items as unknown as Adder in probe."]
       }
     ]
   }

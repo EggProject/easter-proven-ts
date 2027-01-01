@@ -829,6 +829,40 @@
         "file": "src/this-argument.ts",
         "line": 33,
         "contains": ["Contract not proven for return value of first."]
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for overload of Lowering.constructor in Lowering.constructor"
+        ],
+        "file": "src/body-behind-an-overload.ts",
+        "line": 13
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for overload of lower in lower"],
+        "file": "src/body-behind-an-overload.ts",
+        "line": 8
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for function in Object.defineProperty(Parcel.prototype, \"volume\", described) in module top level"
+        ],
+        "file": "src/method-not-known.ts",
+        "line": 25
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument { judge } of judged in lowered"],
+        "file": "src/method-taken-by-a-pattern.ts",
+        "line": 19
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument weighing of weighed in lowered"],
+        "file": "src/namespace-behind-an-interface.ts",
+        "line": 21
       }
     ]
   }

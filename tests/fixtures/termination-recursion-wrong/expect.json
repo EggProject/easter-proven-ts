@@ -199,6 +199,12 @@
         "file": "src/unbounded-step.ts",
         "line": 3,
         "contains": ["Endless recursion: f -> f calls itself again with the same arguments."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/placed-arguments.ts",
+        "line": 6,
+        "contains": ["Contract not proven for argument target of Reflect.apply in byReflect."]
       }
     ]
   }

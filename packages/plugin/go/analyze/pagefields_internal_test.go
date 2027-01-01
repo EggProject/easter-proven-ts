@@ -67,7 +67,7 @@ func declaredFields(test *testing.T) map[string]bool {
 
 	for _, declaration := range pageInterfaces(test) {
 		owner := declaration.Name().Text()
-		bases[owner] = append(bases[owner], basesOf(declaration)...)
+		bases[owner] = append(bases[owner], namesOfBases(declaration)...)
 		fields[owner] = append(fields[owner], fieldsIn(declaration)...)
 
 		if isMadeByPlatform(declaration.Symbol()) {
@@ -126,8 +126,8 @@ func addFields(owner string, bases, fields map[string][]string, declared map[str
 	}
 }
 
-// basesOf are the names of the interfaces that one extends.
-func basesOf(declaration *shimast.Node) []string {
+// namesOfBases are the names of the interfaces that one extends.
+func namesOfBases(declaration *shimast.Node) []string {
 	var names []string
 
 	clauses := declaration.AsInterfaceDeclaration().HeritageClauses

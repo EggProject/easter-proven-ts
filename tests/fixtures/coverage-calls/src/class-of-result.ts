@@ -25,3 +25,9 @@ function priceBy(make: new () => Item): number {
 export function passed(): number {
   return priceBy(Cheap);
 }
+class Fair {
+  readonly price: PositiveOrZeroNumber = 1;
+}
+export function returnedCorrectly(): new () => Item {
+  return Fair;
+}

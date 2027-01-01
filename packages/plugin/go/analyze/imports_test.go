@@ -451,36 +451,48 @@ func TestCreateElementOfTheProject(test *testing.T) {
 		options map[string]any
 		roots   []string
 		want    []string
+		ends    bool
 	}{
-		"JavaScript": {module: indexInJavaScript, text: patch, options: nil, roots: nil, want: refused},
+		"JavaScript": {module: indexInJavaScript, text: patch, options: nil, roots: nil, want: refused, ends: false},
 		// Nothing imports the file, so these options do not make TypeScript read it.
 		"JavaScript with allowJs": {
 			module: indexInJavaScript, text: patch, options: checkedJavaScript(), roots: nil, want: refused,
+			ends: false,
 		},
-		"a declaration file": {module: indexOfDeclarations, text: emptyModule, options: nil, roots: nil, want: refused},
+		"a declaration file": {
+			module: indexOfDeclarations, text: emptyModule, options: nil, roots: nil, want: refused, ends: false,
+		},
 		"a declaration file that TypeScript reads": {
 			module: indexOfDeclarations, text: emptyModule, options: nil,
-			roots: []string{ownSource + indexOfDeclarations}, want: refused,
+			roots: []string{ownSource + indexOfDeclarations}, want: refused, ends: false,
 		},
 		"a source that nobody reads": {
 			module: indexInTypeScript, text: createElement, options: nil, roots: nil, want: refused,
+			ends: false,
 		},
 		"a source that is analysed": {
 			module: indexInTypeScript, text: createElement, options: nil, roots: []string{source}, want: nil,
+			ends: true,
 		},
-		"no module": {module: "/other.js", text: patch, options: nil, roots: nil, want: refused},
+		"no module": {module: "/other.js", text: patch, options: nil, roots: nil, want: refused, ends: false},
 		"the runtime for development": {
 			module: indexInJavaScript, text: patch, options: map[string]any{jsxOption: "react-jsxdev"},
 			roots: nil, want: refused,
+			ends: false,
 		},
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
+			want := slices.Clone(one.want)
+			if !one.ends {
+				want = append(want, notProvenEnd(keyAfterSpread))
+			}
+
 			expectMessages(test, createElementMessages(test, temporaryProject{
 				files: map[string]string{ownSource + one.module: one.text},
 				links: nil, options: one.options, roots: one.roots, exclude: nil,
-			}, ownSource, ownByPath, elementWithKey), append(slices.Clone(one.want), notProvenEnd(keyAfterSpread))...)
+			}, ownSource, ownByPath, elementWithKey), want...)
 		})
 	}
 }
@@ -489,6 +501,8 @@ func TestCreateElementOfAPackage(test *testing.T) {
 	test.Parallel()
 
 	linked := map[string]string{linkedOwn: ownFolder}
+	// Its JavaScript has no type, so nobody knows what it gives.
+	unknown := []string{"Contract not proven for result of <p {...more} key=\"b\" />"}
 
 	for name, one := range map[string]struct {
 		source  string
@@ -499,7 +513,7 @@ func TestCreateElementOfAPackage(test *testing.T) {
 		want    []string
 	}{
 		"installed": {
-			source: ownFolder, folder: linkedOwn, module: indexInJavaScript, links: nil, exclude: nil, want: nil,
+			source: ownFolder, folder: linkedOwn, module: indexInJavaScript, links: nil, exclude: nil, want: unknown,
 		},
 		"installed, in TypeScript that nobody reads": {
 			source: ownFolder, folder: linkedOwn, module: indexInTypeScript, links: nil, exclude: nil,
@@ -515,7 +529,7 @@ func TestCreateElementOfAPackage(test *testing.T) {
 		},
 		"linked and excluded": {
 			source: ownFolder, folder: ownFolder, module: indexInJavaScript, links: linked,
-			exclude: []string{ownFolder}, want: nil,
+			exclude: []string{ownFolder}, want: unknown,
 		},
 	} {
 		test.Run(name, func(test *testing.T) {
@@ -533,16 +547,31 @@ func TestCreateElementOfAPackage(test *testing.T) {
 func TestElementsWithAKeyAfterASpread(test *testing.T) {
 	test.Parallel()
 
-	refused := []string{notProvenElement(ownByPath)}
+	// The project has the runtime of the elements, which ends, and nobody knows createElement.
+	refused := func(element string) []string {
+		return []string{notProvenElement(ownByPath), notProvenEnd(element)}
+	}
 
 	for name, one := range map[string]struct {
 		element string
 		want    []string
 	}{
-		"an element with an end":                  {element: "<p {...more} key=\"b\">text</p>", want: refused},
-		"an element in another one":               {element: "<p><p {...more} key=\"b\" /></p>", want: refused},
-		"an object literal with a spread":         {element: "<p {...{ ...more }} key=\"b\" />", want: refused},
-		"an attribute between the two":            {element: "<p {...more} title=\"a\" key=\"b\" />", want: refused},
+		"an element with an end": {
+			element: "<p {...more} key=\"b\">text</p>",
+			want:    refused("<p {...more} key=\"b\">text</p>"),
+		},
+		"an element in another one": {
+			element: "<p><p {...more} key=\"b\" /></p>",
+			want:    refused(keyAfterSpread),
+		},
+		"an object literal with a spread": {
+			element: "<p {...{ ...more }} key=\"b\" />",
+			want:    refused("<p {...{ ...more }} key=\"b\" />"),
+		},
+		"an attribute between the two": {
+			element: "<p {...more} title=\"a\" key=\"b\" />",
+			want:    refused("<p {...more} title=\"a\" key=\"b\" />"),
+		},
 		"a key before the spread":                 {element: "<p key=\"b\" {...more} />", want: nil},
 		"an object literal with all of its names": {element: "<p {...{ id: \"a\" }} key=\"b\" />", want: nil},
 		"another attribute":                       {element: "<p {...more} title=\"a\" />", want: nil},
@@ -554,7 +583,7 @@ func TestElementsWithAKeyAfterASpread(test *testing.T) {
 				files: map[string]string{ownSource + indexInJavaScript: patch},
 				links: nil, options: nil, roots: nil, exclude: nil,
 			}, ownSource, ownByPath, spreadObject+"export const view: string = "+one.element+";\n"),
-				append(slices.Clone(one.want), notProvenEnd(one.element))...)
+				one.want...)
 		})
 	}
 }

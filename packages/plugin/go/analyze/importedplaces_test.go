@@ -698,7 +698,7 @@ func TestRuntimeForTheDevelopmentInAPackageOfTheProject(test *testing.T) {
 				files: files, links: map[string]string{linkedOwn: ownFolder},
 				options: map[string]any{jsxOption: automaticJSX, importSourceOption: ownFolder},
 				roots:   append([]string{pageFile}, one.roots...), exclude: nil,
-			}), append(slices.Clone(one.want), notProvenEnd(emptyElement))...)
+			}), one.want...)
 		})
 	}
 }

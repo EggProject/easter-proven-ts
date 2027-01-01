@@ -13,3 +13,10 @@ export function ofShop(): number {
   const lowest: PositiveOrZeroNumber = new Shop().lowest();
   return lowest;
 }
+// A method without a condition is no promise about a value.
+export class Store {
+  public readonly name: string = "a";
+}
+export interface Store {
+  close(): void;
+}

@@ -109,18 +109,6 @@
         "contains": ["Contract violated: return value of pricedWrong"]
       },
       {
-        "code": "CP200",
-        "file": "src/call-signature.ts",
-        "line": 7,
-        "contains": ["Contract not proven for parameter reader in amount"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/call-signature.ts",
-        "line": 10,
-        "contains": ["Contract not proven for parameter reader in amountWrong"]
-      },
-      {
         "code": "CP100",
         "file": "src/call-signature.ts",
         "line": 11,
@@ -281,20 +269,8 @@
       {
         "code": "CP200",
         "file": "src/construct-signature.ts",
-        "line": 9,
-        "contains": ["Contract not proven for parameter constructor in made"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/construct-signature.ts",
         "line": 10,
         "contains": ["Contract not proven for return value of made"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/construct-signature.ts",
-        "line": 12,
-        "contains": ["Contract not proven for parameter constructor in madeWrong"]
       },
       {
         "code": "CP200",
@@ -1706,6 +1682,12 @@
         "file": "src/written-under-a-key.ts",
         "line": 40,
         "contains": ["Contract not proven for return value of afterADot"]
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of laterWrong"],
+        "file": "src/function-in-union.ts",
+        "line": 7
       }
     ]
   }

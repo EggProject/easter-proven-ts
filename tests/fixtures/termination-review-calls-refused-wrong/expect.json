@@ -783,6 +783,12 @@
         "file": "src/value-symbol.ts",
         "line": 6,
         "contains": ["Contract not proven for initial value of variable item in run."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/apply-a-callback.ts",
+        "line": 1,
+        "contains": ["Contract not proven for argument target of Reflect.apply in run."]
       }
     ]
   }

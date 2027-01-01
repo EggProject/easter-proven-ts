@@ -28,6 +28,12 @@
           "End not proven for the call Array.from(...) in mapsFirstSix.",
           "the generator zeros may never end: nothing proves that its loop at src/digits.ts:10 ends"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/library-function-in-a-value.ts",
+        "line": 1,
+        "contains": ["Contract not proven for initial value of variable from in module top level."]
       }
     ]
   }

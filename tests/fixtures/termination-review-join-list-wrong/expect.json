@@ -201,6 +201,14 @@
         "file": "src/stringify-runs-list-length.ts",
         "line": 3,
         "contains": ["End not proven for the recursion Loud.length -> text -> Loud.length."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/number-that-is-a-name.ts",
+        "line": 6,
+        "contains": [
+          "Contract not proven for asserted value baskets[key] as unknown as (one: Basket) => number in run."
+        ]
       }
     ]
   }

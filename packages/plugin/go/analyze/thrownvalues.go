@@ -333,6 +333,11 @@ func (analyzer *Analyzer) rejects(callee, declaration *shimast.Node) string {
 		return rejectFunction
 	}
 
+	return throwerOf(declaration)
+}
+
+// throwerOf is rejects for the declaration alone.
+func throwerOf(declaration *shimast.Node) string {
 	if !isStandardDeclaration(declaration) {
 		return nothingThrown
 	}

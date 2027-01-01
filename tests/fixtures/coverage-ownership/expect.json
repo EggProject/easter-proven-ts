@@ -681,6 +681,18 @@
           "Not proven that finished goes on after this await",
           "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
         ]
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for member change in class Lowering"],
+        "file": "src/overriding-parameter-type.ts",
+        "line": 12
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for initial value of variable keeping in changedWrong"],
+        "file": "src/overriding-parameter-type.ts",
+        "line": 17
       }
     ]
   }
