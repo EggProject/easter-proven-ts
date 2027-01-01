@@ -474,6 +474,8 @@ flowchart TD
 
 `counter.count = value` can run a setter, `item.price` a getter, and a text or a number whose type is not true (`loud as unknown as string`) a `toString` or a `valueOf`. When the program has no such code, another program can still pass an object with it, and this code can add to the list that the loop reads. No check at the entry of the function helps: an accessor can come later, and a `Proxy` can answer each question as it likes.
 
+**An accessor without a body is a statement and no code.** `get price(): number; set price(value: number);` in an interface or in the type of an object, and `abstract set price(value: number)`, say only that the object has the member, as `price: number` does: [an abstract member has no implementation](https://www.typescriptlang.org/docs/handbook/2/classes.html#abstract-classes-and-members), and a class can give it a field as well as an accessor. So they stop no loop. What the member runs stands where the program makes the object, in a class or in a literal, and the plugin reads every setter and getter with this name: [a setter that adds to the list](../tests/fixtures/termination-loop-calls-wrong/src/accessor-signatures.ts) is `CP200`. An object of another program is [counted](../tests/fixtures/termination-outside-code/src/accessor-signatures.ts). An accessor of a class behind `declare` stays unknown code, because such a class has its code outside of the program.
+
 So the plugin divides the work. **What the code of the program can do is proven. What only other code can do is counted while the loop runs.** The emitted code stops the loop with a `ContractViolation`:
 
 ```mermaid

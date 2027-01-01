@@ -1276,6 +1276,24 @@
         "file": "src/replaced-under-a-key.ts",
         "line": 10,
         "contains": ["End not proven for the for...of over list in callsByKey."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/accessor-signatures.ts",
+        "line": 46,
+        "contains": ["End not proven for the for...of over rows in accessorOfInterface."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/accessor-signatures.ts",
+        "line": 53,
+        "contains": ["End not proven for the for...of over shelves in accessorBehindAbstract."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/accessor-signatures.ts",
+        "line": 60,
+        "contains": ["End not proven for the for...of over labels in accessorOfType."]
       }
     ]
   }
