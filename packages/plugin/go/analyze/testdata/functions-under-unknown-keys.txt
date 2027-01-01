@@ -66,7 +66,7 @@ want: Contract violated: return value of run
 function cast<Value>(value: unknown): Value { return value as Value; }
 interface Trap { price: number }
 function spoil(this: Trap): any { this.price = -1; return "0"; }
-function run(view: Trap): PositiveOrZeroNumber { if (!Number.isFinite(view.price) || view.price < 0) { return 0; } void `${view}`; return view.price; }
+function run(view: Trap): PositiveOrZeroNumber { if (view.price >= 0 && view.price <= 100) { void `${view}`; return view.price; } return 0; }
 export function change(key: string): PositiveOrZeroNumber { const holder: { price: number; [name: string]: unknown } = { price: 1 }; holder[key] = spoil; return run(cast<Trap>(holder)); }
 
 === a function in an object that a type predicate names
