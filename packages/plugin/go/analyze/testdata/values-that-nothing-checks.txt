@@ -549,7 +549,7 @@ want: Contract not proven for return value of wrong8
 want: Contract violated: return value of wrong9 can break number
 want: Contract not proven for return value of wrong10
 want: Contract not proven for return value of wrong11
-want: Contract not proven for return value of wrong12
+want: Contract violated: return value of wrong12 can break number
 want: Contract not proven for return value of wrong13
 want: Contract not proven for return value of wrong25
 want: Contract not proven for return value of wrong26
@@ -798,3 +798,40 @@ export function wrong1(price: PositiveOrZeroNumber): PositiveOrZeroNumber { retu
 export function wrong2(price: PositiveOrZeroNumber): PositiveOrZeroNumber { return second(price, 1); }
 function first<Value extends number>(value: Value, count: number): Value { if (count > 0) { return second(value, count - 1); } return (value - 1000) as Value; }
 function second<Value extends number>(value: Value, count: number): Value { return first(value, count); }
+=== a value that nothing checks leaves a loop, a switch or a try: right
+export function right1(env: Record<string, number>, names: readonly string[]): number { let last = 0; for (const name of names) { const found = env[name]; if (found === undefined) { continue; } last = found; } return last; }
+export function right2(env: Record<string, number>): number { for (const key in env) { if (key === "tea") { return env[key]; } } return 0; }
+export function right3(env: Record<string, number>, key: string, kind: number): number { if (env[key] === undefined) { return 0; } let chosen = 0; switch (kind) { case 1: chosen = 2; break; default: break; } return env[key] + chosen; }
+=== a value that nothing checks leaves a loop, a switch or a try: wrong
+want: Contract not proven for return value of wrong1
+want: Contract not proven for return value of wrong2
+want: Contract not proven for return value of wrong3
+want: Contract not proven for return value of wrong4
+want: Contract not proven for return value of wrong5
+export function wrong1(env: Record<string, number>, names: readonly string[]): number { let last = 0; for (const name of names) { last = env[name]; if (last > 3) { break; } } return last; }
+export function wrong2(env: Record<string, number>, name: string, kind: number): number { let last = 0; switch (kind) { case 1: last = env[name]; break; case 2: last = 2; } return last; }
+export function wrong3(env: Record<string, number>, name: string, run: () => void): number { let last = 0; try { last = env[name]; run(); last = 1; } catch { return last; } return last; }
+export function wrong4(env: Record<string, number>, other: string): number { let total = 0; for (const key in env) { total = env[key]; delete env[other]; } return total; }
+export function wrong5(env: Record<string, number>, other: string): number { let last = 0; for (const key of Object.keys(env)) { if (key === "x") { delete env[other]; continue; } last = env[key]; } return last; }
+=== a pattern takes a part that only an index signature gives: right
+type Named = { [key: string]: number; tea: number };
+export function right1(items: readonly Named[]): number { let last = 0; for (const { tea } of items) { last = tea; } return last; }
+export function right2(items: readonly Record<string, number>[]): number { let last = 0; for (const { tea = 2 } of items) { last = tea; } return last; }
+export function right3(items: readonly Record<string, number>[]): number { let last = 0; for (const { tea } of items) { if (tea !== undefined) { last = tea; } } return last; }
+export function right4(items: readonly Named[]): number { let tea = 0; for (const item of items) { ({ tea } = item); } return tea; }
+export function right5(): number { const item: Record<string, number> = { tea: 1 }; const { tea } = item; return tea; }
+=== a pattern takes a part that only an index signature gives: wrong
+want: Contract not proven for return value of wrong1
+want: Contract not proven for return value of wrong2
+want: Contract not proven for return value of wrong3
+want: Contract not proven for return value of wrong4
+want: Contract not proven for return value of wrong5
+want: Contract not proven for return value of wrong6
+want: in wrong7
+export function wrong1(items: readonly Record<string, number>[]): number { let last = 0; for (const { tea } of items) { last = tea; } return last; }
+export function wrong2(items: readonly Record<string, number>[]): number { let last = 0; for (const item of items) { const { tea } = item; last = tea; } return last; }
+export function wrong3(items: readonly Record<string, number>[]): number { let last = 0; for ({ tea: last } of items) { } return last; }
+export function wrong4(items: readonly Record<string, number>[]): number { let tea = 0; for (const item of items) { ({ tea } = item); } return tea; }
+export function wrong5(item: { map: Record<string, number> }): number { let last = 0; try { const { tea } = item.map; last = tea; } catch { return 0; } return last; }
+export function wrong6(item: { map: Record<string, number> }, kind: number): number { let last = 0; switch (kind) { case 1: { const { tea } = item.map; last = tea; break; } default: last = 1; } return last; }
+export function wrong7(items: readonly Record<string, number>[], box: { price: number }): number { for ({ tea: box.price } of items) { } return box.price; }

@@ -88,6 +88,11 @@ func (prover *prover) memberTaken(pattern *shimast.Node, name string) *shimcheck
 	return nil
 }
 
+// isPatternTarget reports whether a destructuring pattern gives a node its value.
+func isPatternTarget(node *shimast.Node) bool {
+	return node.Parent.Kind == shimast.KindBindingElement || inAssignmentPattern(node)
+}
+
 // partOfPattern is the part of a destructuring pattern that gives a target its value, or nil for a
 // rest element, which always gets one.
 func partOfPattern(target *shimast.Node) *shimast.Node {
