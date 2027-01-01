@@ -205,6 +205,10 @@ export function copy(from: ReadonlySet<number>, target: Set<number>): void {
 export function prices(from: readonly { readonly price: number }[]): number[] {
   return Array.from(from, (item: { readonly price: number }): number => item.price);
 }`, countsSteps},
+		"Array.from of a value whose type names no iterator": {`
+export function copy(from: ArrayLike<number>): number[] { return Array.from(from); }`, "__indexed("},
+		"the function from of a typed array": {`
+export function size(from: readonly number[]): number { return Uint8Array.from(from).length; }`, copiesElements},
 	})
 }
 

@@ -23,8 +23,8 @@ type stepGuard struct {
 	// isCopied says that nothing runs between two elements, so that the emitted code can
 	// read them all at once, which costs less than an iterator of its own.
 	isCopied bool
-	// isIndexed says that the reader takes a value without an iterator by its length and its indexes, as
-	// Array.from does.
+	// isIndexed says that the type of the value does not say whether it has an iterator, and that the
+	// reader takes one without by its length and its indexes, as Array.from does.
 	isIndexed bool
 	// added is the number of elements that code outside of the program may add meanwhile.
 	added int
@@ -332,8 +332,9 @@ func (search *traversalSearch) countsArgument(argument, read *shimast.Node, guar
 	}
 
 	// Such a function takes the iterator of the value first, whatever the chosen form says.
-	guard.isIndexed = analyzer.takesArrayLike(call, position)
-	if guard.isIndexed {
+	if analyzer.takesArrayLike(call, position) {
+		guard.isIndexed = analyzer.hidesIterator(argument)
+
 		return search.countsGiven(call, read, guard)
 	}
 
