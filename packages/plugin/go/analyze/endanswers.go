@@ -30,6 +30,8 @@ type endAnswers struct {
 	// givenGlobals says for an object of the library whether the program can replace it
 	// (givesGlobal).
 	givenGlobals map[string]bool
+	// givenModules are the answers of isGivenModule.
+	givenModules map[moduleBehind]bool
 	// listOperations are the places that replace an operation of a list, once
 	// searched (searchListReplacements).
 	listOperations *listReplacements
@@ -84,6 +86,7 @@ func newEndAnswers() endAnswers {
 		accessors:        nil,
 		hiding:           map[*shimast.Node]bool{},
 		givenGlobals:     map[string]bool{},
+		givenModules:     map[moduleBehind]bool{},
 		earlyRuns:        map[*shimast.Node]firstRuns{},
 		listOperations:   nil,
 		guards:           newSizeGuards(),

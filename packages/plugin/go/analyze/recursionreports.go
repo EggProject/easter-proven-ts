@@ -378,7 +378,7 @@ func (proof *recursionProof) reliesOnUnknown(run graphRun) bool {
 		func(given sizedValue) bool {
 			return len(call.prover.unknownValues(&question{
 				replacements: nil, known: call.known, path: call.path, observe: nil, goal: smt.BooleanLiteral(true),
-				shown: given.value.term, limit: settings.EmptyLength,
+				shown: given.value.term, limit: settings.DirectProofLimit,
 			})) > settings.EmptyLength
 		})
 }

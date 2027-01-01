@@ -163,7 +163,7 @@ func (prover *prover) reachable(current *loop, path []smt.Term, goal smt.Term) (
 
 	result, solveError := prover.decide(&question{
 		replacements: nil, known: prover.knownAtStart(current), path: path, observe: observed, goal: goal, shown: goal,
-		limit: settings.EmptyLength,
+		limit: settings.DirectProofLimit,
 	})
 	if solveError != nil || result.Status != smt.Disproved {
 		return "", false

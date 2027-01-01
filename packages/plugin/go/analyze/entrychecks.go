@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"math"
 	"slices"
 	"strings"
 
@@ -18,13 +19,15 @@ type entryWalk struct {
 	ofNames map[*shimast.Node]string
 	// checks are those of the names that have their value.
 	checks []string
+	// isOutermost says that the checks run in front of all others that stand before the same value.
+	isOutermost bool
 }
 
 // entryChecks renders the check of every parameter whose declared type has a condition. A default
 // value runs before the body of the function, so the checks of what stands before it are also
 // written into it.
 func (analyzer *Analyzer) entryChecks(edits *fileEdits, functionNode *shimast.Node, name string) []string {
-	walk := &entryWalk{edits: edits, ofNames: nil, checks: nil}
+	walk := &entryWalk{edits: edits, ofNames: nil, checks: nil, isOutermost: false}
 
 	for _, parameter := range functionNode.Parameters() {
 		walk.ofNames = analyzer.parameterChecks(edits, parameter, name)
@@ -84,11 +87,25 @@ func (walk *entryWalk) checkBefore(declaration *shimast.Node) {
 	key := declaration.PropertyNameOrName()
 	if key.Kind == shimast.KindComputedPropertyName && !walk.edits.analyzer.canRunLater(key.Expression()) {
 		walk.edits.runBefore(key.Expression(), walk.checks)
+		walk.putOutermost()
 	}
 
 	if value := declaration.Initializer(); value != nil && !walk.edits.analyzer.canRunLater(value) {
 		walk.edits.runBeforeValue(declaration, walk.checks)
+		walk.putOutermost()
 	}
+}
+
+// putOutermost puts the two texts that were written last, which stand before and behind a value, around
+// those of every other check of the value.
+func (walk *entryWalk) putOutermost() {
+	if !walk.isOutermost || len(walk.checks) == settings.EmptyLength {
+		return
+	}
+
+	written := walk.edits.edits
+	written[len(written)-singleMember-singleMember].start = -singleMember
+	written[len(written)-singleMember].sequence = math.MaxInt
 }
 
 // runBefore puts checks before an expression, in a comma expression that has its value.

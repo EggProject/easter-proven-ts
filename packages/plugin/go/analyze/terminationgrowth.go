@@ -1492,10 +1492,8 @@ func (analyzer *Analyzer) givenMember(node *shimast.Node) (string, memberAccess)
 	const everyAccess = readAccess | writeAccess
 
 	switch node.Kind {
-	case shimast.KindGetAccessor:
-		return nameOfAccessor(node), readAccess
-	case shimast.KindSetAccessor:
-		return nameOfAccessor(node), writeAccess
+	case shimast.KindGetAccessor, shimast.KindSetAccessor:
+		return givenAccessor(node)
 	case shimast.KindDecorator:
 		return calculatedName, everyAccess
 	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
@@ -1514,6 +1512,35 @@ func (analyzer *Analyzer) givenMember(node *shimast.Node) (string, memberAccess)
 	}
 
 	return calculatedName, noAccess
+}
+
+// givenAccessor is givenMember for a getter or a setter.
+func givenAccessor(accessor *shimast.Node) (string, memberAccess) {
+	switch {
+	case statesMemberOnly(accessor):
+		return calculatedName, noAccess
+	case accessor.Kind == shimast.KindGetAccessor:
+		return nameOfAccessor(accessor), readAccess
+	default:
+		return nameOfAccessor(accessor), writeAccess
+	}
+}
+
+// statesMemberOnly reports whether a getter or a setter only says that an object has a member, as in an
+// interface, in the type of an object or behind abstract. It says no more about the code of the member than
+// price: number does, because a class with a field fits it too
+// (https://www.typescriptlang.org/docs/handbook/2/classes.html#abstract-classes-and-members). The code stands
+// where the program makes the object, which is another place with this name, and an object of another program
+// is counted while the loop runs. The accessor of a class behind declare has its code outside of the program,
+// so it is no such statement.
+func statesMemberOnly(accessor *shimast.Node) bool {
+	switch accessor.Parent.Kind {
+	case shimast.KindInterfaceDeclaration, shimast.KindTypeLiteral:
+		return true
+	default:
+		return accessor.ModifierFlags()&shimast.ModifierFlagsAbstract != noFlags &&
+			accessor.Flags&shimast.NodeFlagsAmbient == noFlags
+	}
 }
 
 // changedObject is the expression of the object to which a place gives a member: the

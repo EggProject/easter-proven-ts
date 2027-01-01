@@ -305,6 +305,80 @@
         "file": "src/walks.ts",
         "line": 121,
         "contains": ["recursion walksWithoutAStack"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/namespace-of-a-module.ts",
+        "line": 6,
+        "contains": ["Contract not proven for argument item of shopDepth in ringOfTheModule."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/namespace-of-a-module.ts",
+        "line": 10,
+        "contains": ["Contract not proven for argument item of shopDepth in writtenClass."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/namespace-of-a-module.ts",
+        "line": 14,
+        "contains": [
+          "Contract not proven for argument item of shopDepth in writtenConstant.",
+          "writes a part of an object that was already made"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/namespace-writes.ts",
+        "line": 4,
+        "contains": ["market.ShopRing is stored in"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-values.ts",
+        "line": 8,
+        "contains": [
+          "End not proven for the recursion sumOf -> sumOf.",
+          "step.following at src/default-values.ts:17 writes a part of an object that was already made"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/namespace-behind-a-namespace.ts",
+        "line": 9,
+        "contains": ["Contract not proven for argument item of shopDepth in ringOfTheModule."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/namespace-behind-a-namespace.ts",
+        "line": 13,
+        "contains": ["Contract not proven for argument item of shopDepth in movedModule."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/namespace-behind-a-namespace.ts",
+        "line": 17,
+        "contains": ["Contract not proven for argument item of shopDepth in givenModule."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/namespace-behind-a-namespace.ts",
+        "line": 17,
+        "contains": ["End not proven for replaceParts(market.given) in givenModule."]
+      },
+      {
+        "code": "CP402",
+        "file": "src/namespace-behind-a-namespace.ts",
+        "line": 17,
+        "contains": [
+          "market.given cannot be moved into parameter shop of replaceParts, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/namespace-behind-a-namespace.ts",
+        "line": 18,
+        "contains": ["Contract not proven for argument item of shopDepth in givenModule."]
       }
     ]
   }

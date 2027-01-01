@@ -50,6 +50,9 @@ func (found *structures) unchangedBut(
 // atNoTime is for a question about cycles alone, which a new object does not close at any time.
 func atNoTime(*shimast.Node) bool { return false }
 
+// atAnyTime is for a question that a new object answers differently too.
+func atAnyTime(*shimast.Node) bool { return true }
+
 // runsInLoop reports whether a place can run while a loop does. Between two rounds of a loop that waits,
 // or in a generator, each code can run.
 func (found *structures) runsInLoop(loop *shimast.Node) func(place *shimast.Node) bool {

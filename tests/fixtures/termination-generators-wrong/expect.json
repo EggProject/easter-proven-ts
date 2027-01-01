@@ -615,6 +615,24 @@
           "End not proven for the call new Set([1]).union(...) in inUnion",
           "the code that gives its elements is not known, so it may never say that it is done"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-likes.ts",
+        "line": 4,
+        "contains": ["End not proven for the call Array.from(...) in growsInTheFunction."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-likes.ts",
+        "line": 11,
+        "contains": ["End not proven for the call Array.from(...) in growsBehindTheType."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-likes.ts",
+        "line": 27,
+        "contains": ["End not proven for the call Array.from(...) in hasAnEndlessIterator."]
       }
     ]
   }

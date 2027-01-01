@@ -48,7 +48,7 @@ func (prover *prover) hasMeasure(current *loop, loopNode *shimast.Node) bool {
 	}
 
 	return prover.moves(&knowledge, measures) || prover.movesByInvariants(current, knowledge, measures) ||
-		prover.hasOneRound(current, knowledge)
+		prover.movesBySteps(current, knowledge, measures) || prover.hasOneRound(current, knowledge)
 }
 
 // movesByInvariants is hasMeasure with the further invariants.

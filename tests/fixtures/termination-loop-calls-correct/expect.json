@@ -70,6 +70,11 @@
       "module": "throw-catch.js",
       "expression": "module.probe()",
       "returns": ["no name"]
+    },
+    {
+      "module": "accessor-signatures.js",
+      "expression": "[module.pricedRows(), module.countedShelves(), module.plainRows([{ price: 5, count: 1, label: \"new\" }])].join()",
+      "returns": "4,1,3"
     }
   ]
 }

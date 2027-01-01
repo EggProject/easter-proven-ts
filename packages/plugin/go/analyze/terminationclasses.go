@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"slices"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -364,24 +365,79 @@ func (analyzer *Analyzer) declaredClass(name *shimast.Node) *shimast.Node {
 // import * as shapes, or the expression itself. Only its module gives such a name a value
 // (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-module-namespace-exotic-objects).
 func memberOfModule(analyzer *Analyzer, expression *shimast.Node) *shimast.Node {
+	exported := analyzer.behindModules(expression)
+	if len(exported.between) > settings.EmptyLength {
+		return skipOuter(expression)
+	}
+
+	return exported.name
+}
+
+// exportedMember is the name of what a module exports, or an expression that names none, and the names
+// of the modules with export * as that stand between the import and it.
+type exportedMember struct {
+	name    *shimast.Node
+	between []string
+}
+
+// behindModules is memberOfModule also where modules with export * as stand between, such as round in
+// shapes.round.Shape, with the names of those. Another file can write them where a module is an object
+// as CommonJS, which the caller has to ask.
+func (analyzer *Analyzer) behindModules(expression *shimast.Node) exportedMember {
 	expression = skipOuter(expression)
 	if expression.Kind != shimast.KindPropertyAccessExpression {
-		return expression
+		return exportedMember{name: expression, between: nil}
 	}
+
+	var between []string
 
 	object := skipOuter(expression.Expression())
-	if object.Kind != shimast.KindIdentifier {
-		return expression
+	for object.Kind == shimast.KindPropertyAccessExpression &&
+		analyzer.isDeclaredAs(object.Name(), shimast.KindNamespaceExport) {
+		between = append(between, object.Name().Text())
+		object = skipOuter(object.Expression())
 	}
 
-	module := analyzer.checker.GetSymbolAtLocation(object)
-	if module == nil || !slices.ContainsFunc(module.Declarations(), func(declaration *shimast.Node) bool {
-		return declaration.Kind == shimast.KindNamespaceImport
-	}) || slices.ContainsFunc(analyzer.usesOfImport(module), givesModuleAway) {
-		return expression
+	slices.Reverse(between)
+
+	if object.Kind != shimast.KindIdentifier || !analyzer.isDeclaredAs(object, shimast.KindNamespaceImport) ||
+		analyzer.isGivenModule(analyzer.checker.GetSymbolAtLocation(object), between) {
+		return exportedMember{name: expression, between: nil}
 	}
 
-	return expression.Name()
+	return exportedMember{name: expression.Name(), between: between}
+}
+
+// isDeclaredAs reports whether a declaration of a kind gives a name its meaning.
+func (analyzer *Analyzer) isDeclaredAs(name *shimast.Node, kind shimast.Kind) bool {
+	symbol := analyzer.checker.GetSymbolAtLocation(name)
+
+	return symbol != nil && slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+		return declaration.Kind == kind
+	})
+}
+
+// moduleBehind is a module that a file reaches through an import, and the names of the modules with
+// export * as on the way, one behind the other.
+type moduleBehind struct {
+	imported *shimast.Symbol
+	between  string
+}
+
+// isGivenModule reports whether a file does more with the namespace of a module, or with one on the way
+// to it, than to read its members. Every name behind the namespace asks it, so the answer is kept.
+func (analyzer *Analyzer) isGivenModule(imported *shimast.Symbol, between []string) bool {
+	asked := moduleBehind{imported: imported, between: strings.Join(between, settings.Space)}
+
+	isGiven, isKnown := analyzer.givenModules[asked]
+	if !isKnown {
+		isGiven = slices.ContainsFunc(analyzer.usesOfImport(imported), func(use *shimast.Node) bool {
+			return givesModuleAway(use, between)
+		})
+		analyzer.givenModules[asked] = isGiven
+	}
+
+	return isGiven
 }
 
 // usesOfImport are the places of the file that name an import, without its declaration.
@@ -401,13 +457,27 @@ func (analyzer *Analyzer) usesOfImport(imported *shimast.Symbol) []*shimast.Node
 }
 
 // givesModuleAway reports whether a use of the namespace of a module does more than to read one
-// of its members. As CommonJS, the namespace is an object that other code can change.
-func givesModuleAway(use *shimast.Node) bool {
+// of its members, or one of the module that the names between lead to. As CommonJS, the namespace is an
+// object that other code can change.
+func givesModuleAway(use *shimast.Node, between []string) bool {
 	if use.Parent.Kind == shimast.KindQualifiedName {
 		return false
 	}
 
 	access := withOuter(use).Parent
+	if !isMemberAccess(access) || access.Expression() != withOuter(use) || isWriteTarget(access) {
+		return true
+	}
 
-	return !isMemberAccess(access) || access.Expression() != withOuter(use) || isWriteTarget(access)
+	if len(between) == settings.EmptyLength {
+		return false
+	}
+
+	// A name in brackets can be the one of the next module.
+	if access.Kind != shimast.KindPropertyAccessExpression {
+		return true
+	}
+
+	return access.Name().Text() == between[settings.FirstElement] &&
+		givesModuleAway(access, between[singleElement:])
 }

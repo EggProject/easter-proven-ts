@@ -504,6 +504,17 @@
       "module": "private-methods.js",
       "expression": "(() => { const basket = new module.Basket(); basket.addByIndex([1, 2]); return basket.list(); })()",
       "returns": "1,2"
+    },
+    {
+      "module": "accessor-signatures.js",
+      "expression": "(() => { const rows = []; rows.push({ get price() { return 1; }, set price(value) { rows.push(this); } }); module.reset(rows); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads rows (src/accessor-signatures.ts:9) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "accessor-signatures.js",
+      "expression": "module.reset([{ get price() { return 3; }, set price(value) {} }, { price: 5 }])",
+      "returns": 4
     }
   ]
 }

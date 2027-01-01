@@ -2377,3 +2377,51 @@ export function f(items: readonly number[], send: (value: number) => void): void
 === a function of the library by its name that the program replaces
 want: CP200
 export function f(rows: readonly (readonly string[])[], other: typeof Number): number { Object.assign(globalThis, { Number: other }); let count = 0; for (const row of rows) { count += row.map(Number).length; } return count; }
+
+=== steps of two past an odd limit
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(): number { let n = 0; while (n !== 9) { n += 2; } return n; }
+
+=== steps of two from an odd start
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(): number { let n = 1; while (n !== 10) { n += 2; } return n; }
+
+=== steps of two from a start that is not known
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(start: PositiveOrZeroInteger): number { let n: number = start; while (n !== 10) { n += 2; } return n; }
+
+=== steps of two away from a limit
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(): number { let n = 12; while (n !== 10) { n += 2; } return n; }
+
+=== steps of two to a limit that only some rounds compare
+want: [CP200] Contract not proven for end of the for loop in f
+export function f(values: readonly number[]): number { let n = 0; for (;;) { n += 2; if (values[n] === 1) { continue; } if (n === 10) { return n; } } }
+
+=== steps of two to a limit, and one of one in some rounds
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(values: readonly number[]): number { let n = 0; while (n !== 10) { if (values[n] === 1) { n += 1; } n += 2; } return n; }
+
+=== steps of two to a limit that some rounds do not make
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(values: readonly number[]): number { let n = 0; while (n !== 10) { if (values[n] === 1) { n += 2; } } return n; }
+
+=== steps of two that a later round goes back
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(): number { let n = 0; while (n !== 10) { n += 2; if (n === 8) { n = 2; } } return n; }
+
+=== steps of a tenth, whose sums are not exact
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(): number { let n = 0; while (n !== 1) { n += 0.1; } return n; }
+
+=== steps of two that a called function changes
+want: CP200
+export function f(): number { let n = 0; const more = (): void => { n += 1; }; while (n !== 10) { more(); n += 2; } return n; }
+
+=== steps of two to a limit above the largest exact integer
+want: [CP200] Contract not proven for end of the while loop in f
+export function f(): number { let n = 9007199254740990; while (n !== 9007199254741000) { n += 1; } return n; }
+
+=== steps of two from a start that can be NaN
+want: [CP100] Contract violated: end of the while loop in f
+export function f(value: number): number { let n = value * 0; while (n !== 10) { n += 2; } return n; }

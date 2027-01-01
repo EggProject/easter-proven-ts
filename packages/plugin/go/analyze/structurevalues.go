@@ -87,9 +87,10 @@ func (search *valueSearch) fail(node *shimast.Node, reason string) {
 	}
 }
 
-// value follows an expression.
+// value follows an expression. What a module exports stands for itself behind the namespace of the module
+// too, as in shop.root.
 func (search *valueSearch) value(expression *shimast.Node) {
-	expression = skipOuter(expression)
+	expression = search.found.exportedName(expression)
 	if search.failed != nil || search.seen[expression] {
 		return
 	}
@@ -105,6 +106,27 @@ func (search *valueSearch) value(expression *shimast.Node) {
 	if !search.found.analyzer.isPrimitive(expression) || !search.found.analyzer.trustOf(expression).checked {
 		search.held(expression)
 	}
+}
+
+// exportedName is the name of what a module exports in an expression such as shop.Item, or the
+// expression itself. Another file can write a member of the module, which is an object as CommonJS, and the
+// declaration does not show this value: then the expression stays what it is, a field that changes.
+func (found *structures) exportedName(expression *shimast.Node) *shimast.Node {
+	expression = skipOuter(expression)
+
+	exported := found.analyzer.behindModules(expression)
+
+	name := exported.name
+	if name != expression && found.unchangedFor([]string{nameText(name)}, atNoTime) != nil {
+		return expression
+	}
+
+	// A new object in the place of a module has other members.
+	if len(exported.between) > settings.EmptyLength && found.unchangedFor(exported.between, atAnyTime) != nil {
+		return expression
+	}
+
+	return name
 }
 
 // held follows an expression that can give an object.
@@ -457,9 +479,10 @@ func (found *structures) makesNewObjects(class *shimast.Node) bool {
 	return isKnown
 }
 
-// endingClassNamed is the class that an expression names or is, or nil.
+// endingClassNamed is the class that an expression names, also behind the namespace of a module as in
+// new shop.Item(), or is, or nil.
 func (found *structures) endingClassNamed(name *shimast.Node) *shimast.Node {
-	name = skipOuter(name)
+	name = found.exportedName(name)
 	if name.Kind != shimast.KindIdentifier {
 		return classIn(name)
 	}

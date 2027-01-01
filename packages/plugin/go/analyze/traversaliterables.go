@@ -579,7 +579,7 @@ func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimc
 	kinds := search.analyzer.collectionsOf(current)
 
 	if slices.Contains(kinds, noCollection) {
-		return unknownIterator
+		return search.endOfUnknown(iterable, current)
 	}
 
 	place := search.analyzer.replacedOperationOf(iterable, search.analyzer.operationsBehind(iterable)...)
@@ -601,6 +601,15 @@ func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimc
 	}
 
 	return ""
+}
+
+// endOfUnknown is endOf for a value whose type does not say what its iterator is.
+func (search *traversalSearch) endOfUnknown(iterable *shimast.Node, current *shimchecker.Type) string {
+	if search.analyzer.givesArrayLike(iterable, current) {
+		return search.growthOf(iterable)
+	}
+
+	return unknownIterator
 }
 
 // extendedCollection is the type of the array, the Set or the Map that a class of the project

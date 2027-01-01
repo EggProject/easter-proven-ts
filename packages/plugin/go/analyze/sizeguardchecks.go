@@ -34,6 +34,10 @@ const (
 	typedHelper    = "_typed"
 	placedHelper   = "_placed"
 	elementsHelper = "_elements"
+	// indexedHelper is steps or elements for a reader that takes a value without an iterator by its
+	// length, and byLengthHelper the generator that reads such a value.
+	indexedHelper  = "_indexed"
+	byLengthHelper = "_byLength"
 	countedHelper  = "_counted"
 	targetHelper   = "_target"
 	mappedHelper   = "_mapped"
@@ -223,6 +227,18 @@ func (analyzer *Analyzer) countedName(edits *fileEdits, name string, guard stepG
 
 // noteSteps is the name of the helper that counts the elements of a value.
 func (edits *fileEdits) noteSteps(guard stepGuard) string {
+	counting := edits.noteCounting(guard)
+	if !guard.isIndexed {
+		return counting
+	}
+
+	edits.readsIndexes = true
+
+	return edits.prefix + indexedHelper + settings.OpenParenthesis + counting + settings.CloseParenthesis
+}
+
+// noteCounting is noteSteps for a value with an iterator.
+func (edits *fileEdits) noteCounting(guard stepGuard) string {
 	if guard.isCopied {
 		edits.copiesSteps = true
 
