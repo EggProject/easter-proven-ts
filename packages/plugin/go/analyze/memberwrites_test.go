@@ -43,9 +43,13 @@ func TestWriteCountsByWhatItCanWrite(test *testing.T) {
 			raisingClass+lowClass+plainKinds+raisingUnderAName+defineUnderKey, makesLowOfConstant)},
 		{name: "a class of a namespace", want: wrong, source: madeWhileRead(raisingClass+kindsOfSpace+raisingUnderAName+
 			"function put(key: string): void { (Kinds as any)[key] = hidden; }\nput(\"Low\");\n", makesLowOfKinds)},
-		{name: "a namespace and a function of the library in brackets", want: wrong, source: madeWhileRead(
-			raisingClass+kindsOfSpace+"(globalThis as any)[\"Object\"][\"assign\"](Kinds, { Low: Raising });\n",
-			makesLowOfKinds)},
+		{
+			name: "a namespace and a function of the library in brackets",
+			want: append([]string{untypedCall}, wrong...),
+			source: madeWhileRead(
+				raisingClass+kindsOfSpace+"(globalThis as any)[\"Object\"][\"assign\"](Kinds, { Low: Raising });\n",
+				makesLowOfKinds),
+		},
 		{name: "the class itself", want: wrong, source: madeWhileRead(raisingClass+lowClass+typedKinds+
 			"function put(key: string): void { (kinds as any)[key] = Raising; }\nput(\"Low\");\n", makesLowOfConstant)},
 		{name: "a hidden function", want: wrong, source: madeWhileRead(
@@ -67,12 +71,13 @@ func TestCopyByAFunctionThatNobodySees(test *testing.T) {
 	const inBrackets = "(globalThis as any)[\"Object\"]"
 
 	wrong := []string{currentCanChange}
+	untyped := append([]string{untypedCall}, wrong...)
 	raisingSpace := raisingClass + kindsOfSpace
 
 	expectCases(test, []effectCase{
-		{name: "a value of the type any", want: wrong, source: madeWhileRead(
+		{name: "a value of the type any", want: untyped, source: madeWhileRead(
 			raisingSpace+"const tool = "+inBrackets+";\n"+classIntoSpace, makesLowOfKinds)},
-		{name: "a parameter of the type any", want: wrong, source: madeWhileRead(raisingSpace+
+		{name: "a parameter of the type any", want: untyped, source: madeWhileRead(raisingSpace+
 			"function copy(tool: any): void { "+classIntoSpace+" }\ncopy("+inBrackets+");\n", makesLowOfKinds)},
 		{name: "a value of an interface", want: append(isUnfollowed(), wrong...), source: madeWhileRead(raisingSpace+
 			"interface Tool { assign(into: object, from: object): object }\nconst tool: Tool = "+inBrackets+";\n"+
@@ -82,9 +87,9 @@ func TestCopyByAFunctionThatNobodySees(test *testing.T) {
 			makesLowOfKinds)},
 		{name: "a member that is only declared", want: wrong, source: madeWhileRead(raisingSpace+
 			"declare const tool: { assign(into: object, from: object): object };\n"+classIntoSpace, makesLowOfKinds)},
-		{name: "a pattern", want: wrong, source: madeWhileRead(raisingSpace+
+		{name: "a pattern", want: untyped, source: madeWhileRead(raisingSpace+
 			"const { assign: copy } = "+inBrackets+";\ncopy(Kinds, { Low: Raising });\n", makesLowOfKinds)},
-		{name: "a constant as the name", want: wrong, source: madeWhileRead(raisingSpace+
+		{name: "a constant as the name", want: untyped, source: madeWhileRead(raisingSpace+
 			"const word = \"assign\";\n"+inBrackets+"[word](Kinds, { Low: Raising });\n", makesLowOfKinds)},
 		{name: "a method assign of an interface", want: nil, source: madeWhileRead(raisingSpace+
 			"export const kinds = { Low: Raising };\n"+
@@ -92,7 +97,8 @@ func TestCopyByAFunctionThatNobodySees(test *testing.T) {
 			"export function go(desk: Desk, task: { readonly id: number }): void { desk.assign(task); }\n",
 			makesLowOfKinds)},
 		{name: "a text under the name of an object of the library", want: nil, source: madeWhileRead(raisingSpace+
-			"const labels: Record<string, string> = {};\nexport const label = labels[\"Object\"];\n", makesLowOfKinds)},
+			"const labels: Record<string, string> = {};\nexport const label = labels[\"Object\"] ?? \"\";\n",
+			makesLowOfKinds)},
 	})
 }
 
@@ -234,8 +240,11 @@ func TestDictionaryChangesNoOtherObject(test *testing.T) {
 			changingFunction+hiddenKind+desk+"Object.assign(Desk.prototype, others);\n", callsDesk)},
 		{name: "a copy with spread arguments", want: wrong, source: madeWhileRead(changingFunction+hiddenKind+
 			calledKinds+"const both: [object, object] = [kinds, others];\nObject.assign(...both);\n", callsLow)},
-		{name: "the dictionary as a prototype", want: wrong, source: madeWhileRead(changingFunction+hiddenKind+
-			"const kinds: { low(): void } = Object.create(others);\n", callsLow)},
+		{
+			name: "the dictionary as a prototype", want: []string{uncheckedInitial("kinds"), currentCanChange},
+			source: madeWhileRead(
+				changingFunction+hiddenKind+"const kinds: { low(): void } = Object.create(others);\n", callsLow),
+		},
 	})
 }
 

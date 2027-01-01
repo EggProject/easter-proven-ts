@@ -70,12 +70,12 @@ func TestJavaScriptUnderNodeModules(test *testing.T) {
 		},
 		"by its path without checkJs": {
 			file: shopInModules, text: wrongCount, main: importOfCount,
-			links: nil, options: nil, exclude: nil, want: []string{uncheckedJavaScript},
+			links: nil, options: nil, exclude: nil, want: []string{uncheckedJavaScript, uncheckedInitial("count")},
 		},
 		"by its path with a comment that hides its errors": {
 			file: shopInModules, text: "// @ts-nocheck\n" + wrongCount, main: importOfCount,
 			links: nil, options: checked, exclude: nil,
-			want: []string{"Type 'string' is not assignable to type 'number'"},
+			want: []string{"Type 'string' is not assignable to type 'number'", uncheckedInitial("count")},
 		},
 		"by its path deeper than TypeScript reads": {
 			file: shopInModules, text: wrongJavaScript, main: "import \"" + pathOfInstalledShop + endOfImport,
@@ -127,7 +127,7 @@ func TestJavaScriptOfAnInstalledPackageNamesItsOwnFiles(test *testing.T) {
 			mainFile:                     "import { count } from \"shop\";\n" + useOfCount,
 		},
 		links: nil, options: readJavaScript(nil), roots: []string{mainFile}, exclude: nil,
-	}))
+	}), uncheckedInitial("total"))
 }
 
 func TestImportOfUnreadJavaScript(test *testing.T) {

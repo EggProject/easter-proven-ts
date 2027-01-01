@@ -28,28 +28,26 @@ func TestValuesOfAnotherTypeProveNothing(test *testing.T) {
 
 	const unproven = "return value of size"
 
-	for given, want := range map[string]string{
-		"raw":                              "",
-		"raw.trim()":                       "",
-		"raw + JSON.parse(raw)":            "",
-		"raw, 1":                           "",
-		"raw, undefined":                   "",
-		"JSON.parse(raw)":                  unproven,
-		"JSON.parse(raw) as string":        unproven,
-		"raw, JSON.parse(raw)":             unproven,
-		"...(JSON.parse(raw) as [string])": unproven,
-		"raw.length > 0 ? JSON.parse(raw) : \"\"": unproven,
+	untyped := []string{"argument text of lengthOf", unproven}
+
+	for given, want := range map[string][]string{
+		"raw":                              nil,
+		"raw.trim()":                       nil,
+		"raw + JSON.parse(raw)":            nil,
+		"raw, 1":                           nil,
+		"raw, undefined":                   nil,
+		"JSON.parse(raw)":                  untyped,
+		"JSON.parse(raw) as string":        untyped,
+		"raw, JSON.parse(raw)":             {"argument start of lengthOf", unproven},
+		"...(JSON.parse(raw) as [string])": {unproven},
+		"raw.length > 0 ? JSON.parse(raw) : \"\"": untyped,
 	} {
 		test.Run(given, func(test *testing.T) {
 			test.Parallel()
 
 			project := packageOfPrices(declaredLength, givesLength, importedLength+
 				"export function size(raw: string): PositiveOrZeroNumber { return lengthOf("+given+"); }\n")
-			if want == "" {
-				expectMessages(test, analyzeProject(test, project))
-			} else {
-				expectMessages(test, analyzeProject(test, project), want)
-			}
+			expectMessages(test, analyzeProject(test, project), want...)
 		})
 	}
 }

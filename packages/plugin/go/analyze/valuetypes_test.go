@@ -11,6 +11,9 @@ interface Item { price: PositiveNumber; label: string }
 function makeItem(price: PositiveNumber): Item { return { price, label: "a" }; }
 `
 
+// wrongSample gives back a wrong object under the type of a constant.
+const wrongSample = "\nexport function wrong(): typeof sample { return { price: -1, label: \"a\" }; }\n"
+
 // A constant without a type has that of what it is made of. The checker does
 // not know the contract any more, so the plugin follows the value, and says so where it cannot.
 func TestTheTypeOfAValueWithoutAWrittenType(test *testing.T) {
@@ -22,11 +25,16 @@ func TestTheTypeOfAValueWithoutAWrittenType(test *testing.T) {
 		"what a function returns":         "const sample = makeItem(1);",
 		"a name taken out of an object":   "const { sample } = { sample: makeItem(1) };",
 		"a function in a constant":        "const make = (): Item => makeItem(1); const sample = make();",
-		"what a type assertion says":      "const sample = JSON.parse(\"{}\") as Item;",
 		"another constant without a type": "const first = makeItem(1); const sample = first;",
 	} {
 		programs[name] = reportedProgram{want: isViolated(), source: pricedItem + declared +
-			"\nexport function wrong(): typeof sample { return { price: -1, label: \"a\" }; }\n"}
+			wrongSample}
+	}
+
+	programs["what a type assertion says"] = reportedProgram{
+		want: append([]string{uncheckedInitial("sample")}, isViolated()...),
+		source: pricedItem + "const sample = JSON.parse(\"{}\") as Item;" +
+			wrongSample,
 	}
 
 	for name, declared := range map[string]string{
@@ -34,7 +42,7 @@ func TestTheTypeOfAValueWithoutAWrittenType(test *testing.T) {
 		"an object with a short field": "const price = makeItem(1).price; const sample = { price, label: \"a\" };",
 	} {
 		programs[name] = reportedProgram{want: isUnfollowedTwice(), source: pricedItem + declared +
-			"\nexport function wrong(): typeof sample { return { price: -1, label: \"a\" }; }\n"}
+			wrongSample}
 	}
 
 	programs["the variable of a loop"] = reportedProgram{want: isViolated(), source: pricedItem + `

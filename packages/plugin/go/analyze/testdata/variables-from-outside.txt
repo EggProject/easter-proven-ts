@@ -39,7 +39,7 @@ let kept: PositiveOrZeroNumber | undefined;
 export function use(price: number): void { kept ??= price >= 0 && price < 9 ? price : 0; }
 
 === local nullish weak
-want: Contract not proven for value assigned to kept.price in use
+want: Contract violated: value assigned to kept.price in use
 export function use(item: Item): number { let kept: Good | undefined; kept ??= item; return kept.price; }
 
 === field nullish refused

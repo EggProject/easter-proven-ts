@@ -13,6 +13,12 @@
         "file": "src/main.ts",
         "line": 7,
         "contains": ["Type 'number' is not assignable to type 'string'."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 7,
+        "contains": ["Contract not proven for initial value of variable label in module top level"]
       }
     ]
   },

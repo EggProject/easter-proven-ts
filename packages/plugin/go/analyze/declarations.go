@@ -31,6 +31,12 @@ func (prover *prover) executePart(part *shimast.Node) bool {
 	return false
 }
 
+// initialOfVariable and initialOfField name in a message the value that a declaration stores.
+const (
+	initialOfVariable = "initial value of variable "
+	initialOfField    = "initial value of field "
+)
+
 // declare binds the variables of a declaration list. A variable whose type
 // is a contract gets an obligation for its initial value.
 func (prover *prover) declare(list *shimast.Node) {
@@ -43,8 +49,13 @@ func (prover *prover) declareVariable(declaration *shimast.Node) {
 	variable := declaration.AsVariableDeclaration()
 
 	initial := unknownValue()
-	if variable.Initializer != nil {
-		initial = prover.value(variable.Initializer)
+
+	switch {
+	case variable.Initializer != nil:
+		initial = prover.claimedPresent(variable.Initializer, prover.value(variable.Initializer))
+	case startsUndefined(declaration):
+		initial = absentValue()
+	default:
 	}
 
 	name := declaration.Name()
@@ -70,6 +81,12 @@ func (prover *prover) declareVariable(declaration *shimast.Node) {
 	}
 }
 
+// startsUndefined reports whether a declaration gives its variable the value undefined: let price!: number. A
+// var keeps the value that it has.
+func startsUndefined(declaration *shimast.Node) bool {
+	return declaration.Parent.Flags&shimast.NodeFlagsLet != noFlags && !isLoop(declaration.Parent.Parent)
+}
+
 // bindVariable gives the variable of a declaration its first value.
 func (prover *prover) bindVariable(declaration *shimast.Node, symbol *shimast.Symbol, initial value) {
 	variable, name := declaration.AsVariableDeclaration(), declaration.Name()
@@ -78,6 +95,14 @@ func (prover *prover) bindVariable(declaration *shimast.Node, symbol *shimast.Sy
 	if variable.Type != nil {
 		declared = prover.analyzer.shapeOf(variable.Type)
 		prover.obligateDeclared(variable, symbol, name.Text(), declared, initial)
+	}
+
+	if variable.Type == nil && variable.Initializer != nil {
+		if isModuleVariable(symbol) {
+			prover.obligateInferred(name, variable.Initializer, initialOfVariable, initial)
+		}
+
+		prover.obligatePresent(name, initial, prover.inferredPlace(name, variable.Initializer, initialOfVariable))
 	}
 
 	prover.obligateDeclaredType(variable, initial)
@@ -142,6 +167,14 @@ func (prover *prover) declarePattern(variable *shimast.VariableDeclaration, init
 
 	prover.patternRun(variable.Name())
 	prover.bindPattern(variable.Name(), initial)
+
+	if variable.Type == nil && variable.Initializer != nil {
+		for _, name := range boundNames(variable.Name()) {
+			prover.obligatePresent(name, prover.state.at(prover.symbolOf(name)),
+				prover.inferredPlace(name, variable.Initializer, initialOfVariable))
+		}
+	}
+
 	prover.patternRun(variable.Name())
 }
 
@@ -251,7 +284,7 @@ func (prover *prover) obligateInitial(
 ) {
 	prover.obligateShape(declared, initial, place{
 		node:      variable.Initializer,
-		target:    target("initial value of variable "+name, "", storesText+name, equalsText),
+		target:    target(initialOfVariable+name, "", storesText+name, equalsText),
 		path:      "",
 		condition: nil,
 		optional:  false,

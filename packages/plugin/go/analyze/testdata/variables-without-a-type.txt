@@ -170,7 +170,7 @@ export function f(g: Good): number { const all = { list: [g] }; const i = (): nu
 
 === control 2 of b34
 function read(g: { price: number }): number { return g.price; }
-export function f(g: Good): number { const all = { list: [g] }; const i = (): number => read(all.list[0]!); return i(); }
+export function f(g: Good): number { const all = { list: [g] }; const i = (): number => { const first = all.list[0]; return first === undefined ? 0 : read(first); }; return i(); }
 
 === a variable of a namespace that is assigned from outside of it
 want: strict is stored in Shop.box

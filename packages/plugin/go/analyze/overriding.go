@@ -67,6 +67,10 @@ func (prover *prover) obligateStatics(class *shimast.Node) {
 		return
 	}
 
+	if extended.Kind != shimast.KindNullKeyword {
+		prover.obligateTypedCallee(class, extended)
+	}
+
 	given := analyzer.staticFields(analyzer.shownFunction(class))
 	base := analyzer.shownFunctions(analyzer.checker.GetTypeAtLocation(extended))
 

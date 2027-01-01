@@ -2,8 +2,8 @@
   "packages": {
     "price-tools": {
       "package.json": "{\n  \"name\": \"price-tools\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./index.d.ts\",\n      \"default\": \"./index.js\"\n    }\n  }\n}\n",
-      "index.d.ts": "export declare function priced(name: string): { count: number };\nexport declare function countOf(name: string): number;\nexport declare const rate: number;\nexport declare function stop(): never;\n",
-      "index.js": "const counts = new Map();\n\nexport function priced(name) {\n  counts.set(name, \"wrong\");\n  return { count: counts.get(name) };\n}\n\nexport function countOf(name) {\n  return counts.get(name);\n}\n\nexport const rate = \"wrong\";\n\nexport function stop() {}\n"
+      "index.d.ts": "export declare const rate: number;\nexport declare function stop(): never;\n",
+      "index.js": "export const rate = \"wrong\";\n\nexport function stop() {}\n"
     }
   },
   "check": {
@@ -25,16 +25,6 @@
       "returns": -1
     },
     {
-      "module": "package-object.js",
-      "expression": "module.next(\"tea\")",
-      "returns": 1
-    },
-    {
-      "module": "package-under-own-type.js",
-      "expression": "module.next(\"tea\")",
-      "returns": 1
-    },
-    {
       "module": "package-constant.js",
       "expression": "module.next()",
       "returns": 1
@@ -43,6 +33,11 @@
       "module": "package-never.js",
       "expression": "module.next(undefined)",
       "returns": 1
+    },
+    {
+      "module": "type-argument-without-a-parameter.js",
+      "expression": "(module.price.constructor(\"lower\", \"globalThis.read = () => ({ get opened() { return lower(); } })\")(module.lower), module.price())",
+      "returns": -1
     }
   ]
 }

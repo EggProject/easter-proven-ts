@@ -31,6 +31,12 @@
         "file": "src/own.ts",
         "line": 16,
         "contains": ["Type 'null' is not assignable to type 'string'"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/own.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of nothing"]
       }
     ]
   },

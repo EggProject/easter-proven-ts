@@ -6,3 +6,6 @@ function kept(price: PositiveOrZeroNumber): PositiveOrZeroNumber {
 export function called(): PositiveOrZeroNumber {
   return kept.call(null, 1);
 }
+export function calledWrong(): PositiveOrZeroNumber {
+  return kept.call(null, -1);
+}

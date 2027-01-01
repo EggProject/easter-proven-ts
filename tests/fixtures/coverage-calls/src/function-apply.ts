@@ -4,6 +4,9 @@ function double(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return value / 2;
 }
 
-export function applied(values: readonly number[]): PositiveOrZeroNumber {
-  return double.apply(undefined, [values[0] ?? 0]);
+export function applied(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  return double.apply(undefined, [value]);
+}
+export function appliedWrong(): PositiveOrZeroNumber {
+  return double.apply(undefined, [-1]);
 }

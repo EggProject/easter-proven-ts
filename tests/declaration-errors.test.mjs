@@ -190,7 +190,7 @@ const OTHER_ERRORS = [
     commands: [["check"], ["build", "--emit"]],
     name: "an error that a comment hides",
     options: { declaration: true },
-    others: ["src/hidden.ts:2:7 - error TS2322"],
+    others: ["src/hidden.ts:2:7 - error TS2322", "src/hidden.ts:2:23 - error TS200"],
     text: '// @ts-ignore\nconst wrong: number = "text";\nexport const right = wrong;\n',
     written: "src/hidden.ts",
   },

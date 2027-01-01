@@ -156,7 +156,7 @@ func (walker *ownershipWalker) moveLent(node *shimast.Node, lent *lentArgument, 
 
 	record.stores = walker.storesAt(lent.effect.kept)
 	given := walker.givenAway(lent)
-	walker.lentToStranger(node, record, given, lent)
+	walker.staysLent(node, record, given, lent)
 	walker.moveInto(lent.node, given, record, "pass a new object with the same fields")
 }
 

@@ -7,6 +7,12 @@
         "contains": [
           "the TypeScript configuration switches off noImplicitAny, noImplicitThis, strictBindCallApply, strictBuiltinIteratorReturn, strictFunctionTypes, strictNullChecks, strictPropertyInitialization, useUnknownInCatchVariables; the proofs rely on what TypeScript checks with these options, so set \"strict\": true and remove what overrides it"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nothing.ts",
+        "line": 2,
+        "contains": ["Contract not proven for return value of nothing"]
       }
     ]
   },

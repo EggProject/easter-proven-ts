@@ -90,12 +90,38 @@ func (prover *prover) awaitExpression(node *shimast.Node) value {
 // generator runs while it waits: it can write everything its types allow,
 // also what the generator has as readonly.
 func (prover *prover) yieldExpression(node *shimast.Node) value {
-	prover.walk(node)
+	if given := node.Expression(); given != nil {
+		prover.obligateYielded(node, given, prover.value(given))
+	}
+
 	prover.obligateBorrowedAt(node, diagnostic.WhenItYields)
 	prover.runsElsewhere(unseenRun())
 	prover.resumed = prover.epoch
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
+}
+
+// obligateYielded records that what a generator gives has the type that it states. One with a condition is
+// refused where the generator states it.
+func (prover *prover) obligateYielded(node, given *shimast.Node, yielded value) {
+	function := enclosingFunction(node)
+	if function == nil || function.Type() == nil || function.Type().Kind != shimast.KindTypeReference ||
+		len(function.Type().TypeArguments()) == settings.EmptyLength {
+		return
+	}
+
+	declared := prover.analyzer.shapeOf(function.Type().TypeArguments()[settings.FirstElement])
+	where := prover.inferredPlace(given, given, "value yielded: ")
+
+	switch {
+	case prover.analyzer.hasConditions(declared):
+	case node.AsYieldExpression().AsteriskToken != nil:
+		prover.obligatePlain(arrayShape(declared), yielded, where)
+		prover.obligateNoAny(arrayShape(declared), where)
+	default:
+		prover.obligateParts(declared, yielded, where)
+		prover.obligateNoAny(declared, where)
+	}
 }
 
 // settled is the value a promise expression resolves to when it is
@@ -127,7 +153,20 @@ func (prover *prover) settled(node, typed *shimast.Node) value {
 		return result
 	}
 
-	return prover.unanalysedSettled(node, typed)
+	unanalysed := prover.unanalysedSettled(node, typed)
+	unanalysed.term.Mark |= result.term.Mark & uncheckedMark
+
+	return settledOf(unanalysed, result)
+}
+
+// settledOf is what a promise settles to. Where the promise is missing, await gives undefined, and there is
+// nothing to return.
+func settledOf(settled, promise value) value {
+	if !promise.mayBeAbsent() || settled.mayBeAbsent() {
+		return settled
+	}
+
+	return settled.withAbsent(*promise.absent)
 }
 
 // unanalysedSettled is an unanalysed value of the type the expression node
@@ -150,10 +189,14 @@ func (prover *prover) unanalysedSettled(node, typed *shimast.Node) value {
 // false when the call is not one of the modelled forms.
 func (prover *prover) settledCall(call, typed *shimast.Node) (value, bool) {
 	if arguments, found := prover.analyzer.promiseMethod(call, resolveMethod); found {
+		prover.obligateStatedType(call)
+
 		return prover.settledResolve(arguments)
 	}
 
 	if arguments, found := prover.analyzer.promiseMethod(call, allMethod); found {
+		prover.obligateStatedType(call)
+
 		return prover.settledAll(arguments)
 	}
 
@@ -274,6 +317,11 @@ func (prover *prover) settledProjectCall(call, typed *shimast.Node) (value, bool
 	declaration := prover.analysedCallee(call, calleeName).declaration
 	if declaration == nil {
 		return unknownValue(), false
+	}
+
+	run := prover.analyzer.functionBehind(call, declaration)
+	if run != nil && !prover.analyzer.isOpen(run.signature.Type()) {
+		declaration = run.signature
 	}
 
 	promised := prover.analyzer.promisedType(declaration.Type())

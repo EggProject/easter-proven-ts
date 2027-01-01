@@ -6,3 +6,6 @@ function kept(price: PositiveOrZeroNumber): PositiveOrZeroNumber {
 export function applied(): PositiveOrZeroNumber {
   return Reflect.apply(kept, undefined, [1]);
 }
+export function appliedWrong(): PositiveOrZeroNumber {
+  return Reflect.apply(kept, undefined, [-1]);
+}

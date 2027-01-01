@@ -316,6 +316,13 @@ func (prover *prover) bindParameterPattern(parameter *shimast.Node) {
 		}
 	}
 
+	// Nothing checks a name that only an index signature gives.
+	for _, name := range boundNames(parameter.Name()) {
+		if symbol := prover.symbolOf(name); symbol != nil && !prover.state.has(symbol) {
+			prover.bindDestructured(name)
+		}
+	}
+
 	prover.borrowPattern(parameter.Name(), declared)
 }
 

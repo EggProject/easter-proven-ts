@@ -469,3 +469,26 @@ func TestAssertedTypeParameters(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "asserted-type-parameters.txt")
 }
+
+// TestAssertedTypeParameterChangesNoFunction verifies that a function which asserts its type parameter is
+// reported alone: beside a table of functions, it puts none of them into the library.
+func TestAssertedTypeParameterChangesNoFunction(test *testing.T) {
+	test.Parallel()
+
+	for name, cast := range map[string]string{
+		"a parsed text": "function cast<Value>(value: unknown): Value { return value as Value; }\n" +
+			"export function load(text: string): Item { return cast<Item>(JSON.parse(text)); }\n",
+		"the type that the place asks for": "const cast = <Value,>(value: unknown): Value => value as Value;\n" +
+			"export function load(text: unknown): Item { const shown: Item = cast(text); return shown; }\n",
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, projectMessages(test, []moduleFile{{name: mainModule, text: libraryImport +
+				chosenTypes + cast + `const handlers: Record<string, () => boolean> = {};
+export function register(key: string, handler: () => boolean): void { handlers[key] = handler; }
+export function priceOf(price: number): PositiveOrZeroNumber { return price >= 0 && price < 9 ? price : 0; }
+`}}), "Contract not proven for return value of cast")
+		})
+	}
+}

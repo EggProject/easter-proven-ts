@@ -13,7 +13,6 @@
       "functionExpressionNamed",
       "functionDeclaration",
       "functionVariable",
-      "callOptional",
       "callDefault",
       "callObjectDefault",
       "callCallback",

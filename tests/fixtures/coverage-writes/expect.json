@@ -610,6 +610,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 36,
+        "contains": ["Contract not proven for value assigned to parts[0] in restPatternWrong"]
+      },
+      {
+        "code": "CP200",
         "contains": ["Contract not proven for return value of restPatternWrong"],
         "file": "src/known-contents-changed.ts",
         "line": 37
@@ -1181,6 +1187,12 @@
         "line": 8
       },
       {
+        "code": "CP200",
+        "file": "src/tuple-fill.ts",
+        "line": 8,
+        "contains": ["Contract not proven for argument items[0] of pair.fill in loweredWrong"]
+      },
+      {
         "code": "CP100",
         "contains": [
           "Contract violated: value assigned to item.price in loweredWrong can break PositiveOrZeroNumber"
@@ -1229,6 +1241,14 @@
         "contains": ["Contract not proven for value assigned to box.item in assertedWrong."],
         "file": "src/unproven-value-stored.ts",
         "line": 15
+      },
+      {
+        "code": "CP100",
+        "file": "src/unproven-value-stored.ts",
+        "line": 15,
+        "contains": [
+          "Contract violated: value assigned to box.item in assertedWrong can break Item"
+        ]
       },
       {
         "code": "CP100",

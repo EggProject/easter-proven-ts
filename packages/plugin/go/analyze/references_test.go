@@ -156,6 +156,8 @@ func TestErrorsOfAReferencedSource(test *testing.T) {
 		wrongType = "Type 'string' is not assignable to type 'number'"
 	)
 
+	unchecked := uncheckedInitial("count")
+
 	for name, one := range map[string]struct {
 		options map[string]any
 		file    string
@@ -165,16 +167,16 @@ func TestErrorsOfAReferencedSource(test *testing.T) {
 	}{
 		"in TypeScript": {
 			file: "count.ts", text: "// @ts-nocheck\nexport const count: number = \"\";\n",
-			main: imported, options: nil, want: []string{wrongType},
+			main: imported, options: nil, want: []string{wrongType, unchecked},
 		},
 		"in JavaScript": {
 			file: "count.js", text: "/** @type {number} */\nexport const count = \"\";\n",
-			main: imported, options: checkedJavaScript(), want: []string{wrongType},
+			main: imported, options: checkedJavaScript(), want: []string{wrongType, unchecked},
 		},
 		// TypeScript finds no types in it, so what it says of them would be noise.
 		"in JavaScript that is not checked": {
 			file: "count.js", text: wrongCount, main: imported,
-			options: map[string]any{allowJavaScriptOption: true}, want: []string{uncheckedJavaScript},
+			options: map[string]any{allowJavaScriptOption: true}, want: []string{uncheckedJavaScript, unchecked},
 		},
 		"in a declaration file": {
 			file: "cell.d.ts", text: brokenCell, main: importOf("../shop/src/cell"),
@@ -219,9 +221,11 @@ func TestCommentThatExpectsAnError(test *testing.T) {
 		text string
 		want []string
 	}{
-		"above a right line":          {text: right, want: []string{unused}},
-		"above a right line and more": {text: right + wrong, want: []string{wrongType, unused}},
-		"above a wrong line":          {text: expected + wrong, want: []string{wrongType}},
+		"above a right line": {text: right, want: []string{unused}},
+		"above a right line and more": {
+			text: right + wrong, want: []string{wrongType, unused, uncheckedInitial("wrong")},
+		},
+		"above a wrong line": {text: expected + wrong, want: []string{wrongType, uncheckedInitial("wrong")}},
 		"above an unused name": {
 			text: expected + "type Unused = number;\nexport const one: number = 1;\n", want: nil,
 		},
@@ -272,7 +276,7 @@ func TestUnnecessaryCode(test *testing.T) {
 		"the left side of a comma operator under a comment": {text: ignored + comma, want: nil},
 		"a name beside a hidden error": {
 			text: ignored + unused + ignored + "export const count: number = \"\";\n",
-			want: []string{"Type 'string' is not assignable to type 'number'"},
+			want: []string{"Type 'string' is not assignable to type 'number'", uncheckedInitial("count")},
 		},
 	} {
 		test.Run(name, func(test *testing.T) {

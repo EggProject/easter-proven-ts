@@ -412,13 +412,25 @@ func (prover *prover) chosen(node *shimast.Node, first, second value) value {
 		return prover.opaqueValue(first.term.Sort, label)
 	}
 
-	return prover.partsOrOpaque(node, second, label)
+	read := prover.partsOrOpaque(node, second, label)
+
+	if first.isUnchecked() {
+		return prover.doubted(read, label)
+	}
+
+	return prover.doubtedBy(second, read, label)
 }
 
 // destructured is the unknown value that a target of a pattern takes from the
 // value stored. A rest of the parts of a split text holds such parts too.
 func (prover *prover) destructured(target *shimast.Node, stored value) value {
-	return prover.partsOrOpaque(target, stored, nodeText(prover.file, target)+" (destructured)")
+	label := nodeText(prover.file, target) + " (destructured)"
+
+	return prover.doubtedBy(
+		stored,
+		prover.maybeLeftOut(target, prover.partsOrOpaque(target, stored, label), label),
+		label,
+	)
 }
 
 // partsOrOpaque is an unknown value of the type of node: an array with groups

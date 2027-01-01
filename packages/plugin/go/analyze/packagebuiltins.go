@@ -207,7 +207,7 @@ func isOnlyUsed(use *shimast.Node) bool {
 
 		return callee == placed.child || isFunctionOfJavaScript(use) &&
 			callee.Kind == shimast.KindPropertyAccessExpression &&
-			slices.Contains([]string{"map", "filter", "some", "every", "find"}, callee.Name().Text())
+			slices.Contains([]string{"map", "filter", someMethod, everyMethod, "find"}, callee.Name().Text())
 	case shimast.KindNewExpression:
 		return parent.Expression() == placed.child
 	case shimast.KindExpressionWithTypeArguments:

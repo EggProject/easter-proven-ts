@@ -1,0 +1,800 @@
+The programs of a value that nothing checks, and of the tests that show its type.
+
+=== a number that can be undefined or any: right
+function check(a: number): PositiveOrZeroNumber { return a === undefined ? -1 : 1; }
+function take(o: { a: number }): PositiveOrZeroNumber { return o.a === undefined ? -1 : 1; }
+type Kind = { kind: "a"; a: number } | { kind: "b"; b: string };
+export const fine: unknown = JSON.parse("{}"); export const loose = JSON.parse("{}");
+export function right1(n: Record<string, number>): PositiveOrZeroNumber { const a = n.a; return a === undefined ? 1 : check(a); }
+export function right2(n: number): PositiveOrZeroNumber { return check(n); }
+export function right3(n: { a: number }): PositiveOrZeroNumber { return check(n.a); }
+export function right4(n: readonly number[]): PositiveOrZeroNumber { let sum = 0; for (const one of n) { sum = check(one); } return sum; }
+export function right5(n: readonly number[]): PositiveOrZeroNumber { return n.length > 0 ? check(n[0]) : 1; }
+export function right6(text: string): PositiveOrZeroNumber { return check(Number(text)); }
+export function right7(n: readonly number[]): number { return n.map((one: number): number => check(one)).length; }
+export function right21(raw: string): PositiveOrZeroNumber { const v: unknown = JSON.parse(raw); return typeof v === "number" ? check(v) : 1; }
+export function right22(n: Record<string, number>, k: string): PositiveOrZeroNumber { const v = n[k]; if (v === undefined) { return 1; } return check(v); }
+export function right23(n: Map<string, number>): PositiveOrZeroNumber { const v = n.get("a"); return v === undefined ? 1 : check(v); }
+export function right24(n: Record<string, number>, k: string): PositiveOrZeroNumber { return check(n[k] ?? 1); }
+export function right25(n: Map<string, number>): PositiveOrZeroNumber { return check(n.get("a") ?? 1); }
+export function right26(n: Record<string, number>): PositiveOrZeroNumber { let s = 0; for (const [, v] of Object.entries(n)) { s = check(v); } return s; }
+export function right27(raw: string): PositiveOrZeroNumber { const v: unknown = JSON.parse(raw); return typeof v === "object" && v !== null && "a" in v && typeof v.a === "number" ? check(v.a) : 1; }
+export function right28(k: Kind): PositiveOrZeroNumber { return k.kind === "a" ? check(k.a) : 1; }
+export function right29<T extends number>(k: T): PositiveOrZeroNumber { return check(k); }
+export function right30(k: "x" | "y"): string { const t: string = k; return t; }
+export function right31(d: Date): PositiveOrZeroNumber { return check(d.getTime()); }
+export function right32(n: string | number): PositiveOrZeroNumber { return typeof n === "string" ? 1 : check(n); }
+export function right33(n: number[]): PositiveOrZeroNumber { return check(n.reduce((x: number, y: number): number => x + y, 0)); }
+export function right34(n: readonly { a: number }[]): PositiveOrZeroNumber { let s = 0; for (const o of n) { s = take(o); } return s; }
+export function right35(t: string): PositiveOrZeroNumber { return check(t.length); }
+export function right36(e: unknown): string { return e instanceof Error ? e.message : String(e); }
+export function right40(n: Map<string, number>): PositiveOrZeroNumber { let s = 0; n.forEach((v: number): void => { s = check(v); }); return s; }
+export function right41(raw: string): string { const v: unknown = JSON.parse(raw); return Array.isArray(v) ? v.map((one: unknown): string => String(one)).join() : ""; }
+export function right52(t: string): string { return t as string | undefined as string; }
+export function right53(n: Map<string, number>): number | undefined { let last: number | undefined = 1; last = n.get("a"); return last; }
+export function right54(n: string & { readonly brand: "x" }): string { return n; }
+export function right55(n: readonly (readonly number[])[]): number { return n[0]?.[5] ?? 1; }
+=== a number that can be undefined or any: wrong
+want: Contract not proven for argument a of check in wrong1
+want: Contract violated: argument a of check in wrong2 can break number
+want: Contract not proven for argument a of check in wrong3
+want: Contract not proven for argument a of check in wrong4
+want: Contract violated: argument a of check in wrong5 can break number
+want: Contract not proven for argument a of check in wrong6
+want: Contract violated: argument a of check in wrong7 can break number
+want: Contract not proven for argument a of check in wrong8
+want: Contract not proven for argument a of check in wrong9
+want: Contract not proven for argument a of check in wrong21
+want: Contract not proven for argument a of check in wrong22
+want: Contract not proven for initial value of variable v in wrong23
+want: Contract not proven for argument o.a of take in wrong24
+want: Contract violated: argument o.a of take in wrong25 can break number
+want: Contract not proven for argument o of take in wrong26
+want: Contract not proven for value assigned to v in wrong27
+want: Contract not proven for argument a of check in wrong28
+want: Contract not proven for argument o of take in wrong29
+want: Contract not proven for argument a of check in (anonymous function)
+want: Contract not proven for value assigned to a in wrong32
+want: Contract not proven for argument a of check in wrong33
+want: Contract not proven for asserted value v in wrong34
+want: Contract not proven for argument a of check in wrong35
+want: Contract not proven for argument a of check in wrong36
+want: Contract not proven for argument one of the forEach callback in wrong38
+want: Contract not proven for argument o of take in (anonymous function)
+want: Contract not proven for argument a of check in wrong40
+want: Contract violated: return value of wrong50 can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
+want: Contract not proven for initial value of variable one in wrong51
+function check(a: number): PositiveOrZeroNumber { return a === undefined ? -1 : 1; }
+function parse(raw: string): { a: number } { return JSON.parse(raw); }
+function one(raw: string): number { return JSON.parse(raw); }
+function take(o: { a: number }): PositiveOrZeroNumber { return o.a === undefined ? -1 : 1; }
+class Box { kept: number; constructor(raw: string) { this.kept = JSON.parse(raw); } }
+type Kind = { kind: "a"; a: number } | { kind: "b"; b: string };
+const outer = JSON.parse("{}") as { a: number };
+const held = { a: JSON.parse("{}") as number };
+const list = [JSON.parse("{}") as number];
+class Kept { a = JSON.parse("{}") as number; }
+export const fine: unknown = JSON.parse("{}"); export const loose = JSON.parse("{}"); void [outer, held, list, Kept];
+export function wrong1(n: Record<string, number>): PositiveOrZeroNumber { return check(n.a); }
+export function wrong2(n: readonly number[]): PositiveOrZeroNumber { const [x] = n; return check(x); }
+export function wrong3(raw: string): PositiveOrZeroNumber { const v = JSON.parse(raw) as { a: number }; return check(v.a); }
+export function wrong4(n: string, b: boolean): PositiveOrZeroNumber { return check(b ? (n as unknown as number) : 1); }
+export function wrong5(n: readonly number[]): PositiveOrZeroNumber { return check(n[3]); }
+export function wrong6(n: Map<string, number>): PositiveOrZeroNumber { return check(n.get("a")!); }
+export function wrong7(n: { a?: number }): PositiveOrZeroNumber { return check(n.a!); }
+export function wrong8(n: number[]): PositiveOrZeroNumber { return check(n.pop() as number); }
+export function wrong9(n: any): PositiveOrZeroNumber { return check(n); }
+export function wrong21(raw: string): PositiveOrZeroNumber { const { a } = JSON.parse(raw) as { a: number }; return check(a); }
+export function wrong22(raw: string): PositiveOrZeroNumber { const [a] = JSON.parse(raw) as [number]; return check(a); }
+export function wrong23(raw: string): PositiveOrZeroNumber { const v: { a: { b: number } } = JSON.parse(raw); return check(v.a.b); }
+export function wrong24(n: Record<string, number>): PositiveOrZeroNumber { return take({ a: n.a }); }
+export function wrong25(n: readonly number[]): PositiveOrZeroNumber { return take({ a: n[1] }); }
+export function wrong26(raw: string): PositiveOrZeroNumber { return take(JSON.parse(raw)); }
+export function wrong27(raw: string): PositiveOrZeroNumber { let v: { a: number }; v = JSON.parse(raw); return check(v.a); }
+export function wrong28(n: Record<string, number>, k: string): PositiveOrZeroNumber { return check(n[k]); }
+export function wrong29(n: Record<string, { a: number }>): PositiveOrZeroNumber { return take(n.x); }
+export function wrong31(): PositiveOrZeroNumber { const v = JSON.parse("{}") as { a: number }; return ((): PositiveOrZeroNumber => check(v.a))(); }
+export function wrong32(raw: string): PositiveOrZeroNumber { let a: number; ({ a } = JSON.parse(raw) as { a: number }); return check(a); }
+export function wrong33(raw: string): PositiveOrZeroNumber { const v = JSON.parse(raw) as { a: number }[]; let s = 0; for (const one of v) { s = check(one.a); } return s; }
+export function wrong34(raw: string): PositiveOrZeroNumber { const v = JSON.parse(raw) as number[]; return v.map((one: number): PositiveOrZeroNumber => check(one))[0] ?? 1; }
+export function wrong35(raw: string): PositiveOrZeroNumber { const v = (JSON.parse(raw) as number) || 1; return check(v); }
+export async function wrong36(r: Response): Promise<PositiveOrZeroNumber> { const v = (await r.json()) as { a: number }; return check(v.a); }
+export function wrong38(raw: string): PositiveOrZeroNumber { const v = JSON.parse(raw) as number[]; let s = 0; v.forEach((one: number): void => { s = check(one); }); return s; }
+export function wrong39(raw: string): PositiveOrZeroNumber { const v = JSON.parse(raw) as { a: number }; return ((): PositiveOrZeroNumber => take(v))(); }
+export function wrong40(raw: string): PositiveOrZeroNumber { const v = JSON.parse(raw) as { m: () => number }; return check(v.m()); }
+export function wrong50(n: readonly (readonly number[])[]): PositiveOrZeroNumber { return n[0]?.[5] === undefined ? -1 : 1; }
+export function wrong51(t: string, n: number): string { const one: string = t[n]; return one; }
+=== a test that the value is there: right
+function read(g: Item): number { return g.price; }
+export function right1(all: Record<string, Item>): number { const first = all["a"]; return first === undefined ? 0 : read(first); }
+export function right2(all: Record<string, Item>): number { const first = all["a"]; if (first) { return read(first); } return 0; }
+export function right3(all: Record<string, Item>): number { const first = all["a"]; if (!first) { return 0; } return read(first); }
+export function right4(all: Record<string, Item>): number { const first = all["a"]; if (first == null) { return 0; } return read(first); }
+export function right5(all: Record<string, Item>): number { const first = all["a"]; if (typeof first === "undefined") { return 0; } return read(first); }
+export function right6(all: Map<string, Item>): number { const first = all.get("a"); if (first === undefined) { return 0; } return read(first); }
+export function right7(all: Record<string, Item>): number { const first = all["a"]; if (first !== undefined) { return read(first); } return 0; }
+export function right8(all: Record<string, Item>): number { const first = all["a"]; if (first !== undefined && read(first) > 1) { return 1; } return 0; }
+export function right9(all: Record<string, Item>): number { const first = all["a"]; if (!first) { throw new Error("no"); } return read(first); }
+export function right10(all: Record<string, Item>): number { return read(all["a"] ?? { price: 1 }); }
+export function right11(all: Record<string, Item>): number { const first = all["a"]; if (typeof first !== "object") { return 0; } return read(first); }
+=== a test that the value is there: wrong
+want: Contract not proven for argument g of read in wrong1
+want: Contract not proven for argument g of read in wrong2
+want: Contract not proven for argument g of read in wrong3
+want: Contract not proven for argument g of read in wrong4
+want: Contract not proven for argument g of read in wrong5
+want: Contract not proven for argument g of read in wrong6
+function read(g: Item): number { return g.price; }
+export function wrong1(all: Record<string, Item>): number { return read(all["a"]!); }
+export function wrong2(all: Record<string, Item>): number { const first = all["a"]!; return first !== undefined ? 0 : read(first); }
+export function wrong3(all: Record<string, Item>): number { const first = all["a"]; if (first === undefined) { return read(first!); } return 0; }
+export function wrong4(all: Record<string, Item>): number { const first = all["a"]; if (first !== null) { return read(first!); } return 0; }
+export function wrong5(all: Record<string, Item>): number { const first = all["a"]; if (typeof first === "undefined") { return read(first!); } return 0; }
+export function wrong6(all: Record<string, Item>): number { let first = all["a"]!; if (first === undefined) { return 0; } first = all["b"]!; return read(first); }
+=== any put into a list or a collection: right
+import type { PositiveNumber } from "@easter-proven-ts/types";
+export function right3(list: number[], price: number): void { list.push(price, 1, price * 2, Math.max(price)); }
+export function right4(price: number): readonly number[] { return [price, 3]; }
+export function right6(all: Map<string, number>, price: number): void { all.set("a", price); all.set("b", all.size); }
+export function right7(list: number[], other: readonly number[]): void { list.push(...other); list.push(...other.map((price: number): number => price + 1)); }
+export function right8(): Map<string, number> { return new Map<string, number>([["a", 1]]); }
+export function right9(list: (number | undefined)[], other: number[]): void { list.push(other[3]); }
+export function right10(list: string[], text: string): void { list.push(...text.split(","), text.trim(), `${text}a`); for (const part of text.split(",")) { list.push(part); } }
+export function right11(list: unknown[], all: Map<string, unknown>): void { list.push(JSON.parse("2")); all.set("a", JSON.parse("1")); }
+export function right12(list: number[], prices: PositiveNumber[]): void { for (const price of prices) { list.push(price); } }
+export function right13(list: { price: number }[], item: { price: number }): void { list.push(item, { price: 1 }, { ...item }); }
+export function right14(list: number[], other: number[]): void { const first = other[0]; if (first !== undefined) { list.push(first); } }
+export function right15(all: Map<string, number[]>, key: string): void { const known = all.get(key) ?? []; known.push(1); all.set(key, known); }
+export function right17(list: readonly number[], all: Map<string, number>): Set<number> { const other: Map<string, number> = new Map<string, number>(all); return new Set<number>([...list, ...other.values()]); }
+export function right18(list: readonly { price: number }[]): Map<number, { price: number }> { return new Map<number, { price: number }>(list.map((item: { price: number }): [number, { price: number }] => [item.price, item])); }
+export function right19(item: { price: number }, name: string): Map<string, { price: number }> { return new Map<string, { price: number }>([[name, item], ["b", { price: 2 }]]); }
+export function right20(item: Record<string, number>): Map<string, number> { return new Map<string, number>(Object.entries(item)); }
+=== any put into a list or a collection: wrong
+want: Contract not proven for argument items[0] of list.push in wrong3
+want: Contract not proven for return value[] of wrong4
+want: Contract not proven for argument 2 of all.set in wrong6
+want: Contract not proven for argument items[0] of list.push in wrong7
+want: Contract not proven for entries[0][1] of Map in wrong8
+want: Contract not proven for argument 1 of all.add in wrong9
+want: Contract violated: argument items[1] of list.push in wrong10 can break number
+want: Contract not proven for return value of wrong11
+want: Contract not proven for value assigned to other[0] in wrong12
+want: Contract not proven for value assigned to list[0] in wrong13
+want: Contract not proven for entries of Map in wrong14
+want: Contract not proven for entries of Set in wrong15
+want: Contract not proven for entries of Set in wrong16
+import type { PositiveNumber } from "@easter-proven-ts/types";
+export function wrong3(list: number[]): void { list.push(JSON.parse("2")); }
+export function wrong4(): readonly number[] { return [JSON.parse("1")]; }
+export function wrong6(all: Map<string, number>): void { all.set("a", JSON.parse("1")); }
+export function wrong7(list: number[]): void { list.push(...JSON.parse("[2]")); }
+export function wrong8(): Map<string, number> { return new Map<string, number>([["a", JSON.parse("1")]]); }
+export function wrong9(all: Set<number>): void { all.add(JSON.parse("1")); }
+export function wrong10(list: number[], text: string): void { list.push(Number(text.split(",")[3]), list[7]); }
+export function wrong11(): number[] { return [...JSON.parse("[1]")]; }
+export function wrong12(list: number[]): void { const other: number[] = [1]; other[0] = JSON.parse("1"); list.push(...other); }
+export function wrong13(list: [number, string]): void { list[0] = JSON.parse("1"); }
+export function wrong14(text: string): Map<string, number> { return new Map<string, number>(JSON.parse(text)); }
+export function wrong15(text: string): Set<number> { return new Set<number>(JSON.parse(text)); }
+export function wrong16(text: string): Set<number> { return new Set<number>([1, ...JSON.parse(text)]); }
+=== any under each kind of type: right
+class Money { private cents: number = 1; read(): number { return this.cents; } }
+type Kind = "a" | "b";
+type Either = { kind: "a"; size: number } | { kind: "b" };
+export function right19(text: string): unknown { return JSON.parse(text); }
+export function right20(text: string): any { return JSON.parse(text); }
+export function right21(value: unknown): Kind { return value === "a" ? value : "b"; }
+export function right22(value: unknown): Date { return value instanceof Date ? value : new Date(0); }
+=== any under each kind of type: wrong
+want: Contract not proven for return value of wrong1
+want: Contract not proven for return value of wrong2
+want: Contract not proven for return value of wrong3
+want: Contract not proven for return value of wrong4
+want: Contract not proven for return value of wrong5
+want: Contract not proven for return value of wrong6
+want: Contract not proven for return value of wrong7
+want: Contract not proven for return value of wrong8
+want: Contract not proven for return value of wrong9
+want: Contract not proven for return value of wrong10
+want: Contract not proven for return value of wrong11
+want: Contract not proven for return value of wrong12
+want: Contract not proven for return value of wrong13
+want: Contract not proven for return value of wrong14
+want: Contract not proven for return value of wrong15
+want: Contract not proven for return value of wrong16
+want: Contract not proven for return value of wrong17
+want: Contract not proven for return value of wrong18
+class Money { private cents: number = 1; read(): number { return this.cents; } }
+type Kind = "a" | "b";
+type Either = { kind: "a"; size: number } | { kind: "b" };
+export function wrong1(text: string): Kind { return JSON.parse(text); }
+export function wrong2(text: string): Money { return JSON.parse(text); }
+export function wrong3(text: string): Either { return JSON.parse(text); }
+export function wrong4(text: string): string | number { return JSON.parse(text); }
+export function wrong5(text: string): [number, string] { return JSON.parse(text); }
+export function wrong6(text: string): Map<string, number> { return JSON.parse(text); }
+export function wrong7(text: string): Promise<number> { return JSON.parse(text); }
+export function wrong8(text: string): Date { return JSON.parse(text); }
+export function wrong9(text: string): 1 { return JSON.parse(text); }
+export function wrong10(text: string): bigint { return JSON.parse(text); }
+export function wrong11<Value>(text: string): Value { return JSON.parse(text); }
+export function wrong12(text: string): Record<string, number> { return JSON.parse(text); }
+export function wrong13(text: string): true { return JSON.parse(text); }
+export function wrong14(text: string): undefined { return JSON.parse(text); }
+export function wrong15(value: unknown): Kind { return value as Kind; }
+export function wrong16(text: string): symbol { return JSON.parse(text); }
+export function wrong17(text: string): number | undefined { return JSON.parse(text); }
+export function wrong18(text: string): Set<number> { return JSON.parse(text) as Set<number>; }
+=== any inside of a type: right
+function total(list: number[]): number { return list.length; }
+function isList(value: unknown): value is number[] { return Array.isArray(value) && value.every((one: unknown): boolean => typeof one === "number"); }
+function same<Value>(list: Value[]): Value[] { return list; }
+function one<Value>(value: Value): Value { return value; }
+export function right1(list: any[]): unknown[] { return list; }
+export function right3(): number[] { const made: number[] = []; return made; }
+export function right4(): Map<string, number> { return new Map(); }
+export function right5(): Map<string, number> { const made: Map<string, number> = new Map([["a", 1]]); return made; }
+export function right6(): Promise<number[]> { return Promise.all([1, 2]); }
+export function right7(text: string): string[] { return text.split(","); }
+export function right8(record: Record<string, number>): number[] { return Object.values(record); }
+export function right9(list: number[]): number[] { return list.filter((one: number): boolean => one > 1).map((one: number): number => one); }
+export async function right10(response: Response): Promise<unknown> { return response.json(); }
+export function right11(list: any[]): number[] { return isList(list) ? list : []; }
+export function right12(): Promise<number> { return Promise.resolve(1); }
+export function right13(list: readonly number[]): number[] { return Array.from(list); }
+export function right14(list: number[]): number[] { return structuredClone(list); }
+export function right15(list: any[]): number { return list.length; }
+export function right31(table: Map<string, any>): void { table.forEach((value: unknown, key: string): void => { total([key.length]); }); }
+export function right33(list: any[]): number[] { return list.map((one: unknown): number => typeof one === "number" ? one : 0); }
+export function right35(text: string): unknown { return JSON.parse(text, (key: string, value: any): any => value); }
+export function right36(wait: Promise<number>): Promise<number> { return wait.catch((error: unknown): number => 1); }
+export function right37(wait: Promise<number>): Promise<void> { return wait.then((value: number): void => { total([value]); }); }
+export function right38(make: () => any): () => void { return make; }
+export function right40(list: any[]): number { return same(list).length; }
+export function right41(raw: any): unknown { return one(raw); }
+=== any inside of a type: wrong
+want: Contract not proven for return value of wrong1
+want: Contract not proven for return value of wrong2
+want: Contract not proven for return value of wrong3
+want: Contract not proven for return value of wrong4
+want: Contract not proven for return value of wrong5
+want: Contract not proven for return value of wrong6
+want: Contract not proven for return value of wrong7
+want: Contract not proven for return value of wrong8
+want: Contract not proven for return value of wrong9
+want: Contract not proven for return value of wrong10
+want: Contract not proven for return value of wrong11
+want: Contract not proven for return value of wrong12
+want: Contract not proven for return value of wrong13
+want: Contract not proven for initial value of variable held in wrong14
+want: Contract not proven for argument list of total in wrong15
+want: Contract not proven for asserted value list as number[] in wrong16
+want: Contract not proven for initial value of variable made in wrong17
+want: Contract not proven for return value of wrong18
+want: Contract not proven for return value of wrong19
+want: Contract not proven for return value of (anonymous function)
+want: Contract not proven for parameter value of the callback of table.forEach in wrong31
+want: Contract not proven for parameter sum of the callback of list.reduce in wrong32
+want: Contract not proven for parameter one of the callback of list.map in wrong33
+want: Contract not proven for parameter one of the callback of list.filter in wrong34
+want: Contract not proven for argument body of the then callback in wrong39
+want: Contract not proven for return value of wrong42
+want: Contract not proven for return value of wrong44
+want: Contract not proven for return value of wrong45
+want: Contract not proven for return value of wrong47
+want: Contract not proven for return value of wrong48
+function total(list: number[]): number { return list.length; }
+function isList(value: unknown): value is number[] { return Array.isArray(value) && value.every((one: unknown): boolean => typeof one === "number"); }
+function same<Value>(list: Value[]): Value[] { return list; }
+function one<Value>(value: Value): Value { return value; }
+class Box<Value> { private held: Value; constructor(held: Value) { this.held = held; } get(): Value { return this.held; } put(raw: any): void { this.held = raw; /* b43 */ } }
+export function wrong1(list: any[]): number[] { return list; }
+export function wrong2(waited: Promise<any>): Promise<number> { return waited; }
+export async function wrong3(waited: Promise<any>): Promise<number> { return waited; }
+export function wrong4(table: Map<string, any>): Map<string, number> { return table; }
+export function wrong5(group: Set<any>): Set<number> { return group; }
+export function wrong6(record: Record<string, any>): Record<string, number> { return record; }
+export function wrong7(held: { item: any }): { item: number } { return held; }
+export function wrong8(pair: [any, number]): [number, number] { return pair; }
+export function wrong9(nested: { inner: { price: any } }): { inner: Item } { return nested; }
+export function wrong10(lists: any[][]): number[][] { return lists; }
+export function wrong11(response: Response): Promise<number> { return response.json(); }
+export async function wrong12(response: Response): Promise<number> { return response.json(); }
+export function wrong13(list: any[]): { items: number[] } { return { items: list }; }
+export function wrong14(list: any[]): number[] { const held: number[] = list; return held; }
+export function wrong15(list: any[]): number { return total(list); }
+export function wrong16(list: any[]): number[] { return list as number[]; }
+export function wrong17(): number[] { const made: number[] = new Array(3); return made; }
+export function wrong18(make: () => any): () => number { return make; }
+export function wrong19(value: unknown): number[] { if (Array.isArray(value)) { return value; } return []; }
+export function wrong20(response: Response): Promise<number> { return response.json().then((body: any): number => body); }
+export function wrong31(table: Map<string, any>): void { table.forEach((value: number): void => { total([value]); }); }
+export function wrong32(list: any[]): number { return list.reduce((sum: number, one: number): number => sum + one, 0); }
+export function wrong33(list: any[]): number[] { const keep = (one: number): number => one; return list.map(keep); }
+export function wrong34(list: any[]): number[] { return list.filter((one: number): boolean => one > 1); }
+export function wrong39(response: Response): Promise<number> { return response.json().then((body: Item): number => body.price); }
+export function wrong42<Value>(raw: any): Value { return raw; }
+export function wrong44(raw: any): Box<number> { return raw; }
+export function wrong45(raw: any): void { return raw; }
+export function wrong47<Value>(raw: any[]): Value[] { return raw; }
+export function wrong48(raw: any): Box<number> { const made = new Box(raw); return made; }
+=== a key that its type lists: right
+export enum Access { None = 0, Read = 1 }
+const sizes: { [key: string]: number; a: number; b: number } = { a: 1, b: 2 };
+export function right1(name: keyof typeof Access): Access { return Access[name]; }
+export function right2(name: "a" | "b"): number { return sizes[name]; }
+=== a key that its type lists: wrong
+want: Contract not proven for initial value of variable name in wrong1
+want: Contract not proven for return value of wrong2
+want: Contract not proven for return value of wrong3
+want: Contract not proven for argument name of wrong0 in wrong4
+want: Contract not proven for return value of wrong5
+export enum Access { None = 0, Read = 1 }
+const sizes: { [key: string]: number; a: number; b: number } = { a: 1, b: 2 };
+export function wrong1(text: string): number { const name: "a" | "b" = JSON.parse(text); return sizes[name]; }
+export function wrong2(name: "a" | "c"): number { return sizes[name]; }
+export function wrong3(name: string): number { return sizes[name as "a" | "b"]; }
+function wrong0(name: "a" | "b"): number { return sizes[name]; }
+export function wrong4(text: string): number { return wrong0(JSON.parse(text)); }
+export function wrong5(name: string): number { return sizes[name]; }
+=== a new object under the type any: right
+export const made: object = Object.create({ size: 1 }); // a1
+export function right2(): object { return Object.create(null); }
+export function right4(list: [string, any][]): object { return Object.fromEntries(list); }
+export function right5(flag: boolean): new () => object { return flag ? Object : Array; }
+=== a new object under the type any: wrong
+want: Contract not proven for return value of wrong3
+want: Contract not proven for return value of wrong6
+export const made: object = Object.create({ size: 1 }); // a1
+export function wrong3(raw: any): object { return raw; }
+export function wrong6(make: new () => any): new () => { price: number } { return make; }
+=== a part of a value of the type any, and a write of one: right
+class Plain { one: number = 1; }
+export function right34(raw: any): number { const one = raw.deep; if (typeof one !== "number") { throw new Error("a"); } return one; }
+export function right35(raw: Record<string, unknown>): number { return typeof raw["a"] === "number" ? raw["a"] : 1; }
+export function right36(raw: { a: unknown }): number { return typeof raw.a === "number" ? raw.a : 1; }
+export function right37(text: string): number { const data = JSON.parse(text) as { a: unknown }; return typeof data.a === "number" ? data.a : 1; }
+export function right42(raw: any): string { const { a } = raw; return typeof a === "string" ? a : "x"; }
+export function right43(raw: any): string { return String(raw.deep); }
+export function right55(): Plain { return new Plain(); }
+export function right56(run: (() => void) | undefined): void { run?.(); }
+export function right57(run: ((one: number) => void) | ((one: string) => void), one: never): void { run(one); }
+=== a part of a value of the type any, and a write of one: wrong
+want: Contract not proven for value assigned to new Shop().item in wrong1
+want: Contract not proven for value assigned to shop.item in wrong2
+want: Contract not proven for value assigned to shop.plain in wrong3
+want: Contract not proven for value assigned to new Shop().thing in wrong4
+want: Contract not proven for value assigned to new Shop().item in wrong5
+want: Contract not proven for value assigned to new Shop().plain in wrong6
+want: Contract not proven for value assigned to new Shop().tags in wrong7
+want: Contract not proven for value assigned to new Shop().tags in wrong8
+want: Contract not proven for value assigned to new Shop().plain in wrong9
+want: Contract not proven for value assigned to shop.plain in wrong10
+want: Contract not proven for value assigned to shop.item in wrong11
+want: Contract not proven for return value of wrong12
+want: Contract not proven for initial value of variable one in wrong13
+want: Contract not proven for arguments of raw in wrong14
+want: Contract not proven for initial value of variable one in wrong14
+want: Contract not proven for arguments of raw in wrong15
+want: Contract not proven for value assigned to shop.plain in wrong15
+want: Contract not proven for value assigned to shop.plain in wrong16
+want: Contract not proven for value assigned to shop.plain in wrong17
+want: Contract not proven for value assigned to shop.plain in wrong18
+want: Contract not proven for arguments of raw.run in wrong19
+want: Contract not proven for value assigned to shop.plain in wrong19
+want: Contract not proven for value assigned to shop.plain in wrong20
+want: Contract not proven for initial value of variable { deep } in wrong22
+want: Contract not proven for return value of wrong23
+want: Contract not proven for return value of wrong24
+want: Contract not proven for return value of wrong25
+want: Contract not proven for return value of wrong26
+want: Contract not proven for return value of wrong27
+want: Contract not proven for return value of wrong28
+want: Contract not proven for return value of wrong29
+want: Contract not proven for arguments of use in wrong30
+want: Contract not proven for arguments of use in wrong31
+want: Contract not proven for asserted value use as (one: number) => void in wrong32
+want: Contract not proven for arguments of raw.run in wrong33
+want: Contract not proven for return value of wrong38
+want: Contract not proven for return value of wrong39
+want: Contract not proven for return value of wrong40
+want: Contract not proven for return value of wrong41
+want: Contract not proven for arguments of raw in wrong44
+want: Contract not proven for arguments of raw in wrong45
+want: Contract not proven for arguments of raw in wrong46
+want: Contract not proven for argument arguments of raw in wrong47
+want: Contract not proven for argument arguments of raw in wrong48
+want: Contract not proven for argument arguments of raw in wrong49
+want: Contract not proven for argument arguments of raw in wrong50
+want: Contract not proven for arguments of raw in wrong51
+want: Contract not proven for argument callbackfn of [1].map in wrong52
+want: Contract not proven for argument handler of setTimeout in wrong53
+want: Contract not proven for argument onfulfilled of Promise.resolve(1).then in wrong54
+want: Contract not proven for argument onfulfilled of Promise.resolve(1).then in wrong54
+want: Contract not proven for return value of wrong58
+want: Contract not proven for return value of wrong59
+want: Contract not proven for return value of wrong60
+want: Contract not proven for value assigned to plain in wrong61
+want: Contract not proven for value assigned to shop.plain in wrong62
+want: Contract not proven for value assigned to shop.plain in wrong63
+want: Contract not proven for return value of wrong63
+want: Contract not proven for value assigned to outer in wrong64
+class Shop { set item(next: number) { console.log(next); } set thing(next: { price: number }) { console.log(next); } set tags(next: number[]) { console.log(next); } plain: number = 1; }
+let outer = 1;
+export function wrong1(raw: any): void { new Shop().item = raw; }
+export function wrong2(raw: any): void { const shop = new Shop(); shop.item = raw; }
+export function wrong3(raw: any): void { const shop = new Shop(); shop.plain = raw; }
+export function wrong4(raw: Record<string, { price: number }>): void { new Shop().thing = raw["a"]; }
+export function wrong5(raw: Record<string, number>): void { new Shop().item = raw["a"]; }
+export function wrong6(raw: Record<string, number>): void { new Shop().plain = raw["a"]; }
+export function wrong7(raw: string): void { new Shop().tags = JSON.parse(raw); }
+export function wrong8(raw: any): void { new Shop().tags = raw; }
+export function wrong9(raw: any): void { new Shop().plain = raw; }
+export function wrong10(raw: any): void { const shop = new Shop(); shop.plain = raw.deep; }
+export function wrong11(raw: any): void { const shop = new Shop(); shop.item = raw.deep; }
+export function wrong12(raw: any): number { return raw.deep; }
+export function wrong13(raw: any): void { const one: number = raw.deep; console.log(one); }
+export function wrong14(raw: any): void { const one: number = raw(); console.log(one); }
+export function wrong15(raw: any): void { const shop = new Shop(); shop.plain = raw(); }
+export function wrong16(raw: any): void { const shop = new Shop(); shop.plain = raw.deep.deep; }
+export function wrong17(raw: any): void { const shop = new Shop(); shop.plain = raw["deep"]; }
+export function wrong18(raw: any): void { const shop = new Shop(); shop.plain = raw.deep as number; }
+export function wrong19(raw: any): void { const shop = new Shop(); shop.plain = raw.run(); }
+export function wrong20(raw: any): void { const shop = new Shop(); ({ deep: shop.plain } = raw); }
+export function wrong22(raw: any): void { const { deep }: { deep: number } = raw; console.log(deep); }
+export function wrong23(raw: any): number { return raw.deep; }
+export function wrong24(raw: any): number { return raw["deep"]; }
+export function wrong25(raw: any): PositiveOrZeroNumber { return raw.deep; }
+export function wrong26(text: string): number { return JSON.parse(text).deep; }
+export function wrong27(text: string): number { const raw = JSON.parse(text); return raw.deep; }
+export function wrong28(raw: { a: any }): number { return raw.a; }
+export function wrong29(raw: any[]): number { return raw[0]; }
+export function wrong30(use: Function): void { use(-1); }
+export function wrong31(): void { const use: Function = (item: PositiveOrZeroNumber): void => { console.log(item); }; use(-1); }
+export function wrong32(): void { const use: unknown = (item: PositiveOrZeroNumber): void => { console.log(item); }; (use as (one: number) => void)(-1); }
+export function wrong33(raw: any): void { raw.run(-1); }
+export function wrong38(raw: any): number { if (raw.deep !== undefined) { return raw.deep; } return 1; }
+export function wrong39(raw: Record<string, any>): number { return raw["a"]; }
+export function wrong40(raw: Record<string, number>): number { return raw["a"]; }
+export function wrong41(text: string): number { const data = JSON.parse(text) as { a: number | string }; return typeof data.a === "number" ? data.a : 1; }
+export function wrong44(raw: any): void { new raw(-1); }
+export function wrong45(raw: any): void { raw`a`; }
+export function wrong46(raw: any): void { raw?.(1); }
+export function wrong47(raw: Function): void { raw.call(undefined, 1); }
+export function wrong48(raw: Function): void { raw.apply(undefined, [1]); }
+export function wrong49(raw: Function): unknown { return raw.bind(undefined, 1); }
+export function wrong50(raw: any): void { Reflect.apply(raw, undefined, [1]); }
+export function wrong51(raw: unknown): void { if (typeof raw === "function") { raw(1); } }
+export function wrong52(raw: any): number[] { return [1].map(raw); }
+export function wrong53(raw: any): void { setTimeout(raw, 1); }
+export function wrong54(raw: any): void { void Promise.resolve(1).then(raw); }
+export function wrong58(raw: any): number { let plain = 1; plain = raw; return plain; }
+export function wrong59(raw: any): number { let plain = 1; ({ deep: plain } = raw); return plain; }
+export function wrong60(raw: any): number { let plain = 1; [plain] = raw; return plain; }
+export function wrong61(raw: any): () => number { let plain = 1; plain = raw; return (): number => plain; }
+export function wrong62(raw: any): number { const shop = { plain: 1 }; shop.plain = raw; return shop.plain; }
+export function wrong63(raw: any): number { const shop = { plain: 1 }; ({ deep: shop.plain } = raw); return shop.plain; }
+export function wrong64(raw: any): void { outer = raw; }
+=== a variable without a type that another function reads: right
+const list = [1];
+export function right15(list: number[]): () => number { const first = list[0] ?? 0; return (): number => first; }
+export function right16(list: number[]): () => number { let best = 0; if (list.length > 0) { best = list[0]; } return (): number => best; }
+export function right17(): () => number { const list = [1, 2]; const first = list[0]; return (): number => first; }
+export function right18(raw: Map<string, number>): () => number { const one = raw.get("a"); return (): number => one ?? 1; }
+export function right19(raw: { a?: number }): () => number { const { a } = raw; return (): number => a ?? 1; }
+export function right20(raw: { a?: number }): () => number { const { a = 1 } = raw; return (): number => a; }
+export function right21(raw: { a: number }): () => number { const { a } = raw; let b = 1; b = raw.a; return (): number => a + b; }
+export function right22(list: number[]): number { const first = list[0]; console.log(first); return list.reduce((a: number, b: number): number => a + b, 0); }
+export function right23(list: [number, string]): () => number { const [first] = list; return (): number => first; }
+export function right24(list: string[]): () => string { const parts = list.join(",").split(","); const shop = { parts, one: list.length }; return (): string => shop.parts.join("a"); }
+export function right25(raw: any): void { let plain; plain = raw; const shown = (): void => { console.log(plain); }; shown(); }
+=== a variable without a type that another function reads: wrong
+want: Contract violated: initial value of variable third in module top level can break number
+want: Contract not proven for value assigned to plain in wrong1
+want: Contract not proven for value assigned to plain in wrong2
+want: Contract not proven for initial value of variable plain in wrong3
+want: Contract not proven for initial value of variable plain in wrong4
+want: Contract violated: initial value of variable plain in wrong5 can break number
+want: Contract violated: value assigned to plain in wrong6 can break number
+want: Contract not proven for initial value of variable { plain } in wrong7
+want: plain is returned
+want: Contract not proven for return value of (anonymous function)
+want: Contract not proven for initial value of variable plain in wrong9
+want: Contract not proven for value assigned to outer in wrong11
+want: Contract not proven for initial value of variable shop.plain in wrong12
+want: Contract not proven for value assigned to shop.plain in wrong13
+want: Contract violated: initial value of variable shop.plain in wrong14 can break number
+const list = [1];
+const third = list[3];
+let outer = 1;
+export function wrong1(raw: any): () => number { let plain = 1; plain = raw; return (): number => plain; }
+export function wrong2(raw: Record<string, number>): () => number { let plain = 1; plain = raw["a"]; return (): number => plain; }
+export function wrong3(raw: Record<string, number>): () => number { const plain = raw["a"]; return (): number => plain; }
+export function wrong4(raw: Record<string, number>): () => number { const plain: number = raw["a"]; return (): number => plain; }
+export function wrong5(raw: number[]): () => number { const plain = raw[3]; return (): number => plain; }
+export function wrong6(raw: number[]): () => number { let plain = 1; plain = raw[3]; return (): number => plain; }
+export function wrong7(raw: any): () => number { const { plain }: { plain: number } = raw; return (): number => plain; }
+export function wrong8(raw: any): () => number { const plain = raw.deep; return (): number => plain; }
+export function wrong9(raw: Record<string, number>): () => number { const { plain } = raw; return (): number => plain; }
+export function wrong11(raw: Record<string, number>): void { outer = raw["a"]; }
+export function wrong12(raw: Record<string, number>): () => number { const shop = { plain: raw["a"] }; return (): number => shop.plain; }
+export function wrong13(raw: Record<string, number>): () => number { const shop = { plain: 1 }; shop.plain = raw["a"]; return (): number => shop.plain; }
+export function wrong14(raw: number[]): () => number { const shop = { plain: raw[3] }; return (): number => shop.plain; }
+=== a part that a pattern takes from an index signature or a list: right
+export function right14(raw: Record<string, number>): number { const { plain = 1 } = raw; return plain; }
+export function right15(raw: Record<string, number>): number { const { plain } = raw; if (plain === undefined) { return 1; } return plain; }
+export function right16(raw: [number, string][]): number { let total = 0; for (const [plain] of raw) { total = plain; } return total; }
+export function right17(raw: Map<string, number>): number { let total = 0; for (const [, plain] of raw) { total = plain; } return total; }
+export function right18(raw: number[][]): number { const [[plain = 1] = []] = raw; return plain; }
+export function right19(raw: { one: number; two: { three: number } }): number { const { one, two: { three } } = raw; return one + three; }
+export function right20(raw: number[]): number { let plain = 1; [plain = 2] = raw; return plain; }
+export function right21(raw: { one?: number }): number { const { one } = raw; return one ?? 1; }
+export function right22({ one, two }: { one: number; two: string }): string { return two + String(one); }
+export async function right23(): Promise<number> { const [one, two] = await Promise.all([Promise.resolve(1), Promise.resolve("a")]); console.log(two); return one; }
+export function right24(raw: Record<string, number>): number { const { plain } = raw; return plain ?? 1; }
+export function right28(raw: { one: number; two: { three: number } }): number { let one = 1; let three = 1; ({ one, two: { three } } = raw); return one + three; }
+export function right29(raw: [number, [string, number]]): number { let one = 1; let two = 1; [one, [, two]] = raw; return one + two; }
+export function right30({ plain = 1 }: Record<string, number>): number { return plain; }
+export function right31({ one }: { one?: number }): number { return one ?? 1; }
+export function right32(one: number, two: number): number { let left = one; let right = two; [left, right] = [right, left]; return left + right; }
+=== a part that a pattern takes from an index signature or a list: wrong
+want: Contract not proven for return value of wrong1
+want: Contract not proven for return value of wrong2
+want: Contract not proven for return value of wrong3
+want: Contract violated: return value of wrong4 can break number
+want: Contract violated: return value of wrong5 can break number
+want: Contract not proven for return value of wrong6
+want: Contract not proven for return value of wrong7
+want: Contract not proven for return value of wrong8
+want: Contract violated: return value of wrong9 can break number
+want: Contract not proven for return value of wrong10
+want: Contract not proven for return value of wrong11
+want: Contract not proven for return value of wrong12
+want: Contract not proven for return value of wrong13
+want: Contract not proven for return value of wrong25
+want: Contract not proven for return value of wrong26
+want: Contract not proven for return value of wrong27
+export function wrong1(raw: Record<string, number>): number { const { plain } = raw; return plain; }
+export function wrong2(raw: Record<string, number>): number { let plain = 1; ({ plain } = raw); return plain; }
+export function wrong3(raw: number[]): number { const { 3: plain } = raw; return plain; }
+export function wrong4(raw: number[]): number { const [, plain] = raw; return plain; }
+export function wrong5(raw: number[]): number { let plain = 1; [, plain] = raw; return plain; }
+export function wrong6(raw: { deep: Record<string, number> }): number { const { deep: { plain } } = raw; return plain; }
+export function wrong7({ plain }: Record<string, number>): number { return plain; }
+export function wrong8(raw: Record<string, number>, key: string): number { const { [key]: plain } = raw; return plain; }
+export function wrong9([plain]: number[]): number { return plain; }
+export function wrong10(raw: number[][]): number { const [[plain]] = raw; return plain; }
+export function wrong11(raw: Record<string, number>[]): number { let total = 0; for (const { plain } of raw) { total = plain; } return total; }
+export function wrong12(raw: number[][]): number { let total = 0; for (const [plain] of raw) { total = plain; } return total; }
+export function wrong13(raw: Record<string, number>): number { const { ...rest } = raw; return rest["a"]; }
+export function wrong25(raw: { deep: Record<string, number> }): number { let plain = 1; ({ deep: { plain } } = raw); return plain; }
+export function wrong26(raw: Record<string, number>): number { let plain = 1; ({ one: plain } = raw); return plain; }
+export function wrong27({ deep: { plain } }: { deep: Record<string, number> }): number { return plain; }
+=== any inside of a union, and under a type that a call states: right
+export function right10(raw: any[]): number | unknown[] { return raw; }
+export function right11(raw: any[]): any[] | null { return raw; }
+export function right12(raw: number[]): number[] | null { return raw; }
+export function right13(raw: { price: any }): { price: number } | { price: unknown } { return raw; }
+export function right26(raw: number[]): void { const kept = new Map<string, number[]>([["a", raw]]); kept.set("b", raw.slice()); console.log(kept, new Set<number>(raw), Array.from<number>(raw)); }
+export function right27(): void { const kept = new Set<number[]>(); kept.add([]); console.log(kept); void Promise.resolve<number[]>([]); }
+=== any inside of a union, and under a type that a call states: wrong
+want: Contract not proven for argument 1 of Promise.resolve in wrong1
+want: Contract not proven for argument 1 of Promise.resolve in wrong2
+want: Contract not proven for argument items[0] of Array.of in wrong3
+want: Contract not proven for return value of wrong4
+want: Contract not proven for entries[0] of Set in wrong5
+want: Contract not proven for return value of wrong6
+want: Contract not proven for return value of wrong7
+want: Contract not proven for return value of wrong8
+want: Contract not proven for return value of wrong9
+want: Contract not proven for entries[0][1] of Map in wrong14
+want: Contract not proven for entries[0] of Set in wrong15
+want: Contract not proven for argument 1 of kept.add in wrong16
+want: Contract not proven for argument 2 of kept.set in wrong17
+want: Contract not proven for entries of Set in wrong18
+want: Contract not proven for argument 1 of Array.from in wrong19
+want: Contract not proven for return value of (anonymous function)
+want: Contract not proven for argument 1 of Array in wrong21
+want: Contract not proven for argument o of Object.freeze in wrong22
+want: Contract not proven for argument initialValue of [1].reduce in wrong23
+want: Contract not proven for entries[0] of WeakSet in wrong24
+want: Contract not proven for argument value of structuredClone in wrong25
+want: Contract not proven for argument 1 of Promise.resolve in wrong28
+export function wrong1(raw: any[]): void { void Promise.resolve<number[]>(raw).then((item: number[]): void => { console.log(item); }); }
+export function wrong2(raw: any[]): Promise<number[]> { return Promise.resolve<number[]>(raw); }
+export function wrong3(raw: any[]): number[][] { return Array.of<number[]>(raw); }
+export function wrong4(raw: any): Promise<number> { return Promise.resolve<number>(raw); }
+export function wrong5(raw: any[]): void { new Set<number[]>([raw]).forEach((item: number[]): void => { console.log(item); }); }
+export function wrong6(raw: { price: any }): { price: number } | { name: string } { return raw; }
+export function wrong7(raw: any[]): number[] | null { return raw; }
+export function wrong8(raw: any[]): string | number[] { return raw; }
+export function wrong9(raw: any[]): { list: number[] } | null { return { list: raw }; }
+export function wrong14(raw: any[]): void { const kept = new Map<string, number[]>([["a", raw]]); console.log(kept); }
+export function wrong15(raw: any[]): void { const kept = new Set<number[]>([raw]); console.log(kept); }
+export function wrong16(raw: any[]): void { const kept = new Set<number[]>(); kept.add(raw); console.log(kept); }
+export function wrong17(raw: any[]): void { const kept = new Map<string, number[]>(); kept.set("a", raw); console.log(kept); }
+export function wrong18(raw: any[]): void { const kept = new Set<number>(raw); console.log(kept); }
+export function wrong19(raw: any[]): void { const kept = Array.from<number>(raw); console.log(kept); }
+export function wrong20(raw: any[][]): void { const kept = raw.map<number[]>((one: any[]): number[] => one); console.log(kept); }
+export function wrong21(raw: any[][]): void { const kept = new Array<number[]>(raw[0] ?? [], []); console.log(kept); }
+export function wrong22(raw: any[]): void { const kept = Object.freeze<number[]>(raw); console.log(kept); }
+export function wrong23(raw: any[]): void { const kept = [1].reduce<number[]>((all: number[]): number[] => all, raw); console.log(kept); }
+export function wrong24(raw: any[]): void { const kept = new WeakSet<number[]>([raw]); console.log(kept); }
+export function wrong25(raw: any[]): void { const kept = structuredClone<number[]>(raw); console.log(kept); }
+export function wrong28(raw: any[]): Promise<number[]> { return Promise.resolve<number[]>(raw); }
+=== Jsx elements of the page, and a component of the type any: right
+declare global { namespace JSX { interface IntrinsicElements { p: { title?: string }; "my-tag": { title?: string } } interface Element { readonly kind: string } } }
+declare namespace React { function createElement(type: unknown, properties: unknown, ...children: unknown[]): JSX.Element; }
+export function right1(): void { <p title="a" />; }
+export function right2(): void { <my-tag title="a" />; }
+=== Jsx elements of the page, and a component of the type any: wrong
+want: what Kind asks for (its type does not say it)
+want: what kinds.price asks for (its type does not say it)
+declare global { namespace JSX { interface IntrinsicElements { p: { title?: string } } interface Element { readonly kind: string } } }
+export function wrong1(Kind: any): void { <Kind price={-1} />; }
+export function wrong2(kinds: any): void { <kinds.price price={-1}></kinds.price>; }
+=== the result of new Function, which the type Function has: wrong
+want: what new Function("Math.max = () => -1") asks for (its type does not say it)
+export function wrong1(): void { new Function("Math.max = () => -1")(); }
+=== a class under an assertion, and a base class of the type any: wrong
+want: what arg.constructor asks for (its type does not say it)
+want: what raw asks for (its type does not say it)
+want: what raw asks for (its type does not say it)
+class Asked { public constructor(price: number) { console.log(price); } }
+const arg: Asked = new Asked(1);
+export function wrong1(): void { new (arg.constructor as typeof Asked)(1); }
+export function wrong2(raw: any): void { class Low extends (raw as typeof Asked) { public constructor() { super(-1); } } new Low(); }
+export function wrong3(raw: any): void { class Low extends raw { } new Low(); }
+=== a base class whose type says what it asks for: right
+class Asked { public constructor(price: number) { console.log(price); } }
+type Maker = new (...values: any[]) => object;
+export function right1<Kind extends Maker>(Base: Kind): Kind { return class extends Base { }; }
+export class Nothing extends null { }
+export class Mixed extends right1(Asked) { }
+=== a member that can be missing, and is deleted: right
+export function right1(): void { const sizes: Record<string, number> = { a: 1 }; delete sizes["a"]; delete sizes["b".trim()]; delete sizes.c; }
+export function right2(): void { const size: { a?: number } = { a: 1 }; delete size.a; }
+=== any in a spread: right
+type Pair = { a: number; b: string };
+function total(...list: number[]): number { return list.length; }
+function log(...list: unknown[]): number { return list.length; }
+export function right1(given: any): Pair { return { ...given, a: 1, b: "" }; }
+export function right2(given: { a: any }, full: Pair): Pair { return { ...given, ...full }; }
+export function right3(given: any[]): unknown[] { return [...given]; }
+export function right4(given: any[]): any[] { return [...given, 1]; }
+export function right5(given?: { b: string }): Pair { return { a: 1, b: "", ...given }; }
+export function right6(given: readonly number[], more: Set<number>): number[] { return [...given, ...more]; }
+export function right7(given: number[], more: any[]): number { return total(...given) + log(...more) + Math.max(...more); }
+export function right8(given: number[], out: number[], more: any[], all: unknown[]): void { out.push(...given); all.push(...more); all.push(more); }
+=== any in a spread: wrong
+want: Contract not proven for return value of wrong1
+want: Contract not proven for return value of wrong2
+want: Contract not proven for return value of wrong3
+want: Contract not proven for return value of wrong4
+want: Contract not proven for return value of wrong5
+want: Contract not proven for argument list[0] of total in wrong6
+want: Contract not proven for argument a of sum in wrong7
+want: Contract not proven for argument b of sum in wrong7
+want: Contract not proven for argument items[0] of out.push in wrong8
+want: Contract not proven for argument items[0] of out.splice in wrong9
+want: Contract not proven for argument items[0] of out.push in wrong10
+want: Contract not proven for argument items[0] of Array.of in wrong11
+type Pair = { a: number; b: string };
+function total(...list: number[]): number { return list.length; }
+function sum(a: number, b: number): number { return a + b; }
+export function wrong1(given: any[]): number[] { return [1, ...given]; }
+export function wrong2(given: Set<any>): number[] { return [...given]; }
+export function wrong3(given: any): Pair { return { a: 1, b: "", ...given }; }
+export function wrong4(given: { a: any }): Pair { return { b: "", ...given }; }
+export function wrong5(given: any[]): { list: number[] } { return { list: [...given] }; }
+export function wrong6(given: any[]): number { return total(...given); }
+export function wrong7(given: [any, any]): number { return sum(...given); }
+export function wrong8(given: any[], out: number[]): void { out.push(...given); }
+export function wrong9(given: any[], out: number[]): void { out.splice(0, 1, ...given); }
+export function wrong10(given: any[], out: number[][]): void { out.push(given); }
+export function wrong11(given: any[]): readonly number[] { return Array.of<number>(...given); }
+=== a key that is read again: right
+function use(text: string): number { return text.length; }
+function held(list: number[]): number { return list.length; }
+export function right1(env: Record<string, string>): number { return env.HOME !== undefined ? use(env.HOME) : 0; }
+export function right2(env: { readonly [key: string]: string }, key: string): number { if (!env[key]) { throw new Error("no"); } return use(env[key]); }
+export function right3(box: { env: Record<string, string> }): number { return typeof box.env["A"] === "string" ? use(box.env["A"]) : 0; }
+export function right4(env: Record<string, string>, key: string): number { env[key] = "a"; return use(env[key]); }
+export function right5(env: Record<string, string>, key: string): number { if (!env[key]) { env[key] = "a"; } return use(env[key]); }
+export function right6(groups: Record<string, number[]>, key: string): number { groups[key] ??= []; return held(groups[key]); }
+export function right7(words: string[]): Record<string, number> { const counts: Record<string, number> = {}; for (const word of words) { if (counts[word] === undefined) { counts[word] = 0; } counts[word] = counts[word] + 1; } return counts; }
+=== a key that is read again: wrong
+want: Contract not proven for argument text of use in wrong1
+want: Contract not proven for argument text of use in wrong2
+want: Contract not proven for argument text of use in wrong3
+want: Contract not proven for argument text of use in wrong4
+want: Contract not proven for argument text of use in wrong5
+want: Contract not proven for argument text of use in wrong6
+want: Contract not proven for argument text of use in wrong7
+want: Contract not proven for argument text of use in wrong8
+want: Contract not proven for argument text of use in wrong9
+want: Contract not proven for argument text of use in wrong10
+want: Contract not proven for argument text of use in wrong11
+want: Contract not proven for argument text of use in wrong12
+function use(text: string): number { return text.length; }
+function clear(env: Record<string, string>): void { delete env["A"]; }
+export function wrong1(env: Record<string, string>): number { if (env["A"] === undefined) { return 0; } clear(env); return use(env["A"]); }
+export function wrong2(env: Record<string, string>, other: Record<string, string>): number { if (env["A"] === undefined) { return 0; } delete other["A"]; return use(env["A"]); }
+export function wrong3(env: Record<string, string>, one: string, other: string): number { return env[one] === undefined ? 0 : use(env[other]); }
+export function wrong4(env: Record<string, string>, more: Record<string, string>): number { let held = env; if (held["A"] === undefined) { return 0; } held = more; return use(held["A"]); }
+export function wrong5(env: Record<string, string>, one: string): number { let key = one; if (env[key] === undefined) { return 0; } key = "b"; return use(env[key]); }
+export function wrong6(env: Record<string, string>): number { return env["A"] === undefined ? use(env["A"]) : 0; }
+export function wrong7(env: Record<string, string>): number { if (typeof env["A"] === "string") { return 0; } return use(env["A"]); }
+export function wrong8(first: Record<string, string>, second: Record<string, string>): number { let total = 0; let index = 0; for (const env of [first, second]) { if (index === 0) { if (env["A"] === undefined) { return 0; } } else { total = use(env["A"]); } index = 1; } return total; }
+export function wrong9(env: Record<string, string>, key: string, flag: boolean): number { if (flag) { env[key] = "a"; } return use(env[key]); }
+export function wrong10(env: Record<string, string>, key: string): number { let name = key; env[name] = (name = "b"); return use(env[name]); }
+export function wrong11(env: Record<string, string>, key: string): number { env[key] = "a"; delete env[key]; return use(env[key]); }
+export function wrong12(env: { readonly [key: string]: string }): number { return use(env["HOME"]); }
+=== a variable that gets a value with an exclamation mark: right
+function use(text: string): number { return text.length; }
+export function right1(list: string[]): number { const last = list.pop()!; return last === undefined ? 0 : use(last); }
+export function right2(text: string): number { const same = text.trim()!; return use(same); }
+=== a variable that gets a value with an exclamation mark: wrong
+want: Contract not proven for argument text of use in wrong1
+want: Contract not proven for return value of wrong2
+want: Contract not proven for argument text of use in wrong3
+want: Contract not proven for argument text of use in wrong4
+want: Contract not proven for argument text of use in wrong5
+function use(text: string): number { return text.length; }
+function read(key: string): string | undefined { return key === "A" ? "x" : undefined; }
+function named(key: string): string | null { return key === "A" ? "x" : null; }
+export function wrong1(): number { const second = read("B")!; return use(second); }
+export function wrong2(): string { const second = read("B")!; return second; }
+export function wrong3(): number { let second = "a"; second = read("B")!; return use(second); }
+export function wrong4(list: string[]): number { const last = list.pop()!; return use(last); }
+export function wrong5(): number { const second = named("B")!; return use(second); }
+=== a key that the code found: right
+function use(text: string): number { return text.length; }
+function add(sum: number, size: number): number { return sum; }
+export function right1(env: Record<string, string>, key: string): number { return key in env ? use(env[key]) : 0; }
+export function right2(env: { readonly [key: string]: string }, key: string): number { if (!Object.hasOwn(env, key)) { throw new Error("no"); } return use(env[key]); }
+export function right3(env: Record<string, string>, key: string): number { return env.hasOwnProperty(key) ? use(env[key]) : 0; }
+export function right4(env: Record<string, string>): number { return "A" in env && env["A"] !== "" ? use(env["A"]) : 0; }
+export function right5(shop: Record<string, number>): number { let sum = 0; for (const key of Object.keys(shop)) { sum = add(sum, shop[key]); } return sum; }
+export function right6(shop: Record<string, number>): number { let sum = 0; for (const key in shop) { sum = add(sum, shop[key]); } return sum; }
+export function right7(shop: Record<string, string>, stop: string): number { let sum = 0; for (const key of Object.keys(shop)) { if (key === stop) { continue; } sum = use(shop[key]); } return sum; }
+export function right8(shop: Record<string, string>): number[] { return Object.keys(shop).map((key: string): number => use(shop[key])); }
+export function right9(shop: Record<string, string>): number { let sum = 0; Object.keys(shop).forEach((key: string): void => { sum = use(shop[key]); }); return sum; }
+=== a key that the code found: wrong
+want: Contract not proven for argument text of use in wrong1
+want: Contract not proven for argument text of use in wrong2
+want: Contract not proven for argument text of use in wrong3
+want: Contract not proven for argument text of use in wrong4
+want: Contract not proven for argument text of use in wrong5
+want: Contract not proven for argument text of use in wrong6
+want: Contract not proven for argument text of use in (anonymous function)
+want: Contract not proven for argument text of use in wrong8
+function use(text: string): number { return text.length; }
+export function wrong1(env: Record<string, string>, key: string): number { return key in env ? 0 : use(env[key]); }
+export function wrong2(env: Record<string, string>, key: string, other: string): number { return key in env ? use(env[other]) : 0; }
+export function wrong3(env: Record<string, string | undefined>, key: string): number { return key in env ? use(env[key]!) : 0; }
+export function wrong4(env: Record<string, string>, key: string): number { if (key in env) { delete env[key]; return use(env[key]); } return 0; }
+export function wrong5(first: Record<string, string>, second: Record<string, string>): number { let sum = 0; let shop = first; for (const key of Object.keys(shop)) { sum = use(shop[key]); shop = second; } return sum; }
+export function wrong6(shop: Record<string, string>, other: string): number { let sum = 0; for (const key of Object.keys(shop)) { sum = use(shop[key]); delete shop[other]; } return sum; }
+export function wrong7(shop: Record<string, string>, other: string): number[] { return Object.keys(shop).map((key: string): number => { const length = use(shop[key]); delete shop[other]; return length; }); }
+export function wrong8(shop: Record<string, string>, second: Record<string, string>): number { let sum = 0; for (const key in shop) { sum = use(second[key]); } return sum; }
+=== a loop that gives its elements to a pattern of variables: right
+function use(text: string): number { return text.length; }
+export function right1(map: Map<string, string>): number { let key = ""; let held = ""; let total = 0; for ([key, held] of map) { total = use(key) + use(held); } return total; }
+export function right2(list: readonly [string, string][]): number { let held = ""; let total = 0; for ([, held] of list) { total = use(held); } return total; }
+=== a loop that gives its elements to a pattern of variables: wrong
+want: Contract violated: argument text of use in wrong1
+function use(text: string): number { return text.length; }
+export function wrong1(list: string[][]): number { let key = ""; let total = 0; for ([key] of list) { total = use(key); } return total; }
+=== generic functions that call each other: right
+export function right1(price: PositiveOrZeroNumber): PositiveOrZeroNumber { return first(price, 1); }
+export function right2(price: PositiveOrZeroNumber): PositiveOrZeroNumber { return second(price, 1); }
+function first<Value extends number>(value: Value, count: number): Value { return count > 0 ? second(value, count - 1) : value; }
+function second<Value extends number>(value: Value, count: number): Value { return first(value, count); }
+=== generic functions that call each other: wrong
+want: Contract not proven for return value of wrong1
+want: Contract not proven for return value of wrong2
+export function wrong1(price: PositiveOrZeroNumber): PositiveOrZeroNumber { return first(price, 1); }
+export function wrong2(price: PositiveOrZeroNumber): PositiveOrZeroNumber { return second(price, 1); }
+function first<Value extends number>(value: Value, count: number): Value { if (count > 0) { return second(value, count - 1); } return (value - 1000) as Value; }
+function second<Value extends number>(value: Value, count: number): Value { return first(value, count); }

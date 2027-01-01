@@ -71,6 +71,20 @@ export function f(name: string): never {
   const error: Error = new Error("a");
   throw error;
 }
+=== an error beside an object that gets null under a name that is not known
+function clear(held: Record<string, object | null>, key: string): void { held[key] = null; }
+export function f(key: string): never {
+  const error: Error = new Error("a");
+  clear({}, key);
+  throw error;
+}
+=== an error whose fields are read under a name
+export function f(): never {
+  const error: Error = new Error("a");
+  const code: unknown = (error as unknown as Record<string, unknown>)["code"];
+  if (code !== undefined) { throw new Error("b"); }
+  throw error;
+}
 === an error for the reader of a stream
 export function f(controller: ReadableStreamDefaultController<string>): void {
   controller.error(new Error("a"));
@@ -404,6 +418,21 @@ export function f(key: string): never {
   const error: Error = new Error("a");
   const fields: Record<string, unknown> = error as unknown as Record<string, unknown>;
   fields[key] = {};
+  throw error;
+}
+=== an error that a function changes under a name that is not known
+function spoil(held: Record<string, unknown>, key: string): void { held[key] = null; }
+class Mine extends Error {}
+export function f(key: string): never {
+  const error: Mine = new Mine("a");
+  spoil(error as unknown as Record<string, unknown>, key);
+  throw error;
+}
+=== an object whose member under a name that is not known gets null
+function spoil(held: object, key: string): void { (held as Record<string, unknown>)[key] = null; }
+export function f(key: string): never {
+  const error: Error = new Error("a");
+  spoil(error, key);
   throw error;
 }
 === a class of the library whose prototype gets another one

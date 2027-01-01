@@ -224,6 +224,18 @@
         "file": "src/react-use-ref.tsx",
         "line": 6,
         "contains": ["Contract not proven for initial value of variable last.current in Price"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-getter-under-another-type.ts",
+        "line": 13,
+        "contains": ["Contract not proven for initial value of variable socket in price"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-getter-under-another-type.ts",
+        "line": 17,
+        "contains": ["Contract not proven for initial value of variable item.price in price"]
       }
     ]
   }
