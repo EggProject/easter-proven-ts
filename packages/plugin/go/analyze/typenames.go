@@ -170,9 +170,12 @@ func (analyzer *Analyzer) signatureShape(typeNode, signature *shimast.Node) *sha
 
 // classShape is the shape of the instances of a class of the project.
 func (analyzer *Analyzer) classShape(class *shimast.Node) *shape {
-	if class.Symbol() == nil || len(class.TypeParameters()) > settings.EmptyLength ||
-		!analyzer.projectFiles.has(sourceFileOf(class)) {
+	if class.Symbol() == nil || len(class.TypeParameters()) > settings.EmptyLength {
 		return unresolvedShape()
+	}
+
+	if !analyzer.projectFiles.has(sourceFileOf(class)) {
+		return analyzer.packagedClass(class)
 	}
 
 	return analyzer.shapeOfClass(class)

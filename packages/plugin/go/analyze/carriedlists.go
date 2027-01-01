@@ -131,16 +131,7 @@ func (prover *prover) listState(parts *carriedParts, started *startedList) *arra
 	state.element = func(node *shimast.Node, label string, _ smt.Term) (value, []smt.Term) {
 		switch {
 		case isTyped:
-			element, facts := prover.freshValue(handle.element, label, node)
-			adopt(element, nil, handle)
-
-			if !element.isScalar() || element.mayBeAbsent() {
-				return element, facts
-			}
-
-			absent := prover.freshVariable(smt.Boolean)
-
-			return element.withAbsent(absent), []smt.Term{smt.Or(absent, smt.And(facts...))}
+			return prover.typedElement(started, node, label)
 		case started.sort != nil:
 			element := scalarValue(prover.freshVariable(*started.sort))
 
@@ -151,6 +142,41 @@ func (prover *prover) listState(parts *carriedParts, started *startedList) *arra
 	}
 
 	return parts.noted(state)
+}
+
+// typedElement is an arbitrary element of an array whose elements have a type, at the start of an
+// arbitrary iteration. Its type is a fact only when every element had it before the loop.
+func (prover *prover) typedElement(started *startedList, node *shimast.Node, label string) (value, []smt.Term) {
+	element, facts := prover.freshValue(started.handle.element, label, node)
+	adopt(element, nil, started.handle)
+
+	if !element.isScalar() {
+		return element, facts
+	}
+
+	fact := smt.And(facts...)
+
+	if !element.mayBeAbsent() {
+		element = element.withAbsent(prover.freshVariable(smt.Boolean))
+		fact = smt.Or(*element.absent, fact)
+	}
+
+	return element, []smt.Term{started.heldBefore(fact, element)}
+}
+
+// heldBefore is a fact about an element at the start of an arbitrary iteration under the
+// condition that it held for every element before the loop.
+func (started *startedList) heldBefore(fact smt.Term, element value) smt.Term {
+	before := started.element
+	if !before.isScalar() || before.term.Sort != element.term.Sort {
+		return fact
+	}
+
+	held := implies(started.index.isIn(started.length), smt.Substitute(fact, map[string]smt.Term{
+		element.term.Text: before.term, element.absent.Text: absentTerm(before),
+	}))
+
+	return implies(held, fact)
 }
 
 // carriedLists are the arrays of a loop at the current place.

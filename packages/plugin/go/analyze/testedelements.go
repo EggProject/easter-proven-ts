@@ -22,8 +22,11 @@ func (prover *prover) testedElements(current *loop, specification *loopSpecifica
 
 	element := *specification.element
 	places := prover.scalarPlaces(element, map[string]smt.Term{}, element)
+	known := prover.knownOfEach(specification.iterated, element)
 	tested := slices.DeleteFunc(slices.Clone(current.endPath[min(len(current.entryPath), len(current.endPath)):]),
-		func(condition smt.Term) bool { return !isAboutElement(condition, places, current.stateStart) })
+		func(condition smt.Term) bool {
+			return known[condition.Text] || !isAboutElement(condition, places, current.stateStart)
+		})
 
 	if len(tested) == settings.EmptyLength || len(places) == settings.EmptyLength {
 		return nil
@@ -43,6 +46,17 @@ func (prover *prover) testedElements(current *loop, specification *loopSpecifica
 	}}, prover.readBefore(specification.iterated), "every element behind the "+current.kind+" at "+current.location)
 
 	return []smt.Term{ended}
+}
+
+// knownOfEach is what an array says about each of its elements, such as what earlier loops showed:
+// the fact of a loop would otherwise hold those of all loops before it.
+func (prover *prover) knownOfEach(array *arrayHandle, element value) map[string]bool {
+	known := map[string]bool{}
+	for _, fact := range quantifiedFacts(prover.snapshotOf(array), element, smt.BooleanLiteral(true)) {
+		known[fact.Text] = true
+	}
+
+	return known
 }
 
 // isAboutElement reports whether a condition mentions an element, and apart from it only what

@@ -173,6 +173,8 @@ func (prover *prover) carryParts(current *loop, specification *loopSpecification
 
 // fieldState is a field at the start of an arbitrary iteration: what the type of the object says
 // about it, or any value of its sort. It reports false for a field that no constant stands for.
+// What the type says holds only when it held before the loop: a value that broke it there is the
+// state of the first iteration, and would contradict the type, so that everything were proven.
 func (prover *prover) fieldState(written *carriedField, initial value) (value, bool) {
 	object := written.object
 	if !initial.isScalar() || object.identity.stale(prover.epoch) || object.identity.contractAt(prover.epoch) != nil {
@@ -185,10 +187,30 @@ func (prover *prover) fieldState(written *carriedField, initial value) (value, b
 		return state.withAbsent(prover.freshVariable(smt.Boolean)), true
 	}
 
+	first := len(prover.hypotheses)
 	state := prover.readField(object, written.name, written.node)
 	_, isConstant := constantIndex(state.term.Text)
+	isConstant = isConstant && state.term.Sort == initial.term.Sort
 
-	return state, isConstant && state.term.Sort == initial.term.Sort
+	if isConstant {
+		said := prover.hypotheses[first:]
+		for index := range said {
+			said[index] = heldBefore(said[index], state, initial)
+		}
+	}
+
+	return state, isConstant
+}
+
+// heldBefore is a fact about a value at the start of an arbitrary iteration under the condition
+// that it held for the value before the loop.
+func heldBefore(fact smt.Term, state, initial value) smt.Term {
+	before := map[string]smt.Term{state.term.Text: initial.term}
+	if state.mayBeAbsent() {
+		before[state.absent.Text] = absentTerm(initial)
+	}
+
+	return implies(smt.Substitute(fact, before), fact)
 }
 
 // carryField adds a field to the state of a loop.

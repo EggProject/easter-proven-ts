@@ -6,10 +6,7 @@
         "code": "CP200",
         "file": "src/main.ts",
         "line": 12,
-        "contains": [
-          "return value of firstWhenAllValid",
-          "values.every(isValid)"
-        ]
+        "contains": ["return value of firstWhenAllValid", "values.every(isValid)"]
       }
     ]
   }

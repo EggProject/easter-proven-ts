@@ -36,7 +36,7 @@ function t(i: Failure): void { throw i; }
 export function f(i: Failure): void { try { t(i); } catch (e) { (e as { price: number }).price = -1; } }
 
 === loop P
-want: Contract not proven for return value of f
+want: Contract violated: return value of f
 export function f(): PositiveOrZeroNumber { for (const { price } of [{ price: -1 }] as readonly Good[]) { return price; } return 0; }
 
 === loop item P

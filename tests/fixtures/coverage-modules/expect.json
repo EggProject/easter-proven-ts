@@ -6,9 +6,7 @@
         "code": "CP100",
         "file": "src/ambient-module.ts",
         "line": 8,
-        "contains": [
-          "Contract violated: return value of readWrong can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of readWrong can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
@@ -32,25 +30,19 @@
         "code": "CP100",
         "file": "src/export-assignment.ts",
         "line": 12,
-        "contains": [
-          "Contract violated: argument price of need in module top level"
-        ]
+        "contains": ["Contract violated: argument price of need in module top level"]
       },
       {
         "code": "CP100",
         "file": "src/exported-constant.ts",
         "line": 4,
-        "contains": [
-          "Contract violated: initial value of variable limitWrong in module top level"
-        ]
+        "contains": ["Contract violated: initial value of variable limitWrong in module top level"]
       },
       {
         "code": "CP100",
         "file": "src/exported-default-expression.ts",
         "line": 8,
-        "contains": [
-          "Contract violated: argument price of need in module top level"
-        ]
+        "contains": ["Contract violated: argument price of need in module top level"]
       },
       {
         "code": "CP200",
@@ -98,25 +90,13 @@
         "code": "CP100",
         "file": "src/module-code-assignment.ts",
         "line": 5,
-        "contains": [
-          "Contract violated: value assigned to price in module top level"
-        ]
+        "contains": ["Contract violated: value assigned to price in module top level"]
       },
       {
         "code": "CP100",
         "file": "src/module-code-call.ts",
         "line": 7,
-        "contains": [
-          "Contract violated: argument price of need in module top level"
-        ]
-      },
-      {
-        "code": "CP100",
-        "file": "src/module-code-loop.ts",
-        "line": 8,
-        "contains": [
-          "Contract violated: value assigned to price in module top level"
-        ]
+        "contains": ["Contract violated: argument price of need in module top level"]
       },
       {
         "code": "CP100",
@@ -126,9 +106,7 @@
       },
       {
         "code": "CP100",
-        "contains": [
-          "Contract violated: value assigned to globalThis.lowestPrice in changed"
-        ],
+        "contains": ["Contract violated: value assigned to globalThis.lowestPrice in changed"],
         "file": "src/module-global-variable.ts",
         "line": 7
       },
@@ -164,9 +142,7 @@
       },
       {
         "code": "CP100",
-        "contains": [
-          "Contract violated: initial value of variable limit in module top level"
-        ],
+        "contains": ["Contract violated: initial value of variable limit in module top level"],
         "file": "src/namespace-variable.ts",
         "line": 4
       },
@@ -174,15 +150,19 @@
         "code": "CP200",
         "file": "src/own-global-object.ts",
         "line": 3,
-        "contains": [
-          "Contract not proven for name globalThis in module top level"
-        ]
+        "contains": ["Contract not proven for name globalThis in module top level"]
       },
       {
         "code": "CP100",
         "file": "src/triple-slash-reference.ts",
         "line": 11,
         "contains": ["Contract violated: return value of readWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/module-code-loop.ts",
+        "line": 8,
+        "contains": ["Contract violated: value assigned to price in module top level"]
       }
     ]
   }

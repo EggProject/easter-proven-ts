@@ -24,9 +24,7 @@
         "code": "CP200",
         "file": "nearer/stored.ts",
         "line": 3,
-        "contains": [
-          "\"paths\" of tsconfig.json leads to a file of the package"
-        ]
+        "contains": ["\"paths\" of tsconfig.json leads to a file of the package"]
       },
       {
         "code": "CP900",

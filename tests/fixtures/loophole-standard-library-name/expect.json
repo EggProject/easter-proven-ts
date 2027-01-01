@@ -6,9 +6,7 @@
         "code": "CP100",
         "file": "src/change.ts",
         "line": 10,
-        "contains": [
-          "Contract violated: return value of lengthened can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of lengthened can break PositiveOrZeroNumber"]
       }
     ]
   }

@@ -438,81 +438,61 @@
         "code": "CP100",
         "file": "src/guards.ts",
         "line": 18,
-        "contains": [
-          "return value of negativeInteger can break NegativeInteger ("
-        ]
+        "contains": ["return value of negativeInteger can break NegativeInteger ("]
       },
       {
         "code": "CP100",
         "file": "src/guards.ts",
         "line": 25,
-        "contains": [
-          "return value of negativeNumber can break NegativeNumber ("
-        ]
+        "contains": ["return value of negativeNumber can break NegativeNumber ("]
       },
       {
         "code": "CP100",
         "file": "src/guards.ts",
         "line": 32,
-        "contains": [
-          "return value of negativeOrZeroInteger can break NegativeOrZeroInteger ("
-        ]
+        "contains": ["return value of negativeOrZeroInteger can break NegativeOrZeroInteger ("]
       },
       {
         "code": "CP100",
         "file": "src/guards.ts",
         "line": 39,
-        "contains": [
-          "return value of negativeOrZeroNumber can break NegativeOrZeroNumber ("
-        ]
+        "contains": ["return value of negativeOrZeroNumber can break NegativeOrZeroNumber ("]
       },
       {
         "code": "CP100",
         "file": "src/guards.ts",
         "line": 46,
-        "contains": [
-          "return value of positiveInteger can break PositiveInteger ("
-        ]
+        "contains": ["return value of positiveInteger can break PositiveInteger ("]
       },
       {
         "code": "CP100",
         "file": "src/guards.ts",
         "line": 53,
-        "contains": [
-          "return value of positiveNumber can break PositiveNumber ("
-        ]
+        "contains": ["return value of positiveNumber can break PositiveNumber ("]
       },
       {
         "code": "CP100",
         "file": "src/guards.ts",
         "line": 60,
-        "contains": [
-          "return value of positiveOrZeroInteger can break PositiveOrZeroInteger ("
-        ]
+        "contains": ["return value of positiveOrZeroInteger can break PositiveOrZeroInteger ("]
       },
       {
         "code": "CP100",
         "file": "src/guards.ts",
         "line": 67,
-        "contains": [
-          "return value of positiveOrZeroNumber can break PositiveOrZeroNumber ("
-        ]
+        "contains": ["return value of positiveOrZeroNumber can break PositiveOrZeroNumber ("]
       },
       {
         "code": "CP100",
         "file": "src/assignments.ts",
         "line": 15,
-        "contains": [
-          "return value of negativeIntegerAsPositiveInteger can break PositiveInteger ("
-        ]
+        "contains": ["return value of negativeIntegerAsPositiveInteger can break PositiveInteger ("]
       },
       {
         "code": "CP100",
         "file": "src/assignments.ts",
         "line": 19,
-        "contains": [
-          "return value of negativeIntegerAsPositiveNumber can break PositiveNumber ("
-        ]
+        "contains": ["return value of negativeIntegerAsPositiveNumber can break PositiveNumber ("]
       },
       {
         "code": "CP100",
@@ -534,9 +514,7 @@
         "code": "CP100",
         "file": "src/assignments.ts",
         "line": 31,
-        "contains": [
-          "return value of negativeNumberAsNegativeInteger can break NegativeInteger ("
-        ]
+        "contains": ["return value of negativeNumberAsNegativeInteger can break NegativeInteger ("]
       },
       {
         "code": "CP100",
@@ -550,17 +528,13 @@
         "code": "CP100",
         "file": "src/assignments.ts",
         "line": 39,
-        "contains": [
-          "return value of negativeNumberAsPositiveInteger can break PositiveInteger ("
-        ]
+        "contains": ["return value of negativeNumberAsPositiveInteger can break PositiveInteger ("]
       },
       {
         "code": "CP100",
         "file": "src/assignments.ts",
         "line": 43,
-        "contains": [
-          "return value of negativeNumberAsPositiveNumber can break PositiveNumber ("
-        ]
+        "contains": ["return value of negativeNumberAsPositiveNumber can break PositiveNumber ("]
       },
       {
         "code": "CP100",
@@ -686,17 +660,13 @@
         "code": "CP100",
         "file": "src/assignments.ts",
         "line": 107,
-        "contains": [
-          "return value of positiveIntegerAsNegativeInteger can break NegativeInteger ("
-        ]
+        "contains": ["return value of positiveIntegerAsNegativeInteger can break NegativeInteger ("]
       },
       {
         "code": "CP100",
         "file": "src/assignments.ts",
         "line": 111,
-        "contains": [
-          "return value of positiveIntegerAsNegativeNumber can break NegativeNumber ("
-        ]
+        "contains": ["return value of positiveIntegerAsNegativeNumber can break NegativeNumber ("]
       },
       {
         "code": "CP100",
@@ -718,17 +688,13 @@
         "code": "CP100",
         "file": "src/assignments.ts",
         "line": 123,
-        "contains": [
-          "return value of positiveNumberAsNegativeInteger can break NegativeInteger ("
-        ]
+        "contains": ["return value of positiveNumberAsNegativeInteger can break NegativeInteger ("]
       },
       {
         "code": "CP100",
         "file": "src/assignments.ts",
         "line": 127,
-        "contains": [
-          "return value of positiveNumberAsNegativeNumber can break NegativeNumber ("
-        ]
+        "contains": ["return value of positiveNumberAsNegativeNumber can break NegativeNumber ("]
       },
       {
         "code": "CP100",
@@ -750,9 +716,7 @@
         "code": "CP100",
         "file": "src/assignments.ts",
         "line": 139,
-        "contains": [
-          "return value of positiveNumberAsPositiveInteger can break PositiveInteger ("
-        ]
+        "contains": ["return value of positiveNumberAsPositiveInteger can break PositiveInteger ("]
       },
       {
         "code": "CP100",

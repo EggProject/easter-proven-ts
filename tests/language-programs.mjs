@@ -39,9 +39,14 @@ const KEEPS =
   "function need(given: number): number { (globalThis as unknown as { given: number }).given = given; return 5; }";
 const AMOUNT = `/** @typedef {import("@easter-proven-ts/types").${CONTRACT}} Amount */`;
 const NO_MODULE = /\.(?:d\.ts|json)$/u;
+// What makes an element. The plugin sees its type alone, as for an installed package: its code gives an unknown value, which would hide every other message. The program that runs gets the second one.
+const MAKER =
+  "declare const React: { readonly Fragment: string; createElement(kind: unknown, given: object | null, ...children: unknown[]): JSX.Element };";
+const MAKES =
+  'const React = { Fragment: "fragment", createElement(kind: unknown, given: object | null, ...children: unknown[]): unknown { const all: object = children.length > 0 ? { ...given, children: children[0] } : { ...given }; return typeof kind === "function" ? kind(all) : all; } };';
 const JSX = [
   "declare global { namespace JSX { interface Element { readonly a: {kind} } interface ElementChildrenAttribute { children: unknown } interface IntrinsicElements { div: Record<string, unknown> } } }",
-  'const React = { Fragment: "fragment", createElement(kind: unknown, given: object | null, ...children: unknown[]): unknown { const all: object = children.length > 0 ? { ...given, children: children[0] } : { ...given }; return typeof kind === "function" ? kind(all) : all; } };',
+  MAKER,
   "void React;",
 ].join("\n");
 
@@ -278,13 +283,16 @@ const programsOf = (matrix, isTwin) => {
 };
 
 /**
- * The files of a program that runs: the function whose parameter has a condition keeps what it was given.
+ * The files of a program that runs: the function whose parameter has a condition keeps what it was given, and elements are made.
  * @param {Files} files - The files.
  * @returns {Files} The files.
  */
 const running = (files) => {
   return Object.fromEntries(
-    Object.entries(files).map(([name, text]) => [name, text.split(TAKES).join(KEEPS)]),
+    Object.entries(files).map(([name, text]) => {
+      const run = text.split(TAKES).join(KEEPS).split(MAKER).join(MAKES);
+      return [name, run];
+    }),
   );
 };
 

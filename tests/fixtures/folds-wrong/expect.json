@@ -25,28 +25,19 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 20,
-        "contains": [
-          "of the toSorted comparator in sortedAny",
-          "counterexample:"
-        ]
+        "contains": ["of the toSorted comparator in sortedAny", "counterexample:"]
       },
       {
         "code": "CP100",
         "file": "src/main.ts",
         "line": 20,
-        "contains": [
-          "of the toSorted comparator in sortedAny",
-          "counterexample:"
-        ]
+        "contains": ["of the toSorted comparator in sortedAny", "counterexample:"]
       },
       {
         "code": "CP100",
         "file": "src/main.ts",
         "line": 27,
-        "contains": [
-          "return value of lengthMinusCountMinusOne",
-          "=> returns -1"
-        ]
+        "contains": ["return value of lengthMinusCountMinusOne", "=> returns -1"]
       },
       {
         "code": "CP100",

@@ -137,7 +137,20 @@ func (prover *prover) snapshotAfterChange(handle *arrayHandle, change *epochChan
 		return nil
 	}
 
-	return prover.doubtedSnapshot(handle)
+	after := prover.doubtedSnapshot(handle)
+	if change.list.list.identity.received && handle.identity.received {
+		// A caller can give two arrays, and then this one is as long as before.
+		prover.isAsLongAs(after, earlier.snapshot)
+	}
+
+	return after
+}
+
+// isAsLongAs says that a run is a real one in which an array of which nobody knows whether
+// something changed it is as long as before. The length after is the last opaque value.
+func (prover *prover) isAsLongAs(after, before *arraySnapshot) {
+	witness := smt.Equal(after.length, before.length)
+	prover.opaque[len(prover.opaque)-singleArgument].witness = &witness
 }
 
 // snapshotAfterRun is what is known after code that can have changed an array: nil after code
@@ -160,13 +173,13 @@ func (prover *prover) snapshotAfterRun(handle *arrayHandle, change *epochChange)
 // snapshotAfterDoubt is what is known after code of which nobody knows whether it runs at all.
 // When nothing else ran, a run in which the array is as long as before is a real one.
 func (prover *prover) snapshotAfterDoubt(handle *arrayHandle, change *epochChange) *arraySnapshot {
-	after := prover.doubtedSnapshot(handle)
-
-	if change.run.isAlone {
-		opaque := len(prover.opaque) - singleArgument
-		witness := smt.Equal(after.length, prover.snapshotAt(change.before, handle).length)
-		prover.opaque[opaque].witness = &witness
+	if !change.run.isAlone {
+		return prover.doubtedSnapshot(handle)
 	}
+
+	before := prover.snapshotAt(change.before, handle)
+	after := prover.doubtedSnapshot(handle)
+	prover.isAsLongAs(after, before)
 
 	return after
 }
@@ -481,25 +494,33 @@ const spliceCounts = 2
 
 // areCounted reports whether the start and the count of splice are written as numbers.
 func areCounted(arguments []value) bool {
-	return len(arguments) >= spliceCounts && all(arguments[:spliceCounts], func(argument value) bool {
+	counts := arguments[:min(spliceCounts, len(arguments))]
+
+	return len(counts) > settings.EmptyLength && all(counts, func(argument value) bool {
 		_, found := literalIndex(argument)
 
 		return argument.isScalar() && found
 	})
 }
 
-// spliced is splice(start, count, ...added) for a start and a count that are written there.
+// spliced is splice(start, count, ...added) for a start and a count that are written there. Without
+// a count it removes every element from the start on.
 func spliced(_ *prover, earlier *earlierList, arguments []value) listContents {
 	start, _ := literalIndex(arguments[settings.FirstElement])
-	count, _ := literalIndex(arguments[singleArgument])
-	length, from, removed := earlier.snapshot.length, smt.Number(float64(start)), smt.Number(float64(count))
+	length, from, removed := earlier.snapshot.length, smt.Number(float64(start)), smt.Number(longestLength)
+
+	if len(arguments) >= spliceCounts {
+		count, _ := literalIndex(arguments[singleArgument])
+		removed = smt.Number(float64(count))
+	}
+
 	behind := smt.Arithmetic(settings.Subtraction, length, from)
 	left := smt.IfThenElse(smt.Compare(settings.LessOrEqual, length, from), length,
 		smt.IfThenElse(smt.Compare(settings.LessThan, behind, removed), from,
 			smt.Arithmetic(settings.Subtraction, length, removed)))
 
 	return listContents{
-		length: lengthened(left, len(arguments)-spliceCounts),
+		length: lengthened(left, max(len(arguments)-spliceCounts, settings.EmptyLength)),
 		at: func(index elementIndex) (value, bool) {
 			if index.isLiteral && index.position < start {
 				return earlier.at(index), true

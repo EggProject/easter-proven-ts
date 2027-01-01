@@ -677,7 +677,7 @@ func (prover *prover) obligateBorrowed(borrowed *borrowedValue, node *shimast.No
 
 	_, name, _ := strings.Cut(borrowed.name, " ")
 
-	prover.obligateShape(borrowed.declared, borrowed.value, place{
+	prover.obligateContents(borrowed.declared, borrowed.value, place{
 		node:      node,
 		target:    target(borrowed.name, when, "leaves "+name, equalsText),
 		path:      "",

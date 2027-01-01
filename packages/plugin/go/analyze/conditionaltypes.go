@@ -704,7 +704,8 @@ func isAbstract(signature *shimast.Node) bool {
 
 // isConstructed reports whether a signature is called with new.
 func isConstructed(signature *shimast.Node) bool {
-	return signature.Kind == shimast.KindConstructorType || isClassLike(signature)
+	return signature.Kind == shimast.KindConstructorType || signature.Kind == shimast.KindConstructSignature ||
+		isClassLike(signature)
 }
 
 // takesParameters compares the parameters of a function with one parameter of

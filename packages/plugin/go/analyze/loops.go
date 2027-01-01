@@ -470,7 +470,7 @@ func (prover *prover) runMainIteration(current *loop, specification *loopSpecifi
 	first := len(prover.leaving)
 	exit := loopExit{values: nil, lists: nil, path: current.entryPath, isLeft: !specification.isEndless, breaks: nil}
 
-	prover.canIterationThrow(specification)
+	prover.step(specification)
 
 	if specification.guard != nil && !specification.guardAfterBody {
 		guard := prover.condition(specification.guard)
@@ -605,8 +605,24 @@ func (prover *prover) leaveLoop(current *loop, specification *loopSpecification,
 	}
 
 	prover.goOnWith(current.entryPath, ends)
+	prover.nameEnd(current)
 
 	return false
+}
+
+// nameEnd puts one name in the place of what the ends of a loop say, when there are several: the
+// path through many loops would otherwise hold the ends of all loops before it.
+func (prover *prover) nameEnd(current *loop) {
+	ended := prover.path[len(current.entryPath):]
+	if len(ended) != singleArgument || prover.meetings[ended[settings.FirstElement].Text] == nil {
+		return
+	}
+
+	name := prover.freshVariable(smt.Boolean)
+	current.stateNames[name.Text] = true
+	prover.meetings[name.Text] = prover.meetings[ended[settings.FirstElement].Text]
+	prover.hypotheses = append(prover.hypotheses, implies(name, ended[settings.FirstElement]))
+	prover.path = appendTerm(current.entryPath, name)
 }
 
 // leaveByCondition is the path behind a loop whose condition is false, or whose array has no more

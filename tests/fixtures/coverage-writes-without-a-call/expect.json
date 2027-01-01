@@ -25,6 +25,14 @@
         ]
       },
       {
+        "code": "CP100",
+        "file": "src/steps-of-an-iterator.ts",
+        "line": 25,
+        "contains": [
+          "Contract violated: parameter item.price of steppedWrong when it calls loweringSteps(item)"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/steps-of-an-iterator.ts",
         "line": 30,
@@ -42,9 +50,7 @@
         "code": "CP200",
         "file": "src/steps-of-an-iterator.ts",
         "line": 36,
-        "contains": [
-          "Contract not proven for return value.price of leftEarlyWrong."
-        ]
+        "contains": ["Contract not proven for return value.price of leftEarlyWrong."]
       },
       {
         "code": "CP403",
@@ -88,9 +94,7 @@
         "code": "CP200",
         "file": "src/test-of-an-instance.ts",
         "line": 20,
-        "contains": [
-          "Contract not proven for parameter item.price of testedWrong when it returns."
-        ]
+        "contains": ["Contract not proven for parameter item.price of testedWrong when it returns."]
       },
       {
         "code": "CP100",

@@ -187,8 +187,9 @@ export function logged(item: Item): number { console.log(item); return item.pric
 
 // keptSource lends a fresh object to a readonly parameter of a function that
 // changes only its log: the facts of the object are kept only because
-// ownership proves that the log is not the object.
+// ownership proves that the log is not the object. Another function writes a field of that name.
 const keptSource = ownershipTypes + `
+export function reset(item: Item): void { item.price = 0; }
 function record(log: Log, view: Priced): void { log.entries.push(view.price); }
 export function kept(log: Log): PositiveOrZeroNumber {
   const item = { price: 5 };

@@ -4,17 +4,13 @@
     "diagnostics": [
       {
         "code": "CP100",
-        "contains": [
-          "Contract violated: return value.next.price of changedLocal"
-        ],
+        "contains": ["Contract violated: return value.next.price of changedLocal"],
         "file": "src/changed-inside.ts",
         "line": 17
       },
       {
         "code": "CP100",
-        "contains": [
-          "Contract violated: return value.next.next.price of changedDeeper"
-        ],
+        "contains": ["Contract violated: return value.next.next.price of changedDeeper"],
         "file": "src/changed-inside.ts",
         "line": 24
       },
@@ -36,9 +32,7 @@
       },
       {
         "code": "CP100",
-        "contains": [
-          "Contract violated: return value.next.price of changedParameter"
-        ],
+        "contains": ["Contract violated: return value.next.price of changedParameter"],
         "file": "src/changed-inside.ts",
         "line": 40
       },
@@ -54,9 +48,7 @@
         "code": "CP200",
         "file": "src/changed-inside.ts",
         "line": 46,
-        "contains": [
-          "Contract not proven for return value.price of changedPartOfAParameter"
-        ]
+        "contains": ["Contract not proven for return value.price of changedPartOfAParameter"]
       },
       {
         "code": "CP100",
@@ -86,25 +78,19 @@
         "code": "CP100",
         "file": "src/changed-inside.ts",
         "line": 16,
-        "contains": [
-          "Contract violated: value assigned to weak.price in changedLocal"
-        ]
+        "contains": ["Contract violated: value assigned to weak.price in changedLocal"]
       },
       {
         "code": "CP100",
         "file": "src/changed-inside.ts",
         "line": 23,
-        "contains": [
-          "Contract violated: value assigned to weak.price in changedDeeper"
-        ]
+        "contains": ["Contract violated: value assigned to weak.price in changedDeeper"]
       },
       {
         "code": "CP100",
         "file": "src/changed-inside.ts",
         "line": 39,
-        "contains": [
-          "Contract violated: value assigned to weak.price in changedParameter"
-        ]
+        "contains": ["Contract violated: value assigned to weak.price in changedParameter"]
       },
       {
         "code": "CP100",

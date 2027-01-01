@@ -32,6 +32,8 @@ const (
 	asyncGeneratorTypeName = "AsyncGenerator"
 	generatorTypeName      = "Generator"
 	iteratorTypeName       = "IteratorObject"
+	iteratorInterface      = "Iterator"
+	asyncIteratorInterface = "AsyncIterator"
 )
 
 // The methods of the standard library that store or write.
@@ -90,10 +92,9 @@ func collections() []string {
 // code whose body is not visible.
 func readingOwners() []string {
 	return []string{
-		"Array", arrayConstructor, asyncGeneratorTypeName, "AsyncIterator", bigIntegerTypeName, "BigIntConstructor",
-		booleanTypeName,
-		consoleTypeName, dateObject, dateConstructor, "Error", "ErrorConstructor", generatorTypeName, "Iterator",
-		iteratorTypeName,
+		"Array", arrayConstructor, asyncGeneratorTypeName, asyncIteratorInterface, bigIntegerTypeName,
+		"BigIntConstructor", booleanTypeName, consoleTypeName, dateObject, dateConstructor, "Error",
+		"ErrorConstructor", generatorTypeName, iteratorInterface, iteratorTypeName,
 		jsonObject, mapTypeName, readonlyMapTypeName, mapConstructor, mathObject, numberObject, numberConstructor,
 		objectTypeName, objectConstructor, promiseTypeName, promiseConstructor, promiseLikeName, reflectNamespace,
 		regularExpressionName, setTypeName, readonlySetTypeName, stringTypeName, "StringConstructor", symbolTypeName,

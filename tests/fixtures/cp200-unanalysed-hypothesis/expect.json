@@ -22,9 +22,7 @@
         "code": "CP200",
         "file": "src/main.ts",
         "line": 28,
-        "contains": [
-          "Contract not proven for return value of addedTextOfCosine"
-        ]
+        "contains": ["Contract not proven for return value of addedTextOfCosine"]
       },
       {
         "code": "CP200",

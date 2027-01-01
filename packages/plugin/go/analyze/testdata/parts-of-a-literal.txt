@@ -23,7 +23,7 @@ want: Contract not proven for return value of f
 export function f(): PositiveOrZeroNumber { const held: { item: Good } = { item: { price: 1 } }; let rest: { item: Item } = { item: { price: 1 } }; ({ ...rest } = held); rest.item.price = -1; return held.item.price; }
 
 === a spread list
-want: Contract not proven for return value of f
+want: Contract violated: return value of f
 export function f(): PositiveOrZeroNumber { const held: Good[] = [{ price: 1 }]; const copy: Item[] = [...held]; const one = copy[0]; if (one !== undefined) { one.price = -1; } const first = held[0]; return first === undefined ? 1 : first.price; }
 
 === a write that keeps the condition

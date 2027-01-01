@@ -6,9 +6,7 @@
         "code": "CP100",
         "file": "src/proxy-trap-stores-target.ts",
         "line": 3,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP402",

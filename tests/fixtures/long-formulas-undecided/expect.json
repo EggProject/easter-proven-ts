@@ -3,12 +3,6 @@
     "exit": 2,
     "diagnostics": [
       {
-        "code": "CP200",
-        "file": "src/numbers-in-branches.ts",
-        "line": 19,
-        "contains": ["Contract not proven for return value of largest"]
-      },
-      {
         "file": "src/texts-with-an-answer.ts",
         "line": 12,
         "code": "CP200",
@@ -19,6 +13,15 @@
         "line": 13,
         "code": "CP200",
         "contains": ["rlimit"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numbers-in-branches.ts",
+        "line": 19,
+        "contains": [
+          "Contract not proven for return value of largest",
+          "the proof depends on values the prover does not analyse: odd()"
+        ]
       }
     ]
   }

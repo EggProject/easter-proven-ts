@@ -1,4 +1,5 @@
-import { applyDiscount, lineLabel, lineTotal, roundCents } from "@/lib/cart";
+import { applyDiscount, lineTotal, roundCents } from "@/lib/cart";
+import { CartLine } from "./cart-line";
 import type { JSX } from "react";
 
 /**
@@ -13,11 +14,7 @@ const Page = (): JSX.Element => {
   return (
     <main>
       <h1>{"Cart"}</h1>
-      <p>
-        {lineLabel("Green tea", teaQuantity)}
-        {": "}
-        {total}
-      </p>
+      <CartLine name="Green tea" quantity={teaQuantity} total={total} />
       <p>
         {"API: "}
         <code>{"/api/total?price=4.5&quantity=3&discount=2"}</code>

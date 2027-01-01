@@ -6,25 +6,19 @@
         "code": "CP100",
         "file": "src/array-iterated.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/array-iterated.ts",
         "line": 13,
-        "contains": [
-          "Contract violated: return value of use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/callback-any.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -36,9 +30,7 @@
         "code": "CP100",
         "file": "src/callback-optional.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -50,9 +42,7 @@
         "code": "CP100",
         "file": "src/callback-spread.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -64,121 +54,91 @@
         "code": "CP100",
         "file": "src/clone-reads-getter.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/clone-reads-getter.ts",
         "line": 11,
-        "contains": [
-          "Contract violated: return value of use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/concat-spreadable.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/concat-spreadable.ts",
         "line": 10,
-        "contains": [
-          "Contract violated: return value of use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/constructor-of-slice.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/constructor-of-slice.ts",
         "line": 14,
-        "contains": [
-          "Contract violated: return value of use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/date-converted.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/date-converted.ts",
         "line": 11,
-        "contains": [
-          "Contract violated: return value of use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/date-in-text.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/date-in-text.ts",
         "line": 11,
-        "contains": [
-          "Contract violated: return value of use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/decorated-method.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/decorated-method.ts",
         "line": 13,
-        "contains": [
-          "Contract violated: return value of use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/error-in-text.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/error-in-text.ts",
         "line": 11,
-        "contains": [
-          "Contract violated: return value of use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/filter-callback-writes.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -190,9 +150,7 @@
         "code": "CP100",
         "file": "src/find-callback-writes.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -204,9 +162,7 @@
         "code": "CP100",
         "file": "src/flat-map-callback-writes.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -218,9 +174,7 @@
         "code": "CP100",
         "file": "src/getter-at-index.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -232,9 +186,7 @@
         "code": "CP100",
         "file": "src/getter-of-element.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -246,25 +198,19 @@
         "code": "CP100",
         "file": "src/map-callback-calls.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/map-callback-calls.ts",
         "line": 10,
-        "contains": [
-          "Contract violated: return value of use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/map-callback-reads-getter.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -276,9 +222,7 @@
         "code": "CP100",
         "file": "src/map-callback-writes.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -290,57 +234,43 @@
         "code": "CP100",
         "file": "src/map-iterated.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/map-iterated.ts",
         "line": 13,
-        "contains": [
-          "Contract violated: return value of use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/narrowed-and-listed.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/narrowed-and-listed.ts",
         "line": 15,
-        "contains": [
-          "Contract violated: return value of use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/narrowed-by-instanceof.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/narrowed-by-instanceof.ts",
         "line": 12,
-        "contains": [
-          "Contract violated: return value of use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/narrowed-by-predicate.ts",
         "line": 3,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -369,9 +299,7 @@
         "code": "CP100",
         "file": "src/narrowed-constant.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP402",
@@ -385,33 +313,25 @@
         "code": "CP100",
         "file": "src/narrowed-constant.ts",
         "line": 14,
-        "contains": [
-          "Contract violated: return value of use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/pattern-tested.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/pattern-tested.ts",
         "line": 11,
-        "contains": [
-          "Contract violated: return value of use can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/position-converted.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -423,9 +343,7 @@
         "code": "CP100",
         "file": "src/replacer-optional.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -437,9 +355,7 @@
         "code": "CP100",
         "file": "src/reviver-optional.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -451,9 +367,7 @@
         "code": "CP100",
         "file": "src/view-of-element.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -465,9 +379,7 @@
         "code": "CP100",
         "file": "src/view-of-map-value.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -479,9 +391,7 @@
         "code": "CP100",
         "file": "src/view-of-part.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -493,9 +403,7 @@
         "code": "CP100",
         "file": "src/view-of-receiver.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
@@ -507,15 +415,19 @@
         "code": "CP100",
         "file": "src/view-of-static.ts",
         "line": 2,
-        "contains": [
-          "Contract violated: return value of control can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
         "file": "src/view-of-static.ts",
         "line": 11,
         "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-any.ts",
+        "line": 5,
+        "contains": ["Contract not proven for argument callbackfn of list.forEach in run"]
       }
     ]
   }

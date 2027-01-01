@@ -24,10 +24,7 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 27,
-        "contains": [
-          "return value of priceAboveTenMinusTwenty",
-          "counterexample:"
-        ]
+        "contains": ["return value of priceAboveTenMinusTwenty", "counterexample:"]
       },
       {
         "code": "CP100",
@@ -39,9 +36,7 @@
         "code": "CP200",
         "file": "src/main.ts",
         "line": 36,
-        "contains": [
-          "Contract not proven for return value[] of positiveOrZeroPrices"
-        ]
+        "contains": ["Contract not proven for return value[] of positiveOrZeroPrices"]
       },
       {
         "code": "CP200",
@@ -53,10 +48,7 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 44,
-        "contains": [
-          "argument value of the map callback in mappedCount",
-          "counterexample:"
-        ]
+        "contains": ["argument value of the map callback in mappedCount", "counterexample:"]
       }
     ]
   }

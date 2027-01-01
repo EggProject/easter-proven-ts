@@ -134,6 +134,12 @@ func (analyzer *Analyzer) isAnalysed(declared *shape) bool {
 // declared there: every field of an object, every element of an array and
 // every number, string or boolean with a library contract.
 func (prover *prover) obligateShape(declared *shape, stored value, where place) {
+	prover.obligateFunctions(declared, where)
+	prover.obligateContents(declared, stored, where)
+}
+
+// obligateContents is obligateShape without the functions in the value.
+func (prover *prover) obligateContents(declared *shape, stored value, where place) {
 	prover.exposeTo(declared, stored)
 	prover.obligateSetters(declared, stored, where)
 
@@ -150,6 +156,7 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 	inner, union := optionalInner(declared)
 	stored, where = prover.defined(declared, inner, stored,
 		where.at("", nil, union || where.optional || acceptsUndefined(inner)))
+	inner = prover.functionMember(inner, stored, where)
 
 	if !prover.analyzer.hasConditions(inner) && (inner.kind != shapeScalar || !stored.mayBeAbsent()) {
 		prover.obligateUnderKeys(inner, stored, where)

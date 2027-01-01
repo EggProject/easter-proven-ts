@@ -110,14 +110,15 @@ func (prover *prover) executeReturn(statement *shimast.Node) bool {
 func (prover *prover) executeBlock(block *shimast.Node) bool {
 	statements, first := block.AsBlock().Statements.Nodes, len(prover.leaving)
 	stopped := prover.executeStatements(statements)
-	prover.disposeBehind(first, func() { prover.dispose(statements) })
+	prover.disposeBehind(first, nil, func() { prover.dispose(statements) })
 
 	return stopped
 }
 
 // disposeBehind runs what using declarations run at the end of their block. It ran on the
-// paths noted after the first ones, too, which have left the block.
-func (prover *prover) disposeBehind(first int, dispose func()) {
+// paths noted after the first ones, too, which have left the block, but for those that go on
+// after a statement inside of it.
+func (prover *prover) disposeBehind(first int, inside *shimast.Node, dispose func()) {
 	newest := prover.newestEpoch
 
 	dispose()
@@ -130,6 +131,10 @@ func (prover *prover) disposeBehind(first int, dispose func()) {
 
 	for index := range prover.leaving[first:] {
 		left := &prover.leaving[first+index]
+		if inside != nil && left.target == inside {
+			continue
+		}
+
 		prover.continueFrom(left.end)
 		prover.forgetSince(left.end.epoch, newest)
 		prover.forgetOutside()
@@ -219,40 +224,12 @@ func (prover *prover) iteratedElement(iterable value, node *shimast.Node, what s
 	return prover.opaqueOf(node, what), nil
 }
 
-// executeUnknown handles every other statement (loops, switch, labels): the
-// bindings it assigns become unknown first, then its parts are executed for
-// their obligations, each from that state and without the guards of the
-// statement itself; afterwards the state is the same unknown state.
+// executeUnknown handles every other statement, such as a namespace: the bindings that
+// it assigns become unknown first, then its parts are executed for their obligations,
+// each from that state. What the part before did to an object can have happened or not.
 func (prover *prover) executeUnknown(statement *shimast.Node) {
-	prover.executeUnknownBecause(statement, "assigned in a loop or another statement the prover does not analyse")
-}
+	prover.havoc(statement, "assigned in a statement the prover does not analyse")
 
-// executeUnknownPart executes a part of such a statement, or assigns the target
-// of a loop.
-func (prover *prover) executeUnknownPart(part *shimast.Node, why string) {
-	if isLoopTarget(part) {
-		prover.assign(part, prover.opaqueOf(part, nodeText(prover.file, part)+" ("+why+")"))
-	} else {
-		prover.executePart(part)
-	}
-}
-
-// executeUnknownBecause is executeUnknown with the reason the bindings the
-// statement assigns are unknown.
-func (prover *prover) executeUnknownBecause(statement *shimast.Node, why string) {
-	prover.declareLoopInitializer(statement)
-	prover.havoc(statement, why)
-
-	if isLoop(statement) {
-		prover.runRepeated(statement, func() { prover.executeParts(statement, why) })
-	} else {
-		prover.executeParts(statement, why)
-	}
-}
-
-// executeParts runs every part of a statement from the state before it. What
-// the part before did to an object can have happened or not.
-func (prover *prover) executeParts(statement *shimast.Node, why string) {
 	start, path, newest := prover.branching(), prover.path, prover.newestEpoch
 	begin := func() {
 		prover.startFrom(start)
@@ -263,49 +240,8 @@ func (prover *prover) executeParts(statement *shimast.Node, why string) {
 	statement.ForEachChild(func(child *shimast.Node) bool {
 		begin()
 
-		switch {
-		case child.Kind == shimast.KindVariableDeclarationList:
-		case assignedExpression(statement) == child:
-			// The value it gets is known behind the expression the loop runs over.
-		case child.Kind == shimast.KindCaseBlock:
-			for _, clause := range child.AsCaseBlock().Clauses.Nodes {
-				begin()
-				clause.ForEachChild(prover.executePart)
-			}
-		case iteratesOver(statement, child):
-			iterable := prover.value(child)
-			prover.implicitRun(statement)
-			prover.assignLoopTarget(statement.AsForInOrOfStatement(), iterable)
-		default:
-			prover.executeUnknownPart(child, why)
-		}
-
-		return false
+		return prover.executePart(child)
 	})
 
 	begin()
-}
-
-// iteratesOver reports whether part is the expression a for...in or for...of
-// statement runs over.
-func iteratesOver(statement, part *shimast.Node) bool {
-	return (statement.Kind == shimast.KindForInStatement || statement.Kind == shimast.KindForOfStatement) &&
-		statement.AsForInOrOfStatement().Expression == part
-}
-
-// assignLoopTarget writes a value of a for...in or for...of loop that the prover
-// does not run into the variable, field, element or pattern the loop assigns.
-func (prover *prover) assignLoopTarget(loop *shimast.ForInOrOfStatement, iterable value) {
-	target := loop.Initializer
-	if target.Kind == shimast.KindVariableDeclarationList {
-		return
-	}
-
-	if loop.Kind == shimast.KindForInStatement || loop.AwaitModifier != nil {
-		iterable = unknownValue()
-	}
-
-	element, facts := prover.iteratedElement(iterable, target, "element of "+nodeText(prover.file, loop.Expression))
-	prover.path = append(appendTerm(prover.path), facts...)
-	prover.assign(target, element)
 }

@@ -12,8 +12,12 @@ import (
 )
 
 // calleeOf is the function a call, a new expression or a tagged template
-// runs.
+// runs, or the component of an element.
 func calleeOf(node *shimast.Node) *shimast.Node {
+	if isOpening(node) {
+		return skipOuter(node.TagName())
+	}
+
 	if node.Kind == shimast.KindTaggedTemplateExpression {
 		return skipOuter(node.AsTaggedTemplateExpression().Tag)
 	}

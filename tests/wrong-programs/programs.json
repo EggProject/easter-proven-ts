@@ -611,10 +611,6 @@
       },
       "refused": [
         {
-          "position": "forInObject",
-          "value": "element"
-        },
-        {
           "position": "loopPatternDefault"
         },
         {
@@ -6095,14 +6091,7 @@
           }
         }
       },
-      "refused": [
-        {
-          "order": "defaultFirst"
-        },
-        {
-          "order": "defaultBetween"
-        }
-      ]
+      "refused": []
     },
     "object-that-a-callback-gets": {
       "text": [
@@ -8853,9 +8842,6 @@
         },
         {
           "form": "increment"
-        },
-        {
-          "form": "switchValue"
         },
         {
           "form": "loopCondition"

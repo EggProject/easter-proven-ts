@@ -127,10 +127,17 @@ func (prover *prover) goOnWith(base []smt.Term, ends []leftPath) {
 	last := &ends[len(ends)-singleArgument]
 	prover.startFrom(last.end)
 
+	ways := make([][]smt.Term, len(ends))
+	for index := range ends {
+		ways[index] = ends[index].path[len(base):]
+	}
+
+	ways = inTurn(ways)
+
 	for index := len(ends) - secondPath; index >= settings.FirstElement; index-- {
 		end, here := ends[index], prover.here()
 		prover.startFrom(end.end)
-		prover.joinPaths(smt.And(end.path[len(base):]...), prover.here(), here)
+		prover.joinPaths(smt.And(ways[index]...), prover.here(), here)
 	}
 
 	prover.path = appendTerm(base, prover.conditionsOf(base, ends)...)
@@ -225,21 +232,64 @@ func (prover *prover) conditionsOf(base []smt.Term, ends []leftPath) []smt.Term 
 		common = common[:commonLength(common, way)]
 	}
 
+	for index, way := range ways {
+		ways[index] = way[len(common):]
+	}
+
 	rests := make([]smt.Term, len(ways))
 
-	for index, way := range ways {
-		if len(way) == len(common) {
+	for index, way := range inTurn(ways) {
+		if len(way) == settings.EmptyLength {
 			return common
 		}
 
-		rests[index] = smt.And(way[len(common):]...)
-		ways[index] = way[len(common):]
+		rests[index] = smt.And(way...)
 	}
 
 	met := smt.Or(rests...)
 	prover.meetings[met.Text] = ways
 
 	return appendTerm(common, met)
+}
+
+// inTurn are some ways without the conditions that hold because none of the ways before it was
+// taken. The way to the last of many cases says of each case before it that it does not match.
+func inTurn(ways [][]smt.Term) [][]smt.Term {
+	shorter, before := make([][]smt.Term, len(ways)), notTaken{start: nil, known: map[string]bool{}}
+	for index, way := range ways {
+		shorter[index] = before.shorten(way)
+	}
+
+	return shorter
+}
+
+// notTaken is what is known behind the conditions of start because no way before was taken: these
+// ways begin with the same conditions and have one more.
+type notTaken struct {
+	known map[string]bool
+	start []smt.Term
+}
+
+func (before *notTaken) shorten(way []smt.Term) []smt.Term {
+	if commonLength(before.start, way) < len(before.start) {
+		before.start, before.known = nil, map[string]bool{}
+	}
+
+	start := before.start
+	rest := slices.DeleteFunc(slices.Clone(way[len(start):]), func(condition smt.Term) bool {
+		return before.known[condition.Text]
+	})
+	shorter := slices.Concat(start, rest)
+
+	if len(before.known) == settings.EmptyLength && len(rest) > settings.EmptyLength {
+		before.start, rest = way[:len(way)-singleArgument], rest[len(rest)-singleArgument:]
+	}
+
+	if len(rest) == singleArgument {
+		before.known[smt.Not(rest[settings.FirstElement]).Text] = true
+	}
+
+	return shorter
 }
 
 // waysTo are the conditions of each of some paths behind the path base, or fewer ways that say
@@ -249,7 +299,14 @@ func (prover *prover) waysTo(base []smt.Term, ends []leftPath) [][]smt.Term {
 
 	for index := range ends {
 		ways[index] = ends[index].path[len(base):]
-		expanded = append(expanded, prover.expanded(ways[index])...)
+	}
+
+	if len(ends) > settings.MaximumJoinedPaths {
+		return ways
+	}
+
+	for _, way := range ways {
+		expanded = append(expanded, prover.expanded(way)...)
 	}
 
 	if len(expanded) <= settings.MaximumJoinedPaths {
@@ -263,15 +320,19 @@ func (prover *prover) waysTo(base []smt.Term, ends []leftPath) [][]smt.Term {
 
 // expanded are the ways that a path stands for: where paths met on it, each of them.
 func (prover *prover) expanded(path []smt.Term) [][]smt.Term {
-	ways := [][]smt.Term{nil}
+	ways := [][]smt.Term{make([]smt.Term, settings.EmptyLength, len(path))}
 
 	for _, condition := range path {
-		met, found := prover.meetings[condition.Text]
-		if !found || len(ways)*len(met) > settings.MaximumJoinedPaths {
-			met = [][]smt.Term{{condition}}
+		if met, found := prover.meetings[condition.Text]; found && len(ways)*len(met) <= settings.MaximumJoinedPaths {
+			ways = continued(ways, met)
+
+			continue
 		}
 
-		ways = continued(ways, met)
+		// Every way is a list of its own, so nothing else gets the condition.
+		for index := range ways {
+			ways[index] = append(ways[index], condition)
+		}
 	}
 
 	return ways

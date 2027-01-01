@@ -144,7 +144,7 @@ func (prover *prover) skipMissing(specification *loopSpecification) {
 // of the ends of the loop, and the other one goes on. A prover that wants a number of iterations
 // leaves the earlier ends out.
 func (prover *prover) testLoop(specification *loopSpecification, ends *[]leftPath) smt.Term {
-	prover.canIterationThrow(specification)
+	prover.step(specification)
 
 	goesOn := prover.goesOn(specification)
 	path := prover.path
@@ -237,13 +237,19 @@ func (prover *prover) isWrittenOut(specification *loopSpecification, goesOn smt.
 	return prover.unrolledPosition >= limit || prover.iterations == settings.MaximumRunIterations
 }
 
-// canIterationThrow notes that what gives a loop its next element can throw.
-func (prover *prover) canIterationThrow(specification *loopSpecification) {
+// step takes the next element of what a loop goes through: that can throw, and it runs the code
+// of an iterator.
+func (prover *prover) step(specification *loopSpecification) {
 	node := specification.node
-	if prover.guarding > settings.EmptyLength &&
-		(node.Kind == shimast.KindForOfStatement || node.Kind == shimast.KindForInStatement) {
+	if node.Kind != shimast.KindForOfStatement && node.Kind != shimast.KindForInStatement {
+		return
+	}
+
+	if prover.guarding > settings.EmptyLength {
 		prover.canThrowHere(node, prover.path, prover.epoch, prover.newestEpoch)
 	}
+
+	prover.implicitRun(node)
 }
 
 // runUnrolledIteration runs one iteration, and reports whether no path comes to its end. The

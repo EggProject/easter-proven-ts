@@ -10,9 +10,7 @@
       },
       {
         "code": "CP100",
-        "contains": [
-          "Contract violated: argument price of need in offeredToCallback"
-        ],
+        "contains": ["Contract violated: argument price of need in offeredToCallback"],
         "file": "src/destructuring-default-call.ts",
         "line": 16
       },
@@ -24,9 +22,7 @@
       },
       {
         "code": "CP100",
-        "contains": [
-          "Contract violated: argument price of need in namesAMethod"
-        ],
+        "contains": ["Contract violated: argument price of need in namesAMethod"],
         "file": "src/destructuring-default-call.ts",
         "line": 27
       }

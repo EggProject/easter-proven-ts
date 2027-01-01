@@ -8,9 +8,9 @@ class Counter {
   constructor(amount: number) {
     this.amount = amount;
   }
-  raise(): void {
-    this.amount += 1;
-  }
+}
+function raise(counter: Counter): void {
+  counter.amount += 1;
 }
 const changes: string[] = [];
 function observed(counter: Counter): Counter {
@@ -28,13 +28,13 @@ function observed(counter: Counter): Counter {
 export function watched(): number {
   const counter = observed(new Counter(1));
   counter.amount = 2;
-  counter.raise();
+  raise(counter);
   counter.steps = 3;
   return counter.amount + counter.steps;
 }
 export function plain(): number {
   const counter = new Counter(1);
-  counter.raise();
-  counter.raise();
+  raise(counter);
+  raise(counter);
   return counter.amount + counter.steps;
 }

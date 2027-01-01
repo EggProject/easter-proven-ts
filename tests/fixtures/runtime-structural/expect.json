@@ -254,11 +254,7 @@
       "expression": "module.lengthOf(\"tea\")",
       "returns": 3
     },
-    {
-      "module": "members-of-primitives.js",
-      "expression": "module.lengthOf([1])",
-      "returns": 1
-    },
+    { "module": "members-of-primitives.js", "expression": "module.lengthOf([1])", "returns": 1 },
     {
       "module": "members-of-primitives.js",
       "expression": "module.lengthOf(5)",
@@ -304,11 +300,7 @@
       "throws": "ContractViolation",
       "message": "violated at isIterable parameter stepped (src/members-of-primitives.ts:17): got 5"
     },
-    {
-      "module": "members-of-primitives.js",
-      "expression": "module.textOf(5)",
-      "returns": "5"
-    },
+    { "module": "members-of-primitives.js", "expression": "module.textOf(5)", "returns": "5" },
     {
       "module": "members-of-primitives.js",
       "expression": "module.textOf(true)",

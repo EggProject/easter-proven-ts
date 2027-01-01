@@ -13,9 +13,7 @@
         "code": "CP100",
         "file": "src/effect-map.ts",
         "line": 11,
-        "contains": [
-          "Contract violated: argument price of need in (anonymous function)"
-        ]
+        "contains": ["Contract violated: argument price of need in (anonymous function)"]
       },
       {
         "code": "CP100",
@@ -37,6 +35,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/effect-declared-value.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of price"]
+      },
+      {
+        "code": "CP200",
         "file": "src/effect-generator.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of price"]
@@ -45,9 +49,13 @@
         "code": "CP200",
         "file": "src/effect-generator.ts",
         "line": 5,
-        "contains": [
-          "Contract not proven for return value of (anonymous function)"
-        ]
+        "contains": ["Contract not proven for return value of (anonymous function)"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/effect-generator.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of price"]
       },
       {
         "code": "CP200",
@@ -66,12 +74,6 @@
         "file": "src/effect-succeed.ts",
         "line": 5,
         "contains": ["Contract not proven for result of Effect.runSync"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/jsx-result.tsx",
-        "line": 9,
-        "contains": ["Contract not proven for return value of priceOf"]
       },
       {
         "code": "CP200",
@@ -94,42 +96,6 @@
         "contains": ["return value of sizeWrong"]
       },
       {
-        "code": "CP200",
-        "file": "src/react-context.tsx",
-        "line": 7,
-        "contains": [
-          "Contract not proven for initial value of variable price in Price"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/react-context.tsx",
-        "line": 7,
-        "contains": ["Contract not proven for result of useContext"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/react-use-ref.tsx",
-        "line": 6,
-        "contains": [
-          "Contract not proven for initial value of variable last in Price"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/react-use-ref.tsx",
-        "line": 11,
-        "contains": [
-          "Contract not proven for initial value of variable last in PriceWrong"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/jsx-component-as-value.tsx",
-        "line": 7,
-        "contains": ["Contract not proven for parameter Price in page"]
-      },
-      {
         "code": "CP100",
         "file": "src/package-argument.ts",
         "line": 10,
@@ -138,20 +104,126 @@
         ]
       },
       {
+        "code": "CP100",
+        "file": "src/jsx-attribute.tsx",
+        "line": 13,
+        "contains": ["Contract violated: argument properties.price of Price in pageWrong"]
+      },
+      {
         "code": "CP200",
-        "file": "src/react-use-ref.tsx",
-        "line": 7,
+        "file": "src/jsx-callback-attribute.tsx",
+        "line": 11,
+        "contains": ["Contract not proven for argument properties of Price in pageWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/jsx-children.tsx",
+        "line": 22,
+        "contains": ["Contract violated: argument properties.children of List in pageWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/jsx-children.tsx",
+        "line": 26,
+        "contains": ["Contract violated: argument properties.children[1] of Table in tableWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/jsx-class-component.tsx",
+        "line": 14,
+        "contains": ["Contract violated: argument props.price of Price in pageWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/jsx-class-component.tsx",
+        "line": 14,
+        "contains": ["Contract violated: props.price of Price in pageWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/jsx-component-as-value.tsx",
+        "line": 11,
+        "contains": ["Contract violated: argument props.price of Price in pageWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/jsx-component-of-function-type.tsx",
+        "line": 14,
+        "contains": ["Contract violated: argument properties.price of Price in pageWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/jsx-component-of-function-type.tsx",
+        "line": 17,
+        "contains": ["Contract violated: argument props.price of Price in pageOfReactWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-element-maker.tsx",
+        "line": 16,
+        "contains": ["Contract not proven for result of <p /> in size"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/jsx-generic-component.tsx",
+        "line": 18,
+        "contains": ["Contract violated: argument properties.item of List in pageWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/jsx-result.tsx",
+        "line": 9,
+        "contains": ["Contract not proven for return value of priceOf"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/jsx-spread-attribute.tsx",
+        "line": 13,
+        "contains": ["Contract violated: argument properties.price of Price in pageWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/react-context-value.tsx",
+        "line": 10,
+        "contains": ["Contract violated: argument props.value of PriceContext in PageWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/react-context-value.tsx",
+        "line": 13,
         "contains": [
-          "Contract not proven for value assigned to last.current in Price."
+          "Contract violated: argument props.value of PriceContext.Provider in ProviderWrong"
         ]
       },
       {
         "code": "CP200",
+        "file": "src/react-context.tsx",
+        "line": 7,
+        "contains": ["Contract not proven for initial value of variable price in Price"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/react-context.tsx",
+        "line": 7,
+        "contains": ["Contract not proven for result of useContext(PriceContext) in Price"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/react-use-ref.tsx",
+        "line": 11,
+        "contains": ["Contract not proven for initial value of variable last.current in PriceWrong"]
+      },
+      {
+        "code": "CP100",
         "file": "src/react-use-ref.tsx",
         "line": 12,
-        "contains": [
-          "Contract not proven for value assigned to last.current in PriceWrong."
-        ]
+        "contains": ["Contract violated: value assigned to last.current in PriceWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/react-use-ref.tsx",
+        "line": 6,
+        "contains": ["Contract not proven for initial value of variable last.current in Price"]
       }
     ]
   }

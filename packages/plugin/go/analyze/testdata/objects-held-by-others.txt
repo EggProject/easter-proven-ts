@@ -67,12 +67,12 @@ function weak(w: { p: number }): void { w.p = -1; }
 export function use(b: boolean): PositiveOrZeroNumber { const first = { p: 1 }; const second = { p: 2 }; let o: { i: Part } = { i: first }; weak(b ? first : second); return o.i.p; }
 
 === unknown after loop
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(n: number): PositiveOrZeroNumber { let first = { p: 1 }; let o: { i: Part } = { i: first }; for (let k = 0; k < n; k += 1) { first = { p: 3 }; } first.p = -1; return o.i.p; }
 
 === unknown after switch
-want: Contract not proven for return value of use
+want: Contract violated: return value of use
 type Part = { p: PositiveOrZeroNumber };
 export function use(n: number): PositiveOrZeroNumber { let first = { p: 1 }; let o: { i: Part } = { i: first }; switch (n) { case 1: first = { p: 3 }; break; default: } first.p = -1; return o.i.p; }
 

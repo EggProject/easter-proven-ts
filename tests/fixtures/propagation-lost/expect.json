@@ -12,10 +12,7 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 20,
-        "contains": [
-          "after 1 iteration of the for loop at src/main.ts:17",
-          "=> returns -1"
-        ]
+        "contains": ["after 1 iteration of the for loop at src/main.ts:17", "=> returns -1"]
       },
       {
         "code": "CP200",

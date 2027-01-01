@@ -110,6 +110,8 @@ type unrolledAnswer struct {
 	candidate      string
 	isProven       bool
 	isBroken       bool
+	// isUndecided is set when z3 gave no answer to the last question.
+	isUndecided bool
 	// isSettled is set when more iterations show nothing that these do not.
 	isSettled bool
 }
@@ -126,14 +128,16 @@ func (prover *prover) askUnrolled(wanted *obligation, loops []*loop, iterations 
 	unrolled := prover.attempted(attempt{unrolling: iterations, exactly: false, strong: false})
 	answer := unrolledAnswer{
 		counterexample: "", doubt: "", candidate: "",
-		isProven: true, isBroken: false, isSettled: unrolled.iterations == settings.MaximumRunIterations,
+		isProven: true, isBroken: false, isUndecided: false,
+		isSettled: unrolled.iterations == settings.MaximumRunIterations,
 	}
 
 	unrolled.askAll(wanted, loops, &answer)
 
 	// What a run with more iterations adds is never one of the first ones.
-	if answer.isBroken && answer.counterexample == "" && iterations == settings.FirstUnrolledIterations {
-		answer.counterexample = prover.askExactly(wanted, loops)
+	isOpen := (answer.isBroken || answer.isUndecided) && answer.counterexample == ""
+	if isOpen && iterations == settings.FirstUnrolledIterations {
+		prover.askExactly(wanted, loops, &answer)
 	}
 
 	isCut := unrolled.isCut()
@@ -144,26 +148,47 @@ func (prover *prover) askUnrolled(wanted *obligation, loops []*loop, iterations 
 }
 
 // askAll decides an obligation of the run in each place where the run has it, until one of them
-// has a counterexample.
+// has a counterexample. Each number of the first iterations alone is a smaller question
+// (askExactly), so the first ones together end when z3 gives no answer.
 func (prover *prover) askAll(wanted *obligation, loops []*loop, answer *unrolledAnswer) {
 	for _, current := range prover.sameObligations(wanted) {
-		one := prover.askUnrolledObligation(current.obligation, loops)
-		answer.isProven = answer.isProven && one.isProven
-		answer.isSettled = answer.isSettled || !one.isProven
-
-		// One that is not wanted only counts for a proof.
-		if current.isWanted {
-			answer.take(&one)
+		if prover.saysNothingMore(&current, answer) {
+			continue
 		}
 
-		if answer.counterexample != "" {
+		one := prover.askUnrolledObligation(current.obligation, loops)
+		answer.take(&current, &one)
+
+		if answer.counterexample != "" || answer.isUndecided && prover.looksFirst() {
 			return
 		}
 	}
 }
 
-// take adds the counterexample of an obligation of the run, or why it is none.
-func (answer *unrolledAnswer) take(one *obligationAnswer) {
+// looksFirst reports whether the run has the first iterations of each loop together.
+func (prover *prover) looksFirst() bool {
+	return prover.unrolling == settings.FirstUnrolledIterations && !prover.exactly
+}
+
+// saysNothingMore reports whether an obligation of the run needs no question: behind one that is
+// broken in doubt, only a counterexample says more, and an exact run is no proof.
+func (prover *prover) saysNothingMore(current *repeatedObligation, answer *unrolledAnswer) bool {
+	isInDoubt := answer.doubt != ""
+
+	return !current.isWanted && (isInDoubt || prover.exactly) || isInDoubt && !prover.canShowBreak(current.obligation)
+}
+
+// take adds what the run says about one of its obligations: the counterexample, or why it is none.
+// One that is not wanted only counts for a proof.
+func (answer *unrolledAnswer) take(asked *repeatedObligation, one *obligationAnswer) {
+	answer.isProven = answer.isProven && one.isProven
+	answer.isSettled = answer.isSettled || !one.isProven
+	answer.isUndecided = !one.isProven && !one.isBroken
+
+	if !asked.isWanted {
+		return
+	}
+
 	answer.counterexample = one.counterexample
 	answer.isBroken = answer.isBroken || one.isBroken
 
@@ -175,19 +200,25 @@ func (answer *unrolledAnswer) take(one *obligationAnswer) {
 // askExactly looks for a counterexample with one number of iterations after the other. Where the
 // runs with fewer and with more iterations meet, a value that is not known in one of them makes
 // the counterexample of another one doubtful, which says nothing about that value.
-func (prover *prover) askExactly(wanted *obligation, loops []*loop) string {
+func (prover *prover) askExactly(wanted *obligation, loops []*loop, answer *unrolledAnswer) {
 	for iterations := range settings.FirstUnrolledIterations + singleArgument {
 		exact := prover.attempted(attempt{unrolling: iterations, exactly: true, strong: false})
+		exact.askAll(wanted, loops, answer)
 
-		for _, current := range exact.sameObligations(wanted) {
-			if one := exact.askUnrolledObligation(current.obligation, loops); current.isWanted &&
-				one.counterexample != "" {
-				return one.counterexample
-			}
+		if answer.counterexample != "" {
+			return
 		}
 	}
+}
 
-	return ""
+// canShowBreak reports whether a run that breaks an obligation can be a counterexample: the
+// obligation depends on no loop that is not written out, and every value without an analysis
+// that it depends on has a witness. Nothing else needs a question to z3.
+func (prover *prover) canShowBreak(current *obligation) bool {
+	return len(prover.dependentLoops(current)) == settings.EmptyLength &&
+		!slices.ContainsFunc(prover.unknownValues(prover.questionOf(current)), func(unknown opaqueValue) bool {
+			return unknown.witness == nil
+		})
 }
 
 // obligationAnswer is what a run with the loops written out says about one of its obligations.

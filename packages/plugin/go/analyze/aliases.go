@@ -76,6 +76,9 @@ type identity struct {
 	// isLocal is set when only variables of the function name the object, and no other
 	// function names them (isLocalName).
 	isLocal bool
+	// received is set for the object that a parameter names: a caller can give another one for
+	// each parameter.
+	received bool
 	// returned is set when a call made the object: only its declared type is known (onlyDeclared).
 	returned bool
 	// number says which of two arrays the prover met first, or is notNumbered.
@@ -100,7 +103,7 @@ func newIdentity() *identity {
 		contracts: map[int]lentContract{}, exposedSince: notExposed, loosenedIn: notLoosened,
 		aliasedSince: notExposed, loose: false, captured: false, outer: false, made: false, isLocal: false,
 		madeIn:   nil,
-		returned: false, number: notNumbered, trustedIn: noEpoch,
+		received: false, returned: false, number: notNumbered, trustedIn: noEpoch,
 		snapshots: map[int]*arraySnapshot{},
 	}
 }

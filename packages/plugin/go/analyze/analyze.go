@@ -224,6 +224,7 @@ type Analyzer struct {
 	strangerAnswers
 	objectAnswers
 	concealedAnswers
+	functionAnswers
 	occurrenceAnswers
 	resolvedTypes
 
@@ -340,6 +341,7 @@ func New(
 		strangerAnswers:   newStrangerAnswers(),
 		objectAnswers:     newObjectAnswers(),
 		concealedAnswers:  newConcealedAnswers(),
+		functionAnswers:   newFunctionAnswers(),
 		occurrenceAnswers: newOccurrenceAnswers(),
 		resolvedTypes:     newResolvedTypes(),
 		program:           program,
@@ -378,14 +380,13 @@ func New(
 		reportedPlaces: map[*shimast.Node]map[*shimast.Node]bool{},
 		ownership:      true,
 		runtimeChecks:  true, asksInSetters: false,
-		library:           nil,
-		packages:          newPackageCode(),
-		diagnostics:       nil,
-		proved:            noneProved,
-		depth:             settings.EmptyLength,
-		assumedFrom:       nothingAssumed,
-		detachedReceivers: nil,
-		everyValue:        anythingShape(), plainValue: anythingShape(),
+		library:     nil,
+		packages:    newPackageCode(),
+		diagnostics: nil,
+		proved:      noneProved,
+		depth:       settings.EmptyLength,
+		assumedFrom: nothingAssumed, detachedReceivers: nil,
+		everyValue: anythingShape(), plainValue: anythingShape(),
 		assignedIn: map[*shimast.Node]map[string]bool{},
 	}
 	analyzer.common = newCommonFiles(analyzer)
@@ -543,6 +544,7 @@ func (analyzer *Analyzer) Run() *Result {
 func (analyzer *Analyzer) visit(edits *fileEdits, file *shimast.SourceFile, node *shimast.Node) {
 	analyzer.checkForm(file, node)
 	analyzer.checkEnumNumber(file, node)
+	analyzer.checkInferredPlaces(file, node)
 
 	switch {
 	case shimast.IsFunctionLike(node) && node.Body() != nil || isRuleFunction(node):
@@ -554,6 +556,7 @@ func (analyzer *Analyzer) visit(edits *fileEdits, file *shimast.SourceFile, node
 		analyzer.proveInitializer(file, node)
 	case isClass(node):
 		analyzer.checkFieldOwnership(file, node)
+		analyzer.proveHeritage(file, node)
 	default:
 	}
 
@@ -703,6 +706,7 @@ func (analyzer *Analyzer) function(edits *fileEdits, file *shimast.SourceFile, f
 
 	if validSignature {
 		analyzer.proveFunction(file, functionNode, returns)
+		analyzer.proveOverloads(file, functionNode)
 	}
 
 	if analyzer.runtimeChecks {

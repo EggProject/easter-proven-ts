@@ -1,17 +1,11 @@
-import type {
-  PositiveOrZeroNumber,
-  PositiveInteger,
-} from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber, PositiveInteger } from "@easter-proven-ts/types";
 
 // Each function is proven only because the prover infers a loop invariant:
 // Houdini keeps the library conditions and the loop conditions that hold on
 // entry and after every iteration, and Spacer finds a boolean combination of
 // them when no conjunction is enough.
 
-type Item = {
-  readonly price: PositiveOrZeroNumber;
-  readonly quantity: PositiveInteger;
-};
+type Item = { readonly price: PositiveOrZeroNumber; readonly quantity: PositiveInteger };
 
 // for...of: the guard keeps the sum finite, so PositiveOrZeroNumber holds for total.
 export function guardedTotal(items: readonly Item[]): PositiveOrZeroNumber {
@@ -27,9 +21,7 @@ export function guardedTotal(items: readonly Item[]): PositiveOrZeroNumber {
 
 // for with an index: Number.isInteger(index), index >= 0 and the loop
 // condition keep values[index] in bounds, so best is never undefined.
-export function largest(
-  values: readonly PositiveOrZeroNumber[],
-): PositiveOrZeroNumber {
+export function largest(values: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
   let best = 0;
   for (let index = 0; index < values.length; index++) {
     const value = values[index];
@@ -41,9 +33,7 @@ export function largest(
 }
 
 // while: halving keeps a PositiveOrZeroNumber a PositiveOrZeroNumber.
-export function halveUntilSmall(
-  amount: PositiveOrZeroNumber,
-): PositiveOrZeroNumber {
+export function halveUntilSmall(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   let current = amount;
   while (current > 1) {
     current = current / 2;
@@ -111,9 +101,7 @@ export function pairedCounts(values: readonly number[]): PositiveOrZeroNumber {
 }
 
 // The break leaves the loop with the count of the iterations before it.
-export function firstNegativeIndex(
-  values: readonly number[],
-): PositiveOrZeroNumber {
+export function firstNegativeIndex(values: readonly number[]): PositiveOrZeroNumber {
   let found = 0;
   for (const value of values) {
     if (value < 0) {

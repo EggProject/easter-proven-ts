@@ -134,8 +134,14 @@ func (prover *prover) runIterations(statement *shimast.Node, kind string, iterab
 		stopped := prover.executeStatement(loop.Statement)
 
 		if loop.Initializer.Kind == shimast.KindVariableDeclarationList {
-			prover.disposeBehind(first, func() { prover.disposeList(loop.Initializer) })
+			prover.disposeBehind(first, nil, func() { prover.disposeList(loop.Initializer) })
 		}
+
+		// A path that leaves the loop before its last element closes the iterator.
+		ended, path := prover.here(), prover.path
+		prover.disposeBehind(first, loop.Statement, func() { prover.implicitRun(statement) })
+		prover.continueFrom(ended)
+		prover.path = path
 
 		return stopped
 	}
@@ -174,7 +180,9 @@ func (prover *prover) bindLoopTarget(target *shimast.Node, iterable value, label
 	prover.path = append(appendTerm(prover.path), facts...)
 
 	if isNew {
+		prover.patternRun(target)
 		prover.bindPattern(target, element)
+		prover.patternRun(target)
 	} else {
 		prover.assign(target, element)
 	}

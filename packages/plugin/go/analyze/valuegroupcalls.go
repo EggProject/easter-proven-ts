@@ -477,7 +477,9 @@ func reflectReaders() []string {
 // runningOwners are the iterators: going on with one runs the code that
 // makes its values.
 func runningOwners() []string {
-	return []string{asyncGeneratorTypeName, "AsyncIterator", generatorTypeName, "Iterator", iteratorTypeName}
+	return []string{
+		asyncGeneratorTypeName, asyncIteratorInterface, generatorTypeName, iteratorInterface, iteratorTypeName,
+	}
 }
 
 // runsLater reports whether a function runs its callbacks after it returned.

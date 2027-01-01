@@ -24,10 +24,8 @@ func (prover *prover) takenFromArray(call *shimast.Node, container *shape, metho
 		return container
 	case slices.Contains(partMethods(), method):
 		return prover.analyzer.newList(prover.chosenElement(call, container))
-	case method == entriesMethod:
-		position := prover.analyzer.keywordShape(shimast.KindNumberKeyword)
-
-		return arrayShape(newShape(shapeTuple, container.name, position, container.element()))
+	case slices.Contains([]string{valuesMethod, entriesMethod}, method):
+		return prover.analyzer.iteratedList(container, method)
 	case method == mapMethod:
 		return prover.newListOrNil(prover.resultOfCallback(call))
 	case method == flatMapMethod:
@@ -37,6 +35,17 @@ func (prover *prover) takenFromArray(call *shimast.Node, container *shape, metho
 	default:
 		return prover.joinedList(call, container, method)
 	}
+}
+
+// iteratedList is the type of what values or entries of an array gives.
+func (analyzer *Analyzer) iteratedList(container *shape, method string) *shape {
+	if method == valuesMethod {
+		return arrayShape(container.element())
+	}
+
+	position := analyzer.keywordShape(shimast.KindNumberKeyword)
+
+	return arrayShape(newShape(shapeTuple, container.name, position, container.element()))
 }
 
 // chosenElement is the type of an element that a method of an array returns. A callback such
@@ -195,11 +204,10 @@ func takingMethods() []string {
 	return []string{"at", findMethod, findLastMethod, popMethod, shiftMethod}
 }
 
-// partMethods are the methods of an array that return an array, or an iterator,
-// of its elements.
+// partMethods are the methods of an array that return a new array of its elements.
 func partMethods() []string {
 	return []string{
-		filterMethod, sliceMethod, spliceMethod, toReversedMethod, toSortedMethod, valuesMethod,
+		filterMethod, sliceMethod, spliceMethod, toReversedMethod, toSortedMethod,
 	}
 }
 

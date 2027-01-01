@@ -15,3 +15,9 @@ export class TaxedBasket extends Basket {
 export function mergedWrong(basket: TaxedBasket, methods: Omit<Basket, "total">): number {
   return basket.totalOf({ ...methods, total: 1, tax: -1 });
 }
+export function merged(basket: TaxedBasket, methods: Omit<Basket, "total">): number {
+  return basket.totalOf({ ...methods, total: 1, tax: 1 });
+}
+export function inherited(basket: TaxedBasket): Basket {
+  return basket;
+}

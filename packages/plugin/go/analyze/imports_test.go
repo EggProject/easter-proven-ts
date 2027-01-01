@@ -480,6 +480,8 @@ func TestCreateElementOfAPackage(test *testing.T) {
 	test.Parallel()
 
 	linked := map[string]string{linkedOwn: ownFolder}
+	// Its JavaScript has no type, so nobody knows what it gives.
+	unknown := []string{"Contract not proven for result of <p {...more} key=\"b\" />"}
 
 	for name, one := range map[string]struct {
 		source  string
@@ -490,7 +492,7 @@ func TestCreateElementOfAPackage(test *testing.T) {
 		want    []string
 	}{
 		"installed": {
-			source: ownFolder, folder: linkedOwn, module: indexInJavaScript, links: nil, exclude: nil, want: nil,
+			source: ownFolder, folder: linkedOwn, module: indexInJavaScript, links: nil, exclude: nil, want: unknown,
 		},
 		"installed, in TypeScript that nobody reads": {
 			source: ownFolder, folder: linkedOwn, module: indexInTypeScript, links: nil, exclude: nil,
@@ -506,7 +508,7 @@ func TestCreateElementOfAPackage(test *testing.T) {
 		},
 		"linked and excluded": {
 			source: ownFolder, folder: ownFolder, module: indexInJavaScript, links: linked,
-			exclude: []string{ownFolder}, want: nil,
+			exclude: []string{ownFolder}, want: unknown,
 		},
 	} {
 		test.Run(name, func(test *testing.T) {

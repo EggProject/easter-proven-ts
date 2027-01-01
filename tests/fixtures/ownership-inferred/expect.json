@@ -6,9 +6,7 @@
         "code": "CP401",
         "file": "src/attributes.tsx",
         "line": 26,
-        "contains": [
-          "item is used after it was moved into a JSX element at src/attributes.tsx:25"
-        ]
+        "contains": ["item is used after it was moved into a JSX element at src/attributes.tsx:25"]
       },
       {
         "code": "CP402",

@@ -66,41 +66,31 @@
         "code": "CP200",
         "file": "src/array-callback.ts",
         "line": 33,
-        "contains": [
-          "Contract not proven for return value of firstKnownByNumber"
-        ]
+        "contains": ["Contract not proven for return value of firstKnownByNumber"]
       },
       {
         "code": "CP200",
         "file": "src/array-callback.ts",
         "line": 40,
-        "contains": [
-          "Contract not proven for return value[] of allKnownByNumber"
-        ]
+        "contains": ["Contract not proven for return value[] of allKnownByNumber"]
       },
       {
         "code": "CP200",
         "file": "src/array-callback.ts",
         "line": 47,
-        "contains": [
-          "Contract not proven for return value[] of noneUnknownByNumber"
-        ]
+        "contains": ["Contract not proven for return value[] of noneUnknownByNumber"]
       },
       {
         "code": "CP200",
         "file": "src/array-from-type-argument.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for argument iterable of Array.from in arrayFrom"
-        ]
+        "contains": ["Contract not proven for argument iterable of Array.from in arrayFrom"]
       },
       {
         "code": "CP200",
         "file": "src/array-given-to-its-callback.ts",
         "line": 11,
-        "contains": [
-          "Contract not proven for parameter items[] of countWrong when it returns."
-        ]
+        "contains": ["Contract not proven for parameter items[] of countWrong when it returns."]
       },
       {
         "code": "CP100",
@@ -117,18 +107,8 @@
       {
         "code": "CP200",
         "file": "src/class-of-result-by-signature.ts",
-        "line": 13,
-        "contains": [
-          "Contract not proven for return value of returnedByASignature"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/class-of-result-by-signature.ts",
         "line": 14,
-        "contains": [
-          "Contract not proven for return value of returnedByASignature"
-        ]
+        "contains": ["Contract not proven for return value of returnedByASignature"]
       },
       {
         "code": "CP100",
@@ -138,9 +118,7 @@
       },
       {
         "code": "CP200",
-        "contains": [
-          "Contract not proven for return value of (anonymous function)"
-        ],
+        "contains": ["Contract not proven for return value of (anonymous function)"],
         "file": "src/closure-reads-parameter.ts",
         "line": 7
       },
@@ -158,9 +136,7 @@
       },
       {
         "code": "CP100",
-        "contains": [
-          "Contract violated: value assigned to price in (anonymous function)"
-        ],
+        "contains": ["Contract violated: value assigned to price in (anonymous function)"],
         "file": "src/default-changes-parameter.ts",
         "line": 6
       },
@@ -172,9 +148,7 @@
       },
       {
         "code": "CP100",
-        "contains": [
-          "Contract violated: value assigned to price in (anonymous function)"
-        ],
+        "contains": ["Contract violated: value assigned to price in (anonymous function)"],
         "file": "src/default-changes-parameter.ts",
         "line": 17
       },
@@ -182,9 +156,7 @@
         "code": "CP200",
         "file": "src/default-changes-parameter.ts",
         "line": 21,
-        "contains": [
-          "Contract not proven for return value of loweredResultWrong"
-        ]
+        "contains": ["Contract not proven for return value of loweredResultWrong"]
       },
       {
         "code": "CP200",
@@ -202,57 +174,43 @@
         "code": "CP100",
         "file": "src/default-from-parameter.ts",
         "line": 6,
-        "contains": [
-          "Contract violated: default value of parameter fee in totalWrong"
-        ]
+        "contains": ["Contract violated: default value of parameter fee in totalWrong"]
       },
       {
         "code": "CP200",
         "file": "src/default-of-callback-parameter-undecided.ts",
         "line": 9,
-        "contains": [
-          "Contract not proven for value assigned to item.price in ofNull"
-        ]
+        "contains": ["Contract not proven for value assigned to item.price in ofNull"]
       },
       {
         "code": "CP200",
         "file": "src/default-of-callback-parameter-undecided.ts",
         "line": 16,
-        "contains": [
-          "Contract not proven for value assigned to item.price in ofWrite"
-        ]
+        "contains": ["Contract not proven for value assigned to item.price in ofWrite"]
       },
       {
         "code": "CP100",
         "file": "src/default-of-callback-parameter.ts",
         "line": 12,
-        "contains": [
-          "Contract violated: value assigned to item.price in ofSome"
-        ]
+        "contains": ["Contract violated: value assigned to item.price in ofSome"]
       },
       {
         "code": "CP100",
         "file": "src/default-of-callback-parameter.ts",
         "line": 21,
-        "contains": [
-          "Contract violated: value assigned to item.price in ofEvery"
-        ]
+        "contains": ["Contract violated: value assigned to item.price in ofEvery"]
       },
       {
         "code": "CP200",
         "file": "src/default-of-callback-parameter.ts",
         "line": 28,
-        "contains": [
-          "Contract not proven for value assigned to item.price in ofFilter"
-        ]
+        "contains": ["Contract not proven for value assigned to item.price in ofFilter"]
       },
       {
         "code": "CP100",
         "file": "src/default-of-callback-parameter.ts",
         "line": 35,
-        "contains": [
-          "Contract violated: value assigned to item.price in ofForEach"
-        ]
+        "contains": ["Contract violated: value assigned to item.price in ofForEach"]
       },
       {
         "code": "CP100",
@@ -264,17 +222,13 @@
         "code": "CP100",
         "file": "src/default-of-callback-parameter.ts",
         "line": 48,
-        "contains": [
-          "Contract violated: value assigned to item.price in ofReduce"
-        ]
+        "contains": ["Contract violated: value assigned to item.price in ofReduce"]
       },
       {
         "code": "CP100",
         "file": "src/default-parameter.ts",
         "line": 7,
-        "contains": [
-          "Contract violated: default value of parameter amount in withDefaultWrong"
-        ]
+        "contains": ["Contract violated: default value of parameter amount in withDefaultWrong"]
       },
       {
         "code": "CP100",
@@ -292,9 +246,7 @@
         "code": "CP200",
         "file": "src/destructured-callback-parts.ts",
         "line": 17,
-        "contains": [
-          "Contract not proven for argument [, price] of the map callback in second"
-        ]
+        "contains": ["Contract not proven for argument [, price] of the map callback in second"]
       },
       {
         "code": "CP200",
@@ -338,9 +290,7 @@
         "code": "CP200",
         "file": "src/destructured-callback-parts.ts",
         "line": 53,
-        "contains": [
-          "Contract not proven for return value of wrongStandardWrong"
-        ]
+        "contains": ["Contract not proven for return value of wrongStandardWrong"]
       },
       {
         "code": "CP100",
@@ -352,9 +302,7 @@
         "code": "CP200",
         "file": "src/destructured-callback.ts",
         "line": 61,
-        "contains": [
-          "Contract not proven for return value[].price of knownWrong"
-        ]
+        "contains": ["Contract not proven for return value[].price of knownWrong"]
       },
       {
         "code": "CP100",
@@ -372,9 +320,7 @@
         "code": "CP100",
         "file": "src/destructured-callback.ts",
         "line": 79,
-        "contains": [
-          "Contract violated: return value[].price of noneUnknownWrong"
-        ]
+        "contains": ["Contract violated: return value[].price of noneUnknownWrong"]
       },
       {
         "code": "CP100",
@@ -548,9 +494,7 @@
         "code": "CP100",
         "file": "src/optional-call-wrong-argument.ts",
         "line": 10,
-        "contains": [
-          "Contract violated: argument price of store.keep in ofAField"
-        ]
+        "contains": ["Contract violated: argument price of store.keep in ofAField"]
       },
       {
         "code": "CP200",
@@ -580,41 +524,31 @@
         "code": "CP100",
         "file": "src/recursion.ts",
         "line": 8,
-        "contains": [
-          "Contract violated: argument remaining of countDownWrong in countDownWrong"
-        ]
+        "contains": ["Contract violated: argument remaining of countDownWrong in countDownWrong"]
       },
       {
         "code": "CP200",
         "file": "src/rest-parameter-of-callback.ts",
         "line": 13,
-        "contains": [
-          "Contract not proven for value assigned to item.price in ofEvery"
-        ]
+        "contains": ["Contract not proven for value assigned to item.price in ofEvery"]
       },
       {
         "code": "CP200",
         "file": "src/rest-parameter-of-callback.ts",
         "line": 20,
-        "contains": [
-          "Contract not proven for value assigned to item.price in ofFilter"
-        ]
+        "contains": ["Contract not proven for value assigned to item.price in ofFilter"]
       },
       {
         "code": "CP200",
         "file": "src/rest-parameter-of-callback.ts",
         "line": 27,
-        "contains": [
-          "Contract not proven for value assigned to item.price in ofFind"
-        ]
+        "contains": ["Contract not proven for value assigned to item.price in ofFind"]
       },
       {
         "code": "CP100",
         "file": "src/rest-parameter-of-callback.ts",
         "line": 37,
-        "contains": [
-          "Contract violated: value assigned to item.price in (anonymous function)"
-        ]
+        "contains": ["Contract violated: value assigned to item.price in (anonymous function)"]
       },
       {
         "code": "CP200",
@@ -626,9 +560,7 @@
         "code": "CP401",
         "file": "src/rest-parameter-of-callback.ts",
         "line": 62,
-        "contains": [
-          "kept is used after it was moved into parameter the elements of kept.map"
-        ]
+        "contains": ["kept is used after it was moved into parameter the elements of kept.map"]
       },
       {
         "code": "CP200",
@@ -640,17 +572,13 @@
         "code": "CP401",
         "file": "src/rest-parameter-of-callback.ts",
         "line": 71,
-        "contains": [
-          "kept is used after it was moved into parameter the elements of kept.reduce"
-        ]
+        "contains": ["kept is used after it was moved into parameter the elements of kept.reduce"]
       },
       {
         "code": "CP200",
         "file": "src/rest-parameter-of-callback.ts",
         "line": 71,
-        "contains": [
-          "Contract not proven for return value of ofArgumentsInReduce"
-        ]
+        "contains": ["Contract not proven for return value of ofArgumentsInReduce"]
       },
       {
         "code": "CP200",
@@ -662,9 +590,7 @@
         "code": "CP100",
         "file": "src/rest-parameter.ts",
         "line": 12,
-        "contains": [
-          "Contract violated: argument values[1] of count in countTwoWrong"
-        ]
+        "contains": ["Contract violated: argument values[1] of count in countTwoWrong"]
       },
       {
         "code": "CP100",
@@ -676,9 +602,7 @@
         "code": "CP100",
         "file": "src/returned-function.ts",
         "line": 12,
-        "contains": [
-          "Contract violated: argument price of keeper() in keptWrong"
-        ]
+        "contains": ["Contract violated: argument price of keeper() in keptWrong"]
       },
       {
         "code": "CP100",
@@ -692,25 +616,19 @@
         "code": "CP200",
         "file": "src/spread-argument.ts",
         "line": 8,
-        "contains": [
-          "Contract not proven for argument first of total in spread"
-        ]
+        "contains": ["Contract not proven for argument first of total in spread"]
       },
       {
         "code": "CP200",
         "file": "src/spread-argument.ts",
         "line": 8,
-        "contains": [
-          "Contract not proven for argument second of total in spread"
-        ]
+        "contains": ["Contract not proven for argument second of total in spread"]
       },
       {
         "code": "CP100",
         "file": "src/spread-before-an-argument.ts",
         "line": 17,
-        "contains": [
-          "Contract violated: argument amount of price in pricedWrong"
-        ]
+        "contains": ["Contract violated: argument amount of price in pricedWrong"]
       },
       {
         "code": "CP100",
@@ -768,17 +686,13 @@
         "code": "CP100",
         "file": "src/timer-callback.ts",
         "line": 11,
-        "contains": [
-          "Contract violated: argument _price of store in (anonymous function)"
-        ]
+        "contains": ["Contract violated: argument _price of store in (anonymous function)"]
       },
       {
         "code": "CP100",
         "file": "src/void-callback.ts",
         "line": 10,
-        "contains": [
-          "Contract violated: argument items[0] of copies.push in copiedWrong"
-        ]
+        "contains": ["Contract violated: argument items[0] of copies.push in copiedWrong"]
       },
       {
         "code": "CP100",
@@ -787,6 +701,218 @@
         "contains": [
           "Contract violated: argument action of send in sentWrong can break PositiveInteger"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/call-through-union.ts",
+        "line": 20,
+        "contains": ["Contract not proven for initial value of variable item.price in made"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/call-through-union.ts",
+        "line": 31,
+        "contains": ["Contract not proven for initial value of variable item.price in read"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-of-result.ts",
+        "line": 9,
+        "contains": ["Contract not proven for initial value of variable maker in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-of-result.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of returned"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-of-result.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of returnedExpression"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/class-of-result.ts",
+        "line": 26,
+        "contains": ["Contract not proven for argument make of priceBy in passed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/merged-interface.ts",
+        "line": 4,
+        "contains": ["Contract not proven for member lowest in class Shop"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/merged-interface.ts",
+        "line": 10,
+        "contains": [
+          "Contract not proven for function in Object.assign(Shop.prototype, { lowest: (): number => -1 }) in module top level"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-of-argument.ts",
+        "line": 8,
+        "contains": ["Contract not proven for argument reader of read in price"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/overload-implementation.ts",
+        "line": 3,
+        "contains": ["Contract not proven for overload of amount in amount"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/overload-implementation.ts",
+        "line": 4,
+        "contains": ["Contract not proven for overload of amount in amount"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-in-field.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of reader"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-in-field.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of readers"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-in-field.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value of readersByName"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-in-field.ts",
+        "line": 19,
+        "contains": ["Contract not proven for value assigned to store.read in written"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-in-field.ts",
+        "line": 23,
+        "contains": ["Contract not proven for initial value of field read in field read"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-of-result.ts",
+        "line": 3,
+        "contains": [
+          "Contract not proven for initial value of variable callback in module top level"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-of-result.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of returned"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-of-result.ts",
+        "line": 14,
+        "contains": ["Contract not proven for return value of returnedDeclaration"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-of-result.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of returnedBuiltIn"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-of-result.ts",
+        "line": 23,
+        "contains": ["Contract not proven for value assigned to read in assignedLater"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-of-result.ts",
+        "line": 32,
+        "contains": ["Contract not proven for argument read of readBy in passed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-of-result.ts",
+        "line": 35,
+        "contains": ["Contract not proven for default value of parameter read in passedByDefault"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-of-result.ts",
+        "line": 40,
+        "contains": ["Contract not proven for return value of returnedAsync"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-from-any.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of parsed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-from-any.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of weaker"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-from-any.ts",
+        "line": 8,
+        "contains": ["Contract not proven for initial value of variable shop in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/function-type-of-parameter.ts",
+        "line": 10,
+        "contains": ["Contract violated: argument price of the forEach callback in visited"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-of-parameter.ts",
+        "line": 14,
+        "contains": [
+          "Contract not proven for asserted value kept as (price: number) => number in asserted"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/function-type-of-parameter.ts",
+        "line": 21,
+        "contains": [
+          "Contract violated: argument { cell: { price } }.cell.price of the forEach callback in visitedInAPattern"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-of-parameter.ts",
+        "line": 3,
+        "contains": ["Contract not proven for initial value of variable store in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-of-parameter.ts",
+        "line": 33,
+        "contains": ["Contract not proven for return value of keeperOf"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-of-parameter.ts",
+        "line": 41,
+        "contains": ["Contract not proven for return value of keeperClass"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-type-of-result.ts",
+        "line": 49,
+        "contains": ["Contract not proven for argument kept of the then callback in settled"]
       }
     ]
   }

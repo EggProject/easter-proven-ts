@@ -15,6 +15,7 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // unwrittenForms are the forms no source file has after it was parsed without
@@ -165,7 +166,7 @@ func loadedFiles(test *testing.T, texts map[string]string) *Analyzer {
 		}
 	})
 
-	return New(program, directory, configuration.Defaults(), nil)
+	return New(program, directory, configuration.Defaults(), new(smt.Solver))
 }
 
 // onlyFile is the one file of an analyzer that loaded made.

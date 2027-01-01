@@ -222,11 +222,11 @@ func (prover *prover) copied(epoch int, source *arrayHandle, read func(snapshot 
 	prover.inPresent(func() {
 		now := prover.snapshotOf(source)
 		if now != then {
-			// What is known about the elements the source has now does not hold for
-			// the ones it had.
+			// What is known about the elements the source has now, and about the place
+			// of each one, does not hold for the ones it had.
 			held := *now
 			held.length, held.quantified, held.read = then.length, nil, nil
-			held.indexed = map[string]*readElement{}
+			held.indexed, held.at, held.order = map[string]*readElement{}, nil, nil
 			now = &held
 		}
 
@@ -246,14 +246,15 @@ func (prover *prover) elementOf(
 	}
 
 	element, facts := elementOf(node, label, exists)
-	if !snapshot.literal {
-		facts = append(facts, smt.Compare(settings.GreaterOrEqual, snapshot.length, smt.Number(firstLength)))
-	}
-
 	if snapshot.literal {
 		snapshot.read = append(snapshot.read, readElement{value: element, inBounds: exists, index: nil})
 	} else {
-		read := &readElement{value: element, inBounds: exists, index: nil}
+		// Who asks for an element looks at an array that has one. What is known of the array does
+		// not say so: an empty one has no index for the element.
+		hasElements := smt.Compare(settings.GreaterOrEqual, snapshot.length, smt.Number(firstLength))
+		facts = append(facts, hasElements)
+
+		read := &readElement{value: element, inBounds: smt.And(exists, hasElements), index: nil}
 		prover.compareElements(snapshot, label, read)
 		element = read.value
 	}
@@ -381,21 +382,30 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 		parts = append(parts, part)
 	}
 
-	label := nodeText(prover.file, node)
 	if !known {
-		unknown := arrayOf(prover.unknownArray(label))
-		if prover.analyzer.holdsReferences(node) {
-			unknown.source = node
-		}
-
-		return unknown
+		return prover.unknownList(node)
 	}
 
+	return prover.listOfParts(node, parts)
+}
+
+// unknownList is the list of a literal or of children with a part that is not followed.
+func (prover *prover) unknownList(node *shimast.Node) value {
+	unknown := arrayOf(prover.unknownArray(nodeText(prover.file, node)))
+	if prover.analyzer.holdsReferences(node) {
+		unknown.source = node
+	}
+
+	return unknown
+}
+
+// listOfParts is the list that an array literal or the children of an element make.
+func (prover *prover) listOfParts(node *shimast.Node, parts []arrayPart) value {
 	made := prover.numbered(madeIdentity())
 	made.isLocal, made.madeIn = prover.isLocallyMade(node), functionAround(node)
 
 	return arrayOf(&arrayHandle{
-		element: nil, given: nil, label: label, mutable: false, isInner: false, undecided: "",
+		element: nil, given: nil, label: nodeText(prover.file, node), mutable: false, isInner: false, undecided: "",
 		epoch: prover.epoch, fresh: true,
 		identity: made, split: spreadSplit(parts),
 		snapshot: literalSnapshot(parts, nil, literalLength(parts)),

@@ -29,6 +29,7 @@ type prover struct {
 	assigned           map[string]bool
 	changes            map[int]*epochChange
 	file               *shimast.SourceFile
+	given              *givenArguments
 	scope              *shimast.Node
 	inferredField      *shimast.Node
 	groups             *groupReader
@@ -138,12 +139,11 @@ func (analyzer *Analyzer) newProver(
 		hypothesisText: nil, hypotheses: nil,
 		definitions: map[int]bool{},
 		guarded:     nil,
-		lengths:     nil,
-		results:     map[string]value{},
+		lengths:     nil, results: map[string]value{},
 		assigned:    namesAssignedAnywhere(code),
-		bigIntegers: map[*shimast.Symbol]string{},
-		path:        nil,
-		fresh:       noVariables, arbitraryIndex: nil, identities: notNumbered,
+		bigIntegers: map[*shimast.Symbol]string{}, given: nil,
+		path:  nil,
+		fresh: noVariables, arbitraryIndex: nil, identities: notNumbered,
 		epoch: firstEpoch, newestEpoch: firstEpoch,
 		changes: map[int]*epochChange{}, madeNames: map[*shimast.Symbol]bool{},
 		localNames:  map[holderName]bool{},
@@ -385,7 +385,13 @@ func (prover *prover) bindNamedParameter(parameter, name *shimast.Node) {
 	}
 
 	prover.declared[symbol] = declared
-	prover.state.set(symbol, prover.assumeFresh(received, name.Text(), name))
+	given := prover.assumeFresh(received, name.Text(), name)
+	prover.state.set(symbol, given)
+
+	if given.array != nil {
+		given.array.identity.received = true
+	}
+
 	prover.escape(name.Text(), prover.state.at(symbol))
 	prover.observeValue(name.Text(), prover.state.at(symbol))
 	prover.recordBorrowed("parameter "+name.Text(), declared, prover.state.at(symbol))

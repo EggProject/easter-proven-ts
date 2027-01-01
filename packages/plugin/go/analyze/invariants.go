@@ -257,18 +257,14 @@ func (prover *prover) keptBy(current *loop, loops []*loop) []candidate {
 	return kept
 }
 
-// whenReached says that facts hold when the path to a loop is taken.
+// whenReached says that facts hold when the path to a loop is taken. The path connects all of
+// them, so they are one fact, which names the path once.
 func whenReached(current *loop, facts []smt.Term) []smt.Term {
-	if len(current.entryPath) == settings.EmptyLength {
+	if len(current.entryPath) == settings.EmptyLength || len(facts) == settings.EmptyLength {
 		return facts
 	}
 
-	reached := make([]smt.Term, len(facts))
-	for index, fact := range facts {
-		reached[index] = implies(smt.And(current.entryPath...), fact)
-	}
-
-	return reached
+	return []smt.Term{implies(smt.And(current.entryPath...), smt.And(facts...))}
 }
 
 // without are the candidates of all that are not in removed, in order.

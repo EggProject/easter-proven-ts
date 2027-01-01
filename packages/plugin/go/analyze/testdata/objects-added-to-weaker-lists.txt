@@ -7,11 +7,11 @@ want: Contract not proven for parameter item.price of f when it returns
 export function f(item: Good, all: Item[]): void { all.push(item); all[0]!.price = -1; }
 
 === push loop
-want: Contract not proven for parameter item.price of f when it returns
+want: Contract violated: parameter item.price of f when it returns
 export function f(item: Good): void { const all: Item[] = []; all.push(item); for (const i of all) { i.price = -1; } }
 
 === push forEach
-want: Contract not proven for parameter item.price of f when it returns
+want: Contract violated: parameter item.price of f when it returns
 export function f(item: Good): void { const all: Item[] = []; all.push(item); all.forEach((i: Item): void => { i.price = -1; }); }
 
 === push map

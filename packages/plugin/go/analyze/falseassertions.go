@@ -49,14 +49,22 @@ func (prover *prover) obligateDeclaredType(variable *shimast.VariableDeclaration
 func (prover *prover) obligateFalseType(given, asserted *shimast.Node, reason string) {
 	text := nodeText(prover.file, given)
 
-	prover.obligateUnknown(newShape(shapeUnsupported, nodeText(prover.file, asserted)), place{
+	prover.obligateUnknown(newShape(shapeUnsupported, nodeText(prover.file, asserted)),
+		assertedPlace(prover.file, given), text+reason)
+}
+
+// assertedPlace is where a value gets a type without a proof.
+func assertedPlace(file *shimast.SourceFile, given *shimast.Node) place {
+	text := nodeText(file, given)
+
+	return place{
 		node:      given,
 		target:    target("asserted value "+text, "", "asserts "+text, equalsText),
 		path:      "",
 		condition: nil,
 		optional:  false,
 		written:   false,
-	}, text+reason)
+	}
 }
 
 // isHeld reports whether the value of an expression stays in use under the type of the

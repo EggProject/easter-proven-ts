@@ -16,11 +16,7 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 27,
-        "contains": [
-          "return value.sku of emptySku",
-          "NonEmptyString",
-          "returns.sku \"\""
-        ]
+        "contains": ["return value.sku of emptySku", "NonEmptyString", "returns.sku \"\""]
       },
       {
         "code": "CP100",
@@ -36,10 +32,7 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 35,
-        "contains": [
-          "value assigned to counter.count in storeLess",
-          "counter.count = 1"
-        ]
+        "contains": ["value assigned to counter.count in storeLess", "counter.count = 1"]
       },
       {
         "code": "CP100",
@@ -51,10 +44,7 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 47,
-        "contains": [
-          "return value.item.price of nestedLiteral",
-          "returns.item.price -1"
-        ]
+        "contains": ["return value.item.price of nestedLiteral", "returns.item.price -1"]
       }
     ]
   }

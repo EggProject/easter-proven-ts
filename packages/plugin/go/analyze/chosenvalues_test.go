@@ -62,7 +62,7 @@ func runProgram(test *testing.T, program string) {
 
 		module := mainModule
 		if strings.HasPrefix(name, "Jsx") {
-			module = "main.tsx"
+			module = mainWithElements
 		}
 
 		expectProgram(test, module, source)
@@ -234,6 +234,14 @@ func TestAWriteUnderAKeyFitsEveryNameOfIt(test *testing.T) {
 func TestFactsOfEveryElement(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "facts-of-every-element.txt")
+}
+
+// TestAValueBrokenBeforeALoopIsReported verifies that the type of a place says nothing about its
+// value in a loop when the value before the loop breaks it: together they would prove everything.
+func TestAValueBrokenBeforeALoopIsReported(test *testing.T) {
+	test.Parallel()
+
+	expectPrograms(test, "values-broken-before-a-loop.txt")
 }
 
 // TestCounterexamplesOfLoops verifies that a disproof of a loop names a run that

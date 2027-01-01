@@ -33,9 +33,7 @@ export function forEachUnguarded(items: readonly Item[]): PositiveOrZeroNumber {
 
 // The second loop starts with a count of the first one, but the total has nothing
 // to do with it: the counterexample of the second loop is real.
-export function besideAnotherLoop(
-  items: readonly Item[],
-): PositiveOrZeroNumber {
+export function besideAnotherLoop(items: readonly Item[]): PositiveOrZeroNumber {
   let count = 0;
   for (const item of items) {
     count = 1 - count;

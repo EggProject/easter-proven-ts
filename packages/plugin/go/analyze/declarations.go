@@ -6,18 +6,6 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
-// declareLoopInitializer binds the variables a for statement declares.
-func (prover *prover) declareLoopInitializer(statement *shimast.Node) {
-	if statement.Kind != shimast.KindForStatement {
-		return
-	}
-
-	if initializer := statement.AsForStatement().Initializer; initializer != nil &&
-		initializer.Kind == shimast.KindVariableDeclarationList {
-		prover.declare(initializer)
-	}
-}
-
 // executePart executes a statement, or evaluates an expression, that is a
 // part of a statement the prover does not analyse. It returns false so that
 // ForEachChild visits every part.
