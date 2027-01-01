@@ -379,6 +379,12 @@
         "file": "src/namespace-behind-a-namespace.ts",
         "line": 18,
         "contains": ["Contract not proven for argument item of shopDepth in givenModule."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/namespace-behind-a-namespace.ts",
+        "line": 23,
+        "contains": ["Contract not proven for argument item of shopDepth in givenUnderAnotherName."]
       }
     ]
   }

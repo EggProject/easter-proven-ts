@@ -93,6 +93,12 @@ func (names *moduleNames) inFile(analyzer *Analyzer, file *shimast.SourceFile) {
 	if len(objects) > settings.EmptyLength {
 		names.inUses(analyzer, file.AsNode(), objects)
 	}
+
+	if analyzer.reachesLoadedModules(file) {
+		names.givesEvery(analyzer, func(module *shimast.SourceFile) bool {
+			return !analyzer.isECMAScriptModule(module)
+		})
+	}
 }
 
 // exportsOf are the exports of a module or a namespace, with the whole of export =.
@@ -133,6 +139,10 @@ func (names *moduleNames) inDeclarations(analyzer *Analyzer, node *shimast.Node,
 		if node.Expression().Kind == shimast.KindImportKeyword {
 			names.importsLater(analyzer, node)
 		}
+	case shimast.KindThisKeyword, shimast.KindIdentifier:
+		if analyzer.namesOwnObject(node) && !analyzer.isECMAScriptModule(sourceFileOf(node)) {
+			names.gives(analyzer, sourceFileOf(node).AsNode().Symbol())
+		}
 	default:
 	}
 
@@ -171,8 +181,13 @@ func (names *moduleNames) importsLater(analyzer *Analyzer, call *shimast.Node) {
 		return
 	}
 
+	names.givesEvery(analyzer, func(*shimast.SourceFile) bool { return true })
+}
+
+// givesEvery records that code has the object of every module of the project that is asked for.
+func (names *moduleNames) givesEvery(analyzer *Analyzer, isAsked func(module *shimast.SourceFile) bool) {
 	for _, file := range analyzer.program.SourceFiles() {
-		if analyzer.isProjectFile(file) {
+		if analyzer.isProjectFile(file) && isAsked(file) {
 			names.gives(analyzer, file.AsNode().Symbol())
 		}
 	}
@@ -198,16 +213,14 @@ func (names *moduleNames) gives(analyzer *Analyzer, module *shimast.Symbol) {
 	}
 }
 
-// inUses looks at every use of a name that stands for a module or a namespace: the use has
-// to read one member by its name, otherwise code gets the object itself.
+// inUses looks at every use of a name that stands for a module or a namespace.
 func (names *moduleNames) inUses(analyzer *Analyzer, node *shimast.Node, objects map[string]bool) {
 	if isTypeNode(node) {
 		return
 	}
 
-	if node.Kind == shimast.KindIdentifier && objects[node.Text()] && !isPartOfDeclaration(node) &&
-		!readsNamedMember(node) {
-		names.gives(analyzer, analyzer.moduleBehind(node))
+	if node.Kind == shimast.KindIdentifier && objects[node.Text()] && !isPartOfDeclaration(node) {
+		names.isUsed(analyzer, node)
 	}
 
 	node.ForEachChild(func(part *shimast.Node) bool {
@@ -244,15 +257,50 @@ func isPartOfDeclaration(name *shimast.Node) bool {
 	}
 }
 
-// readsNamedMember reports whether a name, or the access that ends with it, is the object
-// of an access that names a member.
-func readsNamedMember(name *shimast.Node) bool {
+// isUsed records what code gets by a use of the name of a module or a namespace. A read of one member by
+// its name gives nothing of it, a write gives this member, which a type can hide, and every other use
+// gives the object itself. When the member is a module too, the same holds for its use, and a write puts
+// another object in its place, which changes none of its own members.
+func (names *moduleNames) isUsed(analyzer *Analyzer, name *shimast.Node) {
+	module := analyzer.moduleBehind(name)
+	if module == nil {
+		return
+	}
+
+	access := namedAccess(name)
+
+	switch {
+	case access == nil, analyzer.callsWithModule(access):
+		names.gives(analyzer, module)
+	case isWriteTarget(access):
+		names.writes(analyzer, module, access.Name().Text())
+	default:
+		names.isUsed(analyzer, access.Name())
+	}
+}
+
+// writes records that code writes one member of a module, which is no module itself.
+func (names *moduleNames) writes(analyzer *Analyzer, module *shimast.Symbol, name string) {
+	for _, exported := range exportsOf(analyzer.checker, module) {
+		target := analyzer.checker.SkipAlias(exported)
+		if exported.Name() == name && target.Flags()&shimast.SymbolFlagsValueModule == noFlags {
+			names.given[target] = true
+		}
+	}
+}
+
+// namedAccess is the access of a member by its name whose object is a name, or the access that ends with
+// it, or nil.
+func namedAccess(name *shimast.Node) *shimast.Node {
 	object := name
 	if name.Parent.Kind == shimast.KindPropertyAccessExpression && name.Parent.Name() == name {
 		object = name.Parent
 	}
 
 	access := withOuter(object).Parent
+	if access.Kind != shimast.KindPropertyAccessExpression || skipOuter(access.Expression()) != object {
+		return nil
+	}
 
-	return access.Kind == shimast.KindPropertyAccessExpression && skipOuter(access.Expression()) == object
+	return access
 }

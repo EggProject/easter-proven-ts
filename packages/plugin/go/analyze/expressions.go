@@ -454,7 +454,8 @@ func (prover *prover) readOutside(identifier *shimast.Node, symbol *shimast.Symb
 		return prover.opaqueOf(identifier, identifier.Text()+outsideReason)
 	}
 
-	if constant := prover.analyzer.withoutAlias(symbol); constant != nil && isConstant(constant) {
+	if constant := prover.analyzer.withoutAlias(symbol); constant != nil && isConstant(constant) &&
+		!prover.analyzer.isReplaceable(constant) {
 		return prover.outerConstant(identifier, constant)
 	}
 
@@ -508,7 +509,7 @@ func (analyzer *Analyzer) writtenConstant(identifier *shimast.Node) (value, bool
 	}
 
 	symbol := analyzer.valueSymbol(identifier)
-	if symbol == nil || !isNamedConstant(symbol.ValueDeclaration()) {
+	if !analyzer.holdsWritten(symbol) {
 		return unknownValue(), false
 	}
 

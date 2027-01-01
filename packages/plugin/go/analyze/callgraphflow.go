@@ -684,7 +684,7 @@ func (flow *programFlow) findKeyName(key *shimast.Node) (string, bool) {
 		}
 	case shimast.KindIdentifier:
 		symbol := flow.graph.analyzer.valueSymbol(key)
-		if symbol != nil && isNamedConstant(symbol.ValueDeclaration()) {
+		if flow.graph.analyzer.holdsWritten(symbol) {
 			return flow.keyName(symbol.ValueDeclaration().Initializer())
 		}
 	default:

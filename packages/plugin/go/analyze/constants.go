@@ -231,7 +231,7 @@ func (analyzer *Analyzer) constantNumber(expression *shimast.Node, known map[*sh
 
 func (analyzer *Analyzer) numberOfConstant(name *shimast.Node, known map[*shimast.Symbol]float64) float64 {
 	symbol := analyzer.valueSymbol(name)
-	if symbol == nil || !isNamedConstant(symbol.ValueDeclaration()) {
+	if !analyzer.holdsWritten(symbol) {
 		return math.NaN()
 	}
 

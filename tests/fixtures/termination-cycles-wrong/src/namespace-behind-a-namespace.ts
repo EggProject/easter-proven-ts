@@ -18,6 +18,11 @@ export function givenModule(): number {
   return market.parts.shopDepth(new market.given.ShopSingle());
 }
 
+// The module of given has a second name.
+export function givenUnderAnotherName(): number {
+  return market.parts.shopDepth(new market.handed.ShopSingle());
+}
+
 // Nobody writes here: it has no message, so those above come from the writes.
 export function unchangedModule(): number {
   return market.parts.shopDepth(new market.parts.ShopSingle());

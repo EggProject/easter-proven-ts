@@ -94,7 +94,7 @@ func (analyzer *Analyzer) isReadFromPlace(expression *shimast.Node) bool {
 	case shimast.KindIdentifier:
 		symbol := analyzer.variableOf(expression)
 
-		return symbol != nil && isNamedConstant(symbol.ValueDeclaration()) &&
+		return analyzer.holdsWritten(symbol) &&
 			analyzer.isReadFromPlace(symbol.ValueDeclaration().Initializer())
 	case shimast.KindCallExpression:
 		return analyzer.receiverOf(expression, getMethod) != nil
@@ -273,7 +273,7 @@ func (search *originSearch) isCertainName(name *shimast.Node) bool {
 	}
 
 	// The value stands in front of the name, so the search goes only back.
-	return isNamedConstant(declaration) && sourceFileOf(declaration) == sourceFileOf(name) &&
+	return search.analyzer.holdsWritten(symbol) && sourceFileOf(declaration) == sourceFileOf(name) &&
 		declaration.End() <= name.Pos() && search.isCertain(declaration.Initializer())
 }
 

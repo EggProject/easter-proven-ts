@@ -522,7 +522,7 @@ func (search *traversalSearch) madeBehind(name *shimast.Node) *shimast.Node {
 		switch {
 		case search.lent[symbol] != nil:
 			value = skipOuter(search.lent[symbol])
-		case isNamedConstant(symbol.ValueDeclaration()):
+		case search.analyzer.holdsWritten(symbol):
 			value = skipOuter(symbol.ValueDeclaration().Initializer())
 		default:
 			return name
@@ -569,7 +569,7 @@ func (analyzer *Analyzer) isHeldValue(expression *shimast.Node) bool {
 	case symbol.ValueDeclaration().Kind == shimast.KindParameter:
 		return true
 	default:
-		return isNamedConstant(symbol.ValueDeclaration()) && symbol.ValueDeclaration().Initializer() != nil &&
+		return analyzer.holdsWritten(symbol) &&
 			analyzer.isHeldValue(symbol.ValueDeclaration().Initializer())
 	}
 }

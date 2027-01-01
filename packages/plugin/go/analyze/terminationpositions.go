@@ -203,12 +203,11 @@ func (analyzer *Analyzer) lengthOfConstant(expression *shimast.Node) int {
 	expression = skipOuter(expression)
 
 	if symbol := analyzer.variableOf(expression); symbol != nil {
-		declaration := symbol.ValueDeclaration()
-		if !isNamedConstant(declaration) {
+		if !analyzer.holdsWritten(symbol) {
 			return settings.EmptyLength
 		}
 
-		expression = skipOuter(declaration.Initializer())
+		expression = skipOuter(symbol.ValueDeclaration().Initializer())
 	}
 
 	if expression.Kind != shimast.KindStringLiteral && expression.Kind != shimast.KindNoSubstitutionTemplateLiteral {

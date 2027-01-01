@@ -104,7 +104,7 @@ func (analyzer *Analyzer) pageGrowthIn(loop, held *shimast.Node) *shimast.Node {
 // behindConstant is the expression that a constant holds, or the expression itself.
 func (analyzer *Analyzer) behindConstant(expression *shimast.Node) *shimast.Node {
 	symbol := analyzer.namedVariable(expression)
-	if symbol == nil || !isNamedConstant(symbol.ValueDeclaration()) || symbol.ValueDeclaration().Initializer() == nil {
+	if !analyzer.holdsWritten(symbol) {
 		return expression
 	}
 

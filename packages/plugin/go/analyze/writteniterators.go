@@ -334,7 +334,7 @@ func (prover *prover) bindConstants(function *shimast.Node) []smt.Term {
 		}
 
 		symbol := prover.analyzer.variableOf(node)
-		if symbol == nil || bound[symbol] || !isNamedConstant(symbol.ValueDeclaration()) ||
+		if bound[symbol] || !prover.analyzer.holdsWritten(symbol) ||
 			isInside(symbol.ValueDeclaration(), function) {
 			return false
 		}
