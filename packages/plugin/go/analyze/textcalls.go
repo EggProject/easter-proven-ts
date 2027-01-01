@@ -533,6 +533,7 @@ func (prover *prover) calledTag(node, tag *shimast.Node) value {
 	if resolved := prover.analysedCallee(node, calleeName); resolved.declaration != nil {
 		prover.obligateLent(prover.lendsNothing(tag, calleeName), resolved.declaration, calleeName, nodes, arguments)
 	} else {
+		prover.obligateTypedCallee(node, tag)
 		prover.exposeUnanalysed(func() { prover.exposeArguments(arguments) })
 	}
 

@@ -401,7 +401,7 @@ func TestCharactersOfTheSolverAreCodeUnits(test *testing.T) {
 			Declarations: []smt.Declaration{{Name: textName, Sort: smt.String}},
 			Hypotheses: []smt.Term{
 				smt.Equal(smt.Length(text), smt.Number(singleUnit)),
-				{Text: "(> (str.to_code text) " + strconv.Itoa(bound) + ")", Sort: smt.Boolean},
+				{Text: "(> (str.to_code text) " + strconv.Itoa(bound) + ")", Sort: smt.Boolean, Mark: settings.Zero},
 			},
 			Goal:    smt.BooleanLiteral(false),
 			Observe: nil,

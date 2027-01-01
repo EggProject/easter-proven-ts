@@ -129,6 +129,7 @@ func (prover *prover) runIterations(statement *shimast.Node, kind string, iterab
 		specification.element = prover.bindIteration(
 			loop.Initializer, iterable, what+nodeText(prover.file, loop.Expression),
 		)
+		prover.believeLoopKey(statement)
 
 		first := len(prover.leaving)
 		stopped := prover.executeStatement(loop.Statement)
@@ -350,6 +351,8 @@ func (prover *prover) forEachLoop(node, callee *shimast.Node, receiver value) va
 
 // forEachIteration runs the body of a forEach callback, whose parameter has its element.
 func (prover *prover) forEachIteration(callback *shimast.Node) bool {
+	prover.believeCallbackKey(callback)
+
 	body := callback.Body()
 	if body.Kind == shimast.KindBlock {
 		return prover.executeBlock(body)

@@ -134,6 +134,11 @@ func (prover *prover) obligateStored(
 	for index, argument := range node.Arguments()[:min(len(contents), len(node.Arguments()))] {
 		where := prover.storedPlace(argument, "argument "+strconv.Itoa(index+singleArgument), node)
 
+		if index == len(contents)-singleMember {
+			prover.obligateStrongerPlaces(
+				heldNamePrefix+mapTypeName, skipOuter(node.Expression()).Expression(), contents[index:], where)
+		}
+
 		switch {
 		case isSpread(argument):
 			prover.obligateUnseen(contents[index:], where)
@@ -184,7 +189,14 @@ func (prover *prover) obligateComputed(content *shape, function *shimast.Node, w
 
 // obligateHeld records that a value which a collection gets has the type of its contents.
 func (prover *prover) obligateHeld(content *shape, stored value, where place) {
-	if !prover.analyzer.hasConditions(content) || !isSpread(where.node) &&
+	if !prover.analyzer.hasConditions(content) {
+		prover.obligateAddedSetters(content, stored, where)
+		prover.obligatePlainAdded(content, stored, where)
+
+		return
+	}
+
+	if !isSpread(where.node) &&
 		(prover.keepsWritten(content, where.node, stored) || prover.keepsType(content, where.node, &stored)) {
 		prover.obligateAddedSetters(content, stored, where)
 
@@ -233,17 +245,8 @@ func (prover *prover) obligateFirstContents(node, declaration *shimast.Node, arg
 	}
 
 	for _, contents := range contentsOf(prover.analyzer.collectionShape(made, name)) {
-		if prover.analyzer.asksFor(contents) {
-			prover.obligateList(node, list, given, contents)
-		}
+		prover.obligateList(node, list, given, contents)
 	}
-}
-
-// asksFor reports whether what a collection gets has to be looked at: its types have conditions,
-// or a set of an object can ask for more than they do.
-func (analyzer *Analyzer) asksFor(contents []*shape) bool {
-	return analyzer.asksInSetters || analyzer.hasUntypedSetters() ||
-		slices.ContainsFunc(contents, analyzer.hasConditions)
 }
 
 // madeCollection is the node with the type arguments of a collection that is made: new Map(...),
@@ -267,10 +270,15 @@ func (prover *prover) obligateList(node, list *shimast.Node, given value, conten
 
 	if written.Kind != shimast.KindArrayLiteralExpression || slices.ContainsFunc(written.Elements(), isSpread) ||
 		given.array == nil {
-		if !prover.holdsContents(list, contents) {
+		switch {
+		case given.isUnchecked():
+			prover.obligateUnknown(contents[elementMember], where, "entries"+uncheckedReason)
+		case !prover.holdsContents(list, contents):
 			prover.obligateUnseen(contents, where)
-		} else if len(contents) == singleMember {
+		case len(contents) == singleMember:
+			prover.obligateNoAny(arrayShape(contents[elementMember]), where)
 			prover.obligateSetters(newShape(shapeArray, contents[elementMember].name, contents...), given, where)
+		default:
 		}
 
 		return

@@ -30,6 +30,8 @@ func (prover *prover) callGiving(
 	node *shimast.Node, resultOf func(declaration *shimast.Node, arguments []value) (value, bool),
 ) value {
 	callee := skipOuter(node.Expression())
+	prover.obligateGivenAny(node)
+	prover.obligateStatedType(node)
 
 	if node.Kind == shimast.KindCallExpression && node.AsCallExpression().QuestionDotToken != nil {
 		return prover.optionalCall(node, callee, resultOf)
@@ -42,19 +44,14 @@ func (prover *prover) callGiving(
 	return prover.plainCall(node, callee, resultOf)
 }
 
-// optionalCall evaluates callee?.(...): what a call asks for has to hold for
-// the case that it runs. Whether it ran is not known, so neither its result nor
-// what its arguments assign is.
+// optionalCall evaluates callee?.(...): what a call asks for has to hold for the case that it runs, and
+// what it gives and its arguments assign counts only then (chain).
 func (prover *prover) optionalCall(
 	node, callee *shimast.Node, resultOf func(declaration *shimast.Node, arguments []value) (value, bool),
 ) value {
-	label := nodeText(prover.file, node)
-
 	prover.recordChainStart(node, unknownValue())
-	prover.plainCall(node, callee, resultOf)
-	prover.havoc(node, "assigned in "+label+", which can be left out")
 
-	return prover.opaqueOf(node, label)
+	return prover.plainCall(node, callee, resultOf)
 }
 
 // plainCall evaluates a call of a function that is there.
@@ -69,14 +66,13 @@ func (prover *prover) plainCall(
 
 	argumentNodes, calleeName := node.Arguments(), nodeText(prover.file, callee)
 	arguments := prover.values(argumentNodes)
+	isMissing := prover.missingElement(node, callee, receiver, arguments)
 
 	resolved := prover.analysedCallee(node, calleeName)
 	if resolved.declaration == nil {
 		prover.obligatePossible(resolved.possible, calleeName, argumentNodes, arguments)
-		prover.exposeUnanalysed(func() { prover.exposeArguments(arguments) })
-		prover.runsElsewhere(unseenRun())
 
-		return prover.opaqueOf(node, resolved.reason)
+		return prover.unanalysedCall(node, arguments, resolved.reason)
 	}
 
 	declaration := resolved.declaration
@@ -102,6 +98,7 @@ func (prover *prover) plainCall(
 		change, before := prover.changedByMethod(node, callee, receiver, arguments), prover.epoch
 		prover.changedByCall(node, effects, lent)
 		prover.recordCalledChange(before, callee, receiver, change)
+		prover.keepsPartsOfCall(before, callee, declaration)
 	}
 
 	prover.exposeAddedArguments(node, callee, receiver, arguments)
@@ -118,20 +115,33 @@ func (prover *prover) plainCall(
 	prover.aliasSettled(then, result)
 	prover.followMeaning(node, callee, declaration, arguments, result)
 
-	return result
+	return withoutElement(result, isMissing)
+}
+
+// unanalysedCall is what a call gives of a function that the prover does not know, and which can do everything.
+func (prover *prover) unanalysedCall(node *shimast.Node, arguments []value, reason string) value {
+	prover.exposeUnanalysed(func() { prover.exposeArguments(arguments) })
+	prover.runsElsewhere(unseenRun())
+
+	return prover.opaqueOf(node, reason)
 }
 
 // obligateChange records the obligations of what a method puts into an array or a collection.
 func (prover *prover) obligateChange(node, callee, declaration *shimast.Node, receiver value, arguments []value) {
 	prover.obligateArrayChange(node, callee, receiver, arguments)
 	prover.obligateCollection(node, callee, declaration, arguments)
+	prover.obligateIndirect(node, callee, declaration, arguments)
+	prover.obligateStatedThis(callee, declaration, receiver)
+	prover.obligateUncheckedReceiver(node, callee, receiver)
+	prover.obligateHidden(node, callee)
 }
 
 // followMeaning takes from a call what its declaration says beside the types: what a type
-// predicate promises, and that the argument is thrown.
+// predicate promises, that the argument is thrown, and that an object has a key.
 func (prover *prover) followMeaning(node, callee, declaration *shimast.Node, arguments []value, result value) {
 	prover.believePromise(node, declaration, arguments, result)
 	prover.obligateRejection(node, callee, declaration, arguments, result)
+	prover.believeOwnKey(node, callee, declaration, result)
 }
 
 // resultByDeclaration is what a call gives back by its declaration, or a value that nobody knows.
@@ -139,13 +149,14 @@ func (prover *prover) resultByDeclaration(
 	node, callee *shimast.Node, receiver value, resultOf func() (value, bool),
 ) value {
 	if result, found := prover.believedResult(node, resultOf); found {
-		return prover.withSplit(result, prover.resultSplit(node, callee, receiver))
+		return prover.doubtedResult(node, receiver,
+			prover.withSplit(result, prover.resultSplit(node, callee, receiver)))
 	}
 
 	result := prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
 	prover.awaitProvenByPackage(node, result)
 
-	return result
+	return prover.doubtedResult(node, receiver, result)
 }
 
 // calledOn is the value a method is called on, or the call of then whose
@@ -563,8 +574,11 @@ func unresolvedCallee(reason string) resolvedCallee {
 }
 
 // analysedCallee resolves the declaration of a call: nil when the call is
-// unresolved or calls into an excluded package.
+// unresolved or calls into an excluded package. It records that the type of the callee says what
+// the call has to give.
 func (prover *prover) analysedCallee(node *shimast.Node, calleeName string) resolvedCallee {
+	prover.obligateTypedCallee(node, calleeOf(node))
+
 	signature := prover.analyzer.checker.GetResolvedSignature(node)
 	if signature == nil || signature.Declaration() == nil {
 		return unresolvedCallee(nodeText(prover.file, node) + " (unresolved call)")
@@ -738,7 +752,7 @@ func (prover *prover) obligateArgument(
 
 	switch {
 	case isRest || !isSpread(argumentNode):
-		if !prover.followsSettled(argumentNode) {
+		if !prover.followsSettled(argumentNode) && !prover.analyzer.isRunIndirectly(argumentNode) {
 			prover.obligateFunctions(prover.askedFunctions(declared, parameter, argumentNode), where)
 		}
 
@@ -746,19 +760,17 @@ func (prover *prover) obligateArgument(
 	case prover.analyzer.hasConditions(declared):
 		prover.obligateUnknown(declared, where, "the elements of "+nodeText(prover.file, argumentNode))
 	default:
-		prover.obligateSpreadFunctions(declared, parameter, argumentNodes[:index+singleArgument], where)
+		prover.obligateSpreadElements(declared, parameter, argumentNodes[:index+singleArgument], where)
 	}
 }
 
-// obligateSpreadFunctions records that the functions in a spread argument fulfil the type of a parameter
-// that gets one of its elements. The spread argument is the last one of those given here.
-func (prover *prover) obligateSpreadFunctions(
+// obligateSpreadElements records that the functions in a spread argument fulfil the type of a parameter
+// that gets one of its elements, and that no part of such an element is any. The spread argument is the
+// last one of those given here.
+func (prover *prover) obligateSpreadElements(
 	declared *shape, parameter *shimast.Node, until []*shimast.Node, where place,
 ) {
 	analyzer, index := prover.analyzer, len(until)-singleArgument
-	if analyzer.hasNoFunctionWithin(declared) {
-		return
-	}
 
 	list := until[index].Expression()
 	elements := analyzer.typeArguments(analyzer.checker.GetTypeAtLocation(list))
@@ -768,6 +780,19 @@ func (prover *prover) obligateSpreadFunctions(
 	if known && position >= settings.FirstElement && position < length &&
 		!slices.ContainsFunc(until[:index], isSpread) {
 		elements = elements[position : position+singleMember]
+	}
+
+	search := anySearch{analyzer: analyzer, place: until[index], open: map[anyPair]bool{}}
+	isHidden := func(element *shimchecker.Type) bool { return search.inType(declared, element) }
+
+	if slices.ContainsFunc(elements, isHidden) {
+		prover.obligateUnknown(declared, where, where.target.what("")+partsUncheckedReason)
+
+		return
+	}
+
+	if analyzer.hasNoFunctionWithin(declared) {
+		return
 	}
 
 	gap := firstGap(elements, func(element *shimchecker.Type) string {
@@ -821,6 +846,10 @@ func (prover *prover) callResult(
 	returnType := declaration.Type()
 	if returnType == nil || node.Kind != shimast.KindCallExpression {
 		return unknownValue(), false
+	}
+
+	if result, found := prover.indirectResult(node, declaration); found {
+		return result, true
 	}
 
 	// One of the arguments tells more than the condition of its type.

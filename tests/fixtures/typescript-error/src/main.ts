@@ -4,4 +4,4 @@ export function half(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return amount / 2;
 }
 
-export const label: string = 5;
+export const label: string = "tea".toUpperCase(1);

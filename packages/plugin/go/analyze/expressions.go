@@ -64,6 +64,8 @@ func (prover *prover) truthiness(node *shimast.Node, result value) smt.Term {
 	case result.object != nil || result.array != nil:
 		// An object or array is truthy; undefined is not.
 		return smt.Not(absentTerm(result))
+	case result.mayBeAbsent():
+		return smt.And(smt.Not(*result.absent), prover.unknownTruthiness(node))
 	default:
 		return prover.unknownTruthiness(node)
 	}
@@ -110,7 +112,7 @@ func (prover *prover) asserted(node, assertion *shimast.Node) value {
 		return prover.opaqueOf(node, nodeText(prover.file, node))
 	}
 
-	return result
+	return prover.withAsserted(assertion, result)
 }
 
 // value evaluates an expression: its obligations are recorded, its effects on
@@ -126,10 +128,10 @@ func (prover *prover) value(node *shimast.Node) value {
 
 	node = skipOuter(node)
 	if evaluate, found := prover.expressions[node.Kind]; found {
-		return prover.evaluated(node, evaluate)
+		return prover.withChecked(node, prover.evaluated(node, evaluate))
 	}
 
-	return prover.unmodelledValue(node)
+	return prover.withChecked(node, prover.unmodelledValue(node))
 }
 
 func (prover *prover) evaluated(node *shimast.Node, evaluate func(node *shimast.Node) value) value {
@@ -365,7 +367,7 @@ func (prover *prover) readSymbol(identifier *shimast.Node, symbol *shimast.Symbo
 
 	name := identifier.Text()
 	if prover.volatile[name] {
-		return prover.opaqueOf(identifier, name+" (assigned in a nested function)")
+		return prover.captured(prover.opaqueOf(identifier, name+" (assigned in a nested function)"), symbol, name)
 	}
 
 	if current, found := prover.readAsField(identifier, symbol); found {
@@ -384,7 +386,7 @@ func (prover *prover) readSymbol(identifier *shimast.Node, symbol *shimast.Symbo
 		return absentValue()
 	}
 
-	return prover.readOutside(identifier, symbol)
+	return prover.captured(prover.readOutside(identifier, symbol), symbol, name)
 }
 
 // readOutside reads a variable or a constant that the function does not declare.
@@ -468,7 +470,7 @@ func (prover *prover) propertyAccess(node *shimast.Node) value {
 	case object.object != nil:
 		return prover.readField(object.object, name, node)
 	default:
-		return prover.opaqueOf(node, nodeText(prover.file, node))
+		return prover.partRead(node, object, nodeText(prover.file, node))
 	}
 }
 
@@ -502,8 +504,8 @@ func (prover *prover) elementAccess(node *shimast.Node) value {
 	}
 
 	indexValue := prover.value(access.ArgumentExpression)
-	if access.QuestionDotToken != nil || object.array == nil {
-		return prover.opaqueOf(node, nodeText(prover.file, node)+" (index not proven in bounds)")
+	if object.array == nil {
+		return prover.partRead(node, object, nodeText(prover.file, node)+" (index not proven in bounds)")
 	}
 
 	return prover.elementAt(object.array, indexValue, node)

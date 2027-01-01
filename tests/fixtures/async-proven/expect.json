@@ -72,7 +72,7 @@
       "module": "main.js",
       "expression": "module.itemFrom(async () => ({ name: \"tea\", price: -1 }))",
       "rejects": "ContractViolation",
-      "message": "contract PositiveOrZeroNumber (Number.isFinite(value) && value >= 0) violated at itemFrom return value.price (src/main.ts:68): got -1"
+      "message": "contract PositiveOrZeroNumber (Number.isFinite(value) && value >= 0) violated at result of read.price (src/main.ts:67): got -1"
     }
   ]
 }

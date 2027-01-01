@@ -22,7 +22,7 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `CloseParenToken`                              | [suppressed-type-error.ts](../../tests/fixtures/coverage-types/src/suppressed-type-error.ts)                         |
 | `OpenBracketToken`                             | [typed-array.ts](../../tests/fixtures/coverage-objects/src/typed-array.ts)                                           |
 | `CloseBracketToken`                            | [typed-array.ts](../../tests/fixtures/coverage-objects/src/typed-array.ts)                                           |
-| `DotToken`                                     | [external-result.ts](../../tests/fixtures/known-hole-silent-calls/src/external-result.ts)                            |
+| `DotToken`                                     | [external-result.ts](../../tests/fixtures/coverage-calls/src/external-result.ts)                                     |
 | `DotDotDotToken`                               | [rest-parameter.ts](../../tests/fixtures/coverage-calls/src/rest-parameter.ts)                                       |
 | `SemicolonToken`                               | [semicolon-class-element.ts](../../tests/fixtures/coverage-classes-and-async/src/semicolon-class-element.ts)         |
 | `CommaToken`                                   | [comma-operator.ts](../../tests/fixtures/coverage-control-flow/src/comma-operator.ts)                                |
@@ -110,7 +110,7 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `TryKeyword`                                   | [try-catch.ts](../../tests/fixtures/coverage-control-flow/src/try-catch.ts)                                          |
 | `TypeOfKeyword`                                | [typeof-narrowing.ts](../../tests/fixtures/coverage-types/src/typeof-narrowing.ts)                                   |
 | `VarKeyword`                                   | [var-hoisting.ts](../../tests/fixtures/coverage-control-flow/src/var-hoisting.ts)                                    |
-| `VoidKeyword`                                  | [void-return.ts](../../tests/fixtures/coverage-runtime-only-types/src/void-return.ts)                                |
+| `VoidKeyword`                                  | [void-return.ts](../../tests/fixtures/coverage-types/src/void-return.ts)                                             |
 | `WhileKeyword`                                 | [while-loop.ts](../../tests/fixtures/coverage-control-flow/src/while-loop.ts)                                        |
 | `WithKeyword`                                  | [import-attributes.ts](../../tests/fixtures/coverage-ecmascript-modules/src/import-attributes.ts)                    |
 | `ImplementsKeyword`                            | [implemented-interface.ts](../../tests/fixtures/coverage-classes-and-async/src/implemented-interface.ts)             |
@@ -128,7 +128,7 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `AnyKeyword`                                   | [any-type.ts](../../tests/fixtures/coverage-types/src/any-type.ts)                                                   |
 | `AsyncKeyword`                                 | [async-function.ts](../../tests/fixtures/coverage-classes-and-async/src/async-function.ts)                           |
 | `AwaitKeyword`                                 | [awaited-value.ts](../../tests/fixtures/coverage-classes-and-async/src/awaited-value.ts)                             |
-| `BooleanKeyword`                               | [plain-boolean.ts](../../tests/fixtures/coverage-runtime-only-types/src/plain-boolean.ts)                            |
+| `BooleanKeyword`                               | [plain-boolean.ts](../../tests/fixtures/coverage-types/src/plain-boolean.ts)                                         |
 | `ConstructorKeyword`                           | [constructor-entry.ts](../../tests/fixtures/coverage-runtime-only-classes-and-async/src/constructor-entry.ts)        |
 | `DeclareKeyword`                               | [ambient-constant.ts](../../tests/fixtures/coverage-calls/src/ambient-constant.ts)                                   |
 | `GetKeyword`                                   | [getter.ts](../../tests/fixtures/coverage-classes-and-async/src/getter.ts)                                           |
@@ -142,11 +142,11 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `OutKeyword`                                   | [variance-annotation.ts](../../tests/fixtures/coverage-types/src/variance-annotation.ts)                             |
 | `ReadonlyKeyword`                              | [readonly-array-type.ts](../../tests/fixtures/coverage-types/src/readonly-array-type.ts)                             |
 | `RequireKeyword`                               | [import-equals.ts](../../tests/fixtures/coverage-modules/src/import-equals.ts)                                       |
-| `NumberKeyword`                                | [plain-number.ts](../../tests/fixtures/coverage-runtime-only-types/src/plain-number.ts)                              |
+| `NumberKeyword`                                | [plain-number.ts](../../tests/fixtures/coverage-types/src/plain-number.ts)                                           |
 | `ObjectKeyword`                                | [object-keyword.ts](../../tests/fixtures/coverage-runtime-only-types/src/object-keyword.ts)                          |
 | `SatisfiesKeyword`                             | [satisfies-operator.ts](../../tests/fixtures/coverage-types/src/satisfies-operator.ts)                               |
 | `SetKeyword`                                   | [class-setter.ts](../../tests/fixtures/coverage-classes-and-async/src/class-setter.ts)                               |
-| `StringKeyword`                                | [plain-string.ts](../../tests/fixtures/coverage-runtime-only-types/src/plain-string.ts)                              |
+| `StringKeyword`                                | [plain-string.ts](../../tests/fixtures/coverage-types/src/plain-string.ts)                                           |
 | `SymbolKeyword`                                | [symbol-type.ts](../../tests/fixtures/coverage-runtime-only-types/src/symbol-type.ts)                                |
 | `TypeKeyword`                                  | [type-alias.ts](../../tests/fixtures/coverage-types/src/type-alias.ts)                                               |
 | `UndefinedKeyword`                             | [undefined-value.ts](../../tests/fixtures/coverage-types/src/undefined-value.ts)                                     |

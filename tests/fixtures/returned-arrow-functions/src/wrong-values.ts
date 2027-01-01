@@ -2,13 +2,13 @@
 type Change = (price: number) => number;
 
 export function wrongResult(text: string): Change {
-  return (_price: number): number => JSON.parse(text) as number;
+  return (_price: number): number => encodeURIComponent(text);
 }
 
 export const wrongResultOfThree =
   (text: string): ((first: number) => Change) =>
   (_first: number): Change =>
-  (_second: number): number => JSON.parse(text) as number;
+  (_second: number): number => encodeURIComponent(text);
 
 export const wrongMiddle =
   (text: string): ((first: number) => Change) =>
@@ -24,7 +24,8 @@ export const wrongFunctionLater = async (text: string): Promise<Change> =>
 
 export const wrongPromise =
   (text: string): ((price: number) => Promise<number>) =>
-  async (_price: number): Promise<number> => JSON.parse(text) as number;
+  async (_price: number): Promise<number> => encodeURIComponent(text);
 
-// The function of the browser gives a text, so this declaration is wrong.
+// The functions of the browser give a text, so these declarations are wrong.
 declare function decodeURIComponent(text: string): Change;
+declare function encodeURIComponent(text: string): number;

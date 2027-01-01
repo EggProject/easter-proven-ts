@@ -732,7 +732,7 @@
         "code": "CP200",
         "file": "src/this-lost-method.ts",
         "line": 11,
-        "contains": ["Contract not proven for return value of detached"]
+        "contains": ["Contract not proven for argument this of read in detached"]
       },
       {
         "code": "CP200",

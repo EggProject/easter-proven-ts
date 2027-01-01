@@ -46,8 +46,8 @@ func arrayOperations() map[string]arrayOperationKind {
 		mapMethod:      (*prover).arrayMap,
 		filterMethod:   (*prover).arrayFilter,
 		flatMapMethod:  (*prover).arrayFlatMap,
-		"every":        (*prover).arrayEvery,
-		"some":         (*prover).arraySome,
+		everyMethod:    (*prover).arrayEvery,
+		someMethod:     (*prover).arraySome,
 		findMethod:     (*prover).arrayFind,
 		includesMethod: (*prover).arrayIncludes,
 	}
@@ -61,6 +61,9 @@ const (
 	mapMethod      = "map"
 	findMethod     = "find"
 	findLastMethod = "findLast"
+	everyMethod    = "every"
+	someMethod     = "some"
+	atMethod       = "at"
 )
 
 // notInlined describes the result of an array method whose callback the

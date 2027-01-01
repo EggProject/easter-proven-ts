@@ -60,7 +60,7 @@ export async function parsedPrice(read: () => Promise<number>): Promise<Positive
 }
 ```
 
-If the parameter is declared as `() => Promise<PositiveOrZeroNumber>`, every function that the project gives to it is proven [against this type](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#a-function-does-not-fit-its-type). One that plain JavaScript gives is believed. When it breaks the declaration, only the check of the return value finds it when the program runs, and only when your function promises the condition: a function that returns the value as `number` passes it on ([#35](https://github.com/EggProject/easter-proven-ts/issues/35)).
+If the parameter is declared as `() => Promise<PositiveOrZeroNumber>`, every function that the project gives to it is proven [against this type](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#a-function-does-not-fit-its-type). One that plain JavaScript gives is believed, and what it gives is checked when the program runs, where your code calls it: a wrong value throws a `ContractViolation` that names `result of read` ([test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/runtime-everywhere/src/result-from-outside.ts)). The same holds for a function that only a declaration file describes.
 
 ## A package
 

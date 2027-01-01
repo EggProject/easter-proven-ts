@@ -100,7 +100,7 @@ func (prover *prover) obligateAsserted(assertion *shimast.Node, stored value) {
 	name := nodeText(prover.file, prover.inferredField.Name())
 	prover.obligateShape(prover.analyzer.shapeOf(assertedType(assertion)), stored, place{
 		node:      assertion.Expression(),
-		target:    target("initial value of field "+name, "", storesText+name, equalsText),
+		target:    target(initialOfField+name, "", storesText+name, equalsText),
 		path:      "",
 		condition: nil,
 		optional:  false,

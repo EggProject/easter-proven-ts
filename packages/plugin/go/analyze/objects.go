@@ -311,7 +311,7 @@ func (prover *prover) shapedField(
 ) value {
 	declared, found := objectShape.field(name)
 	if !found {
-		return prover.opaqueOf(node, label+" (not a field of "+objectShape.name+")")
+		return prover.partUnderKey(node, label+" (not a field of "+objectShape.name+")")
 	}
 
 	if cached, found := prover.cachedField(object, name); found {
@@ -326,6 +326,10 @@ func (prover *prover) shapedField(
 	fieldValue := prover.assumeFresh(fieldShape, label, node)
 	if object.identity.returned {
 		prover.onlyDeclared(fieldValue, label)
+	}
+
+	if prover.analyzer.claimsField(objectShape.declaration, name) && !fieldValue.mayBeAbsent() {
+		fieldValue = fieldValue.withAbsent(prover.opaqueValue(smt.Boolean, label+absentSuffix+uncheckedReason).term)
 	}
 
 	adopt(fieldValue, object, nil)
@@ -585,14 +589,22 @@ func (prover *prover) bindPattern(pattern *shimast.Node, initial value) {
 	}
 
 	if pattern.Kind == shimast.KindArrayBindingPattern {
-		for position, element := range pattern.Elements() {
-			prover.bindArrayElement(element, position, initial)
-		}
+		prover.bindArrayPattern(pattern, initial)
 
 		return
 	}
 
 	prover.bindUnknownPattern(pattern)
+
+	if initial.isUnchecked() {
+		prover.doubtNames(pattern)
+	}
+}
+
+func (prover *prover) bindArrayPattern(pattern *shimast.Node, initial value) {
+	for position, element := range pattern.Elements() {
+		prover.bindArrayElement(element, position, initial)
+	}
 }
 
 // bindArrayElement binds one element of an array destructuring pattern.
@@ -709,6 +721,7 @@ func (prover *prover) bindUnknownElement(element *shimast.Node) {
 // bindDestructured binds a name of a destructuring pattern.
 func (prover *prover) bindDestructured(name *shimast.Node) {
 	if symbol := prover.symbolOf(name); symbol != nil {
-		prover.state.set(symbol, prover.opaqueOf(name, name.Text()+" (destructured)"))
+		label := name.Text() + " (destructured)"
+		prover.state.set(symbol, prover.maybeLeftOut(name, prover.opaqueOf(name, label), label))
 	}
 }

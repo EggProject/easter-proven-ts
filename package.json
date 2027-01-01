@@ -74,7 +74,6 @@
     "tests/fixtures/known-hole-silent-control-flow",
     "tests/fixtures/known-hole-silent-jsx-and-packages",
     "tests/fixtures/known-hole-silent-legacy-classes-and-async",
-    "tests/fixtures/known-hole-silent-modules",
     "tests/fixtures/known-hole-silent-objects",
     "tests/fixtures/known-hole-silent-ownership",
     "tests/fixtures/known-hole-silent-resolution-modules",

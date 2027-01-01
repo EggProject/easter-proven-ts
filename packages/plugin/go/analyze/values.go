@@ -404,6 +404,8 @@ func mergeValue(condition smt.Term, left, right value) value {
 		merged.absent = &combined
 	}
 
+	merged.term.Mark = left.term.Mark | right.term.Mark
+
 	return merged
 }
 

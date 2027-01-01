@@ -19,7 +19,7 @@ import (
 )
 
 // Sort is the SMT sort of a term.
-type Sort int
+type Sort int32
 
 // The sorts of terms.
 const (
@@ -94,6 +94,8 @@ type Term struct {
 	uses *definitions
 	Text string
 	Sort Sort
+	// Mark is for the user of the package: no operation on the term reads it or keeps it.
+	Mark uint32
 }
 
 // origin is what a number was made from, for the operations that have a
@@ -109,10 +111,13 @@ type origin struct {
 	bigInteger bool
 }
 
+// noMark is the mark of a term that its user has not marked.
+const noMark uint32 = 0
+
 func term(text string, sort Sort) Term { return termWith(text, sort, nil) }
 
 func termWith(text string, sort Sort, uses *definitions) Term {
-	return Term{Text: text, Sort: sort, origin: nil, uses: uses}
+	return Term{Text: text, Sort: sort, Mark: noMark, origin: nil, uses: uses}
 }
 
 // composed is a term whose text contains the texts of its operands.
@@ -142,6 +147,7 @@ func Number(number float64) Term {
 	return Term{
 		Text:   fmt.Sprintf("(fp #b%01b #b%011b #b%052b)", sign, exponent, mantissa),
 		Sort:   Float,
+		Mark:   noMark,
 		uses:   nil,
 		origin: &origin{literal: &literal, lengthOf: nil, bits: nil, bigInteger: false},
 	}

@@ -27,11 +27,11 @@ export function wrong(loose: Item, rest: [number, Good]): void {
 
 === a spread before the argument that has no condition
 want: Contract not proven for parameter pair of wrong
-function last<Type>(...all: Type[]): Type { return all[0]!; }
+function last<Type>(...all: Type[]): Type { if (all.length === 0) { throw new Error("none"); } return all[0]!; }
 export function wrong(loose: Item, pair: [Good, Good]): void { last(...pair, loose).price = -1; }
 
 === spreads without a condition
-function last<Type>(...all: Type[]): Type { return all[0]!; }
+function last<Type>(...all: Type[]): Type { if (all.length === 0) { throw new Error("none"); } return all[0]!; }
 function two<Type>(first: Type, second: Type): Type { return second; }
 export function text(pair: [string, string]): string { return last(...pair, "a") + two(...pair) + last("b", ...pair); }
 export function item(items: Item[]): void { last(...items).price = -1; }
@@ -583,7 +583,7 @@ export function either(given: Money | undefined, isOther: boolean): Money { retu
 want: return value.cents of again
 want: return value.cents of either
 want: Contract not proven for return value of asserted
-want: Contract not proven for return value of unset
+want: Contract violated: return value of unset
 want: Contract not proven for return value of destructured
 class Money { get cents(): PositiveOrZeroNumber { return 1; } } interface Amount { cents: number }
 export function again(isOther: boolean, amount: Amount): Money { let money: Amount = new Money(); if (isOther) { money = amount; } return money; }

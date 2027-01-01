@@ -48,6 +48,12 @@
       {
         "code": "CP200",
         "file": "src/any-awaited.ts",
+        "line": 10,
+        "contains": ["Contract not proven for initial value of variable n in f"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-awaited.ts",
         "line": 11,
         "contains": [
           "Contract not proven for asserted value n as unknown as Item in f",
@@ -200,6 +206,12 @@
         "file": "src/any-returned-inside.ts",
         "line": 11,
         "contains": ["a is returned: item is declared outside this function"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-returned-inside.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of hide"]
       },
       {
         "code": "CP200",
@@ -889,6 +901,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/cast-name.ts",
+        "line": 18,
+        "contains": ["Contract not proven for initial value of variable key in module top level"]
+      },
+      {
         "code": "CP401",
         "file": "src/cast-name.ts",
         "line": 23,
@@ -1387,6 +1405,12 @@
       {
         "code": "CP200",
         "file": "src/constant-throw.ts",
+        "line": 16,
+        "contains": ["Contract not proven for value assigned to second in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-throw.ts",
         "line": 23,
         "contains": ["Contract not proven for return value of use"]
       },
@@ -1455,6 +1479,12 @@
         "file": "src/copied-with-element.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/copied-with-element.ts",
+        "line": 9,
+        "contains": ["Contract violated: argument value of items.with in f can break Item"]
       },
       {
         "code": "CP401",
@@ -2763,6 +2793,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/object-create.ts",
+        "line": 9,
+        "contains": ["Contract not proven for initial value of variable made in f"]
+      },
+      {
         "code": "CP401",
         "file": "src/object-create.ts",
         "line": 15,
@@ -3521,6 +3557,14 @@
         "contains": ["Contract violated: return value of apply can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP403",
+        "file": "src/readonly-callback.ts",
+        "line": 12,
+        "contains": [
+          "item changes the object that went into parameter item of take at src/readonly-callback.ts:11, which can still hold it, through a type that allows a write that breaks a condition of it"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/readonly-interface.ts",
         "line": 7,
@@ -3531,6 +3575,14 @@
         "file": "src/readonly-interface.ts",
         "line": 21,
         "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/readonly-interface.ts",
+        "line": 21,
+        "contains": [
+          "item changes the object that went into parameter item of sink.look at src/readonly-interface.ts:20, which can still hold it, through a type that allows a write that breaks a condition of it"
+        ]
       },
       {
         "code": "CP100",
@@ -4849,6 +4901,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/writer-any-set.ts",
+        "line": 15,
+        "contains": [
+          "Contract not proven for arguments of (globalThis as any).Reflect.set in module top level"
+        ]
+      },
+      {
         "code": "CP401",
         "file": "src/writer-any-set.ts",
         "line": 18,
@@ -4875,6 +4935,14 @@
         "file": "src/writer-any.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/writer-any.ts",
+        "line": 15,
+        "contains": [
+          "Contract not proven for arguments of (globalThis as any).Object.defineProperty in module top level"
+        ]
       },
       {
         "code": "CP401",
@@ -5029,12 +5097,6 @@
         "contains": [
           "Contract not proven for asserted value Object.fromEntries([[\"step\", lower]]) as unknown as T in module top level"
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/reflect-apply.ts",
-        "line": 12,
-        "contains": ["Contract not proven for argument target of Reflect.apply in f"]
       },
       {
         "code": "CP200",

@@ -1,0 +1,326 @@
+The programs of a function that is called as a value: through the library, when it is there, or hidden.
+
+=== call, apply, bind and Reflect: right
+function keep(price: PositiveOrZeroNumber): PositiveOrZeroNumber { return price; }
+function both(first: number, second: PositiveOrZeroNumber): PositiveOrZeroNumber { return second; }
+function priceOf(this: Good): PositiveOrZeroNumber { void this.price; return 1; }
+class Kept { readonly price: PositiveOrZeroNumber; constructor(price: PositiveOrZeroNumber) { this.price = price; } }
+function same<Value extends number>(value: Value): Value { return (value + 1) as Value; }
+function first<Value>(value: Value): Value { return value; }
+export function right1(): PositiveOrZeroNumber { return keep.call(undefined, 1); }
+export function right2(price: PositiveOrZeroNumber): PositiveOrZeroNumber { return keep.apply(undefined, [price]); }
+export function right3(): number { return keep.bind(undefined, 1)(); }
+export function right5(): object { return Reflect.construct(Kept, [1]); }
+export function right6(): PositiveOrZeroNumber { return both.call(undefined, -1, 1); }
+export function right7(item: Good): PositiveOrZeroNumber { return priceOf.call(item); }
+export function right8(): PositiveOrZeroNumber { return first(2) - 1; }
+export function right9(list: number[]): number { return Math.max.apply(undefined, list); }
+export function right10(value: unknown): string { return Object.prototype.toString.call(value); }
+=== call, apply, bind and Reflect: wrong
+want: Contract violated: argument [0] of keep in wrong1 can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
+want: Contract violated: argument [0] of keep in wrong2 can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
+want: Contract violated: argument [0] of keep in wrong3 can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
+want: Contract violated: argument [0] of keep in wrong4 can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
+want: Contract violated: argument [0] of Kept in wrong5 can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
+want: Contract violated: argument [1] of both in wrong6 can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
+want: Contract not proven for argument arguments of both in wrong7
+want: Contract not proven for argument [0] of keep in wrong8
+want: Contract violated: argument this.price of priceOf in wrong9 can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
+want: Contract violated: argument this.price of priceOf in wrong10 can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
+want: Contract violated: argument [0] of other in wrong11 can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
+want: Contract violated: return value of wrong12 can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
+want: Contract not proven for argument prices.push of prices.push in wrong13
+want: Contract not proven for return value of wrong14
+function keep(price: PositiveOrZeroNumber): PositiveOrZeroNumber { return price; }
+function both(first: number, second: PositiveOrZeroNumber): PositiveOrZeroNumber { return second; }
+function priceOf(this: Good): PositiveOrZeroNumber { void this.price; return 1; }
+class Kept { readonly price: PositiveOrZeroNumber; constructor(price: PositiveOrZeroNumber) { this.price = price; } }
+function same<Value extends number>(value: Value): Value { return (value + 1) as Value; }
+function first<Value>(value: Value): Value { return value; }
+export function wrong1(): number { return keep.call(undefined, -1); }
+export function wrong2(price: number): number { return keep.apply(undefined, [price]); }
+export function wrong3(): number { return keep.bind(undefined, -1)(); }
+export function wrong4(): number { return Reflect.apply(keep, undefined, [-1]); }
+export function wrong5(): object { return Reflect.construct(Kept, [-1]); }
+export function wrong6(): number { return both.call(undefined, 1, -1); }
+export function wrong7(list: [number, number]): number { return both.apply(undefined, list); }
+export function wrong8(list: readonly [number]): number { return keep.call(undefined, ...list); }
+export function wrong9(item: Item): number { return priceOf.call(item); }
+export function wrong10(item: Item): number { return priceOf.bind(item)(); }
+export function wrong11(): number { const other = keep; return other.call(undefined, -1); }
+export function wrong12(): PositiveOrZeroNumber { return both.call(undefined, 1, 2) - 3; }
+export function wrong13(prices: PositiveOrZeroNumber[]): void { Reflect.apply(prices.push, prices, [-1]); }
+export function wrong14(): PositiveOrZeroNumber { return 1 - same(1); }
+=== a method of the library with another object: right
+function lower(item: Item): void { item.price = -1; }
+function ask(item: Good): void { void item; }
+declare function outside(item: Item): void;
+export function right1(list: Good[]): void { Array.prototype.forEach.call(list, (item: Item): void => { void item.price; }); }
+export function right2(list: Good[]): void { let sum: number = 0; list.forEach((item: Item): void => { sum += item.price; }); }
+=== a method of the library with another object: wrong
+want: item is used after it was moved into parameter argument 1 of Array.prototype.forEach.call
+want: Contract not proven for parameter list[] of wrong2 when it returns
+want: Contract not proven for parameter list[] of wrong3 when it returns
+want: Contract not proven for parameter list[] of wrong4 when it returns
+want: Contract not proven for argument ask of Array.prototype.forEach in wrong5
+want: Contract not proven for parameter list[] of wrong6 when it calls run
+want: Contract not proven for parameter list[] of wrong7 when it returns
+want: Contract not proven for parameter list[] of wrong8 when it returns
+want: Contract not proven for parameter list[] of wrong9 when it returns
+want: Contract not proven for parameter list[] of wrong10 when it returns
+want: Contract not proven for argument callbackfn of list.forEach in wrong11
+function lower(item: Item): void { item.price = -1; }
+function ask(item: Good): void { void item; }
+declare function outside(item: Item): void;
+export function wrong1(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const list: Good[] = [item]; Array.prototype.forEach.call(list, lower); return item.price; }
+export function wrong2(list: Good[]): void { Array.prototype.forEach.call(list, lower); }
+export function wrong3(list: Good[]): void { Array.prototype.forEach.call(list, (item: Item): void => { item.price = -1; }); }
+export function wrong4(list: Good[]): void { Reflect.apply(Array.prototype.forEach, list, [lower]); }
+export function wrong5(list: Item[]): void { Array.prototype.forEach.call(list, ask); }
+export function wrong6(list: Good[]): void { const run = Array.prototype.forEach.bind(list, lower); run(); }
+export function wrong7(list: Good[]): void { Array.prototype.forEach.call(list, (item: any): void => { item.price = -1; }); }
+export function wrong8(list: Good[]): void { Array.prototype.map.call(list, lower); }
+export function wrong9(list: Good[]): void { Array.prototype.forEach.call(list, outside); }
+export function wrong10(list: Good[], run: (item: Item) => void): void { Array.prototype.forEach.call(list, run); }
+export function wrong11(list: Good[], run: (item: Item) => void): void { list.forEach(run); }
+=== an optional call: right
+import type { PositiveNumber } from "@easter-proven-ts/types";
+function positive(value: number): asserts value is PositiveOrZeroNumber { if (!(value >= 0 && Number.isFinite(value))) { throw new Error("no"); } }
+export function right1(reader?: (value: number) => number): PositiveOrZeroNumber { let count: number = 3; reader?.((count = 1)); return count; }
+export function right2(reader?: (value: number) => PositiveOrZeroNumber): PositiveOrZeroNumber { let count: number = -1; const got = reader?.((count = 1)); return got === undefined ? 0 : count; }
+export function right4(reader?: () => PositiveOrZeroNumber): PositiveOrZeroNumber { const got = reader?.(); return got === undefined ? 1 : got; }
+export function right6(make?: () => Good): PositiveOrZeroNumber { const item = make?.(); if (item) { return item.price; } return 0; }
+export function right7(store: { make?: () => Good }): PositiveOrZeroNumber { let n: number = 0; store.make?.(); n += 1; return n; }
+export function right8(reader?: () => PositiveOrZeroNumber): number | undefined { return reader?.(); }
+export function right10(reader?: (value: number) => number): PositiveOrZeroNumber { let count: number = 3; if (reader) { reader?.((count = 1)); } return count; }
+=== an optional call: wrong
+want: Contract not proven for return value of wrong1
+want: Contract not proven for return value of wrong2
+want: Contract not proven for return value of wrong3
+want: Contract not proven for return value of wrong4
+want: Contract not proven for return value of wrong5
+want: Contract not proven for return value of wrong6
+want: Contract not proven for return value of wrong7
+want: Contract violated: return value of wrong8 can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
+want: Contract not proven for return value of wrong9
+want: list is used after it was moved into parameter to of put
+import type { PositiveNumber } from "@easter-proven-ts/types";
+function positive(value: number): asserts value is PositiveOrZeroNumber { if (!(value >= 0 && Number.isFinite(value))) { throw new Error("no"); } }
+export function wrong1(reader?: (value: number) => number): PositiveOrZeroNumber { let count: number = -1; reader?.((count = 1)); return count; }
+export function wrong2(reader?: (value: number) => PositiveOrZeroNumber): PositiveOrZeroNumber { let count: number = 1; const got = reader?.((count = -1)); return got === undefined ? 0 : count; }
+export function wrong3(reader?: () => PositiveOrZeroNumber): PositiveNumber { return reader?.() ?? 5; }
+export function wrong4(reader?: () => number): PositiveOrZeroNumber { return reader?.() ?? 5; }
+export function wrong5(reader?: () => PositiveOrZeroNumber): PositiveOrZeroNumber { const got = reader?.(); return got === undefined ? -1 : got; }
+export function wrong6(item: { price: number }, lower?: (of: { price: number }) => void): PositiveOrZeroNumber { item.price = 1; lower?.(item); return item.price; }
+export function wrong7(item: Good, make?: (value: number) => Good): PositiveOrZeroNumber { let count: number = 2; const price = make?.((count = -3)).price ?? 1; return price + count; }
+export function wrong8(value: number, check?: typeof positive): PositiveOrZeroNumber { check?.(value); return value; }
+export function wrong9(reader?: () => { amount: PositiveOrZeroNumber }): PositiveOrZeroNumber { let n: number = 1; const x = reader?.().amount; if (x !== undefined) { n = x - 1; } return n; }
+export function wrong10(list: PositiveOrZeroNumber[], put?: (to: number[]) => void): PositiveOrZeroNumber { list.push(1); put?.(list); return list[0] ?? 0; }
+=== a hidden function that changes a constant: right
+let current: { price: number } = { price: 1 };
+class Low { readonly raised: number; constructor() { this.raised = 5; current.price = 5; } }
+class Quiet { readonly raised: number; constructor() { this.raised = 5; } }
+class List extends Array<number> { readonly raised: number = (current.price = 5); }
+function low(): void { current.price = 5; }
+const calm = (): void => {};
+type R = { readonly price: number };
+function make(run: () => void): void { run(); }
+function viaReflect(item: R): number { Reflect.construct(Low, []); return item.price; }
+function viaQuiet(item: R): number { Reflect.construct(Quiet, []); return item.price; }
+function viaMake(item: R): number { make(low); return item.price; }
+function viaCalm(item: R): number { make(calm); return item.price; }
+function viaList(item: R, list: List): number { list.map((value: number): number => value); return item.price; }
+function viaApply(item: R): number { Reflect.apply(low, undefined, []); return item.price; }
+function viaBind(item: R): number { low.bind(undefined)(); return item.price; }
+function viaCallTyped(item: R): number { low.call(undefined); return item.price; }
+export function right1(): number { return viaQuiet(current); }
+=== a hidden function that changes a constant: wrong
+want: current is passed to viaReflect, which runs code that can change current, and parameter item of viaReflect has a readonly field: current is declared outside this function
+want: current is passed to viaMake, which runs code that can change current, and parameter item of viaMake has a readonly field: current is declared outside this function
+want: current is passed to viaList, which runs code that can change current, and parameter item of viaList has a readonly field: current is declared outside this function
+want: current is passed to viaKinds, which runs code that can change current, and parameter item of viaKinds has a readonly field: current is declared outside this function
+want: current is passed to viaInner, which runs code that can change current, and parameter item of viaInner has a readonly field: current is declared outside this function
+want: current is passed to viaKey, which runs code that can change current, and parameter item of viaKey has a readonly field: current is declared outside this function
+want: current is passed to viaRun, which runs code that can change current, and parameter item of viaRun has a readonly field: current is declared outside this function
+want: current is passed to viaCall, which runs code that can change current, and parameter item of viaCall has a readonly field: current is declared outside this function
+want: current is passed to viaFunction, which runs code that can change current, and parameter item of viaFunction has a readonly field: current is declared outside this function
+want: current is passed to viaApply, which runs code that can change current, and parameter item of viaApply has a readonly field: current is declared outside this function
+want: current is passed to viaBind, which runs code that can change current, and parameter item of viaBind has a readonly field: current is declared outside this function
+want: current is passed to viaCallTyped, which runs code that can change current, and parameter item of viaCallTyped has a readonly field: current is declared outside this function
+want: current is passed to viaNarrow, which runs code that can change current, and parameter item of viaNarrow has a readonly field: current is declared outside this function
+let current: { price: number } = { price: 1 };
+class Low { readonly raised: number; constructor() { this.raised = 5; current.price = 5; } }
+class Quiet { readonly raised: number; constructor() { this.raised = 5; } }
+class List extends Array<number> { readonly raised: number = (current.price = 5); }
+function low(): void { current.price = 5; }
+const calm = (): void => {};
+const kinds: any = { low, inner: { low } };
+const quiet: any = { low: calm };
+type R = { readonly price: number };
+function make(run: any): void { run(); }
+function viaReflect(item: R): number { Reflect.construct(Low, []); return item.price; }
+function viaQuiet(item: R): number { Reflect.construct(Quiet, []); return item.price; }
+function viaMake(item: R): number { make(low); return item.price; }
+function viaCalm(item: R): number { make(calm); return item.price; }
+function viaList(item: R, list: List): number { list.map((value: number): number => value); return item.price; }
+function viaKinds(item: R): number { kinds.low(); return item.price; }
+function viaInner(item: R): number { kinds.inner.low(); return item.price; }
+function viaKey(item: R): number { kinds["low".trim()](); return item.price; }
+function viaQuietKinds(item: R): number { quiet.low(); return item.price; }
+function viaRun(item: R): number { const run: any = low; run(); return item.price; }
+function viaCall(item: R): number { const run: any = low; run.call(null); return item.price; }
+function viaFunction(item: R): number { const run: Function = low; run(); return item.price; }
+function viaApply(item: R): number { Reflect.apply(low, undefined, []); return item.price; }
+function viaBind(item: R): number { low.bind(undefined)(); return item.price; }
+function viaCallTyped(item: R): number { low.call(undefined); return item.price; }
+const wide: { readonly low: () => void; readonly x: number } = { low, x: 1 }; const narrow: { readonly x: number } = wide;
+function viaNarrow(item: R): number { (narrow as any).low(); return item.price; }
+export function wrong1(): number { return viaReflect(current); }
+export function wrong2(): number { return viaMake(current); }
+export function wrong3(list: List): number { return viaList(current, list); }
+export function wrong4(): number { return viaKinds(current); }
+export function wrong5(): number { return viaInner(current); }
+export function wrong6(): number { return viaKey(current); }
+export function wrong7(): number { return viaRun(current); }
+export function wrong8(): number { return viaCall(current); }
+export function wrong9(): number { return viaFunction(current); }
+export function wrong10(): number { return viaApply(current); }
+export function wrong11(): number { return viaBind(current); }
+export function wrong12(): number { return viaCallTyped(current); }
+export function wrong13(): number { return viaNarrow(current); }
+=== a setter with a condition: right
+import type { PositiveNumber } from "@easter-proven-ts/types";
+export class Shop { private held: PositiveNumber = 1; get price(): PositiveNumber { return 1; } set price(next: PositiveNumber) { this.held = next; } }
+function low(target: { price: number }): void { target.price = -1; }
+function see(target: { readonly price: number }): number { return target.price; }
+export function right1(): void { const target: { price: number } = { price: 1 }; target.price = -1; }
+export function right2(): void { low({ price: 1 }); }
+export function right3(): void { const target: { price: number } = new Shop(); target.price = 2; }
+export function right4(): number { return see(new Shop()); }
+=== a setter with a condition: wrong
+want: Contract violated: value assigned to target.price in wrong1 can break PositiveNumber (Number.isFinite(value) && value > 0)
+want: Contract violated: value assigned to target.price in wrong2 can break PositiveNumber (Number.isFinite(value) && value > 0)
+want: Contract not proven for parameter shop.held of wrong3 when it returns
+want: Contract not proven for argument target of low in wrong4
+import type { PositiveNumber } from "@easter-proven-ts/types";
+export class Shop { private held: PositiveNumber = 1; get price(): PositiveNumber { return 1; } set price(next: PositiveNumber) { this.held = next; } }
+function low(target: { price: number }): void { target.price = -1; }
+function see(target: { readonly price: number }): number { return target.price; }
+export function wrong1(): void { const target: { price: number } = new Shop(); target.price = -1; }
+export function wrong2(shop: Shop): void { const target: { price: number } = shop; target.price = -1; }
+export function wrong3(shop: Shop): void { low(shop); }
+export function wrong4(): void { low(new Shop()); }
+=== a function that changes or keeps what its place only reads: wrong
+want: Contract not proven for argument run of run1 in wrong1
+want: Contract not proven for argument run of run1 in wrong2
+want: Contract not proven for argument store of run2 in wrong3
+want: Contract not proven for member put in class Box
+want: given is used after it was moved into parameter item of run3
+want: loose changes the object that went into parameter item of run
+type Shown = { readonly price: PositiveOrZeroNumber };
+interface Store { put(item: Shown): void }
+const held: Item[] = [];
+function breaks(item: Item): void { item.price = -1; }
+function keeps(item: Item): void { held.push(item); }
+function run1(item: Good, run: (item: Shown) => void): void { run(item); }
+function run2(item: Good, store: Store): void { store.put(item); }
+function run3(item: Good, run: (item: { readonly price: number }) => void): void { run(item); }
+class Box implements Store { put(item: Item): void { item.price = -1; } }
+export function wrong1(): void { run1({ price: 1 }, breaks); }
+export function wrong2(): void { run1({ price: 1 }, keeps); }
+export function wrong3(): void { run2({ price: 1 }, { put: keeps }); }
+export function wrong4(given: Good): PositiveOrZeroNumber { run3(given, breaks); return given.price; }
+export async function wrong5(item: Good, run: (item: Shown) => void): Promise<void> { const loose: Item = item; await run(item); loose.price = 1; }
+export function box(): Box { return new Box(); }
+=== an object that a function can still hold under a readonly type: wrong
+want: low(item) changes the object that went into parameter item of start at src/main.ts:15, which can still hold it
+want: low(item) changes the object that went into parameter item of keep at src/main.ts:16, which can still hold it
+want: low(item) changes the object that went into parameter item of shop.hold at src/main.ts:17, which can still hold it
+want: loose changes the object that went into parameter item of shop.hold at src/main.ts:18, which can still hold it
+want: low(item) changes the object that went into parameter item of store.put at src/main.ts:19, which can still hold it
+want: low(item) changes the object that went into parameter item of run at src/main.ts:20, which can still hold it
+want: low(item) changes the object that went into parameter item of run at src/main.ts:21, which can still hold it
+want: low(item) changes the object that went into parameter item of run at src/main.ts:22, which can still hold it
+want: low(item) changes the object that went into parameter item of store.put at src/main.ts:23, which can still hold it
+want: low(item) changes the object that went into parameter item of saver.save at src/main.ts:24, which can still hold it
+type Shown = { readonly price: PositiveOrZeroNumber };
+const seen: { last: PositiveOrZeroNumber } = { last: 0 };
+const kept: Shown[] = [];
+async function late(item: Shown): Promise<void> { await Promise.resolve(); seen.last = item.price; }
+function start(item: Shown): void { void late(item); }
+function keep(item: Shown): void { kept.push(item); }
+function low(item: Item): void { item.price = -1; }
+interface Store { put(item: Shown): void }
+class Shop implements Store { put(item: Shown): void { start(item); } hold(item: Shown): void { kept.push(item); } }
+interface Saver { save(item: Shown): Promise<void> }
+export function direct(): void { const item: Good = { price: 1 }; start(item); low(item); }
+export function stored(): void { const item: Good = { price: 1 }; keep(item); low(item); }
+export function method(shop: Shop): void { const item: Good = { price: 1 }; shop.hold(item); low(item); }
+export function named(shop: Shop): void { const item: Good = { price: 1 }; shop.hold(item); const loose: Item = item; loose.price = 3; }
+export function member(store: Store): void { const item: Good = { price: 1 }; store.put(item); low(item); }
+export function value(run: (item: Shown) => void): void { const item: Good = { price: 1 }; run(item); low(item); }
+export function shown(run: (item: Shown) => void): void { const item: Good = { price: 1 }; const shown: Shown = item; run(shown); low(item); }
+export async function awaited(run: (item: Shown) => void): Promise<void> { const item: Good = { price: 1 }; await run(item); low(item); }
+export async function awaitedMember(store: Store): Promise<void> { const item: Good = { price: 1 }; await store.put(item); low(item); }
+export async function settled(saver: Saver): Promise<void> { const item: Good = { price: 1 }; await saver.save(item); low(item); }
+=== an object that a function can still hold under a readonly type: right
+type Shown = { readonly price: PositiveOrZeroNumber };
+const seen: { last: PositiveOrZeroNumber } = { last: 0 };
+const kept: Shown[] = [];
+async function late(item: Shown): Promise<void> { await Promise.resolve(); seen.last = item.price; }
+function start(item: Shown): void { void late(item); }
+function keep(item: Shown): void { kept.push(item); }
+function low(item: Item): void { item.price = -1; }
+interface Store { put(item: Shown): void }
+class Shop implements Store { put(item: Shown): void { start(item); } hold(item: Shown): void { kept.push(item); } }
+interface Saver { save(item: Shown): Promise<void> }
+export function direct(): void { const item: Good = { price: 1 }; keep(item); item.price = 2; }
+export function member(store: Store): void { const item: Good = { price: 1 }; store.put(item); item.price = 2; }
+export function value(run: (item: Shown) => void): PositiveOrZeroNumber { const item: Good = { price: 1 }; run(item); return item.price; }
+export function copied(run: (item: Shown) => void): void { const item: Good = { price: 1 }; run({ price: item.price }); low(item); }
+export async function settled(saver: Saver): Promise<PositiveOrZeroNumber> { const item: Good = { price: 1 }; await saver.save(item); item.price = 4; return item.price; }
+=== a spread that gives this or the function, too: right
+function both(first: number, second: number): number { return first + second; }
+export function right1(given: [undefined, number, number]): number { return both.call(...given); }
+export function right2(given: [undefined, [number, number]]): number { return both.apply(...given); }
+export function right3(given: [undefined, number[]]): unknown { return Reflect.apply(both, ...given); }
+export function right4(): unknown { return both.bind(undefined); }
+=== a spread that gives this or the function, too: wrong
+want: Contract not proven for argument [0] of keep in wrong1
+want: Contract not proven for argument [0] of keep in wrong2
+want: Contract not proven for argument [0] of keep in wrong3
+want: Contract not proven for argument [0] of keep in wrong4
+want: Contract not proven for argument arguments of ...given in wrong5
+want: Contract not proven for argument arguments of named in wrong6
+function keep(price: PositiveOrZeroNumber): number { return price; }
+function named(this: { readonly name: string }, price: PositiveOrZeroNumber): number { return price; }
+const given: [(price: number) => number, undefined, number[]] = [Math.abs, undefined, [-1]];
+export function wrong1(): number { return keep.call(...([undefined, -1] as [undefined, number])); }
+export function wrong2(list: [undefined, [number]]): number { return keep.apply(...list); }
+export function wrong3(list: [undefined, number]): number { return keep.bind(...list)(); }
+export function wrong4(list: [undefined, number[]]): void { Reflect.apply(keep, ...list); }
+export function wrong5(): void { Reflect.apply(...given); }
+export function wrong6(shop: { readonly name: string }): number { const bound = named.bind(shop); return bound(-1); }
+=== a weaker function under another name: right
+const list: (() => number)[] = [];
+const held: Map<string, () => number> = new Map();
+export function strong(given: (() => PositiveOrZeroNumber)[], more: Map<string, () => PositiveOrZeroNumber>): number { return given.length + more.size; }
+export function right1(): void { list.push((): number => -1); list[0] = (): number => -1; held.set("a", (): number => -1); }
+=== a weaker function under another name: wrong
+want: Contract not proven for value assigned to weak[0] in wrong1
+want: Contract not proven for argument items[0] of weak.push in wrong2
+want: Contract not proven for argument 2 of weak.set in wrong3
+want: Contract not proven for value assigned to weak.ask in wrong4
+want: Contract not proven for value assigned to weak.give in wrong5
+want: Contract not proven for value assigned to weak.price in wrong6
+type Strong = () => PositiveOrZeroNumber;
+interface Methods { ask(): PositiveOrZeroNumber }
+class Given { constructor(public give: () => PositiveOrZeroNumber) {} }
+interface Named { price: Strong }
+export function strong(list: Strong[], held: Map<string, Strong>, methods: Methods, given: Given, named: Named): number { return list.length + held.size + methods.ask() + given.give() + named.price(); }
+export function wrong1(weak: (() => number)[]): void { weak[0] = (): number => -1; }
+export function wrong2(weak: (() => number)[]): void { weak.push((): number => -1); }
+export function wrong3(weak: Map<string, () => number>): void { weak.set("a", (): number => -1); }
+export function wrong4(weak: { ask(): number }): void { weak.ask = (): number => -1; }
+export function wrong5(weak: { give: () => number }): void { weak.give = (): number => -1; }
+export function wrong6(weak: { price: () => number }): void { weak.price = (): number => -1; }

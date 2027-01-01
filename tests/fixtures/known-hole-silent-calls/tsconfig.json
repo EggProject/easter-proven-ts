@@ -3,7 +3,6 @@
     "target": "ES2022",
     "module": "commonjs",
     "strict": true,
-    "allowUmdGlobalAccess": true,
     "rootDir": "src",
     "outDir": "dist",
     "plugins": [
@@ -13,5 +12,5 @@
     ],
     "lib": ["ESNext", "DOM"]
   },
-  "include": ["src", "declared"]
+  "include": ["src"]
 }

@@ -32,5 +32,6 @@ export function length(): number { const list: number[] = hidden; return list.le
 `,
 		},
 		links: nil, options: nil, roots: nil, exclude: nil,
-	}), "asserted value hidden in length")
+	}), uncheckedInitial("list"), "asserted value hidden in length",
+		"return value of length")
 }

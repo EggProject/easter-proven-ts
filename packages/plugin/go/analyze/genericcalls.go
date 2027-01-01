@@ -22,7 +22,7 @@ func (prover *prover) genericResult(
 	arguments []value,
 ) (value, bool) {
 	typeParameter := ownTypeParameter(prover.analyzer, declaration, declaration.Type())
-	if typeParameter == nil {
+	if typeParameter == nil || !prover.analyzer.givesOnlyArguments(declaration) {
 		return unknownValue(), false
 	}
 

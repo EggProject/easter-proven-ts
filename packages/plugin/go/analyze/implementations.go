@@ -172,6 +172,10 @@ type memberIndex struct {
 	// fillsLibrary reports whether one is of the library (concealedwrites.go).
 	reached      func() []transfer
 	fillsLibrary func() bool
+	// hiddenRuns are the functions that the project puts where their type is lost.
+	hiddenRuns func() *hiddenRuns
+	// functionPlaces are the parts of the types of the project that hold a function with conditions.
+	functionPlaces func() map[string][]functionPlace
 	// subclasses are the classes of the project that extend a class, also
 	// through another class.
 	subclasses map[*shimast.Node][]*shimast.Node
@@ -322,6 +326,9 @@ type memberIndex struct {
 	// be the prototype of a class, or the object that a constructor makes: new makes none then.
 	unmakesErrors  bool
 	unmakesClasses bool
+	// writesEveryKey is set when the project writes a value that can be a prototype under a name that
+	// is not known, into an object that shows only an index signature.
+	writesEveryKey bool
 }
 
 // calledEffects is what a call of a function of the project does. The
@@ -782,10 +789,12 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		declared: map[*shimast.Node]map[memberKey]*shimast.Node{}, names: nil,
 		runs: map[memberKey][]memberFunction{}, inheriting: nil, holders: map[*shimast.Node]bool{},
 		disguised: false, generators: nil, stepped: nil, testers: nil, runners: nil, iterators: nil,
-		hidesRunners: false, moves: false, unmakesErrors: false, unmakesClasses: false,
+		hidesRunners: false, moves: false, unmakesErrors: false, unmakesClasses: false, writesEveryKey: false,
 		transfers: nil, reached: sync.OnceValue(analyzer.collectReached),
-		fillsLibrary: sync.OnceValue(analyzer.fillsLibrary),
-		concealed:    nil, taking: map[*shimast.Node]bool{}, concealedFor: map[concealedRun]bool{},
+		fillsLibrary:   sync.OnceValue(analyzer.fillsLibrary),
+		hiddenRuns:     sync.OnceValue(analyzer.collectHiddenRuns),
+		functionPlaces: sync.OnceValue(analyzer.collectFunctionPlaces),
+		concealed:      nil, taking: map[*shimast.Node]bool{}, concealedFor: map[concealedRun]bool{},
 		concealedIn: map[*shimchecker.Type]bool{},
 		owners:      map[string][]*shimast.Node{},
 		complete:    false, copies: false, retargets: false, rebasings: nil, rebased: map[*shimast.Node]bool{},

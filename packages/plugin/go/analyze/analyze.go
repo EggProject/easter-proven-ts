@@ -546,6 +546,10 @@ func (analyzer *Analyzer) visit(edits *fileEdits, file *shimast.SourceFile, node
 	analyzer.checkEnumNumber(file, node)
 	analyzer.checkInferredPlaces(file, node)
 
+	if analyzer.runtimeChecks {
+		analyzer.checkGivenResult(edits, node)
+	}
+
 	switch {
 	case shimast.IsFunctionLike(node) && node.Body() != nil || isRuleFunction(node):
 		analyzer.function(edits, file, node)

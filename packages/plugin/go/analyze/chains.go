@@ -65,11 +65,15 @@ func (prover *prover) chain(node *shimast.Node, evaluate func(node *shimast.Node
 	stops := prover.chainStops
 	prover.chainStops, prover.path = outer, path
 
-	conditions := make([]smt.Term, len(stops))
+	conditions := make([]smt.Term, settings.EmptyLength, len(stops))
 
-	for index, stop := range slices.Backward(stops) {
+	for _, stop := range slices.Backward(stops) {
 		prover.joinPaths(smt.Not(stop.condition), prover.here(), stop.before)
-		conditions[index] = stop.condition
+		conditions = append(conditions, stop.condition)
+	}
+
+	if len(stops) > settings.EmptyLength && prover.analyzer.canHideMissing(node) {
+		result.term.Mark |= hiddenMark
 	}
 
 	if len(stops) > settings.EmptyLength && result.isKnown() {
@@ -102,4 +106,16 @@ func (prover *prover) recordChainStart(node *shimast.Node, start value) {
 // which it does not.
 func (prover *prover) stopChain(condition smt.Term) {
 	prover.chainStops = append(prover.chainStops, chainStop{before: prover.branching(), condition: condition})
+}
+
+// canHideMissing reports whether a chain calls a function without a check of its own where undefined also says
+// that the chain ended: the check at the call (checkGivenResult) cannot tell the two apart.
+func (analyzer *Analyzer) canHideMissing(node *shimast.Node) bool {
+	for node = skipOuter(node); isInChain(node); node = skipOuter(node.Expression()) {
+		if analyzer.givenResult(node) != nil {
+			return true
+		}
+	}
+
+	return false
 }

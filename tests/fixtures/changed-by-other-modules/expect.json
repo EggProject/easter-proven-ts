@@ -233,6 +233,12 @@
       {
         "code": "CP200",
         "file": "src/guarded.ts",
+        "line": 6,
+        "contains": ["Contract not proven for initial value of variable box in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/guarded.ts",
         "line": 9,
         "contains": ["Contract not proven for initial value of variable price in module top level"]
       },

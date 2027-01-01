@@ -143,12 +143,42 @@ func (analyzer *Analyzer) rebasesByMember(object *shimast.Node, name string, val
 		analyzer.effects.members.moves = true
 		analyzer.collectNewPrototype(object, value)
 		analyzer.rebases(object, value)
-	case name == anyName && analyzer.canShowError(object) && (value == nil || analyzer.isReference(value)):
+	case name == anyName && analyzer.canShowError(object) && analyzer.canBePrototype(value):
 		analyzer.rebases(object, value)
 	case name == anyName && analyzer.isClassValue(object):
 		analyzer.whenRun(value, name, func() { analyzer.rebases(object, value) })
 	default:
+		analyzer.writesUnderKey(object, name, value)
 	}
+}
+
+// writesUnderKey records a write that can give another prototype to an object of which the type shows
+// only an index signature.
+func (analyzer *Analyzer) writesUnderKey(object *shimast.Node, name string, value *shimast.Node) {
+	if name == anyName && analyzer.hasEveryKey(analyzer.checker.GetTypeAtLocation(object)) &&
+		analyzer.canBePrototype(value) {
+		analyzer.effects.members.writesEveryKey = true
+	}
+}
+
+// canBePrototype reports whether a value that is written into the member __proto__ changes the
+// prototype: an object or null does (https://tc39.es/ecma262/#sec-set-object.prototype.__proto__).
+func (analyzer *Analyzer) canBePrototype(value *shimast.Node) bool {
+	return value == nil || analyzer.isReference(value) ||
+		slices.ContainsFunc(typeParts(analyzer.checker.GetTypeAtLocation(value)), func(part *shimchecker.Type) bool {
+			return part.Flags()&shimchecker.TypeFlagsNull != noFlags
+		})
+}
+
+// hasEveryKey reports whether a type has an index signature for every text, as a Record does.
+func (analyzer *Analyzer) hasEveryKey(current *shimchecker.Type) bool {
+	return analyzer.checker.GetStringIndexType(current) != nil
+}
+
+// hidesErrorUnderKeys reports whether an assertion gives an Error a type that shows only an index
+// signature. A write into such an object can change the prototype of the Error.
+func (analyzer *Analyzer) hidesErrorUnderKeys(assertion retyping) bool {
+	return analyzer.hasEveryKey(assertion.to) && analyzer.isErrorType(assertion.from)
 }
 
 // isClassValue reports whether TypeScript shows a class, whatever an assertion says.
@@ -163,6 +193,8 @@ func (analyzer *Analyzer) isClassValue(expression *shimast.Node) bool {
 // constructor can run there: every other one makes super(...) throw.
 func (analyzer *Analyzer) collectRebased() {
 	index := analyzer.effects.members
+	index.unmakesErrors = index.writesEveryKey &&
+		slices.ContainsFunc(index.retyped, analyzer.hidesErrorUnderKeys)
 
 	for _, current := range index.rebasings {
 		analyzer.unmakesError(current)
