@@ -128,6 +128,24 @@
       {
         "code": "CP201",
         "severity": "warning",
+        "file": "src/right-rounds.ts",
+        "line": 71
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/right-rounds.ts",
+        "line": 79
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/right-rounds.ts",
+        "line": 81
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
         "file": "src/rounds-in-rounds.ts",
         "line": 10
       },
@@ -339,6 +357,65 @@
         "file": "src/silent-rounds.ts",
         "line": 23,
         "contains": ["Not proven that (anonymous function) goes on after this round."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 93,
+        "contains": [
+          "Wait not proven: a round of runForever in awaitsWhatCanBeMissing may let no other code run.",
+          "a path through the round ends without an await that can wait for something from outside, so between two rounds no timer and no request gets its turn"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-rounds.ts",
+        "line": 94
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 99,
+        "contains": [
+          "Wait not proven: a round of runForever in awaitsMemberOfWhatCanBeMissing may let no other code run.",
+          "a path through the round ends without an await that can wait for something from outside, so between two rounds no timer and no request gets its turn"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-rounds.ts",
+        "line": 100
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 105,
+        "contains": [
+          "Wait not proven: a round of runForever in returnsWhatItAwaited may let no other code run.",
+          "await Promise.resolve() waits only for the microtasks that are left, so between two rounds no timer and no request gets its turn"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-rounds.ts",
+        "line": 106
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-rounds.ts",
+        "line": 112,
+        "contains": [
+          "Wait not proven: a round of runForever in awaitsFieldThatCanBeMissing may let no other code run."
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-rounds.ts",
+        "line": 113
       }
     ]
   }

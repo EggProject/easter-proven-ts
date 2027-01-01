@@ -112,7 +112,31 @@ func (search *silenceSearch) ofAwaited(expression *shimast.Node) silence {
 	}
 
 	expression = skipOuter(expression)
+	if search.canStopChain(expression) {
+		return eitherOf(alwaysSilent, search.ofWritten(expression))
+	}
 
+	return search.ofWritten(expression)
+}
+
+// canStopChain reports whether an expression is an optional chain that can stop at a ?.: the chain
+// is undefined then, and nothing behind the ?. runs
+// (https://tc39.es/ecma262/#sec-optional-chaining-evaluation).
+func (search *silenceSearch) canStopChain(expression *shimast.Node) bool {
+	for isInChain(expression) {
+		before := expression.Expression()
+		if isChainStart(expression) && hasAbsentPart(search.analyzer.checker.GetTypeAtLocation(before)) {
+			return true
+		}
+
+		expression = skipOuter(before)
+	}
+
+	return false
+}
+
+// ofWritten is ofAwaited for an expression that gives its value.
+func (search *silenceSearch) ofWritten(expression *shimast.Node) silence {
 	switch expression.Kind {
 	case shimast.KindConditionalExpression:
 		choice := expression.AsConditionalExpression()
@@ -121,7 +145,9 @@ func (search *silenceSearch) ofAwaited(expression *shimast.Node) silence {
 	case shimast.KindBinaryExpression:
 		return search.ofOperation(expression)
 	case shimast.KindAwaitExpression:
-		return together(search.ofAwaited(expression.Expression()), search.ofValue(expression))
+		// What an await gives has no method then, because a Promise takes over each value that has
+		// one before it is fulfilled (https://tc39.es/ecma262/#sec-promise-resolve-functions).
+		return search.ofAwaited(expression.Expression())
 	case shimast.KindObjectLiteralExpression:
 		return search.ofObject(expression)
 	case shimast.KindNewExpression:
@@ -156,7 +182,26 @@ func (search *silenceSearch) ofName(name *shimast.Node) silence {
 		return alwaysSilent
 	}
 
-	return search.ofConstant(declaration)
+	constant := search.ofConstant(declaration)
+	if constant == silentOnAPath && search.analyzer.isTestedToBeThere(name, declaration) {
+		// The path on which the constant is undefined does not lead here.
+		return answer
+	}
+
+	return constant
+}
+
+// isTestedToBeThere reports whether the code tests in front of a name that its constant is there.
+func (analyzer *Analyzer) isTestedToBeThere(name, declaration *shimast.Node) bool {
+	return hasAbsentPart(analyzer.checker.GetTypeAtLocation(declaration)) &&
+		!hasAbsentPart(analyzer.checker.GetTypeAtLocation(name))
+}
+
+// hasAbsentPart reports whether a type has undefined or null among its parts.
+func hasAbsentPart(current *shimchecker.Type) bool {
+	return slices.ContainsFunc(unionMembers(current), func(part *shimchecker.Type) bool {
+		return part.Flags()&absentFlags != noFlags
+	})
 }
 
 // ofConstant is what the declaration of a constant makes, and the answer of an earlier question
@@ -198,12 +243,22 @@ func (analyzer *Analyzer) isLibraryPromise(expression *shimast.Node) bool {
 	})
 }
 
-// ofValue is the answer for a value that is written there or that only its type describes.
+// ofValue is the answer for a value that is written there or that only its type describes. A type
+// such as Promise<void> | undefined has a path on which there is nothing to wait for.
 func (search *silenceSearch) ofValue(expression *shimast.Node) silence {
 	isWritten := expression.Kind == shimast.KindArrayLiteralExpression || isFunctionExpression(expression) ||
 		expression.Kind == shimast.KindRegularExpressionLiteral
 
-	return answerFor(isWritten || isSettled(search.analyzer.checker.GetTypeAtLocation(expression)))
+	current := search.analyzer.checker.GetTypeAtLocation(expression)
+	if isWritten || isSettled(current) {
+		return alwaysSilent
+	}
+
+	if slices.ContainsFunc(unionMembers(current), isSettled) {
+		return silentOnAPath
+	}
+
+	return mayWaitOutside
 }
 
 func answerFor(isSilent bool) silence {
@@ -225,7 +280,13 @@ func (search *silenceSearch) ofOperation(expression *shimast.Node) silence {
 
 		return eitherOf(alwaysSilent, search.ofAwaited(operation.Right))
 	case shimast.KindBarBarToken, shimast.KindQuestionQuestionToken:
-		return eitherOf(search.ofAwaited(operation.Left), search.ofAwaited(operation.Right))
+		left := search.ofAwaited(operation.Left)
+		if left == silentOnAPath && hasAbsentPart(search.analyzer.checker.GetTypeAtLocation(operation.Left)) {
+			// The path on which the left side is undefined takes the right one.
+			left = mayWaitOutside
+		}
+
+		return eitherOf(left, search.ofAwaited(operation.Right))
 	default:
 		return search.ofValue(expression)
 	}

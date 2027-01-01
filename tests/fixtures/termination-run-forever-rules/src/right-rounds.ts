@@ -64,3 +64,21 @@ export async function sideBySide(): Promise<void> {
     }),
   ]);
 }
+
+// Where the chain stops, the default waits.
+export async function awaitsDefaultOfWhatCanBeMissing(source: { next?: () => Promise<void> }): Promise<void> {
+  await runForever(async (): Promise<void> => {
+    await (source.next?.() ?? sleep(10));
+  });
+}
+
+export async function awaitsWhatIsThere(source: { next?: () => Promise<void> }): Promise<void> {
+  await runForever(async (): Promise<void> => {
+    const wait = source.next?.();
+    if (wait === undefined) {
+      await sleep(10);
+    } else {
+      await wait;
+    }
+  });
+}

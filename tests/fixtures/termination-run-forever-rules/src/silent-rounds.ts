@@ -87,3 +87,29 @@ export async function throughAnotherFile(): Promise<void> {
 export async function throughNamespace(): Promise<void> {
   await library.runForever(async (): Promise<void> => {});
 }
+
+// Without the function the chain is undefined, and nothing waits.
+export async function awaitsWhatCanBeMissing(source: { next?: () => Promise<void> }): Promise<void> {
+  await runForever(async (): Promise<void> => {
+    await source.next?.();
+  });
+}
+
+export async function awaitsMemberOfWhatCanBeMissing(source: { next: () => Promise<void> } | undefined): Promise<void> {
+  await runForever(async (): Promise<void> => {
+    await source?.next();
+  });
+}
+
+export async function returnsWhatItAwaited(): Promise<void> {
+  await runForever(async (): Promise<void> => {
+    return await Promise.resolve();
+  });
+}
+
+// The type says that there can be nothing to wait for.
+export async function awaitsFieldThatCanBeMissing(source: { next?: Promise<void> }): Promise<void> {
+  await runForever(async (): Promise<void> => {
+    await source.next;
+  });
+}
