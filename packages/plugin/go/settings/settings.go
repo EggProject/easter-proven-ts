@@ -37,12 +37,27 @@ const (
 // The limits of the proofs. They are deterministic: none of them depends on
 // the time or on the load of the machine.
 const (
-	// ResourceLimit is z3's deterministic resource limit (rlimit) per query, a
-	// constant of the plugin source: no option of a project changes it. Of the
-	// queries of tests/fixtures z3 5.5.0 decides, the one of Spacer for
-	// assignedInLoop in propagation-lost needs the most, 58,401,838
-	// (docs/performance.md).
-	ResourceLimit = 70_000_000
+	// DirectProofLimit, InvariantLimit, SpacerLimit and UnrolledLimit are z3's deterministic
+	// resource limits (rlimit) for the questions of one kind each. They are constants of the
+	// plugin source: no option of a project changes them. No source recommends a value for a
+	// kind. So each one is the most steps that a decided question of tests/fixtures takes
+	// with z3 5.5.0, a proof in several variants too (internal/brittleness), divided by
+	// LargestShareOfLimit, and rounded up (docs/performance.md).
+	//
+	// DirectProofLimit is for a question about one place of the program, and for the search
+	// for a counterexample there. The most is 57,000,000, and the steps of one proof vary so
+	// that 61,200,000 are possible.
+	DirectProofLimit = 80_000_000
+	// InvariantLimit is for a question whether a candidate stays true in a loop (Houdini).
+	// The most is 49,600,000.
+	InvariantLimit = 70_000_000
+	// SpacerLimit is for the search of Spacer for an invariant. The most is 49,900,000.
+	SpacerLimit = 65_000_000
+	// UnrolledLimit is for the search for a counterexample in the first iterations of a loop.
+	// The most is 20,400,000.
+	UnrolledLimit = 30_000_000
+	// ResourceLimit is the most steps that any question gets: the largest of these limits.
+	ResourceLimit = max(DirectProofLimit, InvariantLimit, SpacerLimit, UnrolledLimit)
 	// UnstatedConditionLimit is the same limit for a query about a condition that the types
 	// of a package do not state. Without an answer the caller knows only the type, so it is
 	// smaller. Of 50 made-up functions, 18 gave conditions with it and 13 with 3,000,000
@@ -247,6 +262,21 @@ const (
 	// ExhaustedResourceLimit is a limit that no query keeps, for the tests of
 	// an undecided query.
 	ExhaustedResourceLimit = 1
+	// BrittlenessVariants is how often the check of the brittleness asks z3 a proof again, each
+	// time with other seeds, another order and other names.
+	BrittlenessVariants = 5
+	// LargestShareOfLimit is the part of its limit that a proof may take.
+	LargestShareOfLimit = 0.8
+	// LargestVariation is how much the steps of a proof may vary, as the standard deviation
+	// divided by the mean, when DeviationsBelowLimit deviations above the mean are more than
+	// LargestShareOfLimit.
+	LargestVariation = 0.2
+	// DeviationsBelowLimit is how many standard deviations have to fit between the mean and
+	// LargestShareOfLimit.
+	DeviationsBelowLimit = 3
+	// BytesInKilobyte and BytesInMegabyte convert the peak memory that the system gives.
+	BytesInKilobyte = 1 << 10
+	BytesInMegabyte = 1 << 20
 	// DeterminismRuns is how often the determinism test analyses a module again.
 	// Go randomizes the order of a map on every range statement. Measured with
 	// 200,000 maps of each size, five more runs all kept the order of the first
@@ -449,6 +479,8 @@ const (
 	// PriorNamePrefix starts the name of a part that stands before a part with a
 	// name.
 	PriorNamePrefix = "prior"
+	// ProductNamePrefix starts the name of the constant that stands for a product.
+	ProductNamePrefix = "product"
 )
 
 // ExtensionsOfData are those of files that no program runs, so that one of them beside

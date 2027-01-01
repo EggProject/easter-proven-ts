@@ -191,6 +191,7 @@ func (prover *prover) questionAfter(current *loop, obligation *obligation, itera
 	return &question{
 		replacements: replacements, known: prover.allPositions(), path: assumed, goal: goal, shown: shown,
 		observe: prover.unrolledObservations(current, obligation, iterations, shown, replacements),
+		limit:   settings.UnrolledLimit,
 	}
 }
 
