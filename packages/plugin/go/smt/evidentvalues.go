@@ -291,17 +291,17 @@ func rangeOperations() map[string]rangeOperation {
 	}
 
 	return map[string]rangeOperation{
-		"fp":             {compute: literalRange, stated: bitsOfNumber, isArithmetic: false},
-		"_":              {compute: namedNumber, stated: wordsOfName, isArithmetic: false},
-		floatAdd:         binary(numberRange.sum),
-		floatSubtract:    binary(numberRange.difference),
-		floatMultiply:    binary(numberRange.product),
-		floatDivide:      binary(numberRange.quotient),
-		floatNegate:      unary(settings.EmptyLength, numberRange.negated),
-		floatMagnitude:   unary(settings.EmptyLength, numberRange.magnitude),
-		floatSquareRoot:  unary(oneMode, numberRange.squareRoot),
-		roundToIntegral:  {compute: roundedRange, stated: oneMode, isArithmetic: false},
-		convertedInteger: {compute: convertedLength, stated: rightOperand, isArithmetic: false},
+		floatingPointLiteral: {compute: literalRange, stated: bitsOfNumber, isArithmetic: false},
+		"_":                  {compute: namedNumber, stated: wordsOfName, isArithmetic: false},
+		floatAdd:             binary(numberRange.sum),
+		floatSubtract:        binary(numberRange.difference),
+		floatMultiply:        binary(numberRange.product),
+		floatDivide:          binary(numberRange.quotient),
+		floatNegate:          unary(settings.EmptyLength, numberRange.negated),
+		floatMagnitude:       unary(settings.EmptyLength, numberRange.magnitude),
+		floatSquareRoot:      unary(oneMode, numberRange.squareRoot),
+		roundToIntegral:      {compute: roundedRange, stated: oneMode, isArithmetic: false},
+		convertedInteger:     {compute: convertedLength, stated: rightOperand, isArithmetic: false},
 	}
 }
 

@@ -180,6 +180,8 @@ func pageFunctions() []endingGroup {
 		{"KeyboardEvent", settings.UserEventsAddress + "#dom-keyboardevent-", "getModifierState", reads},
 		{"AbortSignal", document + "abortsignal-", "any timeout", reads},
 		{"AbortSignal", document + "abortsignal-", abortMethod, keeps},
+		// It rejects the promises of the reader, whose reactions run later.
+		{"ReadableStreamDefaultController", settings.StreamsAddress + "#rs-default-controller-", "error", keeps},
 	}
 }
 

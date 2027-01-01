@@ -165,12 +165,16 @@ func (analyzer *Analyzer) collectRebased() {
 	index := analyzer.effects.members
 
 	for _, current := range index.rebasings {
-		analyzer.unmakesError(current)
-
 		if (current.value == nil || analyzer.canBeConstructor(current.value)) &&
 			analyzer.canBeConstructor(current.object) && !analyzer.isOtherFunction(current.object) {
 			index.rebased[analyzer.projectClass(current.object)] = true
 		}
+	}
+
+	// Whether the library still has its own classes of errors rests on all of the rebased classes,
+	// and the answer is kept (fillsGlobal).
+	for _, current := range index.rebasings {
+		analyzer.unmakesError(current)
 	}
 }
 

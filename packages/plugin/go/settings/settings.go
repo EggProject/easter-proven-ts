@@ -59,7 +59,9 @@ const (
 	FileAddress         = "https://w3c.github.io/FileAPI/"
 	ClipboardAddress    = "https://w3c.github.io/clipboard-apis/"
 	CryptographyAddress = "https://w3c.github.io/webcrypto/"
-	WebSocketAddress    = "https://websockets.spec.whatwg.org/"
+	// StreamsAddress is the standard of ReadableStream.
+	StreamsAddress   = "https://streams.spec.whatwg.org/"
+	WebSocketAddress = "https://websockets.spec.whatwg.org/"
 	// LayoutViewAddress is the standard of the boxes and of the scrolling of elements.
 	LayoutViewAddress = "https://drafts.csswg.org/cssom-view/"
 	StyleAddress      = "https://drafts.csswg.org/cssom/"

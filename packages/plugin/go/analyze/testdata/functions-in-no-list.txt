@@ -998,7 +998,7 @@ ReadableByteStreamController: close enqueue error
 ReadableStream: cancel getReader pipeThrough pipeTo tee
 ReadableStreamBYOBReader: read releaseLock
 ReadableStreamBYOBRequest: respond respondWithNewView
-ReadableStreamDefaultController: close enqueue error
+ReadableStreamDefaultController: close enqueue
 ReadableStreamDefaultReader: read releaseLock
 ReadableStreamGenericReader: cancel
 RemotePlayback: cancelWatchAvailability prompt watchAvailability

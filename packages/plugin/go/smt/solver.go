@@ -43,6 +43,9 @@ const (
 	mantissaPart       = 3
 )
 
+// floatingPointLiteral begins a number that is written as its bits.
+const floatingPointLiteral = "fp"
+
 // unknownAnswer is the answer of z3 when it decides nothing.
 const unknownAnswer = "unknown"
 
@@ -579,7 +582,7 @@ func floatingPointValue(parsed symbolicExpression) (float64, bool) {
 		number, found := specialFloatingPointValues()[items[specialName].atom]
 
 		return number, found
-	case "fp":
+	case floatingPointLiteral:
 		sign, signFound := bitsOf(items[signPart].atom)
 		exponent, exponentFound := bitsOf(items[exponentPart].atom)
 		mantissa, mantissaFound := bitsOf(items[mantissaPart].atom)
