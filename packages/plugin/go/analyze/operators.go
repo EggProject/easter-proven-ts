@@ -479,18 +479,22 @@ func (analyzer *Analyzer) isDeclaredPart(element *shimast.Node) bool {
 }
 
 // isInCheckedObject reports whether a name is a variable with a written type, which its value is
-// checked for, or a field that is always there in such an object. An assertion is not checked.
+// checked for, or a field that is always there in such an object. An assertion is not checked. A field
+// of this counts only when no method can read it before it has its value.
 func (analyzer *Analyzer) isInCheckedObject(node *shimast.Node) bool {
 	for node.Kind == shimast.KindPropertyAccessExpression {
-		if !analyzer.isAlwaysThere(analyzer.valueSymbol(node.Name())) {
+		field := analyzer.valueSymbol(node.Name())
+		if !analyzer.isAlwaysThere(field) {
 			return false
 		}
 
 		node = node.Expression()
+		if node.Kind == shimast.KindThisKeyword {
+			return analyzer.isSetForMethods(node, field)
+		}
 	}
 
-	return node.Kind == shimast.KindThisKeyword ||
-		node.Kind == shimast.KindIdentifier && hasWrittenType(analyzer.variableOf(node))
+	return node.Kind == shimast.KindIdentifier && hasWrittenType(analyzer.variableOf(node))
 }
 
 // isAlwaysThere reports whether the declaration of a field says that it always has a value. A
