@@ -681,54 +681,36 @@ func (comparison *functionComparison) unknownGap(asked *shape) string {
 // cannotBeBroken reports whether no value can break a type: nothing in it has a condition, and its functions
 // get no argument, so that they cannot ask for more than their callers give.
 func (analyzer *Analyzer) cannotBeBroken(asked *shape) bool {
-	if known, found := analyzer.unbreakable[asked]; found {
-		return known
-	}
-
-	analyzer.unbreakable[asked] = !analyzer.canBeBroken(asked, map[*shape]bool{})
-
-	return analyzer.unbreakable[asked]
+	return !analyzer.canBeBroken(asked, map[*shape]bool{})
 }
 
-// canBeBroken is the opposite of cannotBeBroken, with the functions that were looked at.
+// canBeBroken is the opposite of cannotBeBroken, with the types that were looked at.
 func (analyzer *Analyzer) canBeBroken(asked *shape, seen map[*shape]bool) bool {
-	if !analyzer.isContractFree(asked, map[*shape]bool{}) {
-		return true
-	}
+	return analyzer.remembered(analyzer.breakable, asked, seen, func() bool {
+		isBroken := func(part *shape) bool { return analyzer.canBeBroken(part, seen) }
 
-	return findPart(asked, func(part *shape) bool {
-		if structure := analyzer.structureOf(part); structure != part && !seen[structure] {
-			seen[structure] = true
+		return !analyzer.isContractFree(asked, map[*shape]bool{}) || isBroken(analyzer.structureOf(asked)) ||
+			slices.ContainsFunc(analyzer.calledFunctions(asked), func(function *shape) bool {
+				result, known := analyzer.functionResult(function)
+				needed, listed := analyzer.neededParameters(function.signature)
 
-			return analyzer.canBeBroken(structure, seen)
-		}
-
-		return slices.ContainsFunc(analyzer.calledFunctions(part), func(function *shape) bool {
-			if seen[function] {
-				return false
-			}
-
-			seen[function] = true
-			result, known := analyzer.functionResult(function)
-			needed, listed := analyzer.neededParameters(function.signature)
-
-			return !listed || len(needed) > settings.EmptyLength || known && analyzer.canBeBroken(result, seen)
-		})
-	}, map[*shape]bool{}) != nil
+				return !listed || len(needed) > settings.EmptyLength || known && isBroken(result)
+			}) || slices.ContainsFunc(shapesIn(asked), isBroken)
+	})
 }
 
 // hasNoFunctionWithin reports whether no function type stands in a type.
 func (analyzer *Analyzer) hasNoFunctionWithin(declared *shape) bool {
-	seen := map[*shape]bool{}
-	isCalled := func(part *shape) bool { return len(analyzer.calledFunctions(part)) > settings.EmptyLength }
+	return !analyzer.hasFunctionWithin(declared, map[*shape]bool{})
+}
 
-	for current := declared; current != nil; current = current.indexed {
-		if findPart(current, isCalled, seen) != nil {
-			return false
-		}
-	}
+func (analyzer *Analyzer) hasFunctionWithin(declared *shape, seen map[*shape]bool) bool {
+	return analyzer.remembered(analyzer.withFunction, declared, seen, func() bool {
+		isCalled := func(part *shape) bool { return analyzer.hasFunctionWithin(part, seen) }
 
-	return true
+		return len(analyzer.calledFunctions(declared)) > settings.EmptyLength ||
+			declared.indexed != nil && isCalled(declared.indexed) || slices.ContainsFunc(shapesIn(declared), isCalled)
+	})
 }
 
 // askedFunctions is the type that a parameter asks of an argument, as far as functions stand in it:

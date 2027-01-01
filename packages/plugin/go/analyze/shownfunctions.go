@@ -21,8 +21,9 @@ type functionAnswers struct {
 	shownInside map[*shimast.Symbol]int
 	// calledObjects are the functions that the objects of a type are, or nil.
 	calledObjects map[*shape]*shape
-	// unbreakable says which types no value can break.
-	unbreakable map[*shape]bool
+	// withCondition, withFunction and breakable remember for a type whether it has a condition, whether a
+	// function stands in it and whether a value can break it (remembered).
+	withCondition, withFunction, breakable map[*shape]bool
 	// structures are the types of packages with their structure.
 	structures map[*shape]*shape
 	// staticMembers are the static members of a class.
@@ -34,7 +35,7 @@ func newFunctionAnswers() functionAnswers {
 		functionShapes: map[*shimchecker.Type]*shape{}, declaredSignatures: map[*shimast.Node]*shape{},
 		calledObjects: map[*shape]*shape{}, staticMembers: map[*shimast.Node][]*field{},
 		shownInside: map[*shimast.Symbol]int{}, structures: map[*shape]*shape{},
-		unbreakable: map[*shape]bool{},
+		withCondition: map[*shape]bool{}, withFunction: map[*shape]bool{}, breakable: map[*shape]bool{},
 	}
 }
 
