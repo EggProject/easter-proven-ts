@@ -81,9 +81,6 @@ func TestFactsHoldForDoubles(test *testing.T) {
 	expectProved(test, &solver, &Query{
 		Declarations: nil, Hypotheses: nil, Goal: And(facts...), Observe: nil,
 	})
-	if checkError != nil || result.Status != Proved {
-		test.Errorf("a result breaks a fact: %+v %v", result, checkError)
-	}
 }
 
 // expectProved fails when z3 does not prove a query within the limit of the solver.
@@ -149,7 +146,7 @@ func TestAPriceWithADiscountIsCheap(test *testing.T) {
 	factor := Arithmetic("-", Number(largestShrinkingFactor), Arithmetic("/", discount, Number(percent)))
 	solver := Solver{Path: testenvironment.Z3(test), Rlimit: limit, open: nil, answers: nil}
 
-	result, checkError := solver.Check(&Query{
+	expectProved(test, &solver, &Query{
 		Declarations: []Declaration{{Name: price.Text, Sort: Float}, {Name: discount.Text, Sort: Float}},
 		Hypotheses: []Term{
 			IsFinite(price), Compare(settings.GreaterOrEqual, price, Number(settings.Zero)),
