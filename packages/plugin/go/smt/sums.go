@@ -26,7 +26,8 @@ const (
 // from the circuit that adds and the one that rounds. The difference of two safe integers,
 // whichever is larger, then took more than 80,000,000 steps in two of five variants of the
 // same query, and with the fact it takes at most 27,000,000. A sum that no such question is
-// about gets no fact, because there it only costs steps.
+// about gets no fact, because there it only costs steps. In a query with more of these sums than
+// settings.MaximumSumFacts only those of the goal get one, and none when they are too many too.
 type wholeSums struct {
 	// seen are the names of the parts that were read, at each place.
 	seen  map[place]map[string]bool
@@ -34,12 +35,25 @@ type wholeSums struct {
 	facts []Term
 }
 
-// sumFacts are the facts about the sums in formulas. mentioned are the symbols of these.
-func sumFacts(formulas []Term, mentioned map[string]bool) []Term {
+// sumFacts are the facts about the sums in formulas, of which one is the goal. mentioned are
+// the symbols of these.
+func sumFacts(formulas []Term, goal Term, mentioned map[string]bool) []Term {
 	if !mentioned[roundingHead] || !mentioned[sumHead] && !mentioned[differenceHead] {
 		return nil
 	}
 
+	// The sums that a function asks about elsewhere do not take the facts from the goal.
+	for _, asked := range [][]Term{formulas, {goal}} {
+		if facts := factsIn(asked); len(facts) <= settings.MaximumSumFacts {
+			return facts
+		}
+	}
+
+	return nil
+}
+
+// factsIn are the facts about all sums inside of a rounding in formulas.
+func factsIn(formulas []Term) []Term {
 	found := wholeSums{
 		seen:  map[place]map[string]bool{outsideOfARounding: {}, insideOfARounding: {}},
 		known: map[string]bool{}, facts: nil,

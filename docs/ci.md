@@ -69,7 +69,7 @@ flowchart TD
   E -->|no| G(["Red: the output has the reason and the query"])
 ```
 
-On the computer, build the program once and give it the folder of any project that has the plugin installed. It prints the processor time and the peak memory of our own code and of z3 apart, and the questions and steps of each limit:
+On the computer, build the program once and give it the folder of any project that has the plugin installed. It prints the processor time and the peak memory of our own code and of z3 apart (for the memory of z3 an upper bound), and the questions and steps of each limit:
 
 ```sh
 npx turbo run build:brittleness build:z3

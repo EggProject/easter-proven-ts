@@ -1,12 +1,20 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/samchon/ttsc/packages/ttsc/driver"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/analyze"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -174,12 +182,160 @@ func TestTheReportTellsOurTimeFromThatOfZ3(test *testing.T) {
 	}
 
 	for _, expected := range []string{
-		"own code 1.00 s, z3 60.00 s", "own code 1 MB, z3 4 MB",
+		"own code 1.00 s, z3 60.00 s", "own code 1 MB, z3 at most 4 MB",
 		"limit 1000: 1 questions, 1 of them proofs, 0 undecided, 10 steps",
 	} {
 		if !strings.Contains(output.String(), expected) {
 			test.Errorf("no %q in\n%s", expected, output.String())
 		}
+	}
+}
+
+// writeProject writes a project with one file into a folder.
+func writeProject(test *testing.T, directory, text string) {
+	test.Helper()
+
+	makeError := os.MkdirAll(directory, settings.PrivateExecutableMode)
+	if makeError != nil {
+		test.Fatal(makeError)
+	}
+
+	const source = "main.ts"
+
+	for name, content := range map[string]string{
+		settings.ConfigurationFile: `{ "files": ["` + source + `"] }`, source: text,
+	} {
+		writeError := os.WriteFile(filepath.Join(directory, name), []byte(content), settings.PrivateFileMode)
+		if writeError != nil {
+			test.Fatal(writeError)
+		}
+	}
+}
+
+// TestAProjectIsFoundByARelativePath verifies that the folder of a project can be relative to
+// the working directory, also when the packages are installed in a folder above it.
+func TestAProjectIsFoundByARelativePath(test *testing.T) {
+	// It skips the test without z3.
+	testenvironment.Z3(test)
+
+	root := test.TempDir()
+	installed, project := filepath.Join(root, settings.NodeModules), filepath.Join(root, "project")
+	writeProject(test, project, "export {};\n")
+
+	linkError := os.Symlink(filepath.Join(testenvironment.RepositoryRoot(), settings.NodeModules), installed)
+	if linkError != nil {
+		test.Fatal(linkError)
+	}
+
+	test.Chdir(project)
+
+	var output strings.Builder
+
+	brittle, measureError := measure(".", &output)
+	if measureError != nil || brittle {
+		test.Errorf("brittle: %t, %v\n%s", brittle, measureError, output.String())
+	}
+}
+
+// TestTheRecorderStopsWithoutAPlaceForTheQuestion verifies that a question that cannot be kept
+// gets no answer: with one, the program would not know that it missed the question.
+func TestTheRecorderStopsWithoutAPlaceForTheQuestion(test *testing.T) {
+	test.Parallel()
+
+	records := filepath.Join(test.TempDir(), "records")
+
+	makeError := os.Mkdir(records, settings.PrivateExecutableMode)
+	if makeError != nil {
+		test.Fatal(makeError)
+	}
+
+	recorder, writeError := writeRecorder(testenvironment.Z3(test), records)
+	if writeError != nil {
+		test.Fatal(writeError)
+	}
+
+	moved := filepath.Join(test.TempDir(), "recorder")
+
+	moveError := errors.Join(os.Rename(recorder, moved), os.Remove(records))
+	if moveError != nil {
+		test.Fatal(moveError)
+	}
+
+	//nolint:gosec // the test wrote this file
+	command := exec.CommandContext(test.Context(), moved)
+	command.Stdin = strings.NewReader("(check-sat)\n")
+	command.Dir = test.TempDir()
+
+	output, runError := command.Output()
+	if runError == nil || len(output) > settings.EmptyLength {
+		test.Errorf("the recorder answers %q without keeping the question: %v", output, runError)
+	}
+}
+
+// recordsOfInterruptedRun names the folder for the process that the next test starts.
+const recordsOfInterruptedRun = "BRITTLENESS_TEST_RECORDS"
+
+// TestAnInterruptedRunLeavesNoFolder verifies that a signal ends the program, and that the
+// folder of the questions goes with it. The test starts itself as the program that ends.
+func TestAnInterruptedRunLeavesNoFolder(test *testing.T) {
+	test.Parallel()
+
+	if records := os.Getenv(recordsOfInterruptedRun); records != "" {
+		removeWhenInterrupted(records)
+
+		killError := syscall.Kill(os.Getpid(), syscall.SIGTERM)
+		if killError != nil {
+			test.Fatal(killError)
+		}
+
+		// Long enough for the signal, which ends the process.
+		time.Sleep(time.Minute)
+
+		return
+	}
+
+	records := filepath.Join(test.TempDir(), "records")
+	writeProject(test, records, "")
+
+	//nolint:gosec // the test starts its own program
+	command := exec.CommandContext(test.Context(), os.Args[settings.FirstElement], "-test.run=^"+test.Name()+"$")
+
+	command.Env = append(os.Environ(), recordsOfInterruptedRun+"="+records)
+
+	output, runError := command.CombinedOutput()
+	if runError == nil {
+		test.Errorf("the signal does not end the program:\n%s", output)
+	}
+
+	_, lookupError := os.Stat(records)
+	if !errors.Is(lookupError, os.ErrNotExist) {
+		test.Errorf("the folder is still there: %v\n%s", lookupError, output)
+	}
+}
+
+// TestASolverWithoutAnAnswerFails verifies that the program does not call a project sound whose
+// questions z3 did not get.
+func TestASolverWithoutAnAnswerFails(test *testing.T) {
+	test.Parallel()
+
+	failing := analyze.ConfigurationDiagnostic("the solver failed: z3 solver unavailable")
+	if solverFailure([]driver.Diagnostic{failing}) == nil {
+		test.Error("no error for a question without an answer")
+	}
+
+	spacer := analyze.ConfigurationDiagnostic(fmt.Sprintf(
+		"Spacer over the boolean abstraction of these candidates (rlimit %d) failed: z3: unreadable output",
+		settings.SpacerLimit,
+	))
+	if solverFailure([]driver.Diagnostic{spacer}) == nil {
+		test.Error("no error for a question of Spacer without an answer")
+	}
+
+	undecided := analyze.ConfigurationDiagnostic("z3 answered unknown: resource limit (rlimit) exhausted")
+
+	failureError := solverFailure([]driver.Diagnostic{undecided})
+	if failureError != nil {
+		test.Errorf("an undecided question is no failure: %v", failureError)
 	}
 }
 

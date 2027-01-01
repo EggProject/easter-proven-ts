@@ -130,6 +130,14 @@ const (
 	// MaximumWrittenPlaces is how many objects inside an argument the ownership rules tell
 	// apart when a function writes them. A function that writes more can write every one.
 	MaximumWrittenPlaces = 16
+	// MaximumSumFacts is how many sums of one query get the fact that integers have an integral
+	// one. With more of them only those of the goal count, up to the same number. Each fact
+	// repeats its sum, so the facts of a long sum grow with the square of its length. Measured
+	// with z3 5.5.0: six different integers, which make five sums, take 34,175,422 steps with
+	// the facts and 128,291,806 without. Seven take more than DirectProofLimit with and without
+	// them, and eleven additions of one integer 73,506,115 with and 39,845,426 without. No
+	// query of tests/fixtures has more than three.
+	MaximumSumFacts = 5
 	// LongestScriptWithoutNames is the length of the formulas of one query from which
 	// on they share the names of their parts. The longest query of tests/fixtures has
 	// 269,184 characters, so all of them keep the steps they have without names. A
@@ -271,8 +279,7 @@ const (
 	LargestShareOfLimit = 0.8
 	// LargestVariation is how much the steps of a proof may vary, as the standard deviation
 	// divided by the mean, when DeviationsBelowLimit deviations above the mean are more than
-	// LargestShareOfLimit.
-	// The number is the recommendation of Dafny. A variation alone is no
+	// LargestShareOfLimit. The number is the recommendation of Dafny. A variation alone is no
 	// defect here: of the 107 proofs of the fixtures with more than 500,000 steps, 35 vary
 	// by more, far below their limit.
 	LargestVariation = 0.2

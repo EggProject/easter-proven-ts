@@ -14,7 +14,11 @@ const expectNoBrittleProof = async (directory) => {
     environment: process.env,
   });
   console.log(output);
-  assert.equal(status, SUCCESS, `a proof of ${directory} is brittle\n${output}`);
+  assert.equal(
+    status,
+    SUCCESS,
+    `the check of ${directory} for brittle proofs ended with the status ${status}\n${output}`,
+  );
 };
 
 export { expectNoBrittleProof };

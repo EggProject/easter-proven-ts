@@ -22,7 +22,8 @@ type cost struct {
 // costs are those of our own code and those of z3, which runs as a child process.
 type costs struct{ own, solver cost }
 
-// costsSoFar reads what this process and its children have used.
+// costsSoFar reads what this process and its children have used. Linux counts the memory of
+// this process for a child that it starts, so the memory of z3 is only an upper bound.
 func costsSoFar() (costs, error) {
 	own, ownError := costOf(syscall.RUSAGE_SELF)
 	if ownError != nil {
@@ -64,7 +65,7 @@ type kind struct {
 // whether there is one.
 func report(questions []question, results []measured, used costs, output io.Writer) (bool, error) {
 	costsLine := fmt.Sprintf(
-		"%d questions; processor time: own code %.2f s, z3 %.2f s; peak memory: own code %d MB, z3 %d MB",
+		"%d questions; processor time: own code %.2f s, z3 %.2f s; peak memory: own code %d MB, z3 at most %d MB",
 		len(questions), used.own.processor.Seconds(), used.solver.processor.Seconds(),
 		used.own.memory/settings.BytesInMegabyte, used.solver.memory/settings.BytesInMegabyte,
 	)

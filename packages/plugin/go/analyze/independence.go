@@ -63,7 +63,8 @@ func isConnected(current smt.Term, constants map[string]bool) bool {
 // holding are the candidates that hold after the replacements, assuming the
 // hypotheses at the known positions and a path. Each independent part is decided
 // alone. When the rest of what is known can never be true, every candidate holds,
-// and a part can still drop one: Spacer, which gets everything, proves that case.
+// and a part can still drop one: Spacer, which gets the whole path with everything that is
+// connected to it, proves that case.
 func (prover *prover) holding(
 	known []int,
 	path []smt.Term,

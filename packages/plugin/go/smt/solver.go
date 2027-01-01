@@ -160,7 +160,7 @@ func (solver *Solver) Script(query *Query) string {
 	}
 
 	// The facts come first, and then the formulas with the constants of the products.
-	facts := slices.Concat(products.facts, sumFacts(formulas, mentioned))
+	facts := slices.Concat(products.facts, sumFacts(formulas, formulas[len(query.Hypotheses)], mentioned))
 	formulas = slices.Concat(facts, formulas)
 	goalIndex := len(facts) + len(query.Hypotheses)
 

@@ -197,8 +197,55 @@ func TestOnlyASumInsideOfARoundingHasAFact(test *testing.T) {
 		long = Or(long, And(IsInteger(rounded), Equal(other, second)))
 	}
 
-	facts := sumFacts([]Term{long, IsInteger(rounded)}, symbolsOf([]Term{long}))
+	facts := sumFacts([]Term{long, IsInteger(rounded)}, long, symbolsOf([]Term{long}))
 	if len(facts) != singleTerm || written(facts[settings.FirstElement]) != written(sumFact(rounded, first, second)) {
 		test.Errorf("other facts than the one about %s: %v", rounded.Text, facts)
+	}
+}
+
+// TestALongSumHasNoFacts verifies that the facts about sums end at settings.MaximumSumFacts:
+// each one repeats its sum, so the query would grow with the square of the operations.
+func TestALongSumHasNoFacts(test *testing.T) {
+	test.Parallel()
+
+	addend := Variable("addend", Float)
+	sum := addend
+
+	for range settings.MaximumSumFacts {
+		sum = Arithmetic(settings.Subtraction, sum, addend)
+	}
+
+	for _, expected := range []int{settings.MaximumSumFacts, settings.EmptyLength} {
+		goal := IsInteger(sum)
+		if facts := sumFacts([]Term{goal}, goal, symbolsOf([]Term{goal})); len(facts) != expected {
+			test.Errorf("%d facts in place of %d about %s", len(facts), expected, sum.Text)
+		}
+
+		sum = Arithmetic(settings.Subtraction, sum, addend)
+	}
+}
+
+// TestOtherSumsKeepTheFactsOfTheGoal verifies that the goal keeps the fact about its sum when
+// the hypotheses ask about more than settings.MaximumSumFacts others: with four unrelated checks
+// in front of it, the distance of two integers was not proven any more.
+func TestOtherSumsKeepTheFactsOfTheGoal(test *testing.T) {
+	test.Parallel()
+
+	larger, smaller := Variable("larger", Float), Variable("smaller", Float)
+	goal := IsInteger(Arithmetic(settings.Subtraction, larger, smaller))
+	formulas := slices.Grow([]Term{goal}, settings.MaximumSumFacts)
+
+	for number := range settings.MaximumSumFacts {
+		formulas = append(formulas, IsInteger(Arithmetic(settings.Subtraction, larger, Number(float64(number)))))
+	}
+
+	facts := sumFacts(formulas, goal, symbolsOf(formulas))
+	if len(facts) != singleTerm {
+		test.Fatalf("%d facts in place of the one about the goal", len(facts))
+	}
+
+	expected := sumFact(Arithmetic(settings.Subtraction, larger, smaller), larger, smaller)
+	if written(facts[settings.FirstElement]) != written(expected) {
+		test.Errorf("another fact than the one about the goal: %s", written(facts[settings.FirstElement]))
 	}
 }

@@ -2,8 +2,9 @@
 // other seeds, another order and other names, as an unrelated change of the program gives
 // them. It fails when a proof is lost, comes too near to its limit, or varies too much. It
 // also prints the time and the memory of our own code and those of z3 apart. It is a tool for
-// this repository: the plugin neither runs nor contains it, and no project gets a setting
-// from it (docs/ci.md, docs/performance.md).
+// this repository: the plugin neither runs it nor is built from it, and no project gets a
+// setting from it (docs/ci.md, docs/performance.md). It does not read the option "exclude", so the
+// proofs about an excluded package are checked too.
 package main
 
 import (
@@ -13,10 +14,14 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
@@ -28,7 +33,8 @@ import (
 )
 
 const usage = `usage: brittleness <folder of a project>
-Exit codes: 0 no proof is brittle, 1 a proof is brittle, 2 the project or z3 cannot be read.`
+Exit codes: 0 no proof is brittle, 1 a proof is brittle, 2 the project or z3 cannot be read.
+A configuration with an error gives 0 and a message: the plugin asks nothing then.`
 
 // The exit codes.
 const (
@@ -36,6 +42,9 @@ const (
 	exitBrittle = 1
 	exitFailure = 2
 )
+
+// singleSignal is how many signals wait: the first one ends the program.
+const singleSignal = 1
 
 // argumentCount is the number of arguments with the name of the program.
 const argumentCount = 2
@@ -60,7 +69,14 @@ func main() {
 }
 
 // measure checks a project, writes what it found, and reports whether a proof is brittle.
-func measure(directory string, output io.Writer) (bool, error) {
+func measure(folder string, output io.Writer) (bool, error) {
+	// The search for z3 goes up from the folder, and ttsc reads a relative path of the
+	// configuration from the folder of the project: both need the whole path.
+	directory, absoluteError := filepath.Abs(folder)
+	if absoluteError != nil {
+		return false, fmt.Errorf("finding %s: %w", folder, absoluteError)
+	}
+
 	binary, locateError := solvers.Locate(solvers.Z3, directory)
 	if locateError != nil {
 		return false, fmt.Errorf("locating z3: %w", locateError)
@@ -71,16 +87,7 @@ func measure(directory string, output io.Writer) (bool, error) {
 		return false, fmt.Errorf("verifying z3: %w", verifyError)
 	}
 
-	records, makeError := os.MkdirTemp("", settings.ProjectName+"-brittleness-")
-	if makeError != nil {
-		return false, fmt.Errorf("making the folder of the questions: %w", makeError)
-	}
-
-	questions, recordError := recorded(directory, binary.Executable, records)
-
-	removeError := os.RemoveAll(records)
-
-	recordError = errors.Join(recordError, removeError)
+	questions, recordError := askedOnce(directory, binary.Executable)
 	if recordError != nil {
 		return false, recordError
 	}
@@ -94,7 +101,66 @@ func measure(directory string, output io.Writer) (bool, error) {
 	return report(questions, askVariants(binary.Executable, questions), costs, output)
 }
 
-// recorded analyses the project and returns the different questions that the plugin gave z3.
+// askedOnce gives the questions of recorded, and removes the folder that held them, also when
+// the analysis crashes or the run is interrupted.
+func askedOnce(directory, executable string) ([]question, error) {
+	records, makeError := os.MkdirTemp("", settings.ProjectName+"-brittleness-")
+	if makeError != nil {
+		return nil, fmt.Errorf("making the folder of the questions: %w", makeError)
+	}
+
+	defer removeRecords(records)
+
+	stopWaiting := removeWhenInterrupted(records)
+	defer stopWaiting()
+
+	return recorded(directory, executable, records)
+}
+
+// removeWhenInterrupted removes the folder of the questions when a signal ends the program, and
+// returns what stops to wait for one.
+func removeWhenInterrupted(records string) func() {
+	interrupted := make(chan os.Signal, singleSignal)
+	signal.Notify(interrupted, os.Interrupt, syscall.SIGTERM)
+
+	go func() {
+		for received := range interrupted {
+			removeRecords(records)
+			endBy(received)
+		}
+	}()
+
+	return func() {
+		signal.Stop(interrupted)
+		close(interrupted)
+	}
+}
+
+// removeRecords removes the folder of the questions; a failure is reported on stderr.
+func removeRecords(records string) {
+	//nolint:gosec // os.MkdirTemp made this folder
+	removeError := os.RemoveAll(records)
+	if removeError != nil {
+		log.Print(removeError)
+	}
+}
+
+// endBy ends this process by a signal, as without the clean-up before it.
+func endBy(received os.Signal) {
+	signal.Reset(received)
+
+	process, findError := os.FindProcess(os.Getpid())
+	if findError == nil {
+		findError = process.Signal(received)
+	}
+
+	if findError != nil {
+		log.Print(findError)
+	}
+}
+
+// recorded analyses the project in an absolute folder and returns the different questions that
+// the plugin gave z3.
 func recorded(directory, executable, records string) ([]question, error) {
 	var options driver.LoadProgramOptions
 
@@ -107,6 +173,11 @@ func recorded(directory, executable, records string) ([]question, error) {
 
 	// The plugin asks nothing about a project whose configuration has an error.
 	if len(diagnostics) > settings.EmptyLength {
+		//nolint:gosec // the text goes to the terminal of the person who named the project
+		log.Printf(
+			"the configuration has an error, so there is no question: %s", diagnostics[settings.FirstElement].Message,
+		)
+
 		return nil, nil
 	}
 
@@ -116,14 +187,35 @@ func recorded(directory, executable, records string) ([]question, error) {
 	}
 
 	solver := &smt.Solver{Path: recorder, Rlimit: settings.ResourceLimit}
-	analyze.New(program, directory, configuration.Defaults(), solver).WithoutRuntimeChecks().Run()
+	result := analyze.New(program, directory, configuration.Defaults(), solver).WithoutRuntimeChecks().Run()
 
 	closeError := program.Close()
 	if closeError != nil {
 		return nil, fmt.Errorf("closing %s: %w", directory, closeError)
 	}
 
+	failureError := solverFailure(result.Diagnostics)
+	if failureError != nil {
+		return nil, failureError
+	}
+
 	return readQuestions(records)
+}
+
+// solverFailure is the first diagnostic that says that z3 gave no answer at all, as an error, or
+// nil. Without it a recorder that does not run, or that a full disk stops, would leave no
+// question or no answer, and the program would report that no proof is brittle. Spacer has a
+// text of its own for it, behind its limit.
+func solverFailure(diagnostics []driver.Diagnostic) error {
+	spacerFailed := "(rlimit " + strconv.Itoa(settings.SpacerLimit) + ") failed: "
+
+	for _, reported := range diagnostics {
+		if strings.Contains(reported.Message, "the solver failed") || strings.Contains(reported.Message, spacerFailed) {
+			return &smt.OutputError{Message: reported.Message}
+		}
+	}
+
+	return nil
 }
 
 // The ends of the names of the files with a question and with its answer.
@@ -133,10 +225,11 @@ const (
 )
 
 // writeRecorder writes a program that stands in for z3: it keeps each question and its
-// answer, with the steps, in the folder of the records.
+// answer, with the steps, in the folder of the records. It stops when it cannot keep the
+// question, so that the plugin gets no answer and the question is not missed.
 func writeRecorder(executable, records string) (string, error) {
 	recorder := filepath.Join(records, "z3")
-	script := "#!/bin/sh\nfile=$(mktemp " + quoted(filepath.Join(records, "XXXXXXXX")) + ")\n" +
+	script := "#!/bin/sh\nset -e\nfile=$(mktemp " + quoted(filepath.Join(records, "XXXXXXXX")) + ")\n" +
 		`cat > "$file` + questionExtension + `"` + "\n" +
 		`{ cat "$file` + questionExtension + `"; echo ` + quoted(strings.TrimSpace(stepsCommand)) + "; } | " +
 		quoted(executable) + ` "$@" | tee "$file` + answerExtension + `"` + "\n"
@@ -158,7 +251,8 @@ func quoted(text string) string {
 	return quote + strings.ReplaceAll(text, quote, escapedQuote) + quote
 }
 
-// readQuestions reads the recorded questions, each once.
+// readQuestions reads the recorded questions, each once, in the order of their texts: the
+// names of the files are random, and the same project gives the same report.
 func readQuestions(records string) ([]question, error) {
 	files, globError := filepath.Glob(filepath.Join(records, "*"+questionExtension))
 	if globError != nil {
@@ -184,6 +278,8 @@ func readQuestions(records string) ([]question, error) {
 			questions = append(questions, question{script: string(script), first: readAnswer(string(output))})
 		}
 	}
+
+	slices.SortFunc(questions, func(first, second question) int { return strings.Compare(first.script, second.script) })
 
 	return questions, nil
 }

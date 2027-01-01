@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"math/rand/v2"
 	"regexp"
 	"slices"
@@ -48,12 +49,15 @@ type answer struct {
 	steps  uint64
 }
 
+// noAnswer stands for the answer of z3 that wrote none.
+const noAnswer = "no answer, as when z3 runs out of memory"
+
 // readAnswer reads the output of z3 for a script with stepsCommand behind it. z3 that ran
 // out of memory says nothing, which is no proof and has no steps.
 func readAnswer(output string) answer {
 	status, _, _ := strings.Cut(output, "\n")
 
-	return answer{status: status, steps: numberAfter(stepsAnswer, output)}
+	return answer{status: cmp.Or(status, noAnswer), steps: numberAfter(stepsAnswer, output)}
 }
 
 // numberAfter is the number between the last beginning in a text and the next parenthesis, or
