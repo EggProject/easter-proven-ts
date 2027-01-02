@@ -627,24 +627,16 @@
         "line": 42
       },
       {
-        "code": "CP200",
-        "contains": ["Contract not proven for return value of loopTargetWrong"],
+        "code": "CP100",
         "file": "src/known-contents-changed.ts",
-        "line": 48
+        "line": 48,
+        "contains": ["Contract violated: return value of loopTargetWrong"]
       },
       {
-        "code": "CP200",
-        "contains": [
-          "Contract not proven for value assigned to parts[0] in patternAsLoopTargetWrong"
-        ],
+        "code": "CP100",
         "file": "src/known-contents-changed.ts",
-        "line": 52
-      },
-      {
-        "code": "CP200",
-        "contains": ["Contract not proven for return value of patternAsLoopTargetWrong"],
-        "file": "src/known-contents-changed.ts",
-        "line": 54
+        "line": 54,
+        "contains": ["Contract violated: return value of patternAsLoopTargetWrong"]
       },
       {
         "code": "CP200",
@@ -653,10 +645,10 @@
         "line": 60
       },
       {
-        "code": "CP200",
-        "contains": ["Contract not proven for return value of targetOfALoopWithBreakWrong"],
+        "code": "CP100",
         "file": "src/known-contents-changed.ts",
-        "line": 67
+        "line": 67,
+        "contains": ["Contract violated: return value of targetOfALoopWithBreakWrong"]
       },
       {
         "code": "CP200",
@@ -737,10 +729,10 @@
         "line": 133
       },
       {
-        "code": "CP200",
-        "contains": ["Contract not proven for return value of fieldAsLoopTargetWrong"],
+        "code": "CP100",
         "file": "src/known-contents-changed.ts",
-        "line": 139
+        "line": 139,
+        "contains": ["Contract violated: return value of fieldAsLoopTargetWrong"]
       },
       {
         "code": "CP100",
@@ -1331,10 +1323,10 @@
         "line": 55
       },
       {
-        "code": "CP200",
-        "contains": ["Contract not proven for return value of inASwitchWrong"],
+        "code": "CP100",
         "file": "src/variable-pattern-write.ts",
-        "line": 65
+        "line": 65,
+        "contains": ["Contract violated: return value of inASwitchWrong"]
       },
       {
         "code": "CP100",
@@ -1783,6 +1775,18 @@
         "file": "src/weaker-name-of-unknown-value.ts",
         "line": 15,
         "contains": ["Contract violated: value assigned to plain.price in destructured"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/own-object-in-a-part.ts",
+        "line": 28,
+        "contains": ["Contract violated: return value of elementWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/own-object-in-a-part.ts",
+        "line": 35,
+        "contains": ["Contract violated: return value of fieldWrong"]
       }
     ]
   }

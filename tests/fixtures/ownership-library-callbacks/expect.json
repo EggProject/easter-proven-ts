@@ -531,10 +531,10 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/map-element.ts",
         "line": 5,
-        "contains": ["Contract violated: return value of other can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for return value of other"]
       },
       {
         "code": "CP100",

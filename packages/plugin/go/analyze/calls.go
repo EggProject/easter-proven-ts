@@ -97,7 +97,7 @@ func (prover *prover) plainCall(
 	if !prover.analyzer.callsTextMethod(node, callee) && !prover.changesNoObject(node, callee, declaration, receiver) {
 		change, before := prover.changedByMethod(node, callee, receiver, arguments), prover.epoch
 		prover.changedByCall(node, effects, lent)
-		prover.recordKnownChange(before, change)
+		prover.recordCalledChange(before, callee, receiver, change)
 		prover.keepsPartsOfCall(before, callee, declaration)
 	}
 

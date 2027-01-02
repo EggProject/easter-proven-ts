@@ -101,12 +101,9 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 
 	if !initial.isScalar() {
 		prover.obligateUnfollowed(node, callback, receiver.array, initial)
+		what := nodeText(prover.file, node) + " (an accumulator that is not a number, string or boolean)"
 
-		return prover.opaqueOf(
-				node,
-				nodeText(prover.file, node)+" (an accumulator that is not a number, string or boolean)",
-			),
-			true
+		return prover.opaqueOf(node, what), true
 	}
 
 	prover.state.set(symbol, initial)
@@ -118,18 +115,21 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 
 			return false
 		},
-		iterationLength: nil, node: node, guard: nil, kind: method + " loop", unrollReason: "",
-		carried: []*shimast.Symbol{symbol}, guardAfterBody: false, changes: false, entered: noEpoch, run: unseenRun(),
+		advance: nil, body: nil,
+		iterated: nil, length: nil, lengthBefore: nil, element: nil, node: node,
+		guard: nil, kind: method + " loop", unrollReason: "",
+		carried: []*shimast.Symbol{symbol}, guardAfterBody: false, isEndless: false,
+		changes: false, entered: noEpoch, run: unseenRun(),
 	}
 
 	prover.iterate(specification, receiver)
 
 	switch {
 	case len(node.Arguments()) <= initialValueArgument:
-		specification.iterationLength = nil
+		specification.length = nil
 		specification.unrollReason = "reduce without an initial value takes the first element as the accumulator"
 	case method == reduceRightMethod:
-		specification.iterationLength = nil
+		specification.length = nil
 		specification.unrollReason = "reduceRight takes the elements from the end, whose position depends on the length"
 	default:
 	}
@@ -304,24 +304,33 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 
 	source := receiver.array
 	copied, called := prover.snapshotOf(source), prover.epoch
+	order := prover.orderOf(node, source)
 
-	prover.sortingRan(node, callee, receiver, method)
+	prover.sortingRan(node, callee, receiver, method, order)
 
 	result := &arrayHandle{
-		element: nil, given: givenElement(source), label: label, mutable: false, isInner: false, undecided: "",
-		epoch: prover.epoch, fresh: true,
-		identity: madeIdentity(), split: groupsOf(source),
-		snapshot: &arraySnapshot{
-			length: copied.length,
-			element: func(node *shimast.Node, elementLabel string, exists smt.Term) (value, []smt.Term) {
+		element:   nil,
+		given:     givenElement(source),
+		label:     label,
+		mutable:   false,
+		isInner:   false,
+		undecided: "",
+		epoch:     prover.epoch,
+		fresh:     true,
+		identity:  prover.numbered(madeIdentity()),
+		split:     groupsOf(source),
+		snapshot: arbitrarySnapshot(
+			copied.length,
+			func(node *shimast.Node, elementLabel string, exists smt.Term) (value, []smt.Term) {
 				element, facts := prover.copiedElement(called, source, node, elementLabel, exists)
 
 				return prover.unordered(element, elementLabel), facts
 			},
-			indexed: map[int]value{}, parts: nil, taken: nil, quantified: nil, instantiating: false, read: nil,
-			at: nil, literal: false,
-		},
+			nil,
+		),
 	}
+
+	prover.putInOrder(result.snapshot, source, order)
 
 	if method == sortMethod {
 		result.identity, result.mutable, result.element, result.fresh = source.identity, true, source.element, false
@@ -334,14 +343,14 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 }
 
 // sortingRan starts a new epoch when sorting can have changed something.
-func (prover *prover) sortingRan(node, callee *shimast.Node, sorted value, method string) {
+func (prover *prover) sortingRan(node, callee *shimast.Node, sorted value, method string, order *elementOrder) {
 	changes := slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback)
 	if method == sortMethod || changes {
 		before := prover.epoch
 		prover.nextEpoch()
 
 		if !changes && prover.followedMethod(node, callee, sorted) != "" {
-			prover.recordListChange(before, &listChange{list: sorted.array, derive: keepsLength})
+			prover.recordListChange(before, prover.sortingChange(sorted.array, order))
 		}
 	}
 

@@ -6,7 +6,17 @@ export function f(): PositiveOrZeroNumber { let i = 0; do { i = i - 1; } while (
 want: after 0 iterations of the do...while loop
 export function f(): PositiveOrZeroNumber { let i = 0; do { i = i - 1; const n: PositiveOrZeroNumber = i; void n; } while (i > -3); return 1; }
 
-=== the value at the start comes from another loop, and the result is computed from it
-want: [CP200] Contract not proven for return value of f
-want: a value at the start of the loop comes from another loop
+=== the value at the start comes from another loop that keeps it in a range
 export function f(values: readonly number[]): PositiveOrZeroNumber { let count = 0; for (const value of values) { count = 1 - count; } let total = count; for (const value of values) { total = total * 1; } return total % 2; }
+
+=== a broken element does not wait for another array that it could be
+want: Contract violated: value assigned to list[0]
+export function f(list: PositiveOrZeroNumber[], numbers: number[]): void { list[0] = 2; for (const one of numbers) { list[0] = -1; void one; } }
+
+=== the same in a loop inside a loop
+want: Contract violated: value assigned to list[0]
+export function f(list: PositiveOrZeroNumber[], numbers: number[], count: number): void { list[0] = 2; for (const one of numbers) { for (let step = 0; step < count; step++) { list[0] = -1; } void one; } }
+
+=== a second name of the same array is no other array
+want: the proof depends on values the prover does not analyse
+export function f(list: number[]): PositiveOrZeroNumber { const before = list.length; const same = list.length > 3 ? list : [1]; same.push(1); return before === list.length && before > 3 ? -1 : 1; }

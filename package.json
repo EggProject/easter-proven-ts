@@ -68,8 +68,6 @@
     "tests/fixtures/invalid-utf-8",
     "tests/fixtures/jsx-diagnostics-order",
     "tests/fixtures/jsx-element-maker",
-    "tests/fixtures/known-hole-false-disproof-control-flow",
-    "tests/fixtures/known-hole-false-disproof-objects",
     "tests/fixtures/known-hole-false-disproof-types",
     "tests/fixtures/known-hole-silent-calls",
     "tests/fixtures/known-hole-silent-classes-and-async",

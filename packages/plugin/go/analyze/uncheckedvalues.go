@@ -215,6 +215,10 @@ func (prover *prover) partRead(node *shimast.Node, object value, label string) v
 
 // partUnderKey is a part of an object whose type may not name it.
 func (prover *prover) partUnderKey(node *shimast.Node, label string) value {
+	if node != nil && isPatternTarget(node) {
+		return prover.maybeLeftOut(node, prover.opaqueOf(node, label), label)
+	}
+
 	if node == nil || !isMemberAccess(node) || prover.isNamed(node) && !prover.readsClaimedField(node) {
 		return prover.opaqueOf(node, label)
 	}

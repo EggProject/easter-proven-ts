@@ -34,7 +34,7 @@ export function f(a: readonly number[], b: readonly number[]): PositiveOrZeroNum
 interface P { p: number } export function f(a: readonly P[], b: readonly P[]): PositiveOrZeroNumber { const q: readonly P[] = [...a, ...b]; if (q.every((x: P): boolean => x.p >= 0 && Number.isFinite(x.p))) { for (const x of a) { return x.p; } } return 0; }
 
 === the objects of a spread list are written after the condition
-want: return value of f can break
+want: Contract not proven for return value of f
 interface P { p: number } export function f(a: readonly P[], b: readonly P[]): PositiveOrZeroNumber { const q: readonly P[] = [...a, ...b]; if (q.every((x: P): boolean => x.p >= 0 && Number.isFinite(x.p))) { for (const x of a) { x.p = -1; } for (const x of a) { return x.p; } } return 0; }
 
 === a spread list grows before the condition
@@ -44,3 +44,14 @@ export function f(a: number[], b: readonly number[], c: { m: number }): Positive
 === the condition of every element reads a field that is written later
 want: return value of f can break
 export function f(a: readonly number[], c: { m: number }): PositiveOrZeroNumber { c.m = 0; const q: readonly number[] = [...a]; c.m = -5; if (q.every((x: number): boolean => x >= c.m && Number.isFinite(x))) { c.m = 0; for (const x of a) { return x; } } return 0; }
+
+=== a second name of an array does not say that it has an element
+want: Contract violated: return value of first
+export function first(items: Good[]): Good { const other: Good[] = items; void other; return items[0]; }
+
+=== nor does an array that holds it
+want: Contract violated: return value of first
+export function first(items: Good[]): Good { const lists: Good[][] = [items]; for (const list of lists) { return list[0]; } return { price: 1 }; }
+
+=== an array with an element has a first one
+export function first(items: Good[]): Good { const other: Good[] = items; void other; return items.length > 0 ? items[0] : { price: 1 }; }

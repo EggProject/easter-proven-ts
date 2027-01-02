@@ -21,7 +21,7 @@ type definition struct {
 	content Term
 }
 
-// definitions are the definitions a text names, each once. A term holds a
+// definitions are the definitions a text names, each once, in the order of their names. A term holds a
 // pointer to them, so that a term without any stays small.
 type definitions struct{ all []*definition }
 
@@ -89,15 +89,38 @@ func (uses *definitions) joined(added *definitions) *definitions {
 		return cmp.Or(uses, added)
 	}
 
-	result := &definitions{all: slices.Clone(uses.all)}
+	all := merged(uses.all, added.all)
 
-	for _, candidate := range added.all {
-		if uses.find(candidate.name) == nil {
-			result.all = append(result.all, candidate)
+	// Most terms name what one of their parts names, and share its list.
+	switch len(all) {
+	case len(uses.all):
+		return uses
+	case len(added.all):
+		return added
+	default:
+		return &definitions{all: slices.Clip(all)}
+	}
+}
+
+// merged are the definitions of two lists, each once, in the order of their names.
+func merged(one, other []*definition) []*definition {
+	all := make([]*definition, settings.EmptyLength, len(one)+len(other))
+
+	for len(one) > settings.EmptyLength && len(other) > settings.EmptyLength {
+		first, second := one[settings.FirstElement], other[settings.FirstElement]
+
+		if first.name <= second.name {
+			all, one = append(all, first), one[singleTerm:]
+		} else {
+			all = append(all, second)
+		}
+
+		if second.name <= first.name {
+			other = other[singleTerm:]
 		}
 	}
 
-	return result
+	return append(append(all, one...), other...)
 }
 
 func (uses *definitions) find(name string) *definition {
@@ -105,23 +128,27 @@ func (uses *definitions) find(name string) *definition {
 		return nil
 	}
 
-	index := slices.IndexFunc(uses.all, func(current *definition) bool { return current.name == name })
-	if index < settings.FirstElement {
+	index, found := slices.BinarySearchFunc(uses.all, name, func(current *definition, wanted string) int {
+		return strings.Compare(current.name, wanted)
+	})
+	if !found {
 		return nil
 	}
 
 	return uses.all[index]
 }
 
+// distinct are the symbols, each once. A definition keeps them as long as it lives, so they get
+// a list of their own, without the room of the repeated ones.
 func distinct(symbols []string) []string {
 	seen := map[string]bool{}
 
-	return slices.DeleteFunc(symbols, func(symbol string) bool {
+	return slices.Clone(slices.DeleteFunc(symbols, func(symbol string) bool {
 		known := seen[symbol]
 		seen[symbol] = true
 
 		return known
-	})
+	}))
 }
 
 // sharing writes one formula with every definition it needs once, in a let
@@ -136,6 +163,40 @@ type sharing struct {
 	// read are the arguments already read of the lists around the current
 	// place, the outermost list first.
 	read [][]string
+}
+
+// AreLonger reports whether the parts of formulas, each once, are longer than a limit. Formulas
+// that are longer than what z3 can decide with its memory are not even written, which would take
+// longer than the answer.
+func AreLonger(formulas []Term, limit int) bool {
+	length, known := settings.EmptyLength, map[string]bool{}
+
+	for waiting := slices.Clone(formulas); len(waiting) > settings.EmptyLength && length <= limit; {
+		last := len(waiting) - singleTerm
+		current := waiting[last]
+		waiting = append(waiting[:last], current.uses.unknown(known)...)
+		length += len(current.Text)
+	}
+
+	return length > limit
+}
+
+// unknown are the contents of the definitions that are not known yet, which are known then.
+func (uses *definitions) unknown(known map[string]bool) []Term {
+	if uses == nil {
+		return nil
+	}
+
+	var contents []Term
+
+	for _, used := range uses.all {
+		if !known[used.name] {
+			known[used.name] = true
+			contents = append(contents, used.content)
+		}
+	}
+
+	return contents
 }
 
 // written is the text of a term in which every definition stands once.
@@ -164,32 +225,6 @@ func writtenWithin(formulas []Term, limit int) ([]string, bool) {
 	}
 
 	return texts, true
-}
-
-// naming writes the assertions of one script, and names every definition where the
-// script needs it for the first time (:named, SMT-LIB 2.7, 4.1.6). A let holds for
-// one assertion only, so a program with many paths writes the conditions of the
-// earlier paths in each of them. z3 meets the parts in the same order in both forms,
-// but it needs other steps with names: twenty times as many for one text of
-// tests/fixtures/long-formulas. So only a script that is too long gets names.
-type naming map[string]bool
-
-func (names naming) written(current Term) string {
-	if current.uses == nil {
-		return current.Text
-	}
-
-	return scanSymbols(current.Text, func(symbol string) string {
-		used := current.uses.find(symbol)
-		if used == nil || names[symbol] {
-			return symbol
-		}
-
-		content := names.written(used.content)
-		names[symbol] = true
-
-		return "(! " + content + " :named " + symbol + settings.CloseParenthesis
-	})
 }
 
 func (writing *sharing) part(text string, uses *definitions) string {

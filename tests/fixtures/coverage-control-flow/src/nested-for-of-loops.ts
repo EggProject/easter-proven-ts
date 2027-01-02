@@ -9,3 +9,12 @@ export function largest(rows: readonly (readonly PositiveOrZeroNumber[])[]): Pos
   }
   return found;
 }
+export function largestWrong(rows: readonly (readonly PositiveOrZeroNumber[])[]): PositiveOrZeroNumber {
+  let found = 0;
+  for (const row of rows) {
+    for (const price of row) {
+      found = Math.min(found, -price);
+    }
+  }
+  return found;
+}

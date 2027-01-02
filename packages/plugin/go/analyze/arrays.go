@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"slices"
-	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -25,7 +24,7 @@ func (prover *prover) shapedArray(declared *shape, label string) *arrayHandle {
 	handle := &arrayHandle{
 		element: declared.element(), given: nil, label: label, mutable: !declared.readonly,
 		isInner: false, undecided: "", epoch: prover.epoch,
-		snapshot: nil, fresh: false, identity: newIdentity(), split: nil,
+		snapshot: nil, fresh: false, identity: prover.numbered(newIdentity()), split: nil,
 	}
 	handle.snapshot = prover.shapedSnapshot(handle, handle.element)
 
@@ -47,25 +46,20 @@ func (prover *prover) shapedSnapshot(handle *arrayHandle, elementShape *shape) *
 	prover.observe = append(prover.observe, smt.Observed{Label: handle.label + lengthSuffix, Term: length})
 	prover.assume([]smt.Term{lengthFact(length)}, handle.label+".length: the length of an array")
 
-	return &arraySnapshot{
-		length: length,
-		element: func(node *shimast.Node, label string, _ smt.Term) (value, []smt.Term) {
-			element, facts := prover.freshValue(elementShape, label, node)
-			if handle.undecided != "" {
-				element = prover.undecided(element, label, handle.undecided)
-			}
+	return arbitrarySnapshot(length, func(node *shimast.Node, label string, _ smt.Term) (value, []smt.Term) {
+		element, facts := prover.freshValue(elementShape, label, node)
+		if handle.undecided != "" {
+			element = prover.undecided(element, label, handle.undecided)
+		}
 
-			if handle.identity.returned {
-				prover.onlyDeclared(element, label)
-			}
+		if handle.identity.returned {
+			prover.onlyDeclared(element, label)
+		}
 
-			adopt(element, nil, handle)
+		adopt(element, nil, handle)
 
-			return element, facts
-		},
-		indexed: map[int]value{}, parts: nil, taken: nil, quantified: nil, instantiating: false,
-		read: nil, at: nil, literal: false,
-	}
+		return element, facts
+	}, nil)
 }
 
 // lengthFact is what every array length satisfies: an integer from +0 to
@@ -85,7 +79,7 @@ func lengthFact(length smt.Term) smt.Term {
 func (prover *prover) unknownArray(label string) *arrayHandle {
 	return &arrayHandle{
 		element: nil, given: nil, label: label, mutable: false, isInner: false, undecided: "", epoch: prover.epoch,
-		snapshot: prover.unknownSnapshot(label), fresh: false, identity: newIdentity(), split: nil,
+		snapshot: prover.unknownSnapshot(label), fresh: false, identity: prover.numbered(newIdentity()), split: nil,
 	}
 }
 
@@ -228,10 +222,11 @@ func (prover *prover) copied(epoch int, source *arrayHandle, read func(snapshot 
 	prover.inPresent(func() {
 		now := prover.snapshotOf(source)
 		if now != then {
-			// What is known about the elements the source has now does not hold for
-			// the ones it had.
+			// What is known about the elements the source has now, and about the place
+			// of each one, does not hold for the ones it had.
 			held := *now
 			held.length, held.quantified, held.read = then.length, nil, nil
+			held.indexed, held.at, held.order = map[string]*readElement{}, nil, nil
 			now = &held
 		}
 
@@ -251,11 +246,21 @@ func (prover *prover) elementOf(
 	}
 
 	element, facts := elementOf(node, label, exists)
-	if !snapshot.literal {
-		facts = append(facts, smt.Compare(settings.GreaterOrEqual, snapshot.length, smt.Number(firstLength)))
+	if snapshot.literal {
+		snapshot.read = append(
+			snapshot.read, readElement{value: element, inBounds: exists, index: nil, isDerived: false},
+		)
+	} else {
+		// Who asks for an element looks at an array that has one. What is known of the array does
+		// not say so: an empty one has no index for the element.
+		hasElements := smt.Compare(settings.GreaterOrEqual, snapshot.length, smt.Number(firstLength))
+		facts = append(facts, hasElements)
+
+		read := &readElement{value: element, inBounds: smt.And(exists, hasElements), index: nil, isDerived: false}
+		prover.compareElements(snapshot, label, read)
+		element = read.value
 	}
 
-	snapshot.read = append(snapshot.read, readElement{value: element, inBounds: exists})
 	facts = append(facts, quantifiedFacts(snapshot, element, exists)...)
 
 	return element, facts
@@ -365,104 +370,6 @@ func anyMayBeAbsent(values []value) bool {
 	return false
 }
 
-// indexRead reads values[index] for a literal index. For an array literal
-// without spread elements it is the listed value; otherwise the element
-// satisfies the facts of the elements when the index is in bounds, and is
-// undefined when it is not.
-func (prover *prover) indexRead(handle *arrayHandle, index int, node *shimast.Node) value {
-	return prover.indexReadIn(prover.snapshotOf(handle), handle.label, index, node)
-}
-
-// indexReadIn is indexRead for what is known about an array at one time.
-func (prover *prover) indexReadIn(snapshot *arraySnapshot, array string, index int, node *shimast.Node) value {
-	if snapshot.literal {
-		return prover.literalIndexRead(snapshot, index, node)
-	}
-
-	if cached, found := snapshot.indexed[index]; found {
-		return cached
-	}
-
-	label := array + "[" + strconv.Itoa(index) + "]"
-	inBounds := smt.Compare(settings.LessThan, smt.Number(float64(index)), snapshot.length)
-	element, facts := snapshot.elementAt(index, node, label, inBounds)
-	prover.assume([]smt.Term{implies(inBounds, smt.And(facts...))}, label+": an element when the index is in bounds")
-
-	read := element.withAbsent(smt.Not(inBounds))
-	snapshot.read = append(snapshot.read, readElement{value: read, inBounds: inBounds})
-	snapshot.indexed[index] = read
-
-	prover.assume(factsAbout(snapshot, element, inBounds), label+": the facts of every element")
-
-	return read
-}
-
-// elementAt is the element at a literal index: the one the array knows for the
-// position, or an arbitrary one.
-func (snapshot *arraySnapshot) elementAt(
-	position int,
-	node *shimast.Node,
-	label string,
-	exists smt.Term,
-) (value, []smt.Term) {
-	if snapshot.at != nil {
-		if element, facts, found := snapshot.at(position); found {
-			return element, facts
-		}
-	}
-
-	return snapshot.element(node, label, exists)
-}
-
-// symbolicIndexRead reads values[index] for an index that is not a literal:
-// when the index is an integer from 0 to below the length, the element
-// satisfies the facts of the elements; otherwise it is undefined.
-func (prover *prover) symbolicIndexRead(handle *arrayHandle, index value, node *shimast.Node) value {
-	prover.readByIndex = true
-	snapshot := prover.snapshotOf(handle)
-	label := handle.label + "[" + nodeText(prover.file, node.AsElementAccessExpression().ArgumentExpression) + "]"
-	inBounds := smt.And(
-		smt.Not(absentTerm(index)),
-		smt.IsInteger(index.term),
-		smt.Compare(settings.GreaterOrEqual, index.term, smt.Number(shortestLength)),
-		smt.Compare(settings.LessThan, index.term, snapshot.length),
-	)
-
-	elementOf := snapshot.element
-	if snapshot.literal {
-		elementOf = func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
-			return prover.literalElement(snapshot, node, label, exists)
-		}
-	}
-
-	element, facts := elementOf(node, label, inBounds)
-	prover.assume([]smt.Term{implies(inBounds, smt.And(facts...))}, label+": an element when the index is in bounds")
-
-	read := element.withAbsent(smt.Not(inBounds))
-	snapshot.read = append(snapshot.read, readElement{value: read, inBounds: inBounds})
-
-	prover.assume(quantifiedFacts(snapshot, element, inBounds), label+": the facts of every element")
-
-	return read
-}
-
-// literalIndexRead reads a literal index of an array literal. An index behind a
-// spread array, or behind the end, is an unanalysed value, which is undefined
-// when the array is not that long.
-func (prover *prover) literalIndexRead(snapshot *arraySnapshot, index int, node *shimast.Node) value {
-	if index < len(snapshot.parts) && !hasSpread(snapshot.parts[:index+singleArgument]) {
-		return snapshot.parts[index].value
-	}
-
-	text := nodeText(prover.file, node)
-
-	element := prover.withGroup(
-		prover.opaqueOf(node, text+" (index not proven in bounds)"), spreadSplit(snapshot.parts), text,
-	)
-
-	return element.withAbsent(smt.Compare(settings.LessOrEqual, snapshot.length, smt.Number(float64(index))))
-}
-
 // arrayLiteral evaluates [a, b, ...rest]. A hole or a spread of something
 // that is not a known array makes the elements unknown.
 func (prover *prover) arrayLiteral(node *shimast.Node) value {
@@ -500,18 +407,14 @@ func (prover *prover) unknownList(node *shimast.Node) value {
 
 // listOfParts is the list that an array literal or the children of an element make.
 func (prover *prover) listOfParts(node *shimast.Node, parts []arrayPart) value {
-	made := madeIdentity()
-	made.isLocal = prover.isLocallyMade(node)
+	made := prover.numbered(madeIdentity())
+	made.isLocal, made.madeIn = prover.isLocallyMade(node), functionAround(node)
 
 	return arrayOf(&arrayHandle{
 		element: nil, given: nil, label: nodeText(prover.file, node), mutable: false, isInner: false, undecided: "",
 		epoch: prover.epoch, fresh: true,
 		identity: made, split: spreadSplit(parts),
-		snapshot: &arraySnapshot{
-			literal: true, parts: parts, taken: nil, length: literalLength(parts), element: nil,
-			indexed:    map[int]value{},
-			quantified: nil, instantiating: false, read: nil, at: nil,
-		},
+		snapshot: literalSnapshot(parts, nil, literalLength(parts)),
 	})
 }
 
@@ -535,7 +438,7 @@ func literalLength(parts []arrayPart) smt.Term {
 
 	length := lengths[settings.FirstElement]
 	for _, more := range lengths[singleArgument:] {
-		length = smt.Arithmetic(addition, length, more)
+		length = calculated(addition, length, more)
 	}
 
 	return length

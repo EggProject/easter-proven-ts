@@ -92,9 +92,9 @@ type strangerAnswers struct {
 	// untypedSetters is whether a set with a condition stands in an object literal or is static,
 	// or nil until somebody asks (hasUntypedSetters).
 	untypedSetters *bool
-	// writtenNames are the names under which the project writes fields, or nil until somebody
-	// asks (writesName).
-	writtenNames map[string]bool
+	// writtenNames are the names under which a function writes fields, and the project under nil,
+	// from the time when somebody asks (writesNameIn).
+	writtenNames map[*shimast.Node]map[string]bool
 	// getterReads remembers what the getters under a name read (readsOfGetters).
 	getterReads map[string]*getterReads
 	// everyGetterReads is what all getters read, or nil until somebody asks (isReadByGetter).
@@ -289,6 +289,8 @@ type Analyzer struct {
 	objectNames  map[objectName]bool
 	// leavingBlocks are the answers of leavesEarly for the blocks behind a try.
 	leavingBlocks map[*shimast.Node]bool
+	// ownObjects says which variables hold only objects that their function writes for them.
+	ownObjects map[*shimast.Symbol]bool
 	// trusted remembers for each variable whether its declared type always holds in
 	// other functions than its own (trustedVariable).
 	trusted map[*shimast.Symbol]bool
@@ -371,9 +373,9 @@ func New(
 		noVariables:    newSharedMap[*shimast.Symbol, bool](),
 		changeOwners:   newChangeOwners(),
 		objectNames:    map[objectName]bool{},
-		leavingBlocks:  map[*shimast.Node]bool{},
-		trusted:        map[*shimast.Symbol]bool{},
-		variableUses:   nil, common: nil, unchanged: map[*shimast.Symbol]bool{},
+		leavingBlocks:  map[*shimast.Node]bool{}, ownObjects: map[*shimast.Symbol]bool{},
+		trusted:      map[*shimast.Symbol]bool{},
+		variableUses: nil, common: nil, unchanged: map[*shimast.Symbol]bool{},
 		errorMakers: map[*shimast.Node]bool{}, errorFunctions: map[*shimast.Node]bool{},
 		reportedPlaces: map[*shimast.Node]map[*shimast.Node]bool{},
 		ownership:      true,
@@ -410,7 +412,7 @@ func newResolvedTypes() resolvedTypes {
 func newStrangerAnswers() strangerAnswers {
 	return strangerAnswers{
 		untypedSetters:    nil,
-		writtenNames:      nil,
+		writtenNames:      map[*shimast.Node]map[string]bool{},
 		getterReads:       map[string]*getterReads{},
 		everyGetterReads:  nil,
 		fieldVariables:    nil,

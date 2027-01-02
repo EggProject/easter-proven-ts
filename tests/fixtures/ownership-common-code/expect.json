@@ -143,28 +143,28 @@
         ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
+        "contains": ["Contract violated: value assigned to last in lastPrice"],
         "file": "src/weaker-names-in-loops.ts",
-        "line": 45,
-        "contains": ["Contract not proven for value assigned to last in lastPrice"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/weaker-names-in-loops.ts",
-        "line": 50,
-        "contains": ["Contract not proven for parameter item.price of lastPrice when it returns"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/weaker-names-in-loops.ts",
-        "line": 50,
-        "contains": ["Contract not proven for return value of lastPrice"]
+        "line": 45
       },
       {
         "code": "CP100",
         "file": "src/weaker-names-in-loops.ts",
         "line": 47,
         "contains": ["Contract violated: value assigned to plain.price in lastPrice"]
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: parameter item.price of lastPrice when it returns"],
+        "file": "src/weaker-names-in-loops.ts",
+        "line": 50
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: return value of lastPrice"],
+        "file": "src/weaker-names-in-loops.ts",
+        "line": 50
       },
       {
         "code": "CP200",

@@ -87,7 +87,7 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `DefaultKeyword`                               | [exported-default-value.ts](../../tests/fixtures/coverage-modules/src/exported-default-value.ts)                     |
 | `DeleteKeyword`                                | [deleted-field.ts](../../tests/fixtures/coverage-writes/src/deleted-field.ts)                                        |
 | `DoKeyword`                                    | [do-while-loop.ts](../../tests/fixtures/coverage-control-flow/src/do-while-loop.ts)                                  |
-| `ElseKeyword`                                  | [else-if-chain.ts](../../tests/fixtures/known-hole-false-disproof-control-flow/src/else-if-chain.ts)                 |
+| `ElseKeyword`                                  | [else-if-chain.ts](../../tests/fixtures/coverage-control-flow/src/else-if-chain.ts)                                  |
 | `EnumKeyword`                                  | [numeric-enum.ts](../../tests/fixtures/coverage-types/src/numeric-enum.ts)                                           |
 | `ExportKeyword`                                | [module-exports.ts](../../tests/fixtures/coverage-modules/src/module-exports.ts)                                     |
 | `ExtendsKeyword`                               | [inherited-method.ts](../../tests/fixtures/coverage-classes-and-async/src/inherited-method.ts)                       |

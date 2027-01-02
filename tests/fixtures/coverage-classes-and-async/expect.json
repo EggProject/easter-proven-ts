@@ -272,12 +272,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/for-await-loop.ts",
-        "line": 11,
-        "contains": ["Contract not proven for return value of counted"]
-      },
-      {
-        "code": "CP200",
         "file": "src/generator-delegation.ts",
         "line": 3,
         "contains": ["Contract not proven for return value of prices"]
@@ -811,6 +805,12 @@
         "file": "src/overriding-method-parameter.ts",
         "line": 30,
         "contains": ["Contract not proven for member totalOf in class TaxedBasket"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/for-await-loop.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of countedWrong"]
       }
     ]
   }

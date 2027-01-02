@@ -29,6 +29,9 @@ type codeRun struct {
 	// an iterator of the project behind the type of an array, or an accessor of the project
 	// behind the name of a field. A disproof does not rely on what it changes.
 	isDoubtful bool
+	// isAlone is set when only the code that is not seen can change an array: when it does not
+	// run, every array is as it was.
+	isAlone bool
 	// isElsewhere is set when no statement of the function that is read can have changed an
 	// object that only its variables name (identity.isLocal).
 	isElsewhere bool
@@ -36,23 +39,47 @@ type codeRun struct {
 
 // unseenRun is what code can do that the analysis does not see.
 func unseenRun() codeRun {
-	return codeRun{isSeen: false, lists: true, isDoubtful: false, isElsewhere: false}
+	return codeRun{isSeen: false, lists: true, isDoubtful: false, isElsewhere: false, isAlone: false}
+}
+
+// unknownMemberRun is what a function of the project does that stands perhaps behind a member of
+// an array. Nobody knows whether it does.
+func unknownMemberRun() codeRun {
+	return codeRun{isSeen: false, lists: true, isDoubtful: true, isElsewhere: false, isAlone: true}
 }
 
 // joined is what one run or the other can do.
 func (run codeRun) joined(other codeRun) codeRun {
 	return codeRun{
 		isSeen: run.isSeen && other.isSeen, lists: run.lists || other.lists,
-		isDoubtful: (run.isDoubtful || run.isSeen) && (other.isDoubtful || other.isSeen) &&
-			(run.isDoubtful || other.isDoubtful),
+		isDoubtful:  run.leavesDoubt(other) || other.leavesDoubt(run),
 		isElsewhere: run.isElsewhere && other.isElsewhere,
+		isAlone:     run.staysAlone(other) || other.staysAlone(run),
 	}
+}
+
+// leavesDoubt reports whether a run is doubtful, and the other one is doubtful or seen.
+func (run codeRun) leavesDoubt(other codeRun) bool {
+	return run.isDoubtful && (other.isDoubtful || other.isSeen)
+}
+
+// staysAlone reports whether only code of a run that is not seen can change an array, also when
+// the other one runs, too.
+func (run codeRun) staysAlone(other codeRun) bool {
+	return run.isAlone && (other.isAlone || !other.lists)
 }
 
 // startsRun starts a new epoch after code that ran since another one.
 func (prover *prover) startsRun(before int, run codeRun) {
 	prover.nextEpoch()
-	prover.changes[prover.epoch] = &epochChange{write: nil, list: nil, joined: nil, run: &run, before: before}
+	prover.changes[prover.epoch] = &epochChange{
+		carried: nil,
+		write:   nil,
+		list:    nil,
+		joined:  nil,
+		run:     &run,
+		before:  before,
+	}
 }
 
 // runsElsewhere starts a new epoch after code of other functions.
@@ -63,7 +90,7 @@ func (prover *prover) runsElsewhere(run codeRun) {
 
 // runSince is what the code did that started the epochs after the newest one given.
 func (prover *prover) runSince(newest int) codeRun {
-	run := codeRun{isSeen: true, lists: false, isDoubtful: false, isElsewhere: true}
+	run := codeRun{isSeen: true, lists: false, isDoubtful: false, isElsewhere: true, isAlone: false}
 
 	for epoch := newest + followingEpoch; epoch <= prover.newestEpoch; epoch++ {
 		change := prover.changes[epoch]
@@ -88,6 +115,7 @@ func (change *epochChange) asRun() codeRun {
 		lists: change.list != nil || change.write != nil && change.write.canBeList(),
 		// The end of two branches and a write of a variable change no object.
 		isElsewhere: change.joined != nil || change.write != nil && change.write.object == nil,
+		isAlone:     false,
 	}
 }
 
@@ -99,23 +127,32 @@ func (run codeRun) keepsList(handle *arrayHandle) bool {
 // outlasts reports whether a field is the same after code of other functions that cannot
 // name the object, after code that is seen, or, when it is private, after any code.
 func (prover *prover) outlasts(object *objectValue, name string, run codeRun) bool {
-	if run.isElsewhere && object.identity.isLocal {
+	if object.identity.isLocal && (run.isElsewhere || !prover.analyzer.writesNameIn(object.identity.madeIn, name)) {
 		return true
 	}
 
+	return object.keepsField(name, run) && !object.identity.isLoose() && !prover.analyzer.writesName(name)
+}
+
+// keepsField reports whether the type of an object shows that code does not write a field of it,
+// when nothing in the project writes one with that name.
+func (object *objectValue) keepsField(name string, run codeRun) bool {
 	if object.shape == nil {
-		return false
+		// A literal without a type has only the fields that are written in it.
+		return run.isSeen && isPlainLiteral(object)
 	}
 
 	declared, found := object.shape.field(name)
 
-	return found && (run.isSeen || declared.readonly && declared.private) && !object.identity.isLoose() &&
-		!prover.analyzer.writesName(name)
+	return found && (run.isSeen || declared.readonly && declared.private)
 }
 
 // writesName reports whether the project writes a field with a name after its object was made.
-func (analyzer *Analyzer) writesName(name string) bool {
-	written := analyzer.namesWritten()
+func (analyzer *Analyzer) writesName(name string) bool { return analyzer.writesNameIn(nil, name) }
+
+// writesNameIn is writesName for the code of one function, or of the project.
+func (analyzer *Analyzer) writesNameIn(function *shimast.Node, name string) bool {
+	written := analyzer.namesWritten(function)
 
 	return written[name] || written[anyName] || isPositionName(name)
 }
@@ -123,41 +160,50 @@ func (analyzer *Analyzer) writesName(name string) bool {
 // changesAccessors reports whether the project can give an object that was made another
 // prototype or an accessor of its own.
 func (analyzer *Analyzer) changesAccessors() bool {
-	return analyzer.namesWritten()[prototypeName]
+	return analyzer.namesWritten(nil)[prototypeName]
 }
 
-// namesWritten are the names that writesName and changesAccessors ask for.
-func (analyzer *Analyzer) namesWritten() map[string]bool {
-	if analyzer.writtenNames != nil {
-		return analyzer.writtenNames
+// namesWritten are the names that writesNameIn and changesAccessors ask for, of one function or
+// of the project.
+func (analyzer *Analyzer) namesWritten(function *shimast.Node) map[string]bool {
+	if written, found := analyzer.writtenNames[function]; found {
+		return written
 	}
 
-	analyzer.writtenNames = map[string]bool{}
+	written := map[string]bool{}
+	analyzer.writtenNames[function] = written
+	add := func(node *shimast.Node) { analyzer.addWrittenName(node, written) }
+
+	if function != nil {
+		visitAll(function, add)
+
+		return written
+	}
 
 	for _, file := range analyzer.program.SourceFiles() {
 		if analyzer.isProjectFile(file) {
-			visitAll(file.AsNode(), analyzer.addWrittenName)
+			visitAll(file.AsNode(), add)
 		}
 	}
 
-	return analyzer.writtenNames
+	return written
 }
 
-func (analyzer *Analyzer) addWrittenName(node *shimast.Node) {
+func (analyzer *Analyzer) addWrittenName(node *shimast.Node, written map[string]bool) {
 	switch {
 	case isMemberAccess(node) && isWrittenPlace(node):
-		analyzer.addWrittenPlace(node)
+		analyzer.addWrittenPlace(node, written)
 	case isMemberAccess(node) && takesWriterOfNames(node), analyzer.makesCode(node):
-		analyzer.writtenNames[anyName] = true
-		analyzer.writtenNames[prototypeName] = true
+		written[anyName] = true
+		written[prototypeName] = true
 	case isPrototypeName(node):
-		analyzer.writtenNames[prototypeName] = true
+		written[prototypeName] = true
 	default:
 	}
 }
 
 // addWrittenPlace records the name of a member that is written.
-func (analyzer *Analyzer) addWrittenPlace(access *shimast.Node) {
+func (analyzer *Analyzer) addWrittenPlace(access *shimast.Node, written map[string]bool) {
 	if access.Expression().Kind == shimast.KindThisKeyword && isMadeObject(access.Expression()) ||
 		analyzer.isPosition(access) {
 		return
@@ -168,11 +214,11 @@ func (analyzer *Analyzer) addWrittenPlace(access *shimast.Node) {
 		name = anyName
 		value, _ := writtenValue(access)
 		// Only an object can be a prototype.
-		analyzer.writtenNames[prototypeName] = analyzer.writtenNames[prototypeName] ||
+		written[prototypeName] = written[prototypeName] ||
 			value == nil || analyzer.canBeObject(value)
 	}
 
-	analyzer.writtenNames[name] = true
+	written[name] = true
 }
 
 // makesCode reports whether a node names a function of the library that runs a text as code.
@@ -247,7 +293,7 @@ func (prover *prover) runOf(code *shimast.Node) codeRun {
 		return run
 	}
 
-	run := codeRun{isSeen: true, lists: false, isDoubtful: false, isElsewhere: false}
+	run := codeRun{isSeen: true, lists: false, isDoubtful: false, isElsewhere: false, isAlone: false}
 
 	var visit func(node *shimast.Node) bool
 
@@ -307,6 +353,7 @@ func (prover *prover) runOfNode(node *shimast.Node) codeRun {
 // runOfImplicit is what code that runs without a call, and that can change an object, can do.
 func (prover *prover) runOfImplicit(implicit implicitRun) codeRun {
 	run := unseenRun()
+	run.isAlone = true
 	run.isDoubtful = implicit.act == stepsThrough && prover.analyzer.hasOutsideIterator(implicit.value) ||
 		implicit.act == readsMember && !prover.analyzer.readsAccessor(implicit.value)
 
@@ -315,7 +362,12 @@ func (prover *prover) runOfImplicit(implicit implicitRun) codeRun {
 
 // readsAccessor reports whether the type of an object shows that a member of it is an accessor.
 func (analyzer *Analyzer) readsAccessor(access *shimast.Node) bool {
-	member := analyzer.checker.GetSymbolAtLocation(access)
+	name := access
+	if access.Kind == shimast.KindElementAccessExpression {
+		name = access.AsElementAccessExpression().ArgumentExpression
+	}
+
+	member := analyzer.checker.GetSymbolAtLocation(name)
 
 	return member != nil && member.Flags()&shimast.SymbolFlagsAccessor != noFlags
 }
@@ -335,9 +387,9 @@ func (prover *prover) runOfForm(node *shimast.Node) codeRun {
 		name, known := prover.analyzer.accessedName(node)
 		lists := (!known || isListPart(name)) && !prover.madeHere(node.Expression())
 
-		return codeRun{isSeen: true, lists: lists, isDoubtful: false, isElsewhere: false}
+		return codeRun{isSeen: true, lists: lists, isDoubtful: false, isElsewhere: false, isAlone: false}
 	default:
-		return codeRun{isSeen: true, lists: false, isDoubtful: false, isElsewhere: false}
+		return codeRun{isSeen: true, lists: false, isDoubtful: false, isElsewhere: false, isAlone: false}
 	}
 }
 
@@ -379,7 +431,8 @@ func (prover *prover) runOfCall(call *shimast.Node) codeRun {
 	}
 
 	return codeRun{
-		isSeen: true, lists: prover.changesForeignList(call, &effects.disturbed), isDoubtful: false, isElsewhere: false,
+		isSeen: true, lists: prover.changesForeignList(call, &effects.disturbed), isDoubtful: false,
+		isElsewhere: false, isAlone: false,
 	}
 }
 
@@ -410,7 +463,7 @@ func (prover *prover) runOfLibrary(call *shimast.Node, function standardFunction
 		return unseenRun()
 	}
 
-	run := codeRun{isSeen: true, lists: false, isDoubtful: false, isElsewhere: false}
+	run := codeRun{isSeen: true, lists: false, isDoubtful: false, isElsewhere: false, isAlone: false}
 
 	if isMemberAccess(callee) && call.Kind == shimast.KindCallExpression {
 		run = prover.runOfMethod(callee, function.name)
@@ -447,14 +500,14 @@ func (prover *prover) runOfMethod(callee *shimast.Node, name string) codeRun {
 	return codeRun{
 		// Nobody knows whether an unknown array is one that is read later.
 		isSeen: true, lists: lists, isDoubtful: lists && prover.value(callee.Expression()).array == nil,
-		isElsewhere: false,
+		isElsewhere: false, isAlone: false,
 	}
 }
 
 // runOfPassed is what a function can do that a function of the library gets, without one that
 // is written in the call.
 func (analyzer *Analyzer) runOfPassed(argument *shimast.Node) codeRun {
-	run := codeRun{isSeen: true, lists: false, isDoubtful: false, isElsewhere: false}
+	run := codeRun{isSeen: true, lists: false, isDoubtful: false, isElsewhere: false, isAlone: false}
 	if isFunctionExpression(skipOuter(argument)) || !analyzer.isCallable(argument) ||
 		analyzer.isLibraryName(skipOuter(argument)) {
 		return run

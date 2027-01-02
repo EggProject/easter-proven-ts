@@ -72,7 +72,7 @@ func (prover *prover) increment(target *shimast.Node, operator shimast.Kind, old
 			operation = settings.Subtraction
 		}
 
-		updated = scalarValue(smt.Arithmetic(operation, operandOf(old), smt.Number(incrementStep)))
+		updated = scalarValue(calculated(operation, operandOf(old), smt.Number(incrementStep)))
 	}
 
 	prover.assign(target, updated)
@@ -387,7 +387,7 @@ func (prover *prover) operation(node *shimast.Node) value {
 
 	relation, found := relationOperators()[operator]
 	if found && left.term.Sort == smt.Float && right.term.Sort == smt.Float {
-		return scalarValue(smt.Compare(relation, operandOf(left), operandOf(right)))
+		return scalarValue(compared(relation, operandOf(left), operandOf(right)))
 	}
 
 	if equality, found := equalityOperators()[operator]; found {
@@ -663,7 +663,7 @@ func (prover *prover) saysPresent(node *shimast.Node, result value) bool {
 func (prover *prover) calculation(node *shimast.Node, operation string, left, right smt.Term) value {
 	switch operation {
 	case addition, settings.Subtraction, multiplication, division:
-		return scalarValue(smt.Arithmetic(operation, left, right))
+		return scalarValue(calculated(operation, left, right))
 	case remainder:
 		return prover.approximated(node, operation, []smt.Term{left, right},
 			func(result smt.Term) smt.Approximation { return smt.Remainder(left, right, result) })

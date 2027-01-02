@@ -26,7 +26,7 @@ func TestRealsWouldWronglyProveAddSub(test *testing.T) {
 		test.Fatal(runError)
 	}
 
-	if strings.TrimSpace(output) != "unsat" {
+	if strings.TrimSpace(output) != noCounterexample {
 		test.Fatalf("expected unsat over Reals, got %q", output)
 	}
 }
@@ -106,7 +106,7 @@ func TestMemoryLimitYieldsUnknown(test *testing.T) {
 
 	const limit, exhausted = "(set-option :memory_max_size %d)", 1
 
-	solver := Solver{open: nil, Path: testenvironment.Z3(test), Rlimit: settings.TestResourceLimit}
+	solver := Solver{open: nil, answers: nil, Path: testenvironment.Z3(test), Rlimit: settings.TestResourceLimit}
 	left := Variable("left", Float)
 	query := &Query{
 		Declarations: []Declaration{{Name: left.Text, Sort: Float}},
@@ -135,6 +135,32 @@ func TestMemoryLimitYieldsUnknown(test *testing.T) {
 		result, parseError := parse()
 		if parseError != nil || result.Status != Unknown || result.Reason != memoryReason {
 			test.Errorf("%s: expected unknown because of the memory, got %+v, %v", name, result, parseError)
+		}
+	}
+}
+
+// TestAQueryThatIsTooLongIsNotAsked verifies that a query on which z3 would run out of memory
+// stays undecided without z3, which this solver does not have.
+func TestAQueryThatIsTooLongIsNotAsked(test *testing.T) {
+	test.Parallel()
+
+	solver := Solver{Path: "", Rlimit: settings.TestResourceLimit, open: nil, answers: nil}
+	long := Variable(strings.Repeat("n", settings.LongestQuery+singleTerm), Boolean)
+
+	for name, ask := range map[string]func() (Result, error){
+		"query": func() (Result, error) {
+			return solver.Check(&Query{Declarations: nil, Hypotheses: []Term{long}, Goal: long, Observe: nil})
+		},
+		"clause": func() (Result, error) {
+			return solver.CheckHorn(&HornQuery{
+				Declarations: nil, Relations: nil,
+				Clauses: []Clause{{Constraints: []Term{long}, Premises: nil, Head: nil}},
+			})
+		},
+	} {
+		result, checkError := ask()
+		if checkError != nil || result.Status != Unknown || result.Reason != memoryReason {
+			test.Errorf("%s: expected unknown because of the memory, got %+v, %v", name, result, checkError)
 		}
 	}
 }

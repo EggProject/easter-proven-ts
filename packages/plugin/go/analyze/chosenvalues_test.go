@@ -236,6 +236,14 @@ func TestFactsOfEveryElement(test *testing.T) {
 	expectPrograms(test, "facts-of-every-element.txt")
 }
 
+// TestAValueBrokenBeforeALoopIsReported verifies that the type of a place says nothing about its
+// value in a loop when the value before the loop breaks it: together they would prove everything.
+func TestAValueBrokenBeforeALoopIsReported(test *testing.T) {
+	test.Parallel()
+
+	expectPrograms(test, "values-broken-before-a-loop.txt")
+}
+
 // TestCounterexamplesOfLoops verifies that a disproof of a loop names a run that
 // exists: with every iteration it takes, and with no state of another loop.
 func TestCounterexamplesOfLoops(test *testing.T) {

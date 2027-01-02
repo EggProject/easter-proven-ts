@@ -398,10 +398,7 @@ func (prover *prover) listedArray(values []value, label string) *arrayHandle {
 	return &arrayHandle{
 		element: nil, given: nil, label: label, mutable: false, isInner: false, undecided: "",
 		epoch: prover.epoch, fresh: true,
-		identity: madeIdentity(), split: nil,
-		snapshot: &arraySnapshot{
-			literal: true, parts: parts, taken: nil, length: smt.Number(float64(len(parts))), element: nil,
-			indexed: map[int]value{}, quantified: nil, instantiating: false, read: nil, at: nil,
-		},
+		identity: prover.numbered(madeIdentity()), split: nil,
+		snapshot: literalSnapshot(parts, nil, smt.Number(float64(len(parts)))),
 	}
 }

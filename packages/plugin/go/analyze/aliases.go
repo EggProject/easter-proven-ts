@@ -14,6 +14,9 @@ import (
 // contract points to.
 const notExposed = -2
 
+// notNumbered is the number of an identity of which nobody knows when the prover met it.
+const notNumbered = 0
+
 // exposedReason ends the description of a value read from a container that
 // may have been changed through an alias without its contract.
 const exposedReason = " (may have been changed through a reference whose type has no contract)"
@@ -28,6 +31,8 @@ const notLoosened = 0
 type identity struct {
 	parentObject *objectValue
 	parentArray  *arrayHandle
+	// madeIn is the function that made the object when isLocal is set.
+	madeIn *shimast.Node
 	// contracts are the declared types of the parameters that callees borrowed the
 	// object as, by the epochs after the calls: when the callee returns, the object
 	// has that type and nothing else is known about it.
@@ -71,8 +76,13 @@ type identity struct {
 	// isLocal is set when only variables of the function name the object, and no other
 	// function names them (isLocalName).
 	isLocal bool
+	// received is set for the object that a parameter names: a caller can give another one for
+	// each parameter.
+	received bool
 	// returned is set when a call made the object: only its declared type is known (onlyDeclared).
 	returned bool
+	// number says which of two arrays the prover met first, or is notNumbered.
+	number int
 }
 
 // lentContract is the type that a call guarantees for an object it borrowed. call names it.
@@ -92,7 +102,8 @@ func newIdentity() *identity {
 		parentObject: nil, parentArray: nil, origins: nil, elementOrigins: nil, holders: nil, held: nil,
 		contracts: map[int]lentContract{}, exposedSince: notExposed, loosenedIn: notLoosened,
 		aliasedSince: notExposed, loose: false, captured: false, outer: false, made: false, isLocal: false,
-		returned: false, trustedIn: noEpoch,
+		madeIn:   nil,
+		received: false, returned: false, number: notNumbered, trustedIn: noEpoch,
 		snapshots: map[int]*arraySnapshot{},
 	}
 }
@@ -103,6 +114,44 @@ func madeIdentity() *identity {
 	made.made = true
 
 	return made
+}
+
+// numbered gives an identity the next number.
+func (prover *prover) numbered(met *identity) *identity {
+	prover.identities++
+	met.number = prover.identities
+
+	return met
+}
+
+// differs reports whether an array that the function makes is another one than an array that it
+// makes elsewhere, or that it knew before.
+func (current *identity) differs(other *identity) bool {
+	return current != other && (current.isNew(other) || other.isNew(current))
+}
+
+// isNew reports whether the function made an array apart from another one, or later.
+func (current *identity) isNew(other *identity) bool {
+	// Nothing holds an array that only variables of the function name but what the function makes.
+	outermost := other.outermost()
+	isApart := current.isLocal && !outermost.made && outermost.isBefore(current)
+
+	return isApart || current.made && (other.isBefore(current) || other.made && other.number != notNumbered)
+}
+
+// isBefore reports whether the prover met an object before another one.
+func (current *identity) isBefore(other *identity) bool {
+	return current.number != notNumbered && current.number < other.number
+}
+
+// outermost is the container around an object that no other one is known to hold.
+func (current *identity) outermost() *identity {
+	outermost := current
+	for outermost.parent() != nil {
+		outermost = outermost.parent()
+	}
+
+	return outermost
 }
 
 // contractAt is the type a callee guaranteed for the object in epoch, or nil.
@@ -1035,8 +1084,8 @@ func (prover *prover) exposeObjectParts(object *objectValue) {
 
 // exposeArrayParts marks the elements of an array read or written so far.
 func (prover *prover) exposeArrayParts(handle *arrayHandle) {
-	for _, read := range handle.snapshot.read {
-		prover.exposeNested(read.value)
+	for index := range handle.snapshot.read {
+		prover.exposeNested(handle.snapshot.read[index].value)
 	}
 
 	for index := range handle.snapshot.parts {

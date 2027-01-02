@@ -53,9 +53,11 @@ func (current *measured) defects() []string {
 	return defects
 }
 
-// isDecided reports whether z3 gave an answer to the question of the plugin.
+// isDecided reports whether z3 gave an answer that counts to the question of the plugin. The
+// plugin asks the question with the sums after any answer but a proof of the one without them.
 func (current *measured) isDecided() bool {
-	return current.first.status == satisfiable || current.first.status == unsatisfiable
+	return current.first.status == unsatisfiable ||
+		current.first.status == satisfiable && current.limit() != settings.WithoutSumsLimit
 }
 
 // steps are the steps of the question and of its variants.

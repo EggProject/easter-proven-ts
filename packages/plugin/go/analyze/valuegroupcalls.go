@@ -687,7 +687,9 @@ func isWrittenLiteral(node *shimast.Node) bool {
 func runKinds(function standardFunction) []memberKind {
 	switch {
 	case isArrayOwner(function.owner) && function.name == concatMethod:
-		return []memberKind{elementsMember, speciesMember, spreadableMember}
+		return append(membersRunBy(function.name), spreadableMember)
+	case isArrayOwner(function.owner):
+		return membersRunBy(function.name)
 	case slices.Contains(setMethods(), function.name) && slices.Contains(setOwners(), function.owner):
 		return []memberKind{setMember, iteratorMember, nextMember}
 	}
@@ -712,13 +714,11 @@ func isConstructorOwner(owner string) bool { return strings.HasSuffix(owner, "Co
 
 // ownerKinds are the members that the functions of one owner can run.
 func ownerKinds() map[string][]memberKind {
-	elements := []memberKind{elementsMember, speciesMember}
 	texts := []memberKind{convertedMember, readMember, matchMember, speciesMember}
 	promises := []memberKind{promiseMember, speciesMember}
 	fields := []memberKind{convertedMember, readMember, writeMember}
 
 	kinds := map[string][]memberKind{
-		arrayTypeName: elements, readonlyArrayTypeName: elements,
 		stringTypeName: texts, regularExpressionName: texts,
 		promiseTypeName: promises, promiseLikeName: promises, promiseConstructor: promises,
 		objectConstructor: fields, reflectNamespace: fields,

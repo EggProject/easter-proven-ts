@@ -544,7 +544,8 @@ func (evaluator *packageEvaluator) decideGoal(
 	decided.obligation = &obligation{
 		node: returned.node, goal: goal, term: returned.value.term, absent: returned.value.absent, hidden: hidden,
 		condition: condition, what: "return value" + returned.value.described(), shows: "returns",
-		path: slices.Concat(returned.doubts, returned.path),
+		stored: "return value", part: returned.value.described(),
+		path: slices.Concat(returned.doubts, returned.path), observed: settings.EmptyLength,
 	}
 
 	asked := prover.questionOf(decided.obligation)

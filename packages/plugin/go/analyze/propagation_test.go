@@ -273,7 +273,7 @@ export function outOfBounds(first: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const amounts = [first]; return amounts[1];
 }
 `)
-	expectMessages(test, messages, "amounts[1] (index not proven in bounds)")
+	expectMessages(test, messages, "[first][1] (its place in the array is not modelled)")
 }
 
 // TestArrayFactsAreLostWhenTheArrayCanChange verifies that an array literal

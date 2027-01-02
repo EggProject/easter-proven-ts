@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"maps"
 	"regexp"
 	"slices"
@@ -48,7 +49,14 @@ func (prover *prover) loopCandidates(current *loop) []candidate {
 		candidates = append(candidates, prover.bindingCandidates(current, binding)...)
 	}
 
+	for index := range current.lists {
+		candidates = append(candidates, prover.listCandidates(current, &current.lists[index])...)
+	}
+
 	candidates = append(candidates, guardCandidates(current)...)
+	if prover.strong {
+		candidates = append(candidates, strongerCandidates(current)...)
+	}
 
 	seen := map[string]bool{}
 	kept := make([]candidate, settings.EmptyLength, len(candidates))
@@ -99,13 +107,17 @@ func conditionOf(condition, name string) string {
 // bindingCandidates are the candidates about one carried binding.
 func (prover *prover) bindingCandidates(current *loop, binding loopBinding) []candidate {
 	state := current.slots[binding.value].state
-	defined := candidate{term: smt.Not(current.slots[binding.absent].state), text: binding.name + " is defined"}
+	defined := candidate{
+		element: nil,
+		term:    smt.Not(current.slots[binding.absent].state),
+		text:    binding.name + " is defined",
+	}
 
 	if state.Sort == smt.Boolean {
 		return []candidate{
 			defined,
-			{term: state, text: binding.name},
-			{term: smt.Not(state), text: "!" + binding.name},
+			{element: nil, term: state, text: binding.name},
+			{element: nil, term: smt.Not(state), text: "!" + binding.name},
 		}
 	}
 
@@ -124,7 +136,7 @@ func (prover *prover) bindingCandidates(current *loop, binding loopBinding) []ca
 // it joined by &&.
 func contractCandidates(contract *Contract, state smt.Term, name string) []candidate {
 	candidates := []candidate{{
-		term: smt.ApplyPredicate(contract.Predicate, state),
+		element: nil, term: smt.ApplyPredicate(contract.Predicate, state),
 		text: name + " is " + contract.Name + " (" + conditionOf(contract.Predicate.Format(), name) + ")",
 	}}
 
@@ -135,7 +147,7 @@ func contractCandidates(contract *Contract, state smt.Term, name string) []candi
 
 	for _, conjunct := range conjuncts {
 		candidates = append(candidates, candidate{
-			term: smt.ApplyPredicate(conjunct, state),
+			element: nil, term: smt.ApplyPredicate(conjunct, state),
 			text: conditionOf(conjunct.Format(), name) + " (part of " + contract.Name + ")",
 		})
 	}
@@ -154,55 +166,105 @@ func guardCandidates(current *loop) []candidate {
 
 	for index, part := range smt.Conjuncts(*current.guard) {
 		text := "part " + strconv.Itoa(index+singleArgument) + " of the loop condition " + current.guardText
-		candidates = append(candidates, candidate{term: part, text: text})
+		candidates = append(candidates, candidate{element: nil, term: part, text: text})
 
 		if relaxed, found := smt.Relax(part); found {
-			candidates = append(candidates, candidate{term: relaxed, text: text + " with < or > relaxed to <= or >="})
+			candidates = append(
+				candidates,
+				candidate{element: nil, term: relaxed, text: text + " with < or > relaxed to <= or >="},
+			)
 		}
 	}
 
 	return candidates
 }
 
-// inferInvariant runs Houdini over the candidates: it keeps those that hold
-// when the loop starts, then drops every candidate the others do not keep
-// true across one iteration, until none is dropped. The rest is an inductive
-// invariant, assumed for the state of the loop. It is proven only for a loop that is
+// inferInvariants runs Houdini over the candidates of the loops of one loop statement, which
+// stand in each other: it keeps the candidates that hold when their loop starts and that one
+// iteration keeps true, and drops the others, until none is dropped. What is kept of one loop is
+// known in the others, because a run comes to one after the other. The rest is an inductive
+// invariant, assumed for the state of the loops. It is proven only for a loop that is
 // reached: on a path that cannot be taken every candidate holds, also two that
 // contradict each other, and with these everything would be proven.
-func (prover *prover) inferInvariant(current *loop) {
-	current.candidates = prover.loopCandidates(current)
+func (prover *prover) inferInvariants(loops []*loop) {
+	loops = slices.SortedFunc(slices.Values(loops), startedFirst)
 
-	alive := prover.initiated(current, current.candidates)
-	for {
-		next := prover.consecutive(current, alive)
-		if len(next) == len(alive) {
-			break
-		}
-
-		alive = next
+	for _, current := range loops {
+		current.candidates = prover.loopCandidates(current)
+		current.kept = current.candidates
 	}
 
-	current.kept, current.dropped = alive, without(current.candidates, alive)
+	// What is kept of a loop is found again only when less is known of another one.
+	waiting := slices.Clone(loops)
+	for len(waiting) > settings.EmptyLength {
+		current := waiting[settings.FirstElement]
+		waiting = waiting[settings.FirstElement+singleArgument:]
 
-	if len(alive) > settings.EmptyLength {
-		prover.assume(whenReached(current, candidateTerms(alive)),
-			"loop invariant of the "+current.kind+" at "+current.location+": "+candidateTexts(alive))
+		if kept := prover.keptBy(current, loops); len(kept) < len(current.kept) {
+			current.kept = kept
+			waiting = otherLoops(loops, current)
+		}
+	}
+
+	for _, current := range loops {
+		prover.assumeKept(current)
 	}
 }
 
-// whenReached says that facts hold when the path to a loop is taken.
+func otherLoops(loops []*loop, current *loop) []*loop {
+	return slices.DeleteFunc(slices.Clone(loops), func(other *loop) bool { return other == current })
+}
+
+// assumeKept makes the invariants of a loop known.
+func (prover *prover) assumeKept(current *loop) {
+	current.dropped = without(current.candidates, current.kept)
+
+	if len(current.kept) > settings.EmptyLength {
+		prover.assume(whenReached(current, candidateTerms(current.kept)),
+			"loop invariant of the "+current.kind+" at "+current.location+": "+candidateTexts(current.kept))
+	}
+
+	prover.holdsForEvery(current)
+}
+
+// startedFirst compares two loops by the order in which the code comes to them.
+func startedFirst(first, second *loop) int { return cmp.Compare(first.stateStart, second.stateStart) }
+
+// keptBy are the candidates that hold when a loop starts and after every iteration, as far as
+// those that are kept of the other loops show it. Those of a loop that started before are known
+// at its start.
+func (prover *prover) keptBy(current *loop, loops []*loop) []candidate {
+	before := len(prover.hypotheses)
+	defer func() { prover.hypotheses = prover.hypotheses[:before] }()
+
+	known := prover.knownAtStart(current)
+
+	for _, other := range otherLoops(loops, current) {
+		facts := whenReached(other, candidateTerms(other.kept))
+		if other.stateStart < current.stateStart {
+			known = append(known, positionsBetween(len(prover.hypotheses), len(facts))...)
+		}
+
+		prover.hypotheses = append(prover.hypotheses, facts...)
+	}
+
+	kept, alive := prover.initiated(current, known), settings.EmptyLength
+	for alive != len(kept) {
+		alive = len(kept)
+		kept = prover.consecutive(current, kept)
+	}
+
+	return kept
+}
+
+// whenReached says that facts hold when the path to a loop is taken. The path connects all of
+// them, so they are one fact, which names the path once.
 func whenReached(current *loop, facts []smt.Term) []smt.Term {
-	if len(current.entryPath) == settings.EmptyLength {
+	if len(current.entryPath) == settings.EmptyLength || len(facts) == settings.EmptyLength {
 		return facts
 	}
 
-	reached := make([]smt.Term, len(facts))
-	for index, fact := range facts {
-		reached[index] = implies(smt.And(current.entryPath...), fact)
-	}
-
-	return reached
+	return []smt.Term{implies(smt.And(current.entryPath...), smt.And(facts...))}
 }
 
 // without are the candidates of all that are not in removed, in order.
@@ -223,14 +285,14 @@ func without(all, removed []candidate) []candidate {
 	return rest
 }
 
-// initiated are the candidates that hold for the state when the loop starts.
-func (prover *prover) initiated(current *loop, candidates []candidate) []candidate {
+// initiated are the kept candidates that hold for the state when the loop starts.
+func (prover *prover) initiated(current *loop, known []int) []candidate {
 	start := map[string]smt.Term{}
 	for index := range current.slots {
 		start[current.slots[index].state.Text] = current.slots[index].initial
 	}
 
-	return prover.holding(prover.knownAtStart(current), current.entryPath, candidates, start)
+	return prover.holding(known, current.entryPath, current.kept, start)
 }
 
 // knownAtStart are the positions of the hypotheses that hold when a loop starts:
@@ -269,13 +331,14 @@ func (prover *prover) isAboutState(current smt.Term, about *loop) bool {
 // replacements. z3 checks the conjunction of the remaining candidates, and
 // every candidate its counterexample makes false is dropped, until the
 // conjunction is proven. When a counterexample makes none false, or z3
-// answers unknown, each remaining candidate is checked alone.
+// answers unknown, each half of the remaining candidates is checked on its own,
+// down to a single one: what is proven alone is never lost.
 func (prover *prover) partHolding(part *independentPart, replacements map[string]smt.Term) []candidate {
 	remaining := part.candidates
-	for len(remaining) > settings.EmptyLength {
+	for len(remaining) > settings.EmptyLength && !prover.hasGivenUp() {
 		falsified, decided := prover.falsified(part.known, part.path, remaining, replacements)
 		if !decided {
-			return prover.eachHolding(part.known, part.path, remaining, replacements)
+			return prover.halvesHolding(part, remaining, replacements)
 		}
 
 		if len(falsified) == settings.EmptyLength {
@@ -286,6 +349,43 @@ func (prover *prover) partHolding(part *independentPart, replacements map[string
 	}
 
 	return nil
+}
+
+// hasGivenUp reports whether the search for more candidates has met so many questions without an
+// answer that it ends: the candidates that are still open are dropped.
+func (prover *prover) hasGivenUp() bool {
+	return prover.strong && prover.unanswered > settings.MaximumUndecidedCandidates
+}
+
+// halvesHolding checks each half of candidates that z3 does not decide together.
+func (prover *prover) halvesHolding(
+	part *independentPart, candidates []candidate, replacements map[string]smt.Term,
+) []candidate {
+	prover.unanswered++
+
+	if len(candidates) == singleArgument {
+		return nil
+	}
+
+	var holding []candidate
+
+	for half := range slices.Chunk(candidates, (len(candidates)+singleArgument)/settings.Halves) {
+		holding = append(holding, prover.partHolding(&independentPart{
+			known: part.known, path: part.path, candidates: half,
+		}, replacements)...)
+	}
+
+	return holding
+}
+
+// invariantLimit is the limit of the steps for a question about candidates. The search for more
+// of them has the lower one: it asks again for the halves of what stays undecided.
+func (prover *prover) invariantLimit() uint64 {
+	if prover.strong {
+		return settings.StrongerInvariantLimit
+	}
+
+	return settings.InvariantLimit
 }
 
 // falsified asks z3 for the conjunction of the candidates and returns the
@@ -310,7 +410,7 @@ func (prover *prover) falsified(
 
 	result, solveError := prover.decide(&question{
 		replacements: nil, known: known, path: path, observe: observed, goal: goal, shown: goal,
-		limit: settings.InvariantLimit,
+		limit: prover.invariantLimit(),
 	})
 	if solveError != nil || result.Status == smt.Unknown {
 		return nil, false
@@ -334,24 +434,6 @@ func falseIn(model []smt.Value, candidates []candidate) []candidate {
 	}
 
 	return dropped
-}
-
-// eachHolding checks each candidate alone.
-func (prover *prover) eachHolding(
-	known []int,
-	path []smt.Term,
-	candidates []candidate,
-	replacements map[string]smt.Term,
-) []candidate {
-	var holding []candidate
-
-	for index := range candidates {
-		if prover.proves(known, path, smt.Substitute(candidates[index].term, replacements)) {
-			holding = append(holding, candidates[index])
-		}
-	}
-
-	return holding
 }
 
 // consecutive are the candidates that hold at the end of the body when all

@@ -3721,10 +3721,10 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
+        "contains": ["Contract not proven for return value of use"],
         "file": "src/report-break.ts",
-        "line": 27,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "line": 27
       },
       {
         "code": "CP100",

@@ -1042,12 +1042,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/index-signature-in-loop.ts",
-        "line": 8,
-        "contains": ["Contract not proven for return value of counted"]
-      },
-      {
-        "code": "CP200",
         "file": "src/iterator-in-loop.ts",
         "line": 25,
         "contains": ["Contract not proven for return value of iteratorWrong"]
@@ -1493,12 +1487,6 @@
         "file": "src/shorthand-property.ts",
         "line": 10,
         "contains": ["Contract violated: return value.price of itemWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/sorted-array-order.ts",
-        "line": 7,
-        "contains": ["Contract not proven for return value of spread"]
       },
       {
         "code": "CP200",
@@ -2215,6 +2203,114 @@
         "file": "src/destructured-missing-key.ts",
         "line": 7,
         "contains": ["Contract violated: return value of firstWrong can break number"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-change-not-followed.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of splicedByCount"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-change-not-followed.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of splicedByCountWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-change-not-followed.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of spreadPushed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-change-not-followed.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of spreadPushedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-map-position.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of secondWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-map-position.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of firstIsKeptWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/element-read-twice.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of elementWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/element-read-twice.ts",
+        "line": 22,
+        "contains": ["Contract violated: return value of fieldOfAnElementWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/elements-kept-by-filter.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of byFilter"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/elements-kept-by-filter.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of byFilterWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/elements-tested-together.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value[] of byForEachWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/index-signature-in-loop.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value of countedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/sorted-array-order.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of spreadWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sorted-array-unknown-order.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of unknownNumbers"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sorted-array-unknown-order.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of linesWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sorted-array-unknown-order.ts",
+        "line": 26,
+        "contains": ["Contract not proven for return value of changedAfter"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sorted-array-unknown-order.ts",
+        "line": 33,
+        "contains": ["Contract not proven for return value of both"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sorted-array-unknown-order.ts",
+        "line": 39,
+        "contains": ["Contract not proven for return value of spreadBoth"]
       }
     ]
   }

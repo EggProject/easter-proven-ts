@@ -1,0 +1,31 @@
+=== a field is broken before a for loop and in it
+want: Contract violated: value assigned to item.price in f
+export function f(item: Good, count: number): void { item.price = -1; for (let step = 0; step < count; step++) { item.price = -1; } }
+
+=== a field is broken in the head of a for loop
+want: Contract violated: value assigned to item.price in f
+export function f(item: Good): void { for (let step = (item.price = -1); step > 0; step--) {} }
+
+=== a field is broken in the list of a for...of loop
+want: Contract violated: value assigned to item.price in f
+export function f(item: Good): void { for (const one of [(item.price = -1)]) { one; } }
+
+=== a field of an own object is broken before a while loop and in it
+want: Contract violated: value assigned to own.price in f
+export function f(count: number): void { const own: Good = { price: 1 }; own.price = -1; let step = 0; while (step < count) { own.price = -1; step++; } }
+
+=== a field is broken on both paths before a loop and in it
+want: Contract violated: value assigned to item.price in f
+export function f(item: Good, count: number): void { switch (count) { case 1: item.price = -1; break; default: item.price = -1; } for (let step = 0; step < count; step++) { item.price = -1; } }
+
+=== a field is broken between two loops
+want: Contract violated: value assigned to one.price in f
+export function f(items: Good[], count: number): void { for (const one of items) { one.price = -1; for (let step = 0; step < count; step++) { one.price = -1; } } }
+
+=== an element is broken before a loop that reads it and breaks it again
+want: Contract violated: initial value of variable list[0] in f
+want: Contract violated: value assigned to list[0] in f
+export function f(count: number): number { const list: PositiveOrZeroNumber[] = [-1]; let total = 0; for (let step = 0; step < count; step++) { total = list[0] ?? 0; list[0] = -1; } return total; }
+
+=== a loop that keeps the condition
+export function f(item: Good, count: number): PositiveOrZeroNumber { item.price = 2; for (let step = 0; step < count; step++) { item.price = 1; } return item.price; }

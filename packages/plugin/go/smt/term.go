@@ -228,8 +228,19 @@ func apply(sort Sort, head string, arguments ...Term) Term {
 	return named(termWith(text, sort, usesOf(arguments...)))
 }
 
-// Arithmetic applies a JavaScript arithmetic operator (+ - * /) to two doubles.
+// Arithmetic applies a JavaScript arithmetic operator (+ - * /) to two doubles. A number times
+// 1 is that number, whatever it is.
 func Arithmetic(operator string, left, right Term) Term {
+	one := Number(largestShrinkingFactor).Text
+
+	switch {
+	case operator == times && right.Text == one:
+		return left
+	case operator == times && left.Text == one:
+		return right
+	default:
+	}
+
 	head := map[string]string{"+": "fp.add RNE", "-": "fp.sub RNE", "*": "fp.mul RNE", "/": "fp.div RNE"}[operator]
 
 	return apply(Float, head, left, right)

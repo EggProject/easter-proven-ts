@@ -57,6 +57,8 @@ func (prover *prover) condition(node *shimast.Node) smt.Term {
 // truthiness is whether the value of an expression counts as true.
 func (prover *prover) truthiness(node *shimast.Node, result value) smt.Term {
 	switch {
+	case result.isScalar() && isLiteral(result.term) && !result.mayBeAbsent():
+		return result.term
 	case result.isScalar() && result.term.Sort == smt.Boolean:
 		return smt.And(smt.Not(absentTerm(result)), result.term)
 	case result.object != nil || result.array != nil:
@@ -133,6 +135,8 @@ func (prover *prover) value(node *shimast.Node) value {
 }
 
 func (prover *prover) evaluated(node *shimast.Node, evaluate func(node *shimast.Node) value) value {
+	path, epoch, newest := prover.path, prover.epoch, prover.newestEpoch
+
 	var result value
 	if isWholeChain(node) {
 		result = prover.chain(node, evaluate)
@@ -141,6 +145,10 @@ func (prover *prover) evaluated(node *shimast.Node, evaluate func(node *shimast.
 	}
 
 	prover.implicitRun(node)
+
+	if prover.guarding > settings.EmptyLength && !prover.past && prover.canThrowItself(node) {
+		prover.canThrowHere(node, path, epoch, newest)
+	}
 
 	if !result.isKnown() || result.source == nil && prover.isGivenByCall(node, result) {
 		result.source = node

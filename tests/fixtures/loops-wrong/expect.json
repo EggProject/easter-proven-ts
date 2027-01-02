@@ -41,6 +41,18 @@
           "after 1 iteration of the for...of loop at src/main.ts:42",
           "=> returns -1"
         ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 58,
+        "contains": ["Contract violated: return value of rotated"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 69,
+        "contains": ["return value of constantSum", "=> returns -1"]
       }
     ]
   }

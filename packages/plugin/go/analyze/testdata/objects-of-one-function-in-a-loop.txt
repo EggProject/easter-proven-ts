@@ -153,7 +153,7 @@ interface Box { held: Item; list: number[] }
 export function run(items: Good[]): PositiveOrZeroNumber { let own: Box = { held: { price: 1 }, list: [1] }; for (const each of items) { const held: Item = { price: 2 }; own.held = held; held.price = -1; } return own.held.price; }
 
 === object written before it is stored in the loop
-want: Contract violated: return value of run
+want: Contract not proven for return value of run
 interface Box { held: Item; list: number[] }
 export function run(items: Good[]): PositiveOrZeroNumber { let own: Box = { held: { price: 1 }, list: [1] }; let held: Item = { price: 2 }; for (const each of items) { held.price = -1; held = { price: 2 }; own.held = held; } return own.held.price; }
 

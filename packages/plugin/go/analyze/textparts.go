@@ -100,7 +100,7 @@ func (prover *prover) split(call *textCallee) value {
 
 	facts := []smt.Term{lengthFact(length)}
 
-	var partAt func(position int) (value, []smt.Term, bool)
+	var partAt func(index elementIndex) (value, []smt.Term, bool)
 
 	if limitKnown {
 		facts = append(facts, prover.partsFacts(call, length, limit)...)
@@ -119,7 +119,7 @@ func (prover *prover) split(call *textCallee) value {
 
 	hasGroup := prover.analyzer.hasCapturingSeparator(call.node)
 	if hasGroup {
-		partAt = func(position int) (value, []smt.Term, bool) { return prover.beforeGroups(label, position) }
+		partAt = func(index elementIndex) (value, []smt.Term, bool) { return prover.beforeGroups(label, index) }
 	}
 
 	return prover.arrayOfParts(label, length, &splitResult{hasGroup: hasGroup}, partAt)
@@ -157,12 +157,9 @@ func (prover *prover) arrayOfTexts(label string, texts []smt.Term, limit float64
 	return arrayOf(&arrayHandle{
 		element: nil, given: nil, label: label, mutable: false, isInner: false, undecided: "",
 		epoch: prover.epoch, fresh: true,
-		identity: madeIdentity(),
+		identity: prover.numbered(madeIdentity()),
 		split:    &splitResult{hasGroup: false},
-		snapshot: &arraySnapshot{
-			literal: true, parts: parts, taken: nil, length: smt.Number(float64(len(parts))), element: nil,
-			indexed: map[int]value{}, quantified: nil, instantiating: false, read: nil, at: nil,
-		},
+		snapshot: literalSnapshot(parts, nil, smt.Number(float64(len(parts)))),
 	})
 }
 
@@ -172,10 +169,14 @@ func (prover *prover) arrayOfUnits(label string, text smt.Term, limit float64) v
 	most := smt.Number(limit)
 	length := prover.lengthOfText(text, label)
 	count := smt.IfThenElse(smt.Compare(settings.LessOrEqual, length, most), length, most)
-	unitAt := func(position int) (value, []smt.Term, bool) {
-		end := float64(position + firstLength)
+	unitAt := func(index elementIndex) (value, []smt.Term, bool) {
+		if !index.isLiteral {
+			return unknownValue(), nil, false
+		}
 
-		return scalarValue(smt.Slice(text, float64(position), &end)), nil, true
+		end := float64(index.position + firstLength)
+
+		return scalarValue(smt.Slice(text, float64(index.position), &end)), nil, true
 	}
 
 	return prover.arrayOfParts(label, count, &splitResult{hasGroup: false}, unitAt)
@@ -184,19 +185,14 @@ func (prover *prover) arrayOfUnits(label string, text smt.Term, limit float64) v
 // arrayOfParts is an array of parts of a split text whose content is not known,
 // apart from the parts that partAt gives when it is not nil.
 func (prover *prover) arrayOfParts(
-	label string, length smt.Term, result *splitResult, partAt func(position int) (value, []smt.Term, bool),
+	label string, length smt.Term, result *splitResult, partAt func(index elementIndex) (value, []smt.Term, bool),
 ) value {
 	handle := &arrayHandle{
 		element: nil, given: nil, label: label, mutable: false, isInner: false, undecided: "",
 		epoch: prover.epoch, fresh: true,
-		identity: madeIdentity(),
+		identity: prover.numbered(madeIdentity()),
 		split:    result,
-		snapshot: &arraySnapshot{
-			length:  length,
-			element: prover.partOfText,
-			indexed: map[int]value{}, parts: nil, taken: nil, quantified: nil, instantiating: false, read: nil,
-			at: partAt, literal: false,
-		},
+		snapshot: arbitrarySnapshot(length, prover.partOfText, partAt),
 	}
 	prover.keepGroups(handle, handle.snapshot)
 
@@ -316,8 +312,9 @@ func (call *textCallee) partsWitness(length smt.Term, limit float64) *smt.Term {
 // at is the part at a position: the text from its start to the next separator.
 // The parts before it are read with it, because each one starts behind the
 // separator that ends the one before.
-func (parts *textParts) at(position int) (value, []smt.Term, bool) {
-	if position >= settings.LongestSplit || float64(position) >= parts.limit {
+func (parts *textParts) at(index elementIndex) (value, []smt.Term, bool) {
+	position := index.position
+	if !index.isLiteral || position >= settings.LongestSplit || float64(position) >= parts.limit {
 		return unknownValue(), nil, false
 	}
 
@@ -357,8 +354,8 @@ func (parts *textParts) readNext() {
 
 // beforeGroups is the first part of a text split by a pattern with a group: the
 // texts of the groups stand behind it, so it is no group.
-func (prover *prover) beforeGroups(label string, position int) (value, []smt.Term, bool) {
-	if position != settings.FirstElement {
+func (prover *prover) beforeGroups(label string, index elementIndex) (value, []smt.Term, bool) {
+	if !index.isLiteral || index.position != settings.FirstElement {
 		return unknownValue(), nil, false
 	}
 

@@ -43,6 +43,18 @@ func conditionsInALoop(conditions int) string {
 	return program.text(conditions)
 }
 
+// loopsInARow are loops that each have two ends.
+func loopsInARow(loops int) string {
+	program := growingProgram{
+		name: "", steps: loops,
+		start: "export function last(values: readonly number[]): number {\n  let found = 0;\n",
+		step:  "  for (const one of values) { if (one > #) { found = one; break; } }\n",
+		end:   "  return found;\n}\n",
+	}
+
+	return program.text(loops)
+}
+
 // largestQuery is the length of the longest query of the analysis of a program.
 func largestQuery(test *testing.T, source string) int {
 	test.Helper()
@@ -61,8 +73,9 @@ func TestAFormulaGrowsWithTheProgram(test *testing.T) {
 		text func(conditions int) string
 		few  int
 	}{
-		"in a row":  {text: conditionsInARow, few: settings.ConditionsInARow},
-		"in a loop": {text: conditionsInALoop, few: settings.ConditionsInALoop},
+		"in a row":   {text: conditionsInARow, few: settings.ConditionsInARow},
+		"in a loop":  {text: conditionsInALoop, few: settings.ConditionsInALoop},
+		"that leave": {text: loopsInARow, few: settings.LoopsInARow},
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()

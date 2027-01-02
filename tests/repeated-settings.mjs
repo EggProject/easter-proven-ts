@@ -122,11 +122,18 @@ const copies = [
   { file: "docs/wiki/Speed.md", text: ` limit of ${pluginNumber("DirectProofLimit")} steps` },
   { file: "docs/wiki/Speed.md", text: ` cannot decide to ${pluginNumber("SpacerLimit")}.` },
   // The names stand in front, because two limits can have the same number. The formatter fills the column up to the longest name.
-  ...["DirectProofLimit", "InvariantLimit", "SpacerLimit", "UnrolledLimit"].map((name) => {
-    const column = `\`${name}\``.padEnd("`DirectProofLimit`".length);
+  ...[
+    "DirectProofLimit",
+    "InvariantLimit",
+    "SpacerLimit",
+    "StrongerInvariantLimit",
+    "UnrolledLimit",
+    "WithoutSumsLimit",
+  ].map((name) => {
+    const column = `\`${name}\``.padEnd("`StrongerInvariantLimit`".length);
     return {
       file: "docs/wiki/Inside-the-Solver.md",
-      text: `| ${column} | ${pluginNumber(name)} |`,
+      text: `| ${column} | ${pluginNumber(name).padEnd(pluginNumber("DirectProofLimit").length)} |`,
     };
   }),
   {

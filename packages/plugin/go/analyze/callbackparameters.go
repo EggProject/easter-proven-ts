@@ -241,16 +241,18 @@ func (prover *prover) obligateTakenFields(pattern *shimast.Node, declared *shape
 // the receiver. A parameter with a declared type gets the obligations of the
 // type for the element; when the receiver is not a known array, the
 // parameter is a value of its type, which the entry check of the callback
-// checks.
-func (prover *prover) bindElementParameter(parameter *shimast.Node, receiver value, label, method string) {
+// checks. It returns the element.
+func (prover *prover) bindElementParameter(parameter *shimast.Node, receiver value, label, method string) *value {
 	element, facts := prover.iterationElement(receiver, parameter.Name(), label)
+	iterated := element
+
 	prover.path = append(appendTerm(prover.path), facts...)
 	prover.observeValue(label, element)
 
 	if parameter.Type() == nil {
 		prover.bindArgument(parameter, element, prover.standsIn(parameter.Initializer()))
 
-		return
+		return &iterated
 	}
 
 	declared, received := prover.analyzer.shapeOf(parameter.Type()), prover.analyzer.receivedShape(parameter)
@@ -279,4 +281,6 @@ func (prover *prover) bindElementParameter(parameter *shimast.Node, receiver val
 	}
 
 	prover.bindArgument(parameter, element, standard)
+
+	return &iterated
 }

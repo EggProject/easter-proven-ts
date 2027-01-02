@@ -1,5 +1,5 @@
 === a catch block
-want: Contract violated: return value of f
+want: Contract not proven for return value of f
 import type { PositiveNumber } from "@easter-proven-ts/types";
 const shared: Good = { price: 1 };
 class Lease { [Symbol.dispose](): void { shared.price = 0; } }
@@ -15,7 +15,7 @@ class Empty { [Symbol.dispose](): void { } }
 export function f(): PositiveNumber { let seen: number = 1; const lease = new Lease(); try { using held = lease; seen = shared.price; } catch { return 1; } if (seen === 0) { return 1; } return shared.price; }
 
 === a finally block
-want: Contract not proven for return value of f
+want: Contract violated: return value of f
 import type { PositiveNumber } from "@easter-proven-ts/types";
 const shared: Good = { price: 1 };
 class Lease { [Symbol.dispose](): void { shared.price = 0; } }

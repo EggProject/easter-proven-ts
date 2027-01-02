@@ -17,19 +17,19 @@
         "contains": ["Contract not proven for return value of closedWrong."]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/steps-of-an-iterator.ts",
         "line": 25,
         "contains": [
-          "Contract not proven for parameter item.price of steppedWrong when it calls loweringSteps(item)."
+          "Contract violated: parameter item.price of steppedWrong when it calls loweringSteps(item)"
         ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/steps-of-an-iterator.ts",
         "line": 25,
         "contains": [
-          "Contract not proven for parameter item.price of steppedWrong when it calls loweringSteps."
+          "Contract violated: parameter item.price of steppedWrong when it calls loweringSteps(item)"
         ]
       },
       {

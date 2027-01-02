@@ -127,10 +127,10 @@ func bitsLiteral(bits uint32) Term { return bitVector(fmt.Sprintf("#x%08x", bits
 
 // IsSafeInteger is Number.isSafeInteger for a double.
 func IsSafeInteger(operand Term) Term {
-	return And(IsInteger(operand), apply(Boolean, floatLessOrEqual, absolute(operand), Number(LargestSafeInteger)))
+	return And(IsInteger(operand), isSafe(operand))
 }
 
-func absolute(operand Term) Term { return apply(Float, "fp.abs", operand) }
+func absolute(operand Term) Term { return apply(Float, absoluteHead, operand) }
 
 func isInfinite(operand Term) Term { return apply(Boolean, "fp.isInfinite", operand) }
 

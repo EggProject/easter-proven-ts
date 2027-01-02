@@ -279,6 +279,35 @@ func steppingPrograms() []growingProgram {
 	}
 }
 
+// jumpingPrograms have many paths that meet after a statement.
+func jumpingPrograms() []growingProgram {
+	const (
+		start = "function may(value: number): void { if (value > 9) { throw new Error(\"large\"); } }\n" +
+			"export function run(value: number, values: readonly number[]): number {\n  let found = 0;\n"
+		end = "  return found;\n}\n"
+	)
+
+	return []growingProgram{
+		{
+			name: "cases that assign", steps: settings.GrowthStepsOfCostlyPrograms,
+			start: start + "  switch (value) {\n", step: "    case #: found = #; break;\n", end: "  }\n" + end,
+		},
+		{
+			name: "switch statements", steps: settings.GrowthStepsOfUsualPrograms,
+			start: start, step: "  switch (value) { case #: found = #; break; default: may(found); }\n", end: end,
+		},
+		{
+			name: "try statements", steps: settings.GrowthStepsOfUsualPrograms,
+			start: start, step: "  try { found = #; may(value); } catch { found = 2; } finally { may(1); }\n", end: end,
+		},
+		{
+			name: "tests that leave a loop", steps: settings.GrowthStepsOfUsualPrograms,
+			start: start + "  for (const one of values) {\n", step: "    if (one === #) { found = #; break; }\n",
+			end: "  }\n" + end,
+		},
+	}
+}
+
 // TestAProgramTwiceAsLargeTakesTwiceAsMuch verifies that the analysis does not
 // copy or walk everything it knows again for every step of a program.
 //
@@ -286,7 +315,7 @@ func steppingPrograms() []growingProgram {
 func TestAProgramTwiceAsLargeTakesTwiceAsMuch(test *testing.T) {
 	programs := slices.Concat(
 		repeatingPrograms(), writingPrograms(), chainedPrograms(), namesakePrograms(), lendingPrograms(),
-		steppingPrograms(),
+		steppingPrograms(), jumpingPrograms(),
 	)
 	allocated(test, programs[settings.FirstElement].text(firstStep))
 

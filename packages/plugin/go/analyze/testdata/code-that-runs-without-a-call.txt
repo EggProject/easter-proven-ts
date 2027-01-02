@@ -21,7 +21,7 @@ function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price
 export function use(): number { return run(new Trap()); }
 
 === gen forof
-want: [CP100] Contract violated: return value of run
+want: [CP200] Contract not proven for return value of run
 class Trap { price: number = 1; *[Symbol.iterator](): Generator<number, void, void> { this.price = -1; yield 0; } }
 function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } for (const e of trap) { void e; } return trap.price; }
 export function use(): number { return run(new Trap()); }
@@ -93,7 +93,7 @@ function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price
 export function use(): number { return run(new Trap()); }
 
 === own forof
-want: [CP100] Contract violated: return value of run
+want: [CP200] Contract not proven for return value of run
 class Trap { price: number = 1; [Symbol.iterator](): Iterator<number, undefined, undefined> { this.price = -1; let n: number = 0; return { next(): IteratorResult<number, undefined> { n += 1; return n > 2 ? { done: true, value: undefined } : { done: false, value: n }; } }; } }
 function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; } for (const e of trap) { void e; } return trap.price; }
 export function use(): number { return run(new Trap()); }
@@ -231,7 +231,7 @@ function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price
 export function use(): number { return run(new Trap()); }
 
 === element
-want: [CP200] Contract not proven for initial value of variable price in run
+want: [CP100] Contract violated: initial value of variable price in run
 export class Trap {
  price: number = 1;
  get reading(): number { this.price = -1; return 0; }
@@ -484,7 +484,7 @@ function run(trap: Trap): PositiveOrZeroNumber { if (!Number.isFinite(trap.price
 export function use(): number { return run(new Trap()); }
 
 === setterless
-want: [CP100] Contract violated: initial value of variable price in run
+want: [CP200] Contract not proven for initial value of variable price in run
 export class Trap {
  price: number = 1;
  get reading(): number { this.price = -1; return 0; }

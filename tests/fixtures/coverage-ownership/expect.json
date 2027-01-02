@@ -351,12 +351,6 @@
         "line": 27
       },
       {
-        "code": "CP200",
-        "contains": ["Contract not proven for argument item.price of read in readWrong."],
-        "file": "src/changed-by-the-pass-before.ts",
-        "line": 16
-      },
-      {
         "code": "CP403",
         "contains": [
           "shared is passed to changeWhileReplaced, which runs code that can change shared"
@@ -673,6 +667,12 @@
         "contains": [
           "lower(coin) changes the object that went into parameter coin of run at src/kept-under-a-readonly-type.ts:28, which can still hold it, through a type that allows a write that breaks a condition of it"
         ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/changed-by-the-pass-before.ts",
+        "line": 16,
+        "contains": ["Contract violated: argument item.price of read in readWrong"]
       }
     ]
   }

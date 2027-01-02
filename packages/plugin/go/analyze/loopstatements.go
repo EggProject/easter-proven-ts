@@ -7,17 +7,6 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
-// The reasons bounded unrolling is not used for a loop.
-const (
-	iteratesUnknown = "the loop iterates a value the prover does not analyse"
-	iteratesMutable = "the loop iterates an array that can change while it runs"
-	readsByIndex    = "the loop reads elements by index, which unrolling would read independently"
-)
-
-// jumpReason describes the bindings of a loop the prover does not analyse
-// because of break, continue or a label.
-const jumpReason = "assigned in a loop with break, continue or a label, which the prover does not analyse"
-
 // carriedBy are the bindings assigned in node that exist before it, in
 // declaration order: the state a loop carries from one iteration to the next.
 func (prover *prover) carriedBy(node *shimast.Node) []*shimast.Symbol {
@@ -34,56 +23,27 @@ func (prover *prover) carriedBy(node *shimast.Node) []*shimast.Symbol {
 	return carried
 }
 
-// hasJump reports whether node contains break, continue or a labelled
-// statement outside nested functions.
-func hasJump(node *shimast.Node) bool {
-	found := false
-
-	var visit func(current *shimast.Node) bool
-
-	visit = func(current *shimast.Node) bool {
-		switch {
-		case current.Kind == shimast.KindBreakStatement || current.Kind == shimast.KindContinueStatement ||
-			current.Kind == shimast.KindLabeledStatement:
-			found = true
-		case !shimast.IsFunctionLike(current):
-			current.ForEachChild(visit)
-		default:
-		}
-
-		return found
-	}
-	node.ForEachChild(visit)
-
-	return found
-}
-
-// executeLoopStatement runs for, while, do...while and for...of statements
-// as loops with inferred invariants. A loop with break, continue or a label
-// is not analysed: what it assigns is unknown.
+// executeLoopStatement runs for, while, do...while, for...of and for...in statements as loops
+// with inferred invariants, and reports whether no path goes on behind them.
 func (prover *prover) executeLoopStatement(statement *shimast.Node) bool {
-	if hasJump(statement) || isForAwait(statement) {
-		prover.executeUnknownBecause(statement, jumpReason)
-
-		return false
-	}
-
 	switch statement.Kind {
 	case shimast.KindForStatement:
-		prover.executeFor(statement)
+		return prover.executeFor(statement)
 	case shimast.KindWhileStatement:
 		loop := statement.AsWhileStatement()
-		prover.runLoop(prover.statementLoop(statement, "while loop", loop.Expression, loop.Statement))
+
+		return prover.runLoop(prover.statementLoop(statement, "while loop", loop.Expression, loop.Statement))
 	case shimast.KindDoStatement:
 		loop := statement.AsDoStatement()
 		specification := prover.statementLoop(statement, "do...while loop", loop.Expression, loop.Statement)
 		specification.guardAfterBody = true
-		prover.runLoop(specification)
-	default:
-		prover.executeForOf(statement)
-	}
 
-	return false
+		return prover.runLoop(specification)
+	case shimast.KindForInStatement:
+		return prover.executeForIn(statement)
+	default:
+		return prover.executeForOf(statement)
+	}
 }
 
 // isAwaitUsing reports whether a node is the list of an await using declaration,
@@ -105,14 +65,16 @@ func (prover *prover) statementLoop(
 	guard, body *shimast.Node,
 ) *loopSpecification {
 	return &loopSpecification{
-		iteration:       func() bool { return prover.executeStatement(body) },
-		iterationLength: nil, node: statement, guard: guard, kind: kind, unrollReason: "",
-		carried: prover.carriedBy(statement), guardAfterBody: false, changes: false, entered: noEpoch, run: unseenRun(),
+		iteration: func() bool { return prover.executeStatement(body) }, advance: nil, body: body,
+		iterated: nil, length: nil, lengthBefore: nil, element: nil, node: statement,
+		guard: guard, kind: kind, unrollReason: "",
+		carried: prover.carriedBy(statement), guardAfterBody: false, isEndless: false,
+		changes: false, entered: noEpoch, run: unseenRun(),
 	}
 }
 
 // executeFor runs for (initializer; condition; incrementor) body.
-func (prover *prover) executeFor(statement *shimast.Node) {
+func (prover *prover) executeFor(statement *shimast.Node) bool {
 	loop := statement.AsForStatement()
 
 	switch {
@@ -124,58 +86,75 @@ func (prover *prover) executeFor(statement *shimast.Node) {
 	}
 
 	specification := prover.statementLoop(statement, "for loop", loop.Condition, loop.Statement)
-	specification.iteration = func() bool {
-		if prover.executeStatement(loop.Statement) {
-			return true
-		}
+	specification.isEndless = loop.Condition == nil
 
-		if loop.Incrementor != nil {
-			prover.value(loop.Incrementor)
-		}
-
-		return false
+	if loop.Incrementor != nil {
+		specification.advance = func() { prover.value(loop.Incrementor) }
 	}
-	prover.runLoop(specification)
+
+	return prover.runLoop(specification)
 }
 
 // executeForOf runs for (const element of iterable) body: each iteration
 // binds an arbitrary element of the iterable.
-func (prover *prover) executeForOf(statement *shimast.Node) {
+func (prover *prover) executeForOf(statement *shimast.Node) bool {
 	loop := statement.AsForInOrOfStatement()
 
 	iterable := prover.value(loop.Expression)
 	prover.implicitRun(statement)
 
-	if prover.analyzer.methodOverridden(iteratorSymbol) {
-		// Its iterator can give other values than its elements.
+	if loop.AwaitModifier != nil || prover.analyzer.methodOverridden(iteratorSymbol) {
+		// The elements are promises, whose values the loop gets, or the iterator can give
+		// other values than the elements.
 		iterable = unknownValue()
 	}
 
-	label := "element of " + nodeText(prover.file, loop.Expression)
+	return prover.runIterations(statement, "for...of loop", iterable, "element of ")
+}
 
-	specification := prover.statementLoop(statement, "for...of loop", nil, loop.Statement)
+// executeForIn runs for (const name in object) body: each iteration binds the name of a
+// member, which is any text.
+func (prover *prover) executeForIn(statement *shimast.Node) bool {
+	prover.value(statement.AsForInOrOfStatement().Expression)
+
+	return prover.runIterations(statement, "for...in loop", unknownValue(), "name of a member of ")
+}
+
+// runIterations runs the loop of a for...of or a for...in statement over a value.
+func (prover *prover) runIterations(statement *shimast.Node, kind string, iterable value, what string) bool {
+	loop := statement.AsForInOrOfStatement()
+	specification := prover.statementLoop(statement, kind, nil, loop.Statement)
 	prover.iterate(specification, iterable)
 	specification.iteration = func() bool {
-		prover.bindIteration(loop.Initializer, iterable, label)
+		specification.element = prover.bindIteration(
+			loop.Initializer, iterable, what+nodeText(prover.file, loop.Expression),
+		)
 		prover.believeLoopKey(statement)
+
+		first := len(prover.leaving)
 		stopped := prover.executeStatement(loop.Statement)
 
 		if loop.Initializer.Kind == shimast.KindVariableDeclarationList {
-			prover.disposeList(loop.Initializer)
+			prover.disposeBehind(first, nil, func() { prover.disposeList(loop.Initializer) })
 		}
+
+		// A path that leaves the loop before its last element closes the iterator.
+		ended, path := prover.here(), prover.path
+		prover.disposeBehind(first, loop.Statement, func() { prover.implicitRun(statement) })
+		prover.continueFrom(ended)
+		prover.path = path
 
 		return stopped
 	}
-	prover.runLoop(specification)
+
+	return prover.runLoop(specification)
 }
 
-// bindIteration gives the target of a for...of loop its next element.
-func (prover *prover) bindIteration(target *shimast.Node, iterable value, label string) {
+// bindIteration gives the target of a for...of loop its next element, and returns it.
+func (prover *prover) bindIteration(target *shimast.Node, iterable value, label string) *value {
 	name := loopVariable(target)
 	if name == nil {
-		prover.bindLoopTarget(target, iterable, label)
-
-		return
+		return prover.bindLoopTarget(target, iterable, label)
 	}
 
 	element, facts := prover.iterationElement(iterable, name, label)
@@ -185,39 +164,56 @@ func (prover *prover) bindIteration(target *shimast.Node, iterable value, label 
 	if symbol := prover.symbolOf(name); symbol != nil {
 		prover.state.set(symbol, element)
 	}
+
+	return &element
 }
 
 // bindLoopTarget handles what a for...of loop gives its values to when it is no
-// single new variable: for (order.price of prices), for (const [name] of names).
-func (prover *prover) bindLoopTarget(target *shimast.Node, iterable value, label string) {
-	if target.Kind == shimast.KindVariableDeclarationList {
-		prover.bindUnknownPattern(target)
-
-		return
+// single new variable: for (order.price of prices), for (const { name } of people).
+func (prover *prover) bindLoopTarget(target *shimast.Node, iterable value, label string) *value {
+	isNew := target.Kind == shimast.KindVariableDeclarationList
+	if isNew {
+		// The head of the loop declares one pattern.
+		target = target.AsVariableDeclarationList().Declarations.Nodes[settings.FirstElement].Name()
 	}
 
 	element, facts := prover.iterationElement(iterable, target, label)
 	prover.path = append(appendTerm(prover.path), facts...)
-	prover.assign(target, element)
+
+	if isNew {
+		prover.patternRun(target)
+		prover.bindPattern(target, element)
+		prover.patternRun(target)
+	} else {
+		prover.assign(target, element)
+	}
+
+	return &element
 }
 
-// iterate sets the length of the array a loop iterates and, when bounded
-// unrolling is not used for it, the reason: unrolling reads the element of
-// each iteration at its position, which is a real run only for an array that
-// does not change while the loop runs.
+// iterate sets the array a loop iterates, and its length when no iteration changes it. Only
+// for...of looks at each position for an element that is there then. The methods of an array
+// take its length before, and skip an element that is gone.
 func (prover *prover) iterate(specification *loopSpecification, iterable value) {
+	if iterable.array == nil || iterable.mayBeAbsent() {
+		// There can be any number of elements.
+		return
+	}
+
+	specification.iterated = iterable.array
+
+	length := prover.snapshotOf(iterable.array).length
+
 	switch {
-	case iterable.array == nil || iterable.mayBeAbsent():
-		specification.unrollReason = iteratesUnknown
-	case iterable.array.mutable:
-		specification.unrollReason = iteratesMutable
+	case !iterable.array.mutable || !prover.analyzer.canChange(specification.node):
+		specification.length = &length
+	case specification.node.Kind != shimast.KindForOfStatement:
+		specification.lengthBefore = &length
 	default:
-		length := prover.snapshotOf(iterable.array).length
-		specification.iterationLength = &length
 	}
 }
 
-// notUnrolling is unrolledPosition outside bounded unrolling.
+// notUnrolling is unrolledPosition outside an iteration that is written out.
 const notUnrolling = -1
 
 // iterationElement is the element of an iteration: an arbitrary element of
@@ -333,23 +329,28 @@ func (prover *prover) forEachLoop(node, callee *shimast.Node, receiver value) va
 	prover.exposeForEachElements(callback, receiver)
 
 	specification := &loopSpecification{
-		iteration:       func() bool { return prover.forEachIteration(callback, receiver, label) },
-		iterationLength: nil, node: node, guard: nil, kind: "forEach loop", unrollReason: "",
-		carried: prover.carriedBy(callback), guardAfterBody: false, changes: false, entered: noEpoch, run: unseenRun(),
+		iteration: nil, advance: nil, body: nil, iterated: nil, length: nil, lengthBefore: nil, element: nil,
+		node: node, guard: nil, kind: "forEach loop", unrollReason: "",
+		carried: prover.carriedBy(callback), guardAfterBody: false, isEndless: false,
+		changes: false, entered: noEpoch, run: unseenRun(),
 	}
 	prover.iterate(specification, receiver)
+	specification.iteration = func() bool {
+		if parameters := callback.Parameters(); len(parameters) == singleParameter {
+			specification.element = prover.bindElementParameter(
+				parameters[settings.FirstElement], receiver, label, forEachMethod,
+			)
+		}
+
+		return prover.forEachIteration(callback)
+	}
 	prover.runLoop(specification)
 
 	return absentValue()
 }
 
-// forEachIteration binds the parameter of a forEach callback to an element,
-// which must satisfy the declared type of the parameter, and runs the body.
-func (prover *prover) forEachIteration(callback *shimast.Node, receiver value, label string) bool {
-	if parameters := callback.Parameters(); len(parameters) == singleParameter {
-		prover.bindElementParameter(parameters[settings.FirstElement], receiver, label, forEachMethod)
-	}
-
+// forEachIteration runs the body of a forEach callback, whose parameter has its element.
+func (prover *prover) forEachIteration(callback *shimast.Node) bool {
 	prover.believeCallbackKey(callback)
 
 	body := callback.Body()

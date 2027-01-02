@@ -99,12 +99,6 @@
         "contains": ["Contract violated: argument price of need in module top level"]
       },
       {
-        "code": "CP200",
-        "file": "src/module-code-loop.ts",
-        "line": 8,
-        "contains": ["Contract not proven for value assigned to price in module top level"]
-      },
-      {
         "code": "CP100",
         "file": "src/module-exports.ts",
         "line": 14,
@@ -163,6 +157,12 @@
         "file": "src/triple-slash-reference.ts",
         "line": 11,
         "contains": ["Contract violated: return value of readWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/module-code-loop.ts",
+        "line": 8,
+        "contains": ["Contract violated: value assigned to price in module top level"]
       }
     ]
   }

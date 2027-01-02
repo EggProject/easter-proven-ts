@@ -55,6 +55,18 @@ const (
 	// The most is 22,000,000. None of these questions of the fixtures stays undecided, so a
 	// lower limit would save nothing there and could lose the proof of a larger loop.
 	InvariantLimit = 70_000_000
+	// StrongerInvariantLimit is for the same question in the search for more candidates. The
+	// most is 7,500,000. None of these questions of the fixtures stays undecided, so a lower
+	// limit would save nothing there.
+	StrongerInvariantLimit = 35_000_000
+	// WithoutSumsLimit is for a question in which constants stand for the sums. It is asked
+	// before the question with the sums, and only a proof of it counts. The most is 3,500,000,
+	// and a proof whose variants differ much needs the rest (LargestVariation).
+	WithoutSumsLimit = 10_000_000
+	// MaximumUndecidedCandidates is how many of these questions of one function can stay
+	// undecided before the search gives up. Each costs the whole limit, and loops in each other
+	// ask them again in every round. The fixtures need three.
+	MaximumUndecidedCandidates = 4
 	// SpacerLimit is for the search of Spacer for an invariant. The most is 49,900,000. A
 	// search that stays undecided, as some of the fixtures do, uses all of the limit, so it is
 	// as low as LargestShareOfLimit allows.
@@ -90,12 +102,34 @@ const (
 	// the queries of tests/fixtures z3 5.5.0 decides, the largest needs 278
 	// (docs/performance.md).
 	MemoryLimit = 512
-	// MaximumUnrolledIterations is how many iterations bounded unrolling
-	// follows a loop for a counterexample. The fixtures with loops and folds
-	// need two: with one, three of their disproofs are lost, and three to six
-	// find no more than two. Each further iteration adds a query for every
-	// obligation that no iteration breaks.
-	MaximumUnrolledIterations = 3
+	// FirstUnrolledIterations is how many iterations of each loop are written out first, to
+	// look for a run that breaks an obligation. The fixtures with loops and folds need two.
+	FirstUnrolledIterations = 3
+	// UnrolledGrowth is how many times more iterations are written out next, when those
+	// before decide nothing. The steps of z3 end it (UnrolledLimit), or the program does,
+	// when it has no more iterations.
+	UnrolledGrowth = 4
+	// MaximumUnrolledIterations ends it for a program about which every question is easy.
+	MaximumUnrolledIterations = 48
+	// MaximumLoopNumbers is how many of the numbers in the code of a loop are compared with
+	// what the loop changes, to find an invariant.
+	MaximumLoopNumbers = 8
+	// MaximumComparedTexts is how many texts of a question are compared with each other, every
+	// two and every three of them, so that z3 needs no theory of texts.
+	MaximumComparedTexts = 8
+	// MaximumRunIterations is how many iterations one run of a function has in all its
+	// loops together: loops in loops multiply.
+	MaximumRunIterations = 256
+	// MaximumJoinedPaths is how many paths are compared where they meet, to leave out the
+	// conditions that one of them always fulfils. With more paths every condition stays.
+	MaximumJoinedPaths = 64
+	// MaximumComparedElements is how many elements read of one array are compared with one
+	// another, because two reads of one place give the same element. A disproof does not rely on
+	// an element read after that. Every two of them make a fact.
+	MaximumComparedElements = 16
+	// MaximumToldApart is how many parts of an array literal are told apart for an index that is
+	// not known.
+	MaximumToldApart = 64
 	// MaximumFollowedChanges is how many writes and conditions one read of a field goes
 	// back through. Behind them, the field has only its type.
 	MaximumFollowedChanges = 1000
@@ -142,12 +176,30 @@ const (
 	// them, and eleven additions of one integer 73,506,115 with and 39,845,426 without. No
 	// query of tests/fixtures has more than three.
 	MaximumSumFacts = 5
+	// MaximumSumParts is how many parts a sum can have that is read as one of integers, and
+	// MaximumSumReadings in how many ways one can be read: each choice inside of it doubles them.
+	MaximumSumParts    = 16
+	MaximumSumReadings = 4
+	// MaximumMonotoneDepth is how deep in two compared sums the order of their parts is stated.
+	// Each level can double the facts.
+	MaximumMonotoneDepth = 3
+	// MaximumRelatedComparisons is with how many others each comparison of the same parts is
+	// related. They are sorted by their limits, so those with the nearest limits count.
+	MaximumRelatedComparisons = 8
 	// LongestScriptWithoutNames is the length of the formulas of one query from which
 	// on they share the names of their parts. The longest query of tests/fixtures has
 	// 269,184 characters, so all of them keep the steps they have without names. A
 	// function with 40 early returns has 1.31 MB and needs fewer steps without names.
 	// One with 60 has 2.94 MB, which names make 0.18 MB, and needs fewer steps with them.
 	LongestScriptWithoutNames = 2_000_000
+	// LongestQuery is the most characters that the parts of a query have, each once. A longer one
+	// stays undecided and is not written. z3 decides a list of statements about operators with
+	// more than 6,000,000, and runs out of its memory on functions with many branches and array
+	// writes from 3,300,000 on. One of those had 424,000,000 and took several gigabytes here.
+	LongestQuery = 12_000_000
+	// LongestPartWithoutName is the length up to which a part of such a query is written wherever
+	// it stands: its name and the word :named are about as long.
+	LongestPartWithoutName = 64
 	// LongestPadding is the length from which on the result of padStart is
 	// described by its length instead of its text: the filler is written out in the
 	// query as often as the length says.
@@ -364,11 +416,12 @@ const (
 	// smaller program of a test, and MoreLevelsOfQuantifiers in the larger one.
 	LevelsOfQuantifiers     = 3
 	MoreLevelsOfQuantifiers = 4
-	// ConditionsInARow and ConditionsInALoop are the sizes of the smaller programs
+	// ConditionsInARow, ConditionsInALoop and LoopsInARow are the sizes of the smaller programs
 	// whose formulas are measured. ConditionsWithAnUnknownValue and
 	// ConditionsWithNamedParts make a term so long that parts of it get a name.
 	ConditionsInARow             = 20
 	ConditionsInALoop            = 6
+	LoopsInARow                  = 8
 	ConditionsWithAnUnknownValue = 14
 	ConditionsWithNamedParts     = 12
 	// PartsOfALargeType is more than the 100 types after which the search for the
@@ -497,6 +550,12 @@ const (
 	PriorNamePrefix = "prior"
 	// ProductNamePrefix starts the name of the constant that stands for a product.
 	ProductNamePrefix = "product"
+	// SumNamePrefix starts the name of the constant that stands for a sum or a difference.
+	SumNamePrefix = "sum"
+	// WholeNamePrefix starts the name of the constant that says whether a number is an integer.
+	WholeNamePrefix = "whole"
+	// ComparisonNamePrefix starts the name of the constant that stands for a comparison of texts.
+	ComparisonNamePrefix = "comparison"
 )
 
 // ExtensionsOfData are those of files that no program runs, so that one of them beside

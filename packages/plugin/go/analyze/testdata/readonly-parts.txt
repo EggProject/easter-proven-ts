@@ -2,7 +2,7 @@
 export function f(items: readonly number[]): PositiveOrZeroNumber { const names: string[] = []; if (items.length !== 3) { return 0; } for (const item of items) { names.push(String(item)); } return items.length - 3; }
 
 === ro loop push
-want: Contract violated: return value of f
+want: Contract not proven for return value of f
 export function f(items: readonly number[], names: number[]): PositiveOrZeroNumber { if (items.length !== 3) { return 0; } for (const one of [1, 2]) { names.pop(); } return items.length - 3; }
 
 === ro foreach push ok
@@ -13,7 +13,7 @@ interface Order { readonly total: number; done: boolean }
 export function f(order: Order, all: Order[]): PositiveOrZeroNumber { if (order.total !== 5) { return 0; } for (const one of all) { one.done = true; } return order.total - 5; }
 
 === ro field loop
-want: Contract violated: return value of f
+want: Contract not proven for return value of f
 interface Order { readonly total: number; done: boolean }
 export function f(order: Order, all: { total: number }[]): PositiveOrZeroNumber { if (order.total !== 5) { return 0; } for (const one of all) { one.total = 1; } return order.total - 5; }
 
@@ -54,7 +54,7 @@ want: Contract violated: return value of f
 export function f(items: readonly string[], cut: () => void): PositiveOrZeroNumber { if (items.length !== 3) { return 0; } for (const one of [1, 2]) { cut(); } return items.length - 3; }
 
 === ro try
-want: Contract violated: return value of f
+want: Contract not proven for return value of f
 export function f(items: readonly string[], cut: () => void): PositiveOrZeroNumber { if (items.length !== 3) { return 0; } try { cut(); throw new Error("x"); } catch { return items.length - 3; } }
 
 === ro made leaks
@@ -62,7 +62,7 @@ want: Contract not proven for return value of f
 export function f(holder: { items: readonly string[] }): PositiveOrZeroNumber { const names: string[] = ["a", "b", "c"]; holder.items = names; if (holder.items.length !== 3) { return 0; } for (const one of [1, 2]) { names.pop(); } return holder.items.length - 3; }
 
 === ro computed key
-want: Contract violated: return value of f
+want: Contract not proven for return value of f
 interface Order { readonly total: number }
 export function f(order: Order, other: Record<string, number>, key: string): PositiveOrZeroNumber { if (order.total !== 5) { return 0; } for (const one of [1, 2]) { other[key] = 1; } return order.total - 5; }
 
@@ -72,7 +72,7 @@ interface Order { readonly total: number }
 export function f(order: Order, other: { total: number }): PositiveOrZeroNumber { if (order.total !== 5) { return 0; } Object.assign(other, { total: 1 }); return order.total - 5; }
 
 === ro increment
-want: Contract violated: return value of f
+want: Contract not proven for return value of f
 interface Order { readonly total: number }
 export function f(order: Order, other: { total: number }): PositiveOrZeroNumber { if (order.total !== 5) { return 0; } for (const one of [1, 2]) { other.total--; } return order.total - 5; }
 

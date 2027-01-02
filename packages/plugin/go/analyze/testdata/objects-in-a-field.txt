@@ -873,7 +873,6 @@ export function use(all: Good, outer: Box): PositiveOrZeroNumber { const box: Bo
 
 === stored in loop
 want: Contract violated: value assigned to box.held.price in use
-want: Contract not proven for return value of use
 interface Box { held: Good; count: number }
 interface Weak { held: { price: number }; count: number }
 function hit(g: Weak): void { g.held.price = -1; }

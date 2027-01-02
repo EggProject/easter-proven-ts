@@ -20,3 +20,15 @@ export function sortedAny(values: readonly number[]): number {
   const sorted = values.toSorted((left: PositiveOrZeroNumber, right: PositiveOrZeroNumber): number => left - right);
   return sorted.length;
 }
+
+// The accumulator equals the length, not one more.
+export function lengthMinusCountMinusOne(values: readonly number[]): PositiveOrZeroNumber {
+  const count = values.reduce((total: number, value: number): number => (value === value ? total + 1 : total + 1), 0);
+  return values.length - count - 1;
+}
+
+// The second element is not smaller than the first one.
+export function negativeSpread(values: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
+  const sorted = values.toSorted((left: number, right: number): number => left - right);
+  return sorted.length > 1 ? sorted[0] - sorted[1] : 0;
+}

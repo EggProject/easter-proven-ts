@@ -90,13 +90,53 @@ func (analyzer *Analyzer) assignedHolder(assignment *shimast.Node, name holderNa
 		return name
 	}
 
-	name.isAround = name.isAround || isMemberAccess(assigned)
-
-	if holder := holderOf(assigned); holder.Kind == shimast.KindIdentifier {
-		name.symbol = analyzer.checker.GetSymbolAtLocation(holder)
+	holder := holderOf(assigned)
+	if holder.Kind != shimast.KindIdentifier {
+		return name
 	}
 
+	symbol := analyzer.checker.GetSymbolAtLocation(holder)
+
+	if isMemberAccess(assigned) {
+		name.isAround = true
+
+		if symbol == nil || skipOuter(assigned.Expression()) != holder || !analyzer.holdsOwnObjects(symbol) {
+			return name
+		}
+	}
+
+	name.symbol = symbol
+
 	return name
+}
+
+// holdsOwnObjects reports whether a variable holds only objects and arrays that its function
+// writes for it. What is stored in another one can be read through a name that is not seen here.
+func (analyzer *Analyzer) holdsOwnObjects(symbol *shimast.Symbol) bool {
+	if known, found := analyzer.ownObjects[symbol]; found {
+		return known
+	}
+
+	uses, isInside := analyzer.usesInOwnFunction(symbol)
+	analyzer.ownObjects[symbol] = isInside && !isLoopVariable(symbol.ValueDeclaration()) &&
+		isOwnObject(symbol.ValueDeclaration().Initializer()) && all(uses, func(use *shimast.Node) bool {
+		return !isReplaced(use) || isOwnObject(outside(use).Parent.AsBinaryExpression().Right)
+	})
+
+	return analyzer.ownObjects[symbol]
+}
+
+// isLoopVariable reports whether a declaration gets its values from a for...of or for...in loop.
+func isLoopVariable(declaration *shimast.Node) bool {
+	around := declaration.Parent.Parent
+
+	return around.Kind == shimast.KindForOfStatement || around.Kind == shimast.KindForInStatement
+}
+
+// isOwnObject reports whether a variable that gets a value, or none, holds no object that
+// another name has.
+func isOwnObject(value *shimast.Node) bool {
+	return value == nil || isMadeInitializer(value) && hasPlainParts(skipOuter(value))
 }
 
 // literalAround is the literal in which an expression is the value of a property or an

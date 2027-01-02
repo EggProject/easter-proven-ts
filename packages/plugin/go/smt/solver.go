@@ -3,6 +3,7 @@ package smt
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"math"
@@ -69,9 +70,12 @@ const memoryReason = "memory limit exhausted"
 // nothing and answers every query with an UnavailableError.
 type Solver struct {
 	// open gives the path at the first query, or is nil (OpenAtFirstQuery).
-	open   func() (string, error)
-	Path   string
-	Rlimit uint64
+	open func() (string, error)
+	// answers are what z3 wrote to the scripts asked so far, by their digest, or nil when
+	// nothing is kept (Remembering).
+	answers map[[sha256.Size]byte]string
+	Path    string
+	Rlimit  uint64
 }
 
 // OpenAtFirstQuery makes the solver ask for its path when it gets its first
@@ -166,10 +170,7 @@ func (solver *Solver) Script(query *Query) string {
 
 	texts, fit := writtenWithin(formulas, settings.LongestScriptWithoutNames)
 	if !fit {
-		names := naming{}
-		for index, formula := range formulas {
-			texts[index] = names.written(formula)
-		}
+		texts = writtenOnce(formulas)
 	}
 
 	hypotheses, goal := texts[:goalIndex], texts[goalIndex]
@@ -190,6 +191,46 @@ func (solver *Solver) Script(query *Query) string {
 
 // Check decides query.
 func (solver *Solver) Check(query *Query) (Result, error) {
+	if AreLonger(append(slices.Clone(query.Hypotheses), query.Goal), settings.LongestQuery) {
+		return Result{Reason: memoryReason, Model: nil, Status: Unknown}, nil
+	}
+
+	if simpler := withoutTexts(query); simpler != nil {
+		result, checkError := solver.askNumbers(&simpler.query)
+		if checkError != nil || result.Status != Disproved || simpler.isSame {
+			return result, checkError
+		}
+	}
+
+	return solver.askNumbers(query)
+}
+
+// Remembering is the same z3, which answers a script from memory when it was asked before:
+// the answer is a function of the script. The memory lives as long as the solver that is
+// returned.
+func (solver *Solver) Remembering() *Solver {
+	return &Solver{open: solver.opened, answers: map[[sha256.Size]byte]string{}, Path: "", Rlimit: solver.Rlimit}
+}
+
+// WithLimit is the same z3 with a limit of its steps that is never above its own.
+func (solver *Solver) WithLimit(limit uint64) *Solver {
+	return &Solver{open: solver.opened, answers: solver.answers, Path: "", Rlimit: min(limit, solver.Rlimit)}
+}
+
+// askNumbers asks for a query without the circuits of its sums first, which only proves.
+func (solver *Solver) askNumbers(query *Query) (Result, error) {
+	if simpler := withoutSums(query); simpler != nil {
+		result, checkError := solver.WithLimit(settings.WithoutSumsLimit).ask(withoutRoundings(simpler))
+		if checkError != nil || result.Status == Proved {
+			return result, checkError
+		}
+	}
+
+	return solver.ask(query)
+}
+
+// ask asks z3 for a query as it is.
+func (solver *Solver) ask(query *Query) (Result, error) {
 	output, runError := solver.run(solver.Script(query))
 	if runError != nil {
 		return Result{Reason: "", Model: nil, Status: Unknown}, runError
@@ -198,13 +239,27 @@ func (solver *Solver) Check(query *Query) (Result, error) {
 	return parseOutput(output, query)
 }
 
-// WithLimit is the same z3 with a limit of its steps that is never above its own.
-func (solver *Solver) WithLimit(limit uint64) *Solver {
-	return &Solver{open: solver.opened, Path: "", Rlimit: min(limit, solver.Rlimit)}
+// run is what z3 writes to a script.
+func (solver *Solver) run(script string) (string, error) {
+	if solver.answers == nil {
+		return solver.start(script)
+	}
+
+	digest := sha256.Sum256([]byte(script))
+	if before, found := solver.answers[digest]; found {
+		return before, nil
+	}
+
+	output, runError := solver.start(script)
+	if runError == nil {
+		solver.answers[digest] = output
+	}
+
+	return output, runError
 }
 
-// run runs z3 on a script.
-func (solver *Solver) run(script string) (string, error) {
+// start runs z3 on a script.
+func (solver *Solver) start(script string) (string, error) {
 	path, openError := solver.opened()
 	if openError != nil {
 		return "", &UnavailableError{Cause: openError}

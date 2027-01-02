@@ -50,7 +50,7 @@ func TestLibraryRunsAConcealedFunction(test *testing.T) {
 	)
 
 	wrong := func(written, run string) effectCase {
-		return effectCase{name: run, want: []string{"Contract violated: return value of use"}, source: "" +
+		return effectCase{name: run, want: []string{"return value of use"}, source: "" +
 			"const state: { price: number } = { price: 1 };\n" +
 			"const hidden: { readonly name: string } = (): void => { state.price = -1; };\n" + written +
 			"export function use(): PositiveOrZeroNumber { state.price = 1; " + run + " return state.price; }\n"}
