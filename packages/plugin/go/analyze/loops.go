@@ -356,6 +356,8 @@ type loopExit struct {
 	lists  []*arraySnapshot
 	path   []smt.Term
 	breaks []leftPath
+	// first is the number of paths that were noted before the loop.
+	first  int
 	isLeft bool
 }
 
@@ -468,7 +470,9 @@ func (prover *prover) carry(current *loop, symbol *shimast.Symbol, initial value
 // end, and returns how the loop is left.
 func (prover *prover) runMainIteration(current *loop, specification *loopSpecification) loopExit {
 	first := len(prover.leaving)
-	exit := loopExit{values: nil, lists: nil, path: current.entryPath, isLeft: !specification.isEndless, breaks: nil}
+	exit := loopExit{
+		values: nil, lists: nil, path: current.entryPath, isLeft: !specification.isEndless, breaks: nil, first: first,
+	}
 
 	prover.step(specification)
 
@@ -571,28 +575,33 @@ func (prover *prover) nextValue(current *loop, binding loopBinding) value {
 }
 
 // leaveLoop goes on behind a loop, and reports whether no path does. Whether the last iteration
-// ended with a break is not known, so a new constant stands for it.
+// left the loop, with a break or for a place further out, is not known, so a new constant stands
+// for it: what an arbitrary iteration says about that holds beside the run that comes to the end.
 func (prover *prover) leaveLoop(current *loop, specification *loopSpecification, exit *loopExit) bool {
 	ends := make([]leftPath, settings.EmptyLength, len(exit.breaks)+singleArgument)
+	further := prover.leftFurther(exit.first)
+	isLeftEarly := len(exit.breaks)+len(further) > settings.EmptyLength
 
 	var broken smt.Term
 
-	if len(exit.breaks) > settings.EmptyLength {
+	if isLeftEarly {
 		broken = prover.freshVariable(smt.Boolean)
 		current.stateNames[broken.Text] = true
 	}
 
+	for _, left := range further {
+		left.path = current.brokenPath(broken, left.path)
+	}
+
 	for _, left := range exit.breaks {
 		left.end.state = current.stateBehind(current.valuesIn(left.end.state))
-		left.path = slices.Concat(current.entryPath, []smt.Term{broken}, left.path[len(current.entryPath):])
+		left.path = current.brokenPath(broken, left.path)
 		ends = append(ends, left)
 	}
 
 	if exit.isLeft {
-		if len(ends) > settings.EmptyLength {
-			exit.path = slices.Concat(
-				current.entryPath, []smt.Term{smt.Not(broken)}, exit.path[len(current.entryPath):],
-			)
+		if isLeftEarly {
+			exit.path = current.brokenPath(smt.Not(broken), exit.path)
 		}
 
 		ends = append(ends, prover.leaveByCondition(current, specification, exit))
@@ -608,6 +617,26 @@ func (prover *prover) leaveLoop(current *loop, specification *loopSpecification,
 	prover.nameEnd(current)
 
 	return false
+}
+
+// leftFurther are the paths noted after the first ones that left a loop for a place further out.
+// One of code that can throw has a constant of its own, which says whether it did.
+func (prover *prover) leftFurther(first int) []*leftPath {
+	var further []*leftPath
+
+	for index := range prover.leaving[first:] {
+		if left := &prover.leaving[first+index]; left.thrown == nil {
+			further = append(further, left)
+		}
+	}
+
+	return further
+}
+
+// brokenPath is a path through a loop with a condition at its start: whether an iteration left
+// the loop.
+func (current *loop) brokenPath(broken smt.Term, path []smt.Term) []smt.Term {
+	return slices.Concat(current.entryPath, []smt.Term{broken}, path[len(current.entryPath):])
 }
 
 // nameEnd puts one name in the place of what the ends of a loop say, when there are several: the

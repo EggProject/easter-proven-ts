@@ -204,15 +204,17 @@ func (prover *prover) goesOn(specification *loopSpecification) smt.Term {
 // canHaveOneMore is the witness of whether the object that a loop goes through has one more
 // element: when the object is a parameter that the function reads only for the loop, a caller can
 // give one without an element and one with a single element. With more of them, a Set or a Map
-// never has the same one twice, which the prover does not know. The members of an object that
-// for...in finds are those that can be enumerated, which its type does not say.
+// never has the same one twice, which the prover does not know. The type of a tuple says how many
+// elements it has, so no caller can choose. The members of an object that for...in finds are those
+// that can be enumerated, which its type does not say.
 func (prover *prover) canHaveOneMore(specification *loopSpecification, hasOneMore smt.Term) *smt.Term {
 	iterated := specification.node.Expression()
 	if specification.node.Kind == shimast.KindCallExpression {
 		iterated = skipOuter(iterated).Expression()
 	}
 
-	if !prover.isReadOnce(iterated, specification.node) || !prover.hasOnly(iterated, shimchecker.TypeFlagsObject) {
+	if !prover.isReadOnce(iterated, specification.node) || !prover.hasOnly(iterated, shimchecker.TypeFlagsObject) ||
+		prover.canBeTuple(iterated) {
 		return nil
 	}
 
@@ -222,6 +224,13 @@ func (prover *prover) canHaveOneMore(specification *loopSpecification, hasOneMor
 	}
 
 	return &witness
+}
+
+// canBeTuple reports whether the type of an expression is a tuple, or a union with one.
+func (prover *prover) canBeTuple(expression *shimast.Node) bool {
+	current := prover.analyzer.checker.GetTypeAtLocation(expression)
+
+	return slices.ContainsFunc(prover.analyzer.unionParts(current), shimchecker.IsTupleType)
 }
 
 // isWrittenOut reports whether the iterations before the current one are as many as a prover

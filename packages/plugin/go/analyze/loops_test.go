@@ -75,6 +75,21 @@ export function f(values: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber
   const sorted = values.toSorted((left: number, right: number): number => left - right);
   return sorted.length > 1 ? sorted[0] - sorted[1] : 0;
 }
+=== a break out of a block around a loop over a set
+export function f(values: Set<number>): PositiveOrZeroNumber {
+  let found = 1;
+  outer: { for (const value of values) { found = 5; break outer; } found = -1; }
+  return found;
+}
+=== a break out of a block around a loop over an array
+export function f(values: readonly number[]): PositiveOrZeroNumber {
+  let count = 0; let found = 1;
+  outer: {
+    for (const value of values) { if (count >= 1) { found = 5; break outer; } count = count + 1; }
+    if (count === 1) { found = -1; }
+  }
+  return found;
+}
 `
 
 // loopsAndJumpsCorrectly are programs of TestLoopsAndJumps that are correct.
@@ -159,6 +174,81 @@ export function f(values: readonly number[]): PositiveOrZeroNumber {
   for (const value of values) { box.size = 1; }
   return box.size;
 }
+=== a break out of a block around a loop over a set
+export function f(values: Set<number>): PositiveOrZeroNumber {
+  let found = 1;
+  outer: { for (const value of values) { found = 5; break outer; } found = 2; }
+  return found;
+}
+=== a throw in a loop
+export function f(values: readonly number[]): PositiveOrZeroNumber {
+  let count = 0; let found = 1;
+  try {
+    for (const value of values) { if (count >= 1) { throw new Error("two"); } count = count + 1; }
+    if (count === 1) { found = 3; }
+  } catch { found = 5; }
+  return found;
+}
+=== a return in a loop in front of a finally
+export function f(values: Set<number>): PositiveOrZeroNumber {
+  let found = 1;
+  try {
+    for (const value of values) { found = 3; return 5; }
+    found = 2;
+  } finally { if (found < 0) { return 1; } }
+  return found;
+}
+`
+
+// leftInDoubt are programs of TestALoopThatIsLeftForAPlaceFurtherOut that give a wrong value when
+// no iteration leaves the loop.
+const leftInDoubt = `
+=== a throw in a loop over a set
+export function f(values: Set<number>): PositiveOrZeroNumber {
+  let found = 1;
+  try { for (const value of values) { throw new Error("found"); } found = -1; } catch { found = 5; }
+  return found;
+}
+=== a throw in the second iteration
+export function f(values: readonly number[]): PositiveOrZeroNumber {
+  let count = 0; let found = 1;
+  try {
+    for (const value of values) { if (count >= 1) { throw new Error("two"); } count = count + 1; }
+    if (count === 1) { found = -1; }
+  } catch { found = 5; }
+  return found;
+}
+=== a return in a loop in front of a finally
+export function f(values: Set<number>): PositiveOrZeroNumber {
+  let found = 1;
+  try { for (const value of values) { found = 3; return 5; } found = -1; } finally { if (found < 0) { return found; } }
+  return 1;
+}
+=== a continue of the loop around a loop
+export function f(values: Set<number>): PositiveOrZeroNumber {
+  let found = 1;
+  outer: for (let index = 0; index < 3; index += 1) {
+    for (const value of values) { found = 2; continue outer; }
+    found = -1;
+  }
+  return found;
+}
+`
+
+// iteratedTuples are correct programs of TestATupleHasItsElements.
+const iteratedTuples = `
+=== a loop over a tuple
+export function f(pair: readonly [number, number]): PositiveOrZeroNumber {
+  let found = -1;
+  for (const value of pair) { found = 1; }
+  return found;
+}
+=== forEach of a tuple with a rest
+export function f(values: [number, ...number[]]): PositiveOrZeroNumber {
+  let found = -1;
+  values.forEach((value: number): void => { found = 1; });
+  return found;
+}
 `
 
 // changesNotFollowed are correct programs of TestAChangeThatIsNotFollowedGivesNoCounterexample.
@@ -199,6 +289,19 @@ func TestLoopsAndJumps(test *testing.T) {
 	test.Parallel()
 	expectCode(test, loopsAndJumpsWrongly, violatedCode)
 	expectAccepted(test, loopsAndJumpsCorrectly)
+}
+
+// TestALoopThatIsLeftForAPlaceFurtherOut verifies that a throw, a return or a labelled continue in
+// a loop does not hide the run in which the loop comes to its end.
+func TestALoopThatIsLeftForAPlaceFurtherOut(test *testing.T) {
+	test.Parallel()
+	expectCode(test, leftInDoubt, unprovenCode)
+}
+
+// TestATupleHasItsElements verifies that no counterexample gives a tuple without an element.
+func TestATupleHasItsElements(test *testing.T) {
+	test.Parallel()
+	expectCode(test, iteratedTuples, unprovenCode)
 }
 
 // TestAChangeThatIsNotFollowedGivesNoCounterexample verifies that a correct program whose array
