@@ -2,6 +2,7 @@ package smt
 
 import (
 	"maps"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"strconv"
@@ -218,11 +219,18 @@ func namedInRound(test *testing.T, formulas *formulas) int {
 // expectSameParts reads terms as the assertions of one query, in both forms.
 func expectSameParts(test *testing.T, assertions ...pair) {
 	test.Helper()
-	expectSamePartsWritten(test, written, assertions)
-	expectSamePartsWritten(test, naming{}.written, assertions)
+
+	terms := make([]Term, len(assertions))
+	for index, assertion := range assertions {
+		terms[index] = assertion.term
+	}
+
+	alone, _ := writtenWithin(terms, math.MaxInt)
+	expectSamePartsWritten(test, alone, assertions)
+	expectSamePartsWritten(test, writtenOnce(terms), assertions)
 }
 
-func expectSamePartsWritten(test *testing.T, write func(Term) string, assertions []pair) {
+func expectSamePartsWritten(test *testing.T, texts []string, assertions []pair) {
 	test.Helper()
 
 	names := map[string]int{}
@@ -230,8 +238,8 @@ func expectSamePartsWritten(test *testing.T, write func(Term) string, assertions
 	named := numbering{numbers: map[string]int{}, created: nil}
 	plain := numbering{numbers: map[string]int{}, created: nil}
 
-	for _, assertion := range assertions {
-		text := write(assertion.term)
+	for index, assertion := range assertions {
+		text := texts[index]
 
 		if named.of(text, names) != plain.of(assertion.plain, map[string]int{}) ||
 			!slices.Equal(named.created, plain.created) {
@@ -268,6 +276,40 @@ func TestAScriptGrowsWithItsPaths(test *testing.T) {
 	small := len(scriptOfPaths(settings.PathsOfAScript))
 	if small > settings.LongestScriptWithoutNames || large > small*settings.LargestTestGrowthPerDoubling {
 		test.Errorf("the script has %d characters, and with twice as many paths %d", small, large)
+	}
+}
+
+// TestARepeatedPartIsWrittenOnce verifies that a script that is too long has every part once, also
+// one that is too short for a definition of its own, and the name of an operation in full.
+func TestARepeatedPartIsWrittenOnce(test *testing.T) {
+	test.Parallel()
+
+	repeated := And(
+		IsInteger(Variable("firstNumberOfTheCondition", Float)),
+		IsInteger(Variable("secondNumberOfTheCondition", Float)),
+	)
+	formulas := make([]Term, settings.ManyTestRows)
+
+	for index := range formulas {
+		formulas[index] = implies(repeated, Variable("path"+strconv.Itoa(index), Boolean))
+	}
+
+	script := strings.Join(writtenOnce(formulas), settings.Space)
+	if count := strings.Count(script, roundingHead); count != twice {
+		test.Errorf("the condition of two numbers is written with %d roundings: %s", count, script)
+	}
+}
+
+// TestFormulasHaveALength verifies that a definition counts once, however many formulas name it.
+func TestFormulasHaveALength(test *testing.T) {
+	test.Parallel()
+
+	long := apply(Boolean, strings.Repeat("operation", settings.LongestRepeatedText), Variable("one", Boolean))
+	length := len(long.uses.all[settings.FirstElement].content.Text)
+	formulas := slices.Repeat([]Term{long}, twice)
+
+	if limit := length + twice*len(long.Text); AreLonger(formulas, limit) || !AreLonger(formulas, limit-singleTerm) {
+		test.Errorf("the formulas are not %d characters long", limit)
 	}
 }
 

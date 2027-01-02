@@ -118,10 +118,10 @@ func (prover *prover) readAt(
 
 	label := array + "[" + index.text + "]"
 	inBounds := index.isIn(snapshot.length)
-	element, facts := prover.newElementAt(snapshot, index, node, label, inBounds)
+	element, facts, isDerived := prover.newElementAt(snapshot, index, node, label, inBounds)
 	prover.assume([]smt.Term{implies(inBounds, smt.And(facts...))}, label+": an element when the index is in bounds")
 
-	read := &readElement{index: index, value: element, inBounds: inBounds}
+	read := &readElement{index: index, value: element, inBounds: inBounds, isDerived: isDerived}
 
 	if snapshot.literal {
 		snapshot.read = append(snapshot.read, *read)
@@ -145,21 +145,25 @@ func (prover *prover) readAt(
 }
 
 // newElementAt is the element at an index that was not read before: the one the array knows for
-// the place, or an arbitrary one.
+// the place, or an arbitrary one. It reports whether what the array was before the change gives it.
 func (prover *prover) newElementAt(
 	snapshot *arraySnapshot, index *elementIndex, node *shimast.Node, label string, inBounds smt.Term,
-) (value, []smt.Term) {
+) (value, []smt.Term, bool) {
 	if snapshot.literal {
-		return prover.literalElementAt(snapshot, index, node, label, inBounds)
+		element, facts := prover.literalElementAt(snapshot, index, node, label, inBounds)
+
+		return element, facts, false
 	}
 
 	if snapshot.at != nil {
 		if element, facts, found := snapshot.at(*index); found {
-			return element, facts
+			return element, facts, true
 		}
 	}
 
-	return snapshot.element(node, label, inBounds)
+	element, facts := snapshot.element(node, label, inBounds)
+
+	return element, facts, false
 }
 
 // placedPart is an element that an array literal has at an index when isHere holds and no
@@ -175,7 +179,7 @@ func (prover *prover) literalElementAt(
 	snapshot *arraySnapshot, index *elementIndex, node *shimast.Node, label string, inBounds smt.Term,
 ) (value, []smt.Term) {
 	element := unknownValue()
-	if len(snapshot.parts) <= settings.MaximumComparedElements {
+	if len(snapshot.parts) <= settings.MaximumToldApart {
 		element = chosenPart(prover.partsAt(snapshot, index))
 	}
 
@@ -247,9 +251,10 @@ func chosenPart(placed []placedPart) value {
 }
 
 // compareElements adds an element read of an array to those read before, and the fact that it
-// is each of them when both are at one place.
+// is each of them when both are at one place. Two elements that come from what the array was before
+// a change need no such fact: the elements they come from have it.
 func (prover *prover) compareElements(snapshot *arraySnapshot, label string, read *readElement) {
-	if read.index == nil || !read.index.isLiteral {
+	if (read.index == nil || !read.index.isLiteral) && !read.isDerived {
 		snapshot.unplaced++
 	}
 
@@ -272,7 +277,8 @@ func (prover *prover) compareElements(snapshot *arraySnapshot, label string, rea
 func (prover *prover) compareWith(peer arrayPeer, snapshot *arraySnapshot, label string, read *readElement) {
 	for index := range peer.snapshot.read {
 		earlier := &peer.snapshot.read[index]
-		if !canDiffer(&read.value, &earlier.value) ||
+		if peer.snapshot == snapshot && read.isDerived && earlier.isDerived ||
+			!canDiffer(&read.value, &earlier.value) ||
 			read.index != nil && earlier.index != nil && read.index.isApart(earlier.index) {
 			continue
 		}

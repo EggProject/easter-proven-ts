@@ -1084,8 +1084,8 @@ func (prover *prover) exposeObjectParts(object *objectValue) {
 
 // exposeArrayParts marks the elements of an array read or written so far.
 func (prover *prover) exposeArrayParts(handle *arrayHandle) {
-	for _, read := range handle.snapshot.read {
-		prover.exposeNested(read.value)
+	for index := range handle.snapshot.read {
+		prover.exposeNested(handle.snapshot.read[index].value)
 	}
 
 	for index := range handle.snapshot.parts {

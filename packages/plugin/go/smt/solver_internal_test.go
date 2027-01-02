@@ -138,3 +138,29 @@ func TestMemoryLimitYieldsUnknown(test *testing.T) {
 		}
 	}
 }
+
+// TestAQueryThatIsTooLongIsNotAsked verifies that a query on which z3 would run out of memory
+// stays undecided without z3, which this solver does not have.
+func TestAQueryThatIsTooLongIsNotAsked(test *testing.T) {
+	test.Parallel()
+
+	solver := Solver{Path: "", Rlimit: settings.TestResourceLimit, open: nil, answers: nil}
+	long := Variable(strings.Repeat("n", settings.LongestQuery+singleTerm), Boolean)
+
+	for name, ask := range map[string]func() (Result, error){
+		"query": func() (Result, error) {
+			return solver.Check(&Query{Declarations: nil, Hypotheses: []Term{long}, Goal: long, Observe: nil})
+		},
+		"clause": func() (Result, error) {
+			return solver.CheckHorn(&HornQuery{
+				Declarations: nil, Relations: nil,
+				Clauses: []Clause{{Constraints: []Term{long}, Premises: nil, Head: nil}},
+			})
+		},
+	} {
+		result, checkError := ask()
+		if checkError != nil || result.Status != Unknown || result.Reason != memoryReason {
+			test.Errorf("%s: expected unknown because of the memory, got %+v, %v", name, result, checkError)
+		}
+	}
+}

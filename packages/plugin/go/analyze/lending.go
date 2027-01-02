@@ -599,8 +599,8 @@ func (prover *prover) renewArray(handle *arrayHandle, before int, seen map[*iden
 // renewElements keeps the elements known in a snapshot. An array literal holds
 // the elements its spread arrays had when it was made, not those arrays.
 func (prover *prover) renewElements(snapshot *arraySnapshot, before int, seen map[*identity]bool) {
-	for _, read := range snapshot.read {
-		prover.renew(read.value, before, seen)
+	for index := range snapshot.read {
+		prover.renew(snapshot.read[index].value, before, seen)
 	}
 
 	for _, element := range snapshot.indexed {

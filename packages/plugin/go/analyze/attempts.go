@@ -129,7 +129,7 @@ func (prover *prover) askUnrolled(wanted *obligation, loops []*loop, iterations 
 	answer := unrolledAnswer{
 		counterexample: "", doubt: "", candidate: "",
 		isProven: true, isBroken: false, isUndecided: false,
-		isSettled: unrolled.iterations == settings.MaximumRunIterations,
+		isSettled: unrolled.iterations == settings.MaximumRunIterations || unrolled.isLongest(),
 	}
 
 	unrolled.askAll(wanted, loops, &answer)
@@ -145,6 +145,12 @@ func (prover *prover) askUnrolled(wanted *obligation, loops []*loop, iterations 
 	answer.isSettled = answer.isSettled || !isCut
 
 	return answer
+}
+
+// isLongest reports whether a run with more iterations would make questions that are too long to
+// be asked: every iteration repeats the code of the loop.
+func (prover *prover) isLongest() bool {
+	return smt.AreLonger(prover.hypotheses, settings.LongestQuery/settings.UnrolledGrowth)
 }
 
 // askAll decides an obligation of the run in each place where the run has it, until one of them
@@ -199,13 +205,14 @@ func (answer *unrolledAnswer) take(asked *repeatedObligation, one *obligationAns
 
 // askExactly looks for a counterexample with one number of iterations after the other. Where the
 // runs with fewer and with more iterations meet, a value that is not known in one of them makes
-// the counterexample of another one doubtful, which says nothing about that value.
+// the counterexample of another one doubtful, which says nothing about that value. A question about
+// more iterations is no smaller, so the search ends when z3 gives no answer.
 func (prover *prover) askExactly(wanted *obligation, loops []*loop, answer *unrolledAnswer) {
 	for iterations := range settings.FirstUnrolledIterations + singleArgument {
 		exact := prover.attempted(attempt{unrolling: iterations, exactly: true, strong: false})
 		exact.askAll(wanted, loops, answer)
 
-		if answer.counterexample != "" {
+		if answer.counterexample != "" || answer.isUndecided {
 			return
 		}
 	}

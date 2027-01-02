@@ -124,10 +124,12 @@ const (
 	// conditions that one of them always fulfils. With more paths every condition stays.
 	MaximumJoinedPaths = 64
 	// MaximumComparedElements is how many elements read of one array are compared with one
-	// another, because two reads of one place give the same element, and how many parts of an
-	// array literal are told apart for an index that is not known. A disproof does not rely
-	// on an element read after that.
-	MaximumComparedElements = 64
+	// another, because two reads of one place give the same element. A disproof does not rely on
+	// an element read after that. Every two of them make a fact.
+	MaximumComparedElements = 16
+	// MaximumToldApart is how many parts of an array literal are told apart for an index that is
+	// not known.
+	MaximumToldApart = 64
 	// MaximumFollowedChanges is how many writes and conditions one read of a field goes
 	// back through. Behind them, the field has only its type.
 	MaximumFollowedChanges = 1000
@@ -190,6 +192,14 @@ const (
 	// function with 40 early returns has 1.31 MB and needs fewer steps without names.
 	// One with 60 has 2.94 MB, which names make 0.18 MB, and needs fewer steps with them.
 	LongestScriptWithoutNames = 2_000_000
+	// LongestQuery is the most characters that the parts of a query have, each once. A longer one
+	// stays undecided and is not written. z3 decides a list of statements about operators with
+	// more than 6,000,000, and runs out of its memory on functions with many branches and array
+	// writes from 3,300,000 on. One of those had 424,000,000 and took several gigabytes here.
+	LongestQuery = 12_000_000
+	// LongestPartWithoutName is the length up to which a part of such a query is written wherever
+	// it stands: its name and the word :named are about as long.
+	LongestPartWithoutName = 64
 	// LongestPadding is the length from which on the result of padStart is
 	// described by its length instead of its text: the filler is written out in the
 	// query as often as the length says.

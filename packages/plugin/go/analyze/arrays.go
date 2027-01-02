@@ -247,14 +247,16 @@ func (prover *prover) elementOf(
 
 	element, facts := elementOf(node, label, exists)
 	if snapshot.literal {
-		snapshot.read = append(snapshot.read, readElement{value: element, inBounds: exists, index: nil})
+		snapshot.read = append(
+			snapshot.read, readElement{value: element, inBounds: exists, index: nil, isDerived: false},
+		)
 	} else {
 		// Who asks for an element looks at an array that has one. What is known of the array does
 		// not say so: an empty one has no index for the element.
 		hasElements := smt.Compare(settings.GreaterOrEqual, snapshot.length, smt.Number(firstLength))
 		facts = append(facts, hasElements)
 
-		read := &readElement{value: element, inBounds: smt.And(exists, hasElements), index: nil}
+		read := &readElement{value: element, inBounds: smt.And(exists, hasElements), index: nil, isDerived: false}
 		prover.compareElements(snapshot, label, read)
 		element = read.value
 	}

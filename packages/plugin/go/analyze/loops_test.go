@@ -394,3 +394,26 @@ export function f(values: readonly number[]): PositiveOrZeroNumber {
 	})
 	expectQueries(test, asked, settings.MaximumUndecidedCandidates+singleRow)
 }
+
+// TestTheSearchForARunGivesUp verifies that a question about more iterations of a loop is not
+// asked when z3 gave no answer about fewer of them: it is no smaller.
+func TestTheSearchForARunGivesUp(test *testing.T) {
+	test.Parallel()
+
+	const queriesOfFewIterations = 3
+
+	solver := wrappedSolver(test, "{ cat > /dev/null; echo unknown; }")
+	analyzeWithSolver(test, `
+export function f(values: readonly number[]): PositiveOrZeroNumber {
+  let found = 0;
+  for (const value of values) { found = value; }
+  return found;
+}
+`, solver)
+
+	limit := fmt.Sprintf("(set-option :rlimit %d)", settings.UnrolledLimit)
+	asked := slices.DeleteFunc(recordedQueries(test, solver), func(query string) bool {
+		return !strings.Contains(query, limit)
+	})
+	expectQueries(test, asked, queriesOfFewIterations)
+}

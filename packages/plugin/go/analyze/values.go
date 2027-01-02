@@ -366,6 +366,8 @@ type readElement struct {
 	index    *elementIndex
 	value    value
 	inBounds smt.Term
+	// isDerived is set when the elements that the array had before a change give the value.
+	isDerived bool
 }
 
 // quantifiedFact holds for every element of an array when guard holds.

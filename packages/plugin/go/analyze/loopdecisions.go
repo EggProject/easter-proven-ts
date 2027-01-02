@@ -192,7 +192,8 @@ func (prover *prover) searchAfterLoops(current *obligation, loops []*loop, tried
 			return isDoubtful
 		case answer.isProven, tried.spacer == nil && prover.findsInvariant(current, loops, tried):
 			return isProvenAfterLoops
-		case answer.isSettled, tried.unrolled*settings.UnrolledGrowth > settings.MaximumUnrolledIterations:
+		case answer.isSettled, answer.isUndecided,
+			tried.unrolled*settings.UnrolledGrowth > settings.MaximumUnrolledIterations:
 			return nothingFound
 		default:
 			tried.unrolled *= settings.UnrolledGrowth

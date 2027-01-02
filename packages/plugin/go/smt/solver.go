@@ -170,10 +170,7 @@ func (solver *Solver) Script(query *Query) string {
 
 	texts, fit := writtenWithin(formulas, settings.LongestScriptWithoutNames)
 	if !fit {
-		names := naming{}
-		for index, formula := range formulas {
-			texts[index] = names.written(formula)
-		}
+		texts = writtenOnce(formulas)
 	}
 
 	hypotheses, goal := texts[:goalIndex], texts[goalIndex]
@@ -194,6 +191,10 @@ func (solver *Solver) Script(query *Query) string {
 
 // Check decides query.
 func (solver *Solver) Check(query *Query) (Result, error) {
+	if AreLonger(append(slices.Clone(query.Hypotheses), query.Goal), settings.LongestQuery) {
+		return Result{Reason: memoryReason, Model: nil, Status: Unknown}, nil
+	}
+
 	if simpler := withoutTexts(query); simpler != nil {
 		result, checkError := solver.askNumbers(&simpler.query)
 		if checkError != nil || result.Status != Disproved || simpler.isSame {

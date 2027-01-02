@@ -83,7 +83,10 @@ func (prover *prover) literalElement(
 	for _, inner := range search.inner {
 		inBounds := smt.And(exists, inner.chosen)
 		facts = append(facts, quantifiedFacts(inner.snapshot, element, inBounds)...)
-		inner.snapshot.read = append(inner.snapshot.read, readElement{value: element, inBounds: inBounds, index: nil})
+		inner.snapshot.read = append(
+			inner.snapshot.read,
+			readElement{value: element, inBounds: inBounds, index: nil, isDerived: false},
+		)
 	}
 
 	return element, facts

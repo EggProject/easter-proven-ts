@@ -41,6 +41,11 @@ func withoutSums(query *Query) *Query {
 		return nil
 	}
 
+	// The facts about the sums of a long query are some times as long as the query.
+	if AreLonger(append(slices.Clone(query.Hypotheses), query.Goal), settings.LongestScriptWithoutNames) {
+		return nil
+	}
+
 	naming := newNamedSums()
 	goal := naming.rewriter.apply(query.Goal)
 

@@ -18,6 +18,9 @@ const absoluteHead = "fp.abs"
 type namedWholes struct {
 	rewriter  rewriting
 	constants map[string]Term
+	// answers are what isWhole said of the numbers asked for: the sides of a choice share their
+	// parts, so the ways to them double with every choice.
+	answers map[string]*Term
 	// equal are the pairs of numbers that the query compares for equality.
 	equal        []orderedPair
 	declarations []Declaration
@@ -28,7 +31,7 @@ type namedWholes struct {
 func withoutRoundings(query *Query) *Query {
 	naming := namedWholes{
 		rewriter:  rewriting{replace: nil, replaced: map[string]Term{}},
-		constants: map[string]Term{}, equal: nil, declarations: nil,
+		constants: map[string]Term{}, answers: map[string]*Term{}, equal: nil, declarations: nil,
 	}
 	naming.rewriter.replace = naming.replacement
 
@@ -69,8 +72,18 @@ func (naming *namedWholes) replacement(parts []string, uses *definitions) *Term 
 // isWhole says that a number is an integer, in the constants of its variables, or is nil when
 // the number is the result of another operation.
 func (naming *namedWholes) isWhole(number Term) *Term {
-	content := opened(number)
+	if known, found := naming.answers[number.Text]; found {
+		return known
+	}
 
+	answer := naming.readWhole(opened(number))
+	naming.answers[number.Text] = answer
+
+	return answer
+}
+
+// readWhole is isWhole for a number that was not asked for before.
+func (naming *namedWholes) readWhole(content Term) *Term {
 	if value, found := numberIn(content.Text); found {
 		literal := BooleanLiteral(value == math.Trunc(value))
 
@@ -117,11 +130,12 @@ func (naming *namedWholes) constant(number Term) *Term {
 	return &created
 }
 
-// facts say that of two equal numbers both are integers or none.
+// facts say that of two equal numbers both are integers or none. A query with many paths compares
+// the same two numbers in thousands of places.
 func (naming *namedWholes) facts() []Term {
 	var facts []Term
 
-	for _, pair := range naming.equal {
+	for _, pair := range distinctPairs(naming.equal) {
 		left, right := naming.isWhole(pair.smaller), naming.isWhole(pair.larger)
 		if left != nil && right != nil {
 			facts = append(facts, implies(apply(Boolean, floatEqual, pair.smaller, pair.larger), same(*left, *right)))
@@ -129,4 +143,16 @@ func (naming *namedWholes) facts() []Term {
 	}
 
 	return facts
+}
+
+// distinctPairs are the pairs, each once.
+func distinctPairs(pairs []orderedPair) []orderedPair {
+	seen := map[string]bool{}
+
+	return slices.DeleteFunc(pairs, func(pair orderedPair) bool {
+		known := seen[pair.text()]
+		seen[pair.text()] = true
+
+		return known
+	})
 }

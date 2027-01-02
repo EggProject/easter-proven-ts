@@ -1,6 +1,7 @@
 package smt
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -56,5 +57,20 @@ func TestWholeNumbersAreNamed(test *testing.T) {
 	simpler := withoutRoundings(names.query(IsInteger(chosen)))
 	if script := written(And(append(simpler.Hypotheses, simpler.Goal)...)); strings.Contains(script, roundingHead) {
 		test.Errorf("a number is still rounded: %s", script)
+	}
+}
+
+// TestAnEqualityThatRepeatsGivesOneFact verifies that a query with many paths, each of which
+// compares the same numbers, says once that both of them are integers or none.
+func TestAnEqualityThatRepeatsGivesOneFact(test *testing.T) {
+	test.Parallel()
+
+	names := newCounted()
+	query := names.query(IsInteger(names.limit))
+	query.Hypotheses = slices.Repeat([]Term{Compare(strictEqual, names.limit, names.count)}, settings.ManyTestRows)
+
+	simpler := withoutRoundings(query)
+	if facts := len(simpler.Hypotheses) - len(query.Hypotheses); facts != singleTerm {
+		test.Errorf("want one fact about the equal numbers, got %d", facts)
 	}
 }
